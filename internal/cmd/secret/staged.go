@@ -108,10 +108,10 @@ const codeAppChangeLimit = "SECRET_CHANGE_APP_LIMIT"
 const codeRequesterChangeLimit = "SECRET_CHANGE_REQUESTER_LIMIT"
 
 // withheld is an error whose text is fixed here, not the server's: Error() is the
-// fixed sentence (the one exception is autoDeleteHint, which appends the CLI's hint to the
-// server's mapped message), while Unwrap() keeps the mapped error underneath so the exit
-// code, the server code and an internal fault's request id still reach the root
-// renderer.
+// fixed sentence (the one exception is autoDeleteHint, which appends the CLI's hint
+// to the server's mapped message), while Unwrap() keeps the mapped error underneath
+// so the exit code, the server code and an internal fault's request id still reach
+// the root renderer.
 type withheld struct {
 	msg string
 	err error

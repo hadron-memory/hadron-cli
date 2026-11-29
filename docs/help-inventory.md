@@ -607,21 +607,22 @@ section between the markers.
 | `team saturation-wake-roles` |  |  | n | #1054 | 0762906b3e27 |  | unread |  |
 | `team saturation-wake-roles get` |  |  | n | #1054 | f6458be8446f |  | unread |  |
 | `team saturation-wake-roles set` |  |  | y | #1054 | 79a345c5f27c |  | unread |  |
-| `team session` | sessions |  | n | #1054 | 7c6047d06496 |  | unread |  |
+| `team session` | sessions |  | n | #1054 | 4c4aa30e9bd8 |  | unread |  |
 | `team session boot-prompt` |  |  | y | #1054 | 4284c55411b7 |  | unread |  |
 | `team session end` |  |  | y | #1054 | 33caa1010adf |  | unread |  |
 | `team session list` | ls |  | y | #1054 | 8a852472e0e8 |  | unread |  |
 | `team session log` |  |  | y | #1054 | 98dcd2702482 |  | unread |  |
 | `team session outcome` |  |  | y | #1054 | 447243aadda4 |  | unread |  |
 | `team session recover` |  |  | y | #1054 | 9698cea79f3a |  | unread |  |
-| `team session reset-context` |  |  | y | #1054 | e973f393de0e |  | unread |  |
+| `team session reset-context` |  |  | y | #1054 | c3e4134764e1 |  | unread |  |
 | `team session restart` |  |  | y | #1054 | 0498c3bc78f1 |  | unread |  |
 | `team session resume-claim` |  |  | y | #1054 | 766da90e0ff4 |  | unread |  |
 | `team session served-prompts` |  |  | y | #1054 | d668bb78f149 |  | unread |  |
 | `team session set-model` |  |  | y | #1054 | e51736abe5b9 |  | unread |  |
-| `team session shed` |  |  | y | #1054 | c789e7456b4a |  | unread |  |
+| `team session shed` |  |  | y | #1054 | a2adbb914752 |  | unread |  |
 | `team session start` |  |  | y | #1054 | 756fcaa0c763 |  | unread |  |
 | `team session sync-model` |  |  | y | #1054 | 28bc63be5c00 |  | unread |  |
+| `team session take-checkpoint` |  |  | y | #1054 | 18e0dd14cdc6 |  | unread |  |
 | `team session whoami` |  |  | y | #1054 | 20b80a78bd7f |  | unread |  |
 | `team session work-items` |  |  | y | #1054 | aa707c9c9f95 |  | unread |  |
 | `team stall-schedule` |  |  | n | #1054 | aa1c65ef79dc |  | unread |  |
