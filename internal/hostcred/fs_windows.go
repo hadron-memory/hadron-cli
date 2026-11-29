@@ -20,19 +20,20 @@ var errSymlink = errors.New("symlink")
 // attributes of the handle it opened (hadron-cli#3288 F12), so the file that
 // is checked is the file that is read: a reparse point (a symlink or junction)
 // is refused as a symlink, and anything but a regular file is refused by
-// read's own mode check.
+// read's own mode check. FILE_FLAG_BACKUP_SEMANTICS lets a directory open at all, so the directory attribute
+// below is what refuses it (without the flag the open fails with access denied and that branch never runs).
 func openNoFollow(path string) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
 	}
 	h, err := windows.CreateFile(p, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
-		nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+		nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
 	if err != nil {
 		if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
-			return nil, os.ErrNotExist
+			// A *PathError wrapping the errno, as Unix's open answers (hadron-cli#3321 F5); it is still ErrNotExist.
+			return nil, &os.PathError{Op: "open", Path: path, Err: err}
 		}
-		// A directory cannot be opened without FILE_FLAG_BACKUP_SEMANTICS: refused here, as not a file.
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
 	var info windows.ByHandleFileInformation
@@ -64,7 +65,7 @@ func refuseSymlinkedLock(path string) error {
 	if err != nil {
 		return nil
 	}
-	if fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0 {
+	if linkedLock(fi.Mode()) {
 		return &Error{Path: path, Reason: "is a symlink or junction; refusing to lock through it"}
 	}
 	return nil
