@@ -65,11 +65,20 @@ func TestSessionBootPromptRefusalWinsOverANullWorker3372(t *testing.T) {
 		if !strings.Contains(err.Error(), "BOOT_PROMPT_NOT_APPROVED") || !strings.Contains(err.Error(), "Iris") {
 			t.Errorf("%v: the refusal code and the bound worker's name are in the message: %v", args, err)
 		}
-		if !strings.Contains(out, "BOOT_PROMPT_NOT_APPROVED") && args != nil {
-			t.Errorf("%v: --json carries the refusal: %s", args, out)
-		}
-		if strings.Contains(out, "null") && args != nil && strings.Contains(out, `"worker": null`) {
-			t.Errorf("the worker object is the binding's, never null: %s", out)
+		if args != nil {
+			var d struct {
+				Worker   *struct{ ID, Name string } `json:"worker"`
+				NextBind struct{ Refusal *string }  `json:"nextBind"`
+			}
+			if e := json.Unmarshal([]byte(out), &d); e != nil {
+				t.Fatalf("--json: %v\n%s", e, out)
+			}
+			if d.NextBind.Refusal == nil || *d.NextBind.Refusal != "BOOT_PROMPT_NOT_APPROVED" {
+				t.Errorf("--json carries the refusal: %s", out)
+			}
+			if d.Worker == nil || d.Worker.ID != "wkr1" || d.Worker.Name != "Iris" {
+				t.Errorf("the worker object is the binding's (wkr1, Iris), never null: %s", out)
+			}
 		}
 	}
 	// No refusal and no worker is still exit 4 (the existing branch).
@@ -90,7 +99,7 @@ func TestSessionBootPromptBadUserInputIsAttributedByPath3372(t *testing.T) {
 		{"at sessionBootPrompt", gqlErrors3366(gqlError3366("BAD_USER_INPUT", "sessionBootPrompt")), exitcode.NotFound, true},
 		{"at worker, the other field of the request", gqlErrors3366(gqlError3366("BAD_USER_INPUT", "worker")), exitcode.Usage, false},
 		{"no path", gqlErrors3366(gqlError3366("BAD_USER_INPUT")), exitcode.Usage, false},
-		{"beside a real failure", gqlErrors3366(gqlError3366("BAD_USER_INPUT", "sessionBootPrompt"), gqlError3366("INTERNAL_SERVER_ERROR", "worker")), exitcode.Unavailable, false},
+		{"beside a real failure", gqlErrors3366(gqlError3366("BAD_USER_INPUT", "sessionBootPrompt"), gqlError3366("INTERNAL_SERVER_ERROR", "worker")), exitcode.Error, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -102,8 +111,8 @@ func TestSessionBootPromptBadUserInputIsAttributedByPath3372(t *testing.T) {
 			if got := strings.Contains(err.Error(), "knows no session"); got != c.unknown {
 				t.Errorf("\"knows no session\" = %v, want %v: %v", got, c.unknown, err)
 			}
-			if got := exitCodeFor(err); got == exitcode.NotFound != c.unknown {
-				t.Errorf("exit %d for %s: %v", got, c.name, err)
+			if got := exitCodeFor(err); got != c.exit {
+				t.Errorf("exit %d, want %d: %v", got, c.exit, err)
 			}
 		})
 	}
