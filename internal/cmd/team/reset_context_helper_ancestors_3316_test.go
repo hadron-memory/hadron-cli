@@ -206,7 +206,7 @@ func TestUnsafeAncestorsRefusesALinkLoop3316(t *testing.T) {
 	}
 }
 
-// Juniper F4: a stop that is not an ancestor of the path never ends the walk early: the walk still judges the real
+// Juniper F4 on #3344: a stop that is not an ancestor of the path never ends the walk early: the walk still judges the real
 // chain (here the writable ancestor), it does not skip it.
 func TestUnsafeAncestorsStopOutsideTheChainDoesNotHideAWritableAncestor3316(t *testing.T) {
 	top := top3316(t)
@@ -246,7 +246,7 @@ func TestExitHelperIsRefusedWhenAnAncestorBecomesWritableBeforeTheRun3316(t *tes
 	}
 }
 
-// LOCAL F3: production walks to the filesystem root: the walk's end is empty unless a test sets it.
+// LOCAL F3 on #3344: production walks to the filesystem root: the walk's end is empty unless a test sets it.
 func TestExitHelperWalkEndIsEmptyInProduction3316(t *testing.T) {
 	if exitHelperWalkEnd != "" {
 		t.Fatalf("production must walk to the root, the end is %q", exitHelperWalkEnd)
