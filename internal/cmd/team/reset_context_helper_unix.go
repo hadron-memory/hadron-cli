@@ -57,7 +57,11 @@ func unsafeAncestorsUpTo(path, stop string) string {
 	if why := unsafeDir(resolved, stop); why != "" {
 		return why
 	}
-	pending := splitPath(filepath.Dir(path))
+	// The helper's directory is the path without its last component, NOT filepath.Dir(path): Dir cleans a ".." away
+	// lexically, while the kernel resolves it physically, after any link before it. The ".." arm below does the
+	// physical step.
+	slash := strings.LastIndex(path, sep)
+	pending := splitPath(path[:slash])
 	hops := 0
 	for len(pending) > 0 {
 		comp := pending[0]

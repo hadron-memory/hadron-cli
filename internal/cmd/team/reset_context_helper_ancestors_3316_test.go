@@ -207,7 +207,7 @@ func TestUnsafeAncestorsRefusesALinkLoop3316(t *testing.T) {
 
 // Juniper F4: a stop that is not an ancestor of the path never ends the walk early: the walk still judges the real
 // chain (here the writable ancestor), it does not skip it.
-func TestUnsafeAncestorsStopThatIsNotAnAncestorEndsNothing3316(t *testing.T) {
+func TestUnsafeAncestorsStopOutsideTheChainDoesNotHideAWritableAncestor3316(t *testing.T) {
 	top := top3316(t)
 	leaf := mkChain3316(t, top, []string{"open", "sealed"}, []os.FileMode{0o777, 0o700})
 	elsewhere := top3316(t)
@@ -235,8 +235,10 @@ func TestExitHelperIsRefusedWhenAnAncestorBecomesWritableBeforeTheRun3316(t *tes
 	if err := os.Chmod(filepath.Dir(leaf), 0o777); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.signal(); err == nil {
-		t.Fatal("a helper whose ancestor became writable must not be run")
+	// signal answers one fixed phrase for every reason a helper changed (it never names a path); the ancestor
+	// is the only thing that changed here, so this refusal is the pre-run re-check.
+	if err := h.signal(); err == nil || err.Error() != "changed after it was checked" {
+		t.Fatalf("a helper whose ancestor became writable must not be run, got %v", err)
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the helper ran")
@@ -247,5 +249,48 @@ func TestExitHelperIsRefusedWhenAnAncestorBecomesWritableBeforeTheRun3316(t *tes
 func TestExitHelperWalkEndIsEmptyInProduction3316(t *testing.T) {
 	if exitHelperWalkEnd != "" {
 		t.Fatalf("production must walk to the root, the end is %q", exitHelperWalkEnd)
+	}
+}
+
+// A ".." after a link is resolved physically, as the kernel does: <clean>/hl/../helper with hl pointing into a
+// writable directory runs the helper from that directory's parent, so the walk judges the writable directory's chain,
+// not the lexical <clean>. (SECURITY P3-A and BLIND F4 on #3344.)
+func TestUnsafeAncestorsResolvesDotDotAfterALinkPhysically3316(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean"}, []os.FileMode{0o755})
+	open := mkChain3316(t, top, []string{"open"}, []os.FileMode{0o777})
+	inside := mkChain3316(t, open, []string{"inside"}, []os.FileMode{0o700})
+	hl := symlinkTo3316(t, inside, filepath.Join(clean, "hl"))
+	// clean/hl/../helper is open/helper: its directory is the world-writable "open".
+	if why := unsafeAncestorsUpTo(hl+"/../helper", top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("a .. after a link must be resolved physically, got %q", why)
+	}
+}
+
+// A ".." with no link before it still walks the real chain: a/b/../helper judges a.
+func TestUnsafeAncestorsDotDotWithoutALinkWalksTheRealChain3316(t *testing.T) {
+	top := top3316(t)
+	a := mkChain3316(t, top, []string{"a", "b"}, []os.FileMode{0o755, 0o700})
+	if why := unsafeAncestorsUpTo(a+"/../helper", top); why != "" {
+		t.Fatalf("a clean chain with a .. is safe, got %q", why)
+	}
+	open := mkChain3316(t, top, []string{"open", "x"}, []os.FileMode{0o777, 0o700})
+	if why := unsafeAncestorsUpTo(open+"/../helper", top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("x/../helper runs from the writable open, got %q", why)
+	}
+}
+
+// The ".." arm matters for what follows it: a relative link met after a ".." is looked up in the parent, and its
+// relative target resolves from there. clean/sub/../lnk/helper, lnk -> ../open (writable), runs from open.
+func TestUnsafeAncestorsDotDotThenARelativeLink3316(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean"}, []os.FileMode{0o755})
+	sub := mkChain3316(t, clean, []string{"sub"}, []os.FileMode{0o700})
+	mkChain3316(t, top, []string{"open"}, []os.FileMode{0o777})
+	if err := os.Symlink("../open", filepath.Join(clean, "lnk")); err != nil {
+		t.Fatal(err)
+	}
+	if why := unsafeAncestorsUpTo(sub+"/../lnk/helper", top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("a relative link after a .. must resolve from the parent into the writable directory, got %q", why)
 	}
 }
