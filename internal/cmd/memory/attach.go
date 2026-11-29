@@ -18,7 +18,7 @@ func newCmdAttach(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "attach <memoryRef> --app <app-id-or-urn> [--agent <agent-id-or-urn>]",
 		Short: "Attach a memory you can read to an App",
-		Long: `Attach a memory you can read to an App, so it is in the App's scope
+		Long: `Attach a memory you can read to an App, so it is in the App's scope.
 Attaching gives access to nobody: a person who could not read
 the memory before cannot read it after, and the App's key and its runs get no
 read from it. The App's key, or a run with no person behind it, reads an
