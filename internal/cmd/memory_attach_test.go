@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
@@ -69,26 +70,31 @@ func TestMemoryAttachHelpStatesTheCurrentLaw3350(t *testing.T) {
 	}
 }
 
-// attachPointer is memory set's pointer to attach: from "use memory attach" to the
-// end of its paragraph, found in whitespace-flattened text so that re-wrapping the
-// help cannot hide the phrase or move the paragraph end.
+// attachPointer is the paragraph of memory set's help that holds its pointer to
+// attach, raw (line breaks kept, so widths can be checked). The phrase is looked
+// for in each paragraph with its whitespace flattened, so re-wrapping the help
+// cannot hide it, and the paragraph end is the next blank line, never the end of
+// the help.
 func attachPointer(t *testing.T, help string) string {
 	t.Helper()
-	i := strings.Index(help, "use memory attach")
-	if i < 0 {
-		// The phrase may be wrapped across lines.
-		flat := strings.Join(strings.Fields(help), " ")
-		j := strings.Index(flat, "use memory attach")
-		if j < 0 {
-			t.Fatal("memory set help no longer points at memory attach")
+	for _, para := range strings.Split(help, "\n\n") {
+		if strings.Contains(strings.Join(strings.Fields(para), " "), "use memory attach") {
+			return para
 		}
-		return flat[j:]
 	}
-	text := help[i:]
-	if j := strings.Index(text, "\n\n"); j > 0 {
-		text = text[:j]
+	t.Fatal("memory set help no longer points at memory attach")
+	return ""
+}
+
+func TestAttachPointerIsOneParagraphWhateverTheWrap3367(t *testing.T) {
+	help := "Settings:\n  --tag  x\n\nApps:\n  creates an app memory. To make one visible, use memory\n  attach: it puts a memory in the App's scope.\n\n  --class personal\n  a later paragraph with a link and system words\n"
+	got := attachPointer(t, help)
+	if !strings.Contains(got, "use memory\n  attach") || !strings.HasSuffix(got, "App's scope.") {
+		t.Errorf("want the whole wrapped paragraph, got %q", got)
 	}
-	return text
+	if strings.Contains(got, "later paragraph") || strings.Contains(got, "Settings") {
+		t.Errorf("the pointer must stop at the paragraph's own blank lines, got %q", got)
+	}
 }
 
 // containsWord reports whether phrase occurs in text as whole words, ignoring case:
@@ -112,7 +118,8 @@ func TestContainsWordMatchesWholeWordsOnly3367(t *testing.T) {
 		{"it is read-only here", "read-only", true},
 		{"a read-onlyish word", "read-only", false},
 		{"it may stop working", "stop working", true},
-		{"it may stop working-ish", "stop working", true},
+		{"the App's organization", "App's organization", true},
+		{"the App's organizations", "App's organization", false},
 		{"it may stop workings", "stop working", false},
 	} {
 		if got := containsWord(c.text, c.phrase); got != c.want {
@@ -141,15 +148,9 @@ func TestMemoryAttachHelpIsWellFormed3367(t *testing.T) {
 	}
 	set := help("memory", "set", "--help")
 	ptr := attachPointer(t, set)
-	for _, line := range strings.Split(strings.TrimRight(ptr, "\n"), "\n") {
-		if len(line) > 80 {
-			t.Errorf("memory set's attach pointer line is %d columns wide, want <= 80:\n%q", len(line), line)
-		}
-	}
-	// The line that holds the pointer is the paragraph's own line, not a joined one.
-	for _, line := range strings.Split(set, "\n") {
-		if strings.Contains(line, "use memory attach") && len(line) > 80 {
-			t.Errorf("the pointer line is %d columns wide, want <= 80:\n%q", len(line), line)
+	for _, line := range strings.Split(ptr, "\n") {
+		if n := utf8.RuneCountInString(line); n > 80 {
+			t.Errorf("a line of memory set's attach pointer is %d columns wide, want <= 80:\n%q", n, line)
 		}
 	}
 	if flat := strings.Join(strings.Fields(ptr), " "); !strings.Contains(flat, "gives access to nobody") {
