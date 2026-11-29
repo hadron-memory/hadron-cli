@@ -1,6 +1,7 @@
 package workflowguards
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,10 +17,13 @@ import (
 // point the throwaway repos at the real one) and the user's and system's git config
 // switched off (a global init.defaultBranch, commit.gpgsign or core.hooksPath would
 // change what the tests build), then a fixed identity (hadron-cli#3363 item 5).
+// GIT_CONFIG_GLOBAL needs git 2.32 or newer (an older git ignores it and reads the
+// user's global config); GIT_EXEC_PATH is kept, since it names git's own helper
+// directory and not a repository (hadron-cli#3371 item 6).
 func isolatedGitEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") {
+		if !strings.HasPrefix(kv, "GIT_") || strings.HasPrefix(kv, "GIT_EXEC_PATH=") {
 			env = append(env, kv)
 		}
 	}
@@ -36,8 +40,8 @@ func runGuard(t *testing.T, dir string, args ...string) (string, int) {
 	cmd.Env = isolatedGitEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		ee, ok := err.(*exec.ExitError)
-		if !ok {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) {
 			t.Fatalf("running the guard: %v", err)
 		}
 		return string(out), ee.ExitCode()
@@ -77,8 +81,8 @@ func writeSnap(t *testing.T, dir, schema, sha, tsx string) {
 
 // TestSchemaSourceMoveGuard3351 runs scripts/check-schema-source-moves.sh for real
 // against throwaway repos: a PR that changes schema/schema.graphql must also change
-// schema/SOURCE's server_sha (cli#3336 refreshed the schema and left the pin, and the
-// nightly snapshot-reproduces job then failed on every run until cli#3347).
+// schema/SOURCE's server_sha (hadron-cli#3336 refreshed the schema and left the pin, and the
+// nightly snapshot-reproduces job then failed on every run until hadron-cli#3347).
 func TestSchemaSourceMoveGuard3351(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not on PATH")
@@ -162,6 +166,40 @@ func TestSchemaSourceMoveGuardRefusesBadInput3351(t *testing.T) {
 	}
 }
 
+// guardInvocation matches the one line that runs the guard: "bash" (the script is
+// not executable in every checkout, so no bare path and no sh), the script, a base
+// and a head that may be quoted, and nothing after them (hadron-cli#3371 item 5).
+var guardInvocation = regexp.MustCompile(`(?m)^[ \t]*bash[ \t]+(?:\./)?scripts/check-schema-source-moves\.sh[ \t]+("[^"\n]*"|[^\s"';&|<>]+)[ \t]+("[^"\n]*"|\$\{\{[^}]*\}\}|[^\s"';&|<>]+)[ \t]*$`)
+
+// TestGuardInvocationPattern3371 pins what the invocation pattern accepts and refuses.
+func TestGuardInvocationPattern3371(t *testing.T) {
+	head := "${{ github.event.pull_request.head.sha }}"
+	for _, ok := range []string{
+		"bash scripts/check-schema-source-moves.sh origin/main " + head,
+		"bash scripts/check-schema-source-moves.sh origin/main \"" + head + "\"",
+		"\tbash\tscripts/check-schema-source-moves.sh\torigin/main\t" + head + "\t",
+		"bash ./scripts/check-schema-source-moves.sh \"origin/main\" \"" + head + "\"",
+	} {
+		if !guardInvocation.MatchString(ok) {
+			t.Errorf("the pattern refuses a valid invocation %q", ok)
+		}
+	}
+	for _, bad := range []string{
+		"sh scripts/check-schema-source-moves.sh origin/main " + head,
+		"scripts/check-schema-source-moves.sh origin/main " + head,
+		"bash scripts/check-schema-source-moves.sh origin/main " + head + " || true",
+		"bash scripts/check-schema-source-moves.sh origin/main",
+		"# bash scripts/check-schema-source-moves.sh origin/main " + head,
+		"bash scripts/check-schema-source-moves.sh origin/main x;true",
+		"bash scripts/check-schema-source-moves.sh \"origin/main " + head,
+		"bash scripts/check-schema-source-moves.sh \"origin/main\nx\" " + head,
+	} {
+		if guardInvocation.MatchString(bad) {
+			t.Errorf("the pattern accepts %q", bad)
+		}
+	}
+}
+
 // TestCIRunsTheSchemaSourceGuardOnPullRequestsWithoutASecret3351 pins the wiring: the
 // guard is a step of the CI build job, runs only on pull requests, reads the PR head
 // (not the merge ref), and names no secret (fork PRs have none).
@@ -177,10 +215,10 @@ func TestCIRunsTheSchemaSourceGuardOnPullRequestsWithoutASecret3351(t *testing.T
 				If   string `yaml:"if"`
 				Run  string `yaml:"run"`
 				Env  map[string]string
-				// COE is continue-on-error: a bool or an expression, so any value.
-				COE any `yaml:"continue-on-error"`
+				// ContinueOnError is continue-on-error: a bool or an expression, so any value.
+				ContinueOnError any `yaml:"continue-on-error"`
 			} `yaml:"steps"`
-			COE any `yaml:"continue-on-error"`
+			ContinueOnError any `yaml:"continue-on-error"`
 		} `yaml:"jobs"`
 	}
 	if err := yaml.Unmarshal(raw, &wf); err != nil {
@@ -199,11 +237,11 @@ func TestCIRunsTheSchemaSourceGuardOnPullRequestsWithoutASecret3351(t *testing.T
 		// base must be origin/main and head the PR head SHA, in that order (the head
 		// SHA as base would compare the PR with itself and always pass), matched on
 		// the invocation line so a reworded comment or extra flag does not break it.
-		inv := regexp.MustCompile(`(?m)^\s*(?:bash|sh)?\s*(?:\./)?scripts/check-schema-source-moves\.sh\s+(\S+)\s+(\$\{\{[^}]*\}\}|\S+)\s*$`).FindStringSubmatch(st.Run)
+		inv := guardInvocation.FindStringSubmatch(st.Run)
 		if inv == nil {
 			t.Fatalf("no plain 'check-schema-source-moves.sh <base> <head>' line in the step (a trailing '|| true' would swallow the verdict):\n%s", st.Run)
 		}
-		if inv[1] != "origin/main" {
+		if strings.Trim(inv[1], `"'`) != "origin/main" {
 			t.Errorf("the guard's base is %q, want origin/main", inv[1])
 		}
 		if !strings.Contains(inv[2], "github.event.pull_request.head.sha") {
@@ -212,14 +250,14 @@ func TestCIRunsTheSchemaSourceGuardOnPullRequestsWithoutASecret3351(t *testing.T
 		if regexp.MustCompile(`\|\|\s*(true|:|exit\s+0)`).MatchString(st.Run) {
 			t.Errorf("the step must not swallow the guard's exit code:\n%s", st.Run)
 		}
-		if st.COE != nil && st.COE != false {
-			t.Errorf("the step has continue-on-error %v: a failing guard would not fail CI", st.COE)
+		if st.ContinueOnError != nil && st.ContinueOnError != false {
+			t.Errorf("the step has continue-on-error %v: a failing guard would not fail CI", st.ContinueOnError)
 		}
 		if strings.Contains(st.Run, "secrets.") || len(st.Env) > 0 {
 			t.Errorf("the guard must need no secret or env:\n%s", st.Run)
 		}
 	}
-	if c := wf.Jobs["build"].COE; c != nil && c != false {
+	if c := wf.Jobs["build"].ContinueOnError; c != nil && c != false {
 		t.Errorf("the build job has continue-on-error %v: a failing guard would not fail CI", c)
 	}
 	if found != 1 {
@@ -262,7 +300,10 @@ func TestSchemaSourceMoveGuardRunsFromASubdirectory3363(t *testing.T) {
 	writeSnap(t, dir, "type B", "1111111111111111111111111111111111111111", "")
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-q", "-m", "pr")
-	for _, sub := range []string{"schema", "schema/.."} {
+	if err := os.MkdirAll(filepath.Join(dir, "schema", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"schema", "schema/sub"} {
 		if out, code := runGuard(t, filepath.Join(dir, sub), "main", "pr"); code != 1 {
 			t.Fatalf("run from %q: exit %d, want 1 (a stale pin must not pass from a subdirectory):\n%s", sub, code, out)
 		}
@@ -288,8 +329,8 @@ func TestSchemaSourceMoveGuardRequiresA40HexServerSha3363(t *testing.T) {
 	for name, line := range cases {
 		t.Run(name, func(t *testing.T) {
 			out, code := runGuard(t, prRepo(t, line), "main", "pr")
-			if code != 2 || !strings.Contains(out, "40") {
-				t.Fatalf("exit %d, want 2 naming the 40-hex rule:\n%s", code, out)
+			if code != 2 || !strings.Contains(out, "40 lowercase hex") {
+				t.Fatalf("exit %d, want 2 naming the 40 lowercase hex rule:\n%s", code, out)
 			}
 		})
 	}
@@ -329,7 +370,7 @@ func TestSchemaSourceMoveGuardRefusesWhatItCannotCompare3363(t *testing.T) {
 		gitIn(t, dir, "add", "-A")
 		gitIn(t, dir, "commit", "-q", "-m", "pr")
 		out, code := runGuard(t, dir, "main", "pr")
-		if code != 2 || !strings.Contains(out, "missing") {
+		if code != 2 || !strings.Contains(out, "schema/SOURCE is missing at") {
 			t.Fatalf("exit %d, want 2 naming the missing SOURCE:\n%s", code, out)
 		}
 	})
@@ -342,4 +383,95 @@ func TestSchemaSourceMoveGuardRefusesWhatItCannotCompare3363(t *testing.T) {
 			t.Fatalf("unknown head: exit %d:\n%s", code, out)
 		}
 	})
+}
+
+// A change to schema/SOURCE alone is judged too: a server_sha that is not 40
+// lowercase hex is refused whether or not schema.graphql moved with it, and the
+// refusal carries the workflow annotation (hadron-cli#3371 items 2 and 3).
+func TestSchemaSourceMoveGuardValidatesASourceOnlyChange3371(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	build := func(t *testing.T, line string) string {
+		t.Helper()
+		dir := t.TempDir()
+		gitIn(t, dir, "init", "-q", "-b", "main")
+		writeSnap(t, dir, "type A", strings.Repeat("1", 40), "")
+		gitIn(t, dir, "add", "-A")
+		gitIn(t, dir, "commit", "-q", "-m", "base")
+		gitIn(t, dir, "switch", "-q", "-c", "pr")
+		src := "# provenance\n" + line + "tsx=4.23.15\ngraphql=16.15.0\n"
+		if err := os.WriteFile(filepath.Join(dir, "schema/SOURCE"), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitIn(t, dir, "add", "-A")
+		gitIn(t, dir, "commit", "-q", "-m", "pr")
+		return dir
+	}
+	out, code := runGuard(t, build(t, "server_sha=TODO\n"), "main", "pr")
+	if code != 2 || !strings.Contains(out, "40 lowercase hex") {
+		t.Fatalf("SOURCE-only TODO: exit %d, want 2 naming the 40 lowercase hex rule:\n%s", code, out)
+	}
+	if !strings.Contains(out, "::error file=schema/SOURCE::") {
+		t.Errorf("the refusal lacks the ::error file=schema/SOURCE:: annotation:\n%s", out)
+	}
+	if out, code := runGuard(t, build(t, "server_sha="+strings.Repeat("a", 40)+"\n"), "main", "pr"); code != 0 {
+		t.Fatalf("SOURCE-only valid sha: exit %d, want 0:\n%s", code, out)
+	}
+	// The documented tool-bump route: SOURCE changes, server_sha stays, the schema is
+	// untouched. Nothing moved that needs a new pin, so it passes.
+	if out, code := runGuard(t, build(t, "server_sha="+strings.Repeat("1", 40)+"\n# tool bump\n"), "main", "pr"); code != 0 {
+		t.Fatalf("SOURCE-only change at the same server_sha: exit %d, want 0:\n%s", code, out)
+	}
+}
+
+// A PR that repairs a SOURCE that was broken on main (no server_sha= line at the
+// merge base) and leaves the schema alone must pass: the base value is only needed
+// when the schema changed (hadron-cli#3379 blind finding).
+func TestSchemaSourceMoveGuardRepairsABrokenBaseSource3371(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	writeSnap(t, dir, "type A", strings.Repeat("1", 40), "")
+	if err := os.WriteFile(filepath.Join(dir, "schema/SOURCE"), []byte("tsx=4.23.15\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "base with a broken SOURCE")
+	gitIn(t, dir, "switch", "-q", "-c", "pr")
+	writeSnap(t, dir, "type A", strings.Repeat("a", 40), "")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "repair")
+	if out, code := runGuard(t, dir, "main", "pr"); code != 0 {
+		t.Fatalf("repairing a broken base SOURCE: exit %d, want 0:\n%s", code, out)
+	}
+	// With the schema changed too, the base value is needed and its absence is refused.
+	writeSnap(t, dir, "type B", strings.Repeat("b", 40), "")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "schema too")
+	if out, code := runGuard(t, dir, "main", "pr"); code != 2 {
+		t.Fatalf("schema changed against a broken base SOURCE: exit %d, want 2:\n%s", code, out)
+	}
+}
+
+// The rejected server_sha is file content a PR (a fork's too) controls, so it must
+// not reach a workflow command unescaped: % becomes %25 in the annotation.
+func TestSchemaSourceMoveGuardEscapesTheAnnotationValue3371(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	out, code := runGuard(t, prRepo(t, "server_sha=a%0A::error::x\n"), "main", "pr")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2:\n%s", code, out)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "::error file=schema/SOURCE::") && strings.Contains(line, "%0A") && !strings.Contains(line, "%250A") {
+			t.Fatalf("the annotation carries a raw %%0A from the file:\n%s", line)
+		}
+	}
+	if !strings.Contains(out, "%250A") {
+		t.Fatalf("the annotation does not show the escaped value:\n%s", out)
+	}
 }
