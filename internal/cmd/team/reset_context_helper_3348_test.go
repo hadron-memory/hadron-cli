@@ -127,10 +127,15 @@ func TestUnsafeAncestorsRefusesADirectoryAnotherUserOwns3348(t *testing.T) {
 }
 
 // The same directory owned by ROOT is trusted and the walk continues: root cannot be excluded without refusing the
-// filesystem root itself.
+// filesystem root itself. The stranger case at the same path runs first, so the pin proves the seam engaged before it
+// proves root is allowed (a stand-in whose key matched nothing would pass either way - the real owner is you).
 func TestUnsafeAncestorsAllowsARootOwnedDirectory3348(t *testing.T) {
 	top := top3316(t)
 	leaf := mkChain3316(t, top, []string{"mid", "bin"}, []os.FileMode{0o755, 0o700})
+	uidAt(t, filepath.Join(top, "mid"), 4242, true)
+	if why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), top); !strings.Contains(why, "a directory another user owns") {
+		t.Fatalf("canary: the seam must engage at this path, got %q", why)
+	}
 	uidAt(t, filepath.Join(top, "mid"), 0, true)
 	if why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), top); why != "" {
 		t.Fatalf("a root-owned directory on the way is trusted, got %q", why)
@@ -148,11 +153,16 @@ func TestUnsafeAncestorsRefusesALinkAnotherUserOwns3348(t *testing.T) {
 	}
 }
 
-// The same link owned by ROOT is trusted and followed: the walk judges the chain it lands in.
+// The same link owned by ROOT is trusted and followed: the walk judges the chain it lands in. The stranger case at
+// the same link runs first, so the pin proves the seam engaged before it proves root is allowed.
 func TestUnsafeAncestorsAllowsARootOwnedLink3348(t *testing.T) {
 	top := top3316(t)
 	clean := mkChain3316(t, top, []string{"clean"}, []os.FileMode{0o700})
 	link := symlinkTo3316(t, clean, filepath.Join(top, "lnk"))
+	uidAt(t, filepath.Join(top, "lnk"), 4242, true)
+	if why := unsafeAncestorsUpTo(filepath.Join(link, "helper"), top); !strings.Contains(why, "a link another user owns") {
+		t.Fatalf("canary: the seam must engage at this link, got %q", why)
+	}
 	uidAt(t, filepath.Join(top, "lnk"), 0, true)
 	if why := unsafeAncestorsUpTo(filepath.Join(link, "helper"), top); why != "" {
 		t.Fatalf("a root-owned link on the way is trusted, got %q", why)
