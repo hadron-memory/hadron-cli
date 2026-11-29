@@ -12,7 +12,8 @@ import (
 
 // TestAgenticUsageDocumentsEveryCommand keeps the embedded agentic-usage.md — the
 // authoritative command contract — from drifting behind the command tree: every
-// leaf command must appear on its group's `hadron <group>` surface line (the
+// leaf command must appear on its group's `hadron <group>` surface line, in the
+// part before the line's trailing `# …` comment (cli#3302; the
 // exact class of gap that let `spec use` ship undocumented). Add a command,
 // document it here, or the build fails.
 //
@@ -41,7 +42,7 @@ func TestAgenticUsageDocumentsEveryCommand(t *testing.T) {
 	for _, ln := range strings.Split(doc, "\n") {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(ln), "hadron "); ok {
 			if fields := strings.Fields(rest); len(fields) > 0 {
-				groupLine[fields[0]] += " " + ln
+				groupLine[fields[0]] += " " + surfacePart(ln)
 			}
 		}
 	}
@@ -97,6 +98,18 @@ func TestAgenticUsageDocumentsEveryCommand(t *testing.T) {
 			t.Errorf("`hadron %s %s` is not on the %q surface line in agentic-usage.md — add it (or update the doc)", lf.group, lf.names[0], lf.group)
 		}
 	}
+}
+
+// surfacePart is the part of a surface line that documents commands: everything
+// before its first `#`. The hash starts the line's trailing `# …` comment, and
+// also any `cli#NNNN` issue reference in a parenthetical, so a verb chain
+// continues past prose only by moving the prose to the comment. A leaf named
+// only after the first hash is not on the surface (cli#3302): the prose after it
+// is about the line, and a command whose name is also an ordinary word ("check",
+// "list") would otherwise pass on a sentence alone.
+func surfacePart(line string) string {
+	before, _, _ := strings.Cut(line, "#")
+	return before
 }
 
 // wordRE matches a command name as a whole token, tolerating the
