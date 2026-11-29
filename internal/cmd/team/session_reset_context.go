@@ -110,7 +110,9 @@ promptly (fork a watcher and return; never wait for this command to exit) and
 end the agent only after this command has returned and the agent is idle.
 Every directory above the helper, up to the root, must be owned by you or root
 and not writable by group or others (a sticky directory is allowed), even above
-a directory only you can enter; it is checked again just before it runs. A refused helper is not run: "exit-now" with the reason.
+a directory only you can enter. A symlink on the way is followed, and the
+directory holding it is checked too. All of this is checked again just before
+the helper runs. A refused helper is not run: "exit-now" with the reason.
 Exit 0 unless the command line is wrong.`,
 		Example: `  # reset with your own narrative carried into the checkpoint
   hadron team session reset-context --note-file reset-notes.md --json`,

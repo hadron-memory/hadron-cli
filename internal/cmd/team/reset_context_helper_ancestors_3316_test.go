@@ -13,9 +13,9 @@ import (
 // group and others cannot enter. A group- or world-writable ancestor ABOVE such a sealed directory can still rename
 // the sealed directory itself, and with it the helper.
 //
-// Every chain here is built by the test below its own t.TempDir(), never relying on the host's TMPDIR ancestors:
-// those may be group-writable on a CI host. The refusal is found at the test's own writable directory, below any host
-// ancestor, so the host's chain cannot change what these pins see.
+// Every chain here is built by the test below its own t.TempDir(), and the walk is ended at that chain's top
+// (unsafeAncestorsUpTo, or SetExitHelperWalkEndForTest end to end): the host's TMPDIR ancestors may be group-writable
+// on a CI host, and the walk judges from the root down, so an unbounded walk could refuse for that reason instead.
 
 // mkChain3316 makes base/<names...> with the given modes (the umask cannot interfere: each is chmod-ed) and returns
 // the deepest path. modes and names pair up.
@@ -37,13 +37,13 @@ func mkChain3316(t *testing.T, base string, names []string, modes []os.FileMode)
 // A helper in a sealed directory (0700) under a world-writable, non-sticky ancestor is refused: that ancestor can
 // rename the sealed directory. On main the walk returned "" at the sealed directory and never judged it.
 func TestUnsafeAncestorsKeepsWalkingPastASealedDirectory3316(t *testing.T) {
-	base := t.TempDir()
-	leaf := mkChain3316(t, base, []string{"open", "sealed", "bin"}, []os.FileMode{0o777, 0o700, 0o700})
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"open", "sealed", "bin"}, []os.FileMode{0o777, 0o700, 0o700})
 	helper := filepath.Join(leaf, "helper")
 	if err := os.WriteFile(helper, []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	why := unsafeAncestors(helper)
+	why := unsafeAncestorsUpTo(helper, top)
 	if !strings.Contains(why, "group or others can write") {
 		t.Fatalf("a writable ancestor above a sealed directory must be refused, got %q", why)
 	}
@@ -51,9 +51,9 @@ func TestUnsafeAncestorsKeepsWalkingPastASealedDirectory3316(t *testing.T) {
 
 // The same with a group-writable (not world-writable) ancestor.
 func TestUnsafeAncestorsRefusesAGroupWritableAncestorAboveASealedDirectory3316(t *testing.T) {
-	base := t.TempDir()
-	leaf := mkChain3316(t, base, []string{"groupw", "sealed"}, []os.FileMode{0o770, 0o700})
-	why := unsafeAncestors(filepath.Join(leaf, "helper"))
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"groupw", "sealed"}, []os.FileMode{0o770, 0o700})
+	why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), top)
 	if !strings.Contains(why, "group or others can write") {
 		t.Fatalf("a group-writable ancestor above a sealed directory must be refused, got %q", why)
 	}
@@ -62,8 +62,9 @@ func TestUnsafeAncestorsRefusesAGroupWritableAncestorAboveASealedDirectory3316(t
 // The refusal reaches the helper check end to end: a helper in a sealed directory under a writable ancestor answers
 // the reason, not a path to run.
 func TestExitHelperBehindASealedDirectoryUnderAWritableAncestorIsRefused3316(t *testing.T) {
-	base := t.TempDir()
-	leaf := mkChain3316(t, base, []string{"open", "sealed"}, []os.FileMode{0o777, 0o700})
+	top := top3316(t)
+	t.Cleanup(SetExitHelperWalkEndForTest(top))
+	leaf := mkChain3316(t, top, []string{"open", "sealed"}, []os.FileMode{0o777, 0o700})
 	helper := filepath.Join(leaf, "helper")
 	if err := os.WriteFile(helper, []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
