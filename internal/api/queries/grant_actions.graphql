@@ -3,7 +3,7 @@
 # refused caller gets an empty page / null, and the CLI must add no signal.
 fragment GrantActionFields on GrantAction {
   name
-  parameters { name type refusesWildcard }
+  parameters { name type optional refusesWildcard }
   tool
   enforcement
   issuerRule

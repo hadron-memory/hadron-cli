@@ -153,6 +153,9 @@ func TestMapError(t *testing.T) {
 		{"install target changed", gqlErr("INSTALL_TARGET_CHANGED"), exitcode.Conflict},
 		{"cross-memory edges", gqlErr("CROSS_MEMORY_EDGES"), exitcode.Usage},
 		{"edge loc conflict", gqlErr("EDGE_LOC_CONFLICT"), exitcode.Conflict},
+		// server#5142/#5110, reached by the schema refresh #3324: an Agent with no
+		// system memory at all — its state refuses, like its REVISION_* siblings: 5.
+		{"AGENT_HAS_NO_SYSTEM_MEMORY 5142", gqlErr("AGENT_HAS_NO_SYSTEM_MEMORY"), exitcode.Conflict},
 		{"BOOT_PROMPT_COMPILE_NOT_PERMITTED", gqlErr("BOOT_PROMPT_COMPILE_NOT_PERMITTED"), exitcode.Forbidden},
 		{"BOOT_PROMPT_GRANT_REQUIRED", gqlErr("BOOT_PROMPT_GRANT_REQUIRED"), exitcode.Forbidden},
 		{"BOOT_PROMPT_TARGET_RETIRED", gqlErr("BOOT_PROMPT_TARGET_RETIRED"), exitcode.Conflict},
