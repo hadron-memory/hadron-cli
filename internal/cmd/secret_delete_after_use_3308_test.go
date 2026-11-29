@@ -160,11 +160,23 @@ func TestSecretUpdateDeleteAfterUseContradictionSendsNothing3308(t *testing.T) {
 		{"--delete-after-use", "--no-delete-after-use"},
 		{"--no-delete-after-use=false"},
 		{"--delete-after-use", "false"},
+		{"--no-delete-after-use", "false"}, // cli#3315 item 1: the --no- spelling is refused too
 	} {
 		srv, calls := attnServer(t, map[string]string{})
 		_, err := runSecretArgs3308(t, srv.URL, append([]string{"update", "s1"}, args...)...)
 		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "delete-after-use") || len(*calls) != 0 {
 			t.Errorf("%v: exit=%d calls=%d err=%v", args, exitCodeFor(err), len(*calls), err)
+		}
+	}
+}
+
+// cli#3315 item 1: a detached value after either spelling names the flag, not the argument count.
+func TestSecretUpdateDetachedValueNamesTheFlag3315(t *testing.T) {
+	for _, flag := range []string{"--delete-after-use", "--no-delete-after-use"} {
+		srv, calls := attnServer(t, map[string]string{})
+		_, err := runSecretArgs3308(t, srv.URL, "update", "s1", flag, "false")
+		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "takes no separate value") || len(*calls) != 0 {
+			t.Errorf("%s false: exit=%d calls=%d err=%v", flag, exitCodeFor(err), len(*calls), err)
 		}
 	}
 }
@@ -237,4 +249,120 @@ func runSecretArgs3308(t *testing.T, srvURL string, args ...string) (stdout stri
 	root.SetArgs(append(append([]string{"secret"}, args...), "--server", srvURL))
 	err = root.Execute()
 	return out.String(), err
+}
+
+// ---- cli#3315 pins ----
+
+// renderJSON3315 renders err the way the root does under --json and returns the error envelope.
+func renderJSON3315(t *testing.T, err error) map[string]any {
+	t.Helper()
+	f, out := testFactory(t)
+	f.JSON = true
+	renderError(f, err)
+	var env struct {
+		Error map[string]any `json:"error"`
+	}
+	if e := json.Unmarshal([]byte(out.String()), &env); e != nil {
+		t.Fatal(e, out.String())
+	}
+	return env.Error
+}
+
+// A flagged update against a server that predates the field is refused as the server answers it:
+// one call on the flagged document, no retry on an older one (a retry would drop the flag silently).
+func TestSecretUpdateDeleteAfterUseOnAServerWithoutTheField3315(t *testing.T) {
+	unknown := `{"errors":[{"message":"Unknown argument \"deleteAfterUse\" on field \"Mutation.updateSecret\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	srv, calls := attnServer(t, map[string]string{"UpdateSecretDeleteAfterUse": unknown, "UpdateSecret": updated3308(secret3308(false, ""))["UpdateSecretDeleteAfterUse"]})
+	out, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--delete-after-use")
+	if err == nil || exitCodeFor(err) == 0 || out != "" {
+		t.Fatalf("a refusal is expected: exit=%d out=%q err=%v", exitCodeFor(err), out, err)
+	}
+	if got := opsOf2631(calls); len(got) != 1 || got[0] != "UpdateSecretDeleteAfterUse" {
+		t.Errorf("one call on the flagged document and no retry without the flag: %v", got)
+	}
+}
+
+// The auto-delete hint as rendered: the server's message, then both causes and the way out on stderr's
+// error line, and under --json the envelope keeps the server's code beside the exit class.
+func TestSecretClientIssueAutoDeleteHintRendered3315(t *testing.T) {
+	const message = "You may not set an auto-delete mark for this secret."
+	srv, _ := attnServer(t, map[string]string{"IssueSecretReadClient": serverRefusal2720("SECRET_AUTO_DELETE_NOT_ALLOWED", message)})
+	_, _, err := runSecretClient2631(t, srv.URL, "issue", "s1", "--reason", "r", "--auto-delete", "--max-reads", "1")
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	f, out := testFactory(t)
+	var errOut strings.Builder
+	f.IOStreams.ErrOut = &errOut
+	renderError(f, err)
+	text := errOut.String() + out.String()
+	if !strings.HasPrefix(strings.TrimPrefix(text, "Error: "), message+"\n") && !strings.Contains(text, message+"\nThe server refuses the mark with this one answer for either cause") {
+		t.Errorf("the server's message then the hint: %q", text)
+	}
+	if !strings.Contains(text, "hadron secret update <id|urn> --delete-after-use") {
+		t.Errorf("the way out is named: %q", text)
+	}
+	env := renderJSON3315(t, err)
+	if env["serverCode"] != "SECRET_AUTO_DELETE_NOT_ALLOWED" || env["code"] == nil && env["exitCode"] == nil && env["class"] == nil {
+		t.Errorf("the envelope keeps serverCode: %v", env)
+	}
+	if msg, _ := env["message"].(string); !strings.Contains(msg, message) || !strings.Contains(msg, "either cause") {
+		t.Errorf("the envelope message carries the hint: %v", env)
+	}
+}
+
+// The staged flagged update under --json (cor:sec:070:02): the request id and ceremonyUrl are handed
+// over and no ceremony call is made, only the one mutation.
+func TestSecretUpdateDeleteAfterUseStagedJSON3315(t *testing.T) {
+	const url = "https://portal.example/secret-change/req-3315"
+	srv, calls := attnServer(t, map[string]string{"UpdateSecretDeleteAfterUse": `{"errors":[{"message":"needs passkey","path":["updateSecret"],"extensions":{"code":"SECRET_PROTECTED_NEEDS_PASSKEY","requestId":"req-3315","ceremonyUrl":"` + url + `"}}]}`})
+	out, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--delete-after-use", "--json")
+	if err == nil || exitCodeFor(err) != exitcode.Conflict || out != "" {
+		t.Fatalf("exit=%d out=%q err=%v", exitCodeFor(err), out, err)
+	}
+	env := renderJSON3315(t, err)
+	raw, _ := json.Marshal(env)
+	for _, want := range []string{"req-3315", url} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the envelope hands over %q: %s", want, raw)
+		}
+	}
+	if got := opsOf2631(calls); len(got) != 1 || got[0] != "UpdateSecretDeleteAfterUse" {
+		t.Errorf("the CLI never completes the request: calls=%v", got)
+	}
+}
+
+// An org or user secret with the flag: the CLI sends it and the server's refusal passes through unchanged.
+func TestSecretUpdateDeleteAfterUseOnANonAppSecretPassesTheRefusal3315(t *testing.T) {
+	const message = "delete-after-use is only for App secrets."
+	srv, calls := attnServer(t, map[string]string{"UpdateSecretDeleteAfterUse": serverRefusal2720("BAD_USER_INPUT", message)})
+	for _, flag := range []string{"--delete-after-use", "--no-delete-after-use"} {
+		_, err := runSecretArgs3308(t, srv.URL, "update", "hrn:secret:acme.com:poll-auth", flag)
+		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), message) {
+			t.Errorf("%s: exit=%d err=%v", flag, exitCodeFor(err), err)
+		}
+	}
+	if len(*calls) != 2 {
+		t.Errorf("each ask reaches the server: %v", opsOf2631(calls))
+	}
+}
+
+// --protected with the flag rides in one call; the server judges the pair.
+func TestSecretUpdateProtectedWithDeleteAfterUse3315(t *testing.T) {
+	srv, calls := attnServer(t, updated3308(secret3308(false, `,"deleteAfterUse":true`)))
+	if _, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--protected=false", "--delete-after-use"); err != nil {
+		t.Fatal(err)
+	}
+	if got := opsOf2631(calls); len(got) != 1 || got[0] != "UpdateSecretDeleteAfterUse" {
+		t.Fatalf("one flagged call: %v", got)
+	}
+	if got, want := string((*calls)[0].RawVars), `{"ref":"s1","protected":false,"deleteAfterUse":true}`; got != want {
+		t.Errorf("variables:\n got %s\nwant %s", got, want)
+	}
+	refused := serverRefusal2720("BAD_USER_INPUT", "Turning protection on clears delete-after-use.")
+	srv, calls = attnServer(t, map[string]string{"UpdateSecretDeleteAfterUse": refused})
+	_, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--protected=false", "--delete-after-use")
+	if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "clears delete-after-use") || len(*calls) != 1 {
+		t.Errorf("the server's refusal passes through: exit=%d calls=%d %v", exitCodeFor(err), len(*calls), err)
+	}
 }

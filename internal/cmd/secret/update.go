@@ -80,7 +80,7 @@ off still accepts the command, refusing only an explicit protection change.
 
 --delete-after-use / --no-delete-after-use (App secrets only) sets the option
 that lets a read client's --auto-delete mark delete a PROTECTED secret (see
-hadron secret client issue). Neither flag sends nothing, so the option is kept;
+hadron secret client issue). Without either flag the option is left as it is;
 both together are refused (exit 2, nothing sent). On an unprotected secret any
 member may set it, it changes nothing by itself, and turning protection on
 clears it. On a protected secret the change is staged for a passkey ceremony
@@ -107,8 +107,10 @@ was given.`,
 			if err := refuseDetachedProtectedValue(cmd, args); err != nil {
 				return err
 			}
-			if err := refuseDetachedBoolValue(cmd, args, "delete-after-use", "write --delete-after-use or --no-delete-after-use"); err != nil {
-				return err
+			for _, flag := range []string{"delete-after-use", "no-delete-after-use"} {
+				if err := refuseDetachedBoolValue(cmd, args, flag, "write --delete-after-use or --no-delete-after-use"); err != nil {
+					return err
+				}
 			}
 			return cobra.ExactArgs(1)(cmd, args)
 		},
