@@ -1279,8 +1279,11 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   reach succeeds silently, with no warning. When you stop reading the memory or
   the App is uninstalled the attachment stays, is listed as inactive to whoever
   may read the memory, can still be detached, and counts again when the reason
-  ends. Person only, and only an App you are a member of; a repeat attach
-  changes nothing. `--agent` is optional, sent only when given, and ignored by
+  ends. Person only, and only an App you are a member of. A user-owned App (one
+  with no organization) takes the same memories: there is no organization to
+  match, so your own personal or private memory (made with `memory set
+  --owner-me`) attaches like any other memory you can read (cli#3187). A repeat
+  attach changes nothing. `--agent` is optional, sent only when given, and ignored by
   current servers. The CLI checks no class, owner or organization: the server
   judges it. Refusals keep the server's sentence and code (`--json`
   `serverCode`): UNAUTHENTICATED 3, FORBIDDEN 8 (key, run, worker session,
