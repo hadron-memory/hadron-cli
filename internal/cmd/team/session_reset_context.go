@@ -242,7 +242,7 @@ func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) err
 				promptFile, perr := writeRecoveryPromptFile(ctx, shed.recovery)
 				if perr != nil {
 					d.PromptFile = promptFileFailed
-					_, _ = fmt.Fprintln(f.IOStreams.ErrOut, "hadron: team session reset-context: the recovery prompt file could not be written; the exit helper is given the checkpoint only")
+					_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: the recovery prompt file could not be written (%v); the exit helper is given the checkpoint only\n", perr)
 				} else {
 					d.PromptFile = promptFileWritten
 				}
@@ -311,7 +311,8 @@ func finishResetContext(errOut io.Writer, agent ownAgent, receipt func() error) 
 }
 
 // writeRecoveryPromptAtomic is the prompt file's write. A variable only so a test can make it fail
-// (SetRecoveryPromptWriteFailForTest).
+// (SetRecoveryPromptWriteFailForTest). TESTS ONLY and not goroutine-safe: the setter swaps a package-level
+// variable, so a test that uses it must not run in parallel (hadron-cli#3366 E4).
 var writeRecoveryPromptAtomic = func(h cacheHandle, data []byte) error {
 	return h.writeAtomic(recoveryPromptFile, data)
 }

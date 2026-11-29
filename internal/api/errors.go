@@ -587,6 +587,22 @@ func OnlyErrorCodesAtRoot(err error, codes ...string) bool {
 	return true
 }
 
+// OnlyErrorCodesAtField is OnlyErrorCodes that also requires every error's path to START at the named top-level
+// field. A request that reads two fields (hadron-cli#3372 G2: sessionBootPrompt and worker(ref:)) can fail in
+// either, and a code is only that field's answer when its own path says so; an error with no path, or one
+// that starts elsewhere, is false.
+func OnlyErrorCodesAtField(err error, field string, codes ...string) bool {
+	if !OnlyErrorCodes(err, codes...) {
+		return false
+	}
+	for _, e := range graphQLErrors(err) {
+		if e == nil || len(e.Path) == 0 || e.Path[0] != ast.PathName(field) {
+			return false
+		}
+	}
+	return true
+}
+
 // ErrorCodeExtension reads a named string extension off the GraphQL error
 // carrying code — the typed-error contract: a client reads extensions,
 // never the message text. ok is false when no error carries the code, or
@@ -1991,7 +2007,20 @@ func codeForExtension(code string) int {
 		// An Agent's revision delete (hadron-server#4488, cli#2533): the published
 		// (pinned) revision and the Agent's only revision refuse, before any write,
 		// as state conflicts (publish another first / there is nothing else to keep).
-		code == "REVISION_PUBLISHED" || code == "REVISION_ONLY":
+		// AGENT_HAS_NO_SYSTEM_MEMORY (hadron-server#5142/#5110, cor:dmo:050:01):
+		// the Agent's system_memory_id is NULL — a broken invariant, not a product
+		// path — typed so the wire does not mask it as INTERNAL_SERVER_ERROR. The
+		// server refuses with it after admission and before any write, in
+		// agentRevisions, revision create/publish/restore/delete, chat start and
+		// repairAgentSystemMemory. Why 5 and not 7 or 1: the server answered (not
+		// Unavailable) with a named, stable refusal an agent can branch on (not
+		// the unnamed Error) — the Agent's state refuses, like its REVISION_*
+		// siblings, and no argument the caller passes changes it. (Until the
+		// schema refresh #3324 this rode the unmapped default, exit 1 — including
+		// repair-system-memory, whose pass-through exit this moves to 5: same
+		// state, same exit.)
+		code == "REVISION_PUBLISHED" || code == "REVISION_ONLY" ||
+		code == "AGENT_HAS_NO_SYSTEM_MEMORY":
 		return exitcode.Conflict
 	case code == "SEARCH_REPLACE_MAX_NODES_CHANGED":
 		return exitcode.Usage

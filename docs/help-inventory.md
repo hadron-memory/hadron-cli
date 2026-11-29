@@ -323,12 +323,12 @@ section between the markers.
 | `agent processes` |  |  | n | #1053 | 94eb3f76a56b | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `agent processes list` | ls |  | y | #1053 | c230b4d51819 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `agent repair-system-memory` |  |  | y | #1053 | fb66d8689403 |  | unread |  |
-| `agent revision` |  |  | n | #1053 | fd038d84dbb7 |  | unread |  |
-| `agent revision create` |  |  | y | #1053 | 2e20a9e10e23 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
-| `agent revision list` | ls |  | y | #1053 | 56adb45289e2 |  | unread |  |
-| `agent revision publish` |  |  | y | #1053 | ba835fa3aa30 |  | unread |  |
-| `agent revision restore` |  |  | y | #1053 | 599bc52aa9b2 |  | unread |  |
-| `agent revision rm` |  |  | y | #1053 | 3fb2015bcda1 |  | unread |  |
+| `agent revision` |  |  | n | #1053 | b1be8bac2fd7 |  | unread |  |
+| `agent revision create` |  |  | y | #1053 | e433ba001b7b |  | unread |  |
+| `agent revision list` | ls |  | y | #1053 | 1879b71fd933 |  | unread |  |
+| `agent revision publish` |  |  | y | #1053 | a4516b5d9803 |  | unread |  |
+| `agent revision restore` |  |  | y | #1053 | ccf1dcf46506 |  | unread |  |
+| `agent revision rm` |  |  | y | #1053 | edec105ec3f8 |  | unread |  |
 | `agent rm` | delete |  | y | #1053 | 5e410603db21 |  | unread |  |
 | `agent session` |  |  | n | #1053 | 9e3ff7d2f95e |  | unread |  |
 | `agent session end` |  |  | y | #1053 | 1de047b2441b |  | unread |  |
@@ -523,8 +523,8 @@ section between the markers.
 | `team delivery-settings set` |  |  | y | #1054 | 3c1f5a386a3f | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team events` |  |  | n | #1054 | de8a2c0fa357 |  | unread |  |
 | `team grant` |  |  | n | #1054 | 242d865776b5 |  | unread |  |
-| `team grant action` |  |  | y | #1054 | 5b1b449f56b2 |  | unread |  |
-| `team grant actions` |  |  | y | #1054 | 82f0c9a5a075 |  | unread |  |
+| `team grant action` |  |  | y | #1054 | 4ebe021a5c38 |  | unread |  |
+| `team grant actions` |  |  | y | #1054 | 9cd0bacf4e53 |  | unread |  |
 | `team grant add` |  |  | y | #1054 | cb7210e017cc |  | unread |  |
 | `team grant app-list` |  |  | y | #1054 | b61c6f7c436a |  | unread |  |
 | `team grant create` |  |  | y | #1054 | e8b3e2d82ff0 |  | unread |  |
@@ -608,7 +608,7 @@ section between the markers.
 | `team saturation-wake-roles get` |  |  | n | #1054 | f6458be8446f |  | unread |  |
 | `team saturation-wake-roles set` |  |  | y | #1054 | 79a345c5f27c |  | unread |  |
 | `team session` | sessions |  | n | #1054 | 4c4aa30e9bd8 |  | unread |  |
-| `team session boot-prompt` |  |  | y | #1054 | 9eb78e29bf9d |  | unread |  |
+| `team session boot-prompt` |  |  | y | #1054 | dfab137fe538 |  | unread |  |
 | `team session end` |  |  | y | #1054 | 33caa1010adf |  | unread |  |
 | `team session list` | ls |  | y | #1054 | 8a852472e0e8 |  | unread |  |
 | `team session log` |  |  | y | #1054 | 98dcd2702482 |  | unread |  |

@@ -145,10 +145,11 @@ func TestAgentRevisionRmRefusalsKeepTheirClassAndSendOnce(t *testing.T) {
 		code string
 		want int
 	}{
-		{"REVISION_PUBLISHED", exitcode.Conflict}, // publish another first
-		{"REVISION_ONLY", exitcode.Conflict},      // the Agent's only revision
-		{"BAD_USER_INPUT", exitcode.Usage},        // "Revision not found: <loc>"
-		{"FORBIDDEN", exitcode.Forbidden},         // not the Agent's manager
+		{"REVISION_PUBLISHED", exitcode.Conflict},         // publish another first
+		{"REVISION_ONLY", exitcode.Conflict},              // the Agent's only revision
+		{"AGENT_HAS_NO_SYSTEM_MEMORY", exitcode.Conflict}, // no system memory at all (server#5142; refresh #3324)
+		{"BAD_USER_INPUT", exitcode.Usage},                // "Revision not found: <loc>"
+		{"FORBIDDEN", exitcode.Forbidden},                 // not the Agent's manager
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			calls, out, err := runAgentSub(t, map[string]string{

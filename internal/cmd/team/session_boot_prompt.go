@@ -87,11 +87,13 @@ in exactly one newline (one is added, or extra trailing ones are dropped).
 
 When a bind would be refused (BOOT_PROMPT_NOT_SET, BOOT_PROMPT_TARGET_DELETED,
 BOOT_PROMPT_NOT_APPROVED, BOOT_PROMPT_NOT_SIGNED, or another typed refusal), it
-prints that code and exits 5. No other text is printed in its place, not even the
-revision this session was bound on.
+prints that code and exits 5, even when the server shows you no worker. No
+other text is printed in its place, not even the revision this session was bound
+on.
 
 The session must still be open on the server: an ended session, or one with no
-worker, has no boot prompt to read and prints nothing.
+worker, has no boot prompt to read and prints no prompt text (under --json, the
+failure envelope, with the server's code, goes to stdout).
 
 READ-ONLY. It sends no session identity header, so it records no heartbeat and
 nothing is recorded as served. It needs a worker binding; without one it exits
@@ -103,8 +105,10 @@ or null,"sessionBindUnavailable","sessionBindUnavailableReason","prompt"}.
 revision and refusal are never both set; prompt is null on a refusal.
 sessionBind is null when this session has no bind record, or when it could not
 be read: sessionBindUnavailable is then true, and sessionBindUnavailableReason
-says why ("read-failed", "ambiguous" when the history is not exactly one
-record, "not-bind"); the reason is null otherwise.
+says why: "read-failed" (the read itself failed), "ambiguous" (the history is
+not exactly one record: none-with-items, several, a count that disagrees with
+its items, or a null item), "not-bind" (the one record is not the session's
+bind). The reason is null otherwise.
 
 Exits: 2 no binding; 4 the server knows no such session of yours, or does not
 show you the prompt; 5 the next bind would be refused (the code is printed);
@@ -138,18 +142,25 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 	}
 	resp, err := gen.SessionBootPrompt(ctx, client, b.SessionID, b.WorkerID)
 	if err != nil {
-		return mapSessionBootPromptError(err, b.SessionID)
+		return mapSessionBootPromptError(err, b.SessionID, b.WorkerName)
 	}
 	if resp == nil || resp.SessionBootPrompt == nil {
 		return exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", output.SafeCell(b.SessionID))
 	}
-	if resp.Worker == nil {
-		return exitcode.Newf(exitcode.NotFound, "the server does not return worker %s for this credential", b.WorkerID)
-	}
-	w := resp.Worker
+	// The decision is read BEFORE the worker (hadron-cli#3372 G3, #3366 E12): sessionBootPrompt and worker(ref:) are
+	// separate fields with separate read gates. A refusal in the first is an answer the server chose to give this
+	// caller, so a worker the credential is not shown must not swallow its code (exit 4 instead of 5). The worker is
+	// only needed for the text and the name; the binding already holds both ids.
 	preview := bootpreview.Project(resp.SessionBootPrompt, "WORKER", nil)
+	w := resp.Worker
+	worker := bootPromptWorkerDTO{ID: b.WorkerID, Name: b.WorkerName}
+	if w != nil {
+		worker = bootPromptWorkerDTO{ID: w.Id, Name: w.Name}
+	} else if preview.BootPromptRefusal == nil {
+		return exitcode.Newf(exitcode.NotFound, "the server does not return worker %s for this credential", output.SafeCell(b.WorkerID))
+	}
 	dto := sessionBootPromptDTO{
-		Worker: bootPromptWorkerDTO{ID: w.Id, Name: w.Name},
+		Worker: worker,
 		NextBind: bootPromptNextDTO{PointerLevel: preview.PointerLevel, CompiledNodeID: preview.CompiledNodeID,
 			Revision: preview.ServedRevSeq, Refusal: preview.BootPromptRefusal},
 	}
@@ -158,9 +169,9 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 		return exitcode.Newf(exitcode.Unavailable, "the server's answer names neither the revision a bind would be served nor a refusal")
 	}
 	if dto.NextBind.Revision != nil {
-		if w.Prompt == nil {
+		if w == nil || w.Prompt == nil {
 			// The session read answers on the caller's own session; the text sits behind the worker read gate.
-			return exitcode.Newf(exitcode.NotFound, "the next bind of %s would be served revision %d, but the server does not show its text to this credential", output.SafeCell(w.Name), *dto.NextBind.Revision)
+			return exitcode.Newf(exitcode.NotFound, "the next bind of %s would be served revision %d, but the server does not show its text to this credential", output.SafeCell(worker.Name), *dto.NextBind.Revision)
 		}
 		dto.Prompt = w.Prompt
 	}
@@ -190,7 +201,7 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 		return err
 	}
 	if dto.NextBind.Refusal != nil {
-		return exitcode.Newf(exitcode.Conflict, "the next bind of %s would be refused: %s; no boot prompt is printed in its place", output.SafeCell(w.Name), *dto.NextBind.Refusal)
+		return exitcode.Newf(exitcode.Conflict, "the next bind of %s would be refused: %s; no boot prompt is printed in its place", output.SafeCell(workerLabel(worker)), *dto.NextBind.Refusal)
 	}
 	return nil
 }
@@ -198,22 +209,41 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 // mapSessionBootPromptError names the refusals of Query.sessionBootPrompt, which judges the caller's own open
 // session first (hadron-cli#3353). The CLI writes the messages: the server's are worded for the resume claim that
 // shares the gate. The server's code stays on the error for the --json envelope.
-func mapSessionBootPromptError(err error, sessionID string) error {
+func mapSessionBootPromptError(err error, sessionID, workerName string) error {
 	id := output.SafeCell(sessionID)
+	if workerName == "" {
+		workerName = "<name>"
+	}
 	var mapped error
 	switch {
 	case api.HasErrorCode(err, "SESSION_ENDED"):
-		mapped = exitcode.Newf(exitcode.SessionEnded, "the bound session %s has ended (SESSION_ENDED), so it has no boot prompt to read — `hadron team session start --as <name>` binds a new one", id)
+		mapped = exitcode.Newf(exitcode.SessionEnded, "the bound session %s has ended (SESSION_ENDED), so it has no boot prompt to read — `hadron team session start --as %s` binds a new one", id, output.SafeCell(workerName))
 	case api.HasErrorCode(err, "SESSION_NOT_WORKER_BOUND"):
 		mapped = exitcode.Newf(exitcode.SessionNotWorkerBound, "the bound session %s has no worker on the server (SESSION_NOT_WORKER_BOUND), so it has no boot prompt — `hadron team session whoami --check` shows the binding", id)
-	case api.HasErrorCode(err, "BAD_USER_INPUT"):
-		// The one input is the binding's session id: the server answers an unknown session, another worker's and a
-		// caller it is not bound for alike, as an absent one.
+	case sessionNotVisible(err):
+		// The one input of Query.sessionBootPrompt is the binding's session id: the server answers an unknown
+		// session, another worker's and a caller it is not bound for alike, as an absent one.
 		mapped = exitcode.Newf(exitcode.NotFound, "the server knows no session %s of this credential's — `hadron team session whoami --check` shows the binding", id)
 	default:
 		return api.MapError(err)
 	}
 	return api.WithServerCode(mapped, err)
+}
+
+// sessionNotVisible reports the server's masked answer for Query.sessionBootPrompt: BAD_USER_INPUT as the ONLY error
+// and at that field's own path. The same request reads worker(ref:), so a BAD_USER_INPUT from there, or one riding
+// beside another failure, is not "no such session" (hadron-cli#3372 G2, #3366 E13: a real failure must not be
+// folded into not-visible). It creates no oracle: a masked caller sees the same answer for every hidden session.
+func sessionNotVisible(err error) bool {
+	return api.OnlyErrorCodesAtField(err, "sessionBootPrompt", "BAD_USER_INPUT")
+}
+
+// workerLabel names the worker in a message: the name, else the id the binding holds.
+func workerLabel(w bootPromptWorkerDTO) string {
+	if w.Name != "" {
+		return w.Name
+	}
+	return w.ID
 }
 
 // readSessionBind reads the revision the bound session was served at its bind. A failure is reported with its
@@ -237,7 +267,8 @@ func readSessionBind(cmd *cobra.Command, client graphql.Client, sessionID string
 	}
 	s := page.Items[0]
 	if s == nil {
-		return nil, sessionBindReadFailed
+		// A null item in a page that otherwise adds up is a malformed page, not a failed read (hadron-cli#3366 E5).
+		return nil, sessionBindAmbiguous
 	}
 	if s.Kind != gen.ServedPromptKindBind {
 		return nil, sessionBindNotBind
