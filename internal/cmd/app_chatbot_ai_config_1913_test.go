@@ -206,7 +206,7 @@ func TestAppChatbotAiConfigSetResolvesAmongOwnChoices1913(t *testing.T) {
 			t.Fatalf("%s: %v", arg, err)
 		}
 		vars := mgVars(t, captured["SetAppChatbotAiConfig"])
-		if string(vars["configId"]) != `"`+cb1913Pin+`"` || string(vars["appRef"]) != `"`+cb1913App+`"` {
+		if string(vars["configRef"]) != `"`+cb1913Pin+`"` || string(vars["appRef"]) != `"`+cb1913App+`"` {
 			t.Fatalf("%s: vars = %v", arg, vars)
 		}
 		if count("SetAppChatbotAiConfig") != 1 {
@@ -236,7 +236,7 @@ func TestAppChatbotAiConfigSetUnmatchedIsTheServersToRefuse1913(t *testing.T) {
 	if got := exitCodeFor(err); got != exitcode.NotFound {
 		t.Fatalf("exit = %d, want NotFound (%d): a missing, foreign and deleted config share one refusal", got, exitcode.NotFound)
 	}
-	if string(mgVars(t, captured["SetAppChatbotAiConfig"])["configId"]) != `"someone-elses"` || count("SetAppChatbotAiConfig") != 1 {
+	if string(mgVars(t, captured["SetAppChatbotAiConfig"])["configRef"]) != `"someone-elses"` || count("SetAppChatbotAiConfig") != 1 {
 		t.Fatalf("an unmatched ref goes to the server once, as given: %s", captured["SetAppChatbotAiConfig"])
 	}
 }
@@ -271,7 +271,7 @@ func TestAppChatbotAiConfigClearSendsExplicitNull1913(t *testing.T) {
 		t.Fatal(err)
 	}
 	vars := mgVars(t, captured["SetAppChatbotAiConfig"])
-	if v, has := vars["configId"]; !has || string(v) != "null" {
+	if v, has := vars["configRef"]; !has || string(v) != "null" {
 		t.Fatalf("clear must send an explicit null configId, got %v", vars)
 	}
 	if count("SetAppChatbotAiConfig") != 1 {
@@ -396,7 +396,7 @@ func TestAppChatbotAiConfigSetMatchingEdges1913(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: %v", value, err)
 		}
-		if got := string(mgVars(t, captured["SetAppChatbotAiConfig"])["configId"]); got != `"`+want+`"` {
+		if got := string(mgVars(t, captured["SetAppChatbotAiConfig"])["configRef"]); got != `"`+want+`"` {
 			t.Fatalf("%q sent %s, want %s", value, got, want)
 		}
 	}
