@@ -204,10 +204,8 @@ func TestFailedDrainingTakeKeepsTheDrain3360(t *testing.T) {
 	bindWorktree(t)
 	url, _ := shedServer(t, registerFails3360())
 	_, _, _ = runShed(t, url, "--json")
-	lost := httptest.NewServer(http.NotFoundHandler())
-	lost.Close()
-	if _, err := runTakeCheckpoint3341(t, lost.URL); err == nil {
-		t.Fatal("setup: a take against a closed server fails")
+	if _, err := runTakeCheckpoint3341(t, lostAnswerServer3360(t)); err == nil {
+		t.Fatal("setup: a take whose answer is lost fails")
 	}
 	take, _ := takeServer3360(t)
 	if got, _ := runTakeCheckpoint3341(t, take); strings.Contains(got, olderCheckpoint3360) {
@@ -328,14 +326,12 @@ func TestTakeCheckpointNoneNamesEveryCause3360(t *testing.T) {
 
 // Item 5: the documented exit 2 and exit 7 mappings (exit 5 is TestTakeCheckpointOnAnEndedSession3341).
 func TestTakeCheckpointExitCodes3360(t *testing.T) {
-	closed := httptest.NewServer(http.NotFoundHandler())
-	closed.Close()
 	for _, tc := range []struct {
 		name, url string
 		want      int
 	}{
 		{"unknown or not your session", fakeGraphQL(t, map[string]string{"TakeSessionCheckpoint": `{"errors":[{"message":"no such session","extensions":{"code":"BAD_USER_INPUT"}}]}`}).URL, exitcode.Usage},
-		{"server unreachable", closed.URL, exitcode.Unavailable},
+		{"answer lost", lostAnswerServer3360(t), exitcode.Unavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bindWorktree(t)
@@ -388,4 +384,17 @@ func TestResetContextJSONCarriesHandover3360(t *testing.T) {
 func drainMarkerPath3360(t *testing.T) string {
 	t.Helper()
 	return filepath.Join(os.Getenv(team.GitDirEnv), "hadron-team-checkpoint-drain.json")
+}
+
+// lostAnswerServer3360 accepts every request and drops the connection before answering: exit 7, "its answer was
+// lost". A live listener, not a closed one, whose port the next test server can reuse (seen in CI on #3376).
+func lostAnswerServer3360(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+			_ = conn.Close()
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
 }
