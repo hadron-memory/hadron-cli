@@ -168,7 +168,8 @@ func newCmdSessionRecover(f *cmdutil.Factory) *cobra.Command {
 worktree's bound worker:
 
   boot prompt  first: the revision the worker's next bind would be served (or
-             the refusal code), and the command that prints the text,
+             the refusal code), read for the bound session as that command
+             reads it, and the command that prints the text,
              ` + "`" + bootPromptCommand + "`" + `. Read that prompt in full: it is your
              instructions, and recover does not print it
   worker     who you are: name, role, URN, App, and the bound session
@@ -234,12 +235,13 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	}
 
 	// Boot prompt: what the next bind would be served, named, not printed (hadron-cli#3341).
-	if r, err := gen.GetWorkerBootPromptServe(ctx, client, b.WorkerID); err != nil {
-		fail("bootPrompt", err)
-	} else if r == nil || r.Worker == nil || r.Worker.BootPromptServe == nil {
-		fail("bootPrompt", exitcode.Newf(exitcode.NotFound, "the server does not show the boot prompt of worker %s to this credential", b.WorkerID))
+	// The same field `session boot-prompt` reads (hadron-cli#3353), so the two cannot disagree.
+	if r, err := gen.SessionBootPromptOutcome(ctx, client, b.SessionID); err != nil {
+		fail("bootPrompt", mapSessionBootPromptError(err, b.SessionID))
+	} else if r == nil || r.SessionBootPrompt == nil {
+		fail("bootPrompt", exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", b.SessionID))
 	} else {
-		p := bootpreview.Project(r.Worker.BootPromptServe, "WORKER", nil)
+		p := bootpreview.Project(r.SessionBootPrompt, "WORKER", nil)
 		dto.BootPrompt = &recoverBootPromptDTO{PointerLevel: p.PointerLevel, CompiledNodeID: p.CompiledNodeID, Revision: p.ServedRevSeq,
 			Refusal: p.BootPromptRefusal, Command: bootPromptCommand, label: p.Label()}
 	}

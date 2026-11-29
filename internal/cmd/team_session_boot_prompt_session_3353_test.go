@@ -188,3 +188,18 @@ func TestSessionRecoverReadsTheSessionBootPrompt3353(t *testing.T) {
 		}
 	}
 }
+
+// An answer with no decision at all is unusable, never a prompt and never a panic.
+func TestSessionBootPromptMissingDecisionIsUnavailable3353(t *testing.T) {
+	bindWorktree(t)
+	out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": `{"data":{"worker":{"id":"wkr1","name":"Iris","prompt":"text"}}}`})
+	if exitCodeFor(err) != exitcode.Unavailable || out != "" || !strings.Contains(err.Error(), "without the boot prompt of session") {
+		t.Errorf("no decision exits 7, got out=%q err=%v", out, err)
+	}
+	r := recoverResponses2062()
+	r["SessionBootPromptOutcome"] = `{"data":{}}`
+	js, _, err := runRecover2062(t, r, "--json")
+	if exitCodeFor(err) != exitcode.Unavailable || !strings.Contains(js, "without the boot prompt of session") {
+		t.Errorf("recover lists bootPrompt unavailable: %s (%v)", js, err)
+	}
+}
