@@ -1493,6 +1493,18 @@ func codeForExtension(code string) int {
 	// matches. The server's message passes through; the CLI checks no schema.
 	case code == "FIELD_NOT_DECLARED":
 		return exitcode.Usage
+	// startChat does not identify the App (hadron-server#5394, cor:cht:010:02, cli#3310): the
+	// caller has neither an App credential nor the optional appRef (the CLI's global --app),
+	// or names another App than the credential's. The caller fixes the call by naming the
+	// right App, so it is a usage error (this also sets `hadron api`'s exit code), and the
+	// server's message, which says how, passes through. A literal row: no suffix rule matches.
+	case code == "CHAT_APP_NOT_IDENTIFIED":
+		return exitcode.Usage
+	// cli#3319: hadron-server#5404 retired the per-automation read-grant and App write-grant doors; each answers
+	// DOOR_RETIRED with extensions.replacement naming the signed grant action. Nothing was sent that a retry could
+	// change and the caller fixes it by using the replacement, so it is a usage error with the server's message.
+	case code == "DOOR_RETIRED":
+		return exitcode.Usage
 	// Bulk template target cap is caller-correctable input, never truncation (#1701).
 	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" ||
 		code == "AiConfigValidationError" || code == "UnknownAiProviderError" ||
