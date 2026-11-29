@@ -711,6 +711,9 @@ func TestHostRunPlatformAFailedStartLeavesNoStateDir3288(t *testing.T) {
 		t.Fatalf("the start reached the read and failed: %v", err)
 	}
 	dir, _ := config.HostStateDir("host-1")
+	if !removeFailedStartLock {
+		t.Skip("Windows keeps the lock-only directory: TestHostRunPlatformAFailedStartKeepsTheLockOnlyDir3321")
+	}
 	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
 		entries, _ := os.ReadDir(dir)
 		names := []string{}
@@ -740,5 +743,31 @@ func TestHostRunPlatformAFailedStartKeepsAClaimedStateDir3288(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, hostIdentityFile)); err != nil {
 		t.Fatalf("this host's claimed directory is kept: %v", err)
+	}
+}
+
+// hadron-cli#3321 F4 (blind P2-1): where the lock file cannot be deleted safely (Windows), a failed start keeps the
+// lock-only state directory, and a later start of the same host id claims that unclaimed directory and runs.
+func TestHostRunPlatformAFailedStartKeepsTheLockOnlyDir3321(t *testing.T) {
+	old := removeFailedStartLock
+	removeFailedStartLock = false
+	t.Cleanup(func() { removeFailedStartLock = old })
+	var reads atomic.Int32
+	down := transientServer3301(t, &reads)
+	e := hostcred.Entry{Server: down, AppID: "app-1", HostID: "host-1", Key: key1}
+	withDeps3237(t, []hostcred.Entry{e})
+	if _, _, err := run3237(t, false, "--once"); err == nil || reads.Load() == 0 {
+		t.Fatalf("the start reached the read and failed: %v", err)
+	}
+	dir, _ := config.HostStateDir("host-1")
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != hostRunLockFile {
+		t.Fatalf("the lock-only directory is kept: %v %v", err, entries)
+	}
+	if err := claimHostState(dir, e, []hostcred.Entry{e}); err != nil {
+		t.Fatalf("a later start of the same host id claims the unclaimed directory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, hostIdentityFile)); err != nil {
+		t.Fatalf("the claim is written: %v", err)
 	}
 }

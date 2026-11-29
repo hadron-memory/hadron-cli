@@ -280,6 +280,10 @@ func startPlatformHost(ctx context.Context, f *cmdutil.Factory, deps platformDep
 	return h, p, lk, nil
 }
 
+// removeFailedStartLock: a failed start deletes its lock-only state directory. False on Windows (hadron-cli#3321 F4);
+// a variable so both branches are tested on every platform.
+var removeFailedStartLock = runtime.GOOS != "windows"
+
 // releaseFailedStart releases a failed start's run lock. A state directory holding nothing but the lock, as a
 // start refused after taking it leaves one, is removed, so the next host of that id does not adopt an empty,
 // unclaimed directory (hadron-cli#3288 S-2); one with a claim or any state is kept. The lock file is deleted while
@@ -288,7 +292,7 @@ func startPlatformHost(ctx context.Context, f *cmdutil.Factory, deps platformDep
 // and its directory stay there; the S-2 clean-up is skipped, and a later host of the id claims the unclaimed
 // directory as it does any other (claimHostState) (hadron-cli#3321 F4).
 func releaseFailedStart(lk *flock.Flock) {
-	if runtime.GOOS == "windows" {
+	if !removeFailedStartLock {
 		_ = lk.Unlock()
 		return
 	}

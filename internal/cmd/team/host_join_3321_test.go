@@ -47,3 +47,25 @@ func TestProbeTransport3321HostMismatch(t *testing.T) {
 		t.Errorf("ASCII case is ignored: %v", err)
 	}
 }
+
+// refuseClearJoin: what it accepts and refuses (blind P3), before any request.
+func TestRefuseClearJoin3321(t *testing.T) {
+	for server, ok := range map[string]bool{
+		"https://hadron.example.com":   true,
+		"HTTPS://hadron.example.com":   true,
+		"http://127.0.0.1:8080":        true,
+		"http://localhost:3000":        true,
+		"http://[::1]:8080":            true,
+		"http://hadron.example.com":    false,
+		"http://203.0.113.5":           false,
+		"ftp://hadron.example.com":     false,
+		"hadron.example.com":           false,
+		"":                             false,
+		"http://localhost.example.com": false,
+		"http://127.0.0.1.example.com": false,
+	} {
+		if err := refuseClearJoin(server); (err == nil) != ok {
+			t.Errorf("refuseClearJoin(%q) = %v, accepted should be %v", server, err, ok)
+		}
+	}
+}

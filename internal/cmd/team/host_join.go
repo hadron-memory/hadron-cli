@@ -480,15 +480,17 @@ func refuseClearJoin(server string) error {
 	if err != nil || u.Hostname() == "" {
 		return exitcode.Newf(exitcode.Usage, "the server URL does not parse as http(s)://host; no join request was sent")
 	}
-	switch strings.ToLower(u.Scheme) {
+	switch scheme := strings.ToLower(u.Scheme); scheme {
 	case "https":
 		return nil
 	case "http":
 		if loopbackHost(u.Hostname()) {
 			return nil
 		}
+		return exitcode.Newf(exitcode.Usage, "host join sends the new host key over the session's connection, and %s is plain http to a server that is not this machine; the key would travel in plaintext, so no join request was sent. Use an https server URL (--server)", output.SafeCell(server))
+	default:
+		return exitcode.Newf(exitcode.Usage, "host join needs an https server URL (or plain http to this machine); %s has scheme %q, so no join request was sent", output.SafeCell(server), output.SafeCell(scheme))
 	}
-	return exitcode.Newf(exitcode.Usage, "host join sends the new host key over the session's connection, and %s is not https or plain http to this machine; the key would travel in plaintext, so no join request was sent. Use an https server URL (--server)", output.SafeCell(server))
 }
 
 // loopbackHost reports a host name that is this machine: localhost or a loopback address.
