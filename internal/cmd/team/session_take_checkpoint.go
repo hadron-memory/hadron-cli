@@ -3,8 +3,10 @@ package team
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -32,7 +34,7 @@ const takeCheckpointNone = "none: no checkpoint is waiting for this session (the
 
 // takeCheckpointDiscarded is a draining take's line (hadron-cli#3360 item 1): whatever it spent is never named, so
 // an older registration a failed clear left armed is never presented as this reset's checkpoint.
-const takeCheckpointDiscarded = "none: any checkpoint still registered for this session was spent unread, because a reset could not clear it; it is not yours to read. There is no checkpoint to read: do not look for one."
+const takeCheckpointDiscarded = "none: any checkpoint still registered for this session was spent unread, as a draining take does; it is not yours to read. There is no checkpoint to read: do not look for one."
 
 // checkpointDrainFile is the drain marker beside the binding (hadron-cli#3360 item 1): a reset whose clear or
 // registration failed twice writes it, a confirmed hand-over removes it, and while it names the bound session every
@@ -51,7 +53,8 @@ func checkpointDrainPath(ctx context.Context) (string, error) {
 	return filepath.Join(loc.dir, checkpointDrainFile), nil
 }
 
-// markCheckpointDrain is best effort: when it cannot be written, the recovery prompt's draining take is the guard.
+// markCheckpointDrain is best effort: when it cannot be written, the guard is the receipt (handover "failed" and
+// handoverFailedLine on stderr) and, when a prompt is rendered, its draining `take-checkpoint --discard` step.
 func markCheckpointDrain(ctx context.Context, sessionID string) {
 	path, err := checkpointDrainPath(ctx)
 	if err != nil {
@@ -72,8 +75,8 @@ func removeCheckpointDrain(ctx context.Context) {
 	}
 }
 
-// checkpointDrainPending says whether the marker names this session. A marker it cannot parse drains too: it is only
-// ever written after a failed hand-over.
+// checkpointDrainPending says whether the marker names this session. A marker it cannot read (other than absent) or
+// parse drains too: it is only ever written after a failed hand-over, so doubt fails closed (#3376 blind P3).
 func checkpointDrainPending(ctx context.Context, sessionID string) bool {
 	path, err := checkpointDrainPath(ctx)
 	if err != nil {
@@ -81,7 +84,7 @@ func checkpointDrainPending(ctx context.Context, sessionID string) bool {
 	}
 	data, err := os.ReadFile(path) // #nosec G304 — derived from the worktree's own git dir
 	if err != nil {
-		return false
+		return !errors.Is(err, fs.ErrNotExist)
 	}
 	var d checkpointDrain
 	if json.Unmarshal(data, &d) != nil {

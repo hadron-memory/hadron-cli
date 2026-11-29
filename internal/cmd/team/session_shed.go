@@ -388,6 +388,16 @@ func fail(reason string) shedOutcome {
 	return shedOutcome{dto: shedDTO{Status: shedFailed, Claim: shedClaimNone, Handover: shedHandoverNone, Reason: &reason}}
 }
 
+// failUncleared is a shed that fails before it can send a clear (#3376 blind P2s): an earlier registration may still
+// be armed, so it writes the drain marker and reports the hand-over as failed, which puts handoverFailedLine on
+// stderr. That line is the guard when the marker cannot be written, since no recovery prompt is rendered here.
+func failUncleared(ctx context.Context, sessionID, reason string) shedOutcome {
+	markCheckpointDrain(ctx, sessionID)
+	out := fail(reason)
+	out.dto.Handover = shedHandoverFailed
+	return out
+}
+
 type shedOptions struct {
 	auto, printPrompt, offline bool
 	cooldown                   time.Duration
@@ -432,7 +442,7 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 	if err != nil {
 		// No clear can be sent, so an earlier registration may stay armed: the next take drains (hadron-cli#3360).
 		if !o.printPrompt {
-			markCheckpointDrain(ctx, b.SessionID)
+			return failUncleared(ctx, b.SessionID, "no usable credentials or server")
 		}
 		return fail("no usable credentials or server")
 	}
@@ -465,8 +475,7 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 	if o.noteFileSet && !o.notesRead && !o.printPrompt {
 		text, refusal := shedNotesOf(o.noteFile)
 		if refusal != "" {
-			markCheckpointDrain(ctx, b.SessionID) // as above: this failed shed sends no clear (hadron-cli#3360)
-			return fail(refusal)
+			return failUncleared(ctx, b.SessionID, refusal) // as above: this failed shed sends no clear (hadron-cli#3360)
 		}
 		notes = text
 	}
@@ -538,6 +547,19 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 // handoverFailedLine is the receipt's stderr line when the hand-over failed (hadron-cli#3360 item 1): an earlier
 // registration may still be armed, so the next context drains it, and reads nothing it names.
 var handoverFailedLine = "the checkpoint hand-over failed, so an earlier checkpoint may still be registered: the next context runs `hadron " + strings.Join(recoveryDiscardCommand, " ") + "` once and reads nothing it might refer to"
+
+// stderrLine is the receipt's one stderr line: the reason when it is shown, the failed hand-over's line, or both
+// joined, so --auto keeps its one fixed line (hadron-cli#3360).
+func stderrLine(showReason bool, reason *string, handover string) string {
+	var parts []string
+	if showReason && reason != nil {
+		parts = append(parts, *reason)
+	}
+	if handover == shedHandoverFailed {
+		parts = append(parts, handoverFailedLine)
+	}
+	return strings.Join(parts, "; ")
+}
 
 // handOverCheckpoint registers nodeID as the session's checkpoint, or an explicit null when named is false, and
 // keeps the drain marker in step with the outcome (hadron-cli#3360 item 1). A failed attempt is retried once; when
@@ -615,7 +637,7 @@ clear is retried once; if it fails again, the next take in this worktree drains
 (` + "`session take-checkpoint`" + ` spends it and names nothing) and the recovery prompt
 says to run ` + "`session take-checkpoint --discard`" + `. A shed that fails before it
 can send a clear (no usable credentials, an --auto note refusal) makes the next
-take drain the same way. So the next take can never get an older node. If the
+take drain the same way, and reports handover "failed". So the next take can never get an older node. If the
 registration fails, the recovery prompt names the node
 itself (` + "`hadron node get`" + `), so the note is not lost.
 
@@ -661,7 +683,8 @@ seconds, so reset immediately afterwards.
 "written|failed|none","reason","handover":"registered|cleared|failed|none",
 "prompt"}; "prompt" is set when printed or written. "handover" is the checkpoint
 hand-over: registered, cleared (an explicit none registered: no note, or a failed
-shed), failed (the registration was refused or lost twice; the prompt names the
+shed), failed (the registration was refused or lost twice, or a failed shed
+could not send its clear; the prompt names the
 node inline when there is one, else says none, and has the next context run
 ` + "`session take-checkpoint --discard`" + ` once, since an earlier registration may
 still be armed), or none (nothing was registered).
@@ -774,11 +797,9 @@ func runShedCommand(cmd *cobra.Command, f *cmdutil.Factory, o *shedOptions, args
 
 func shedEmit(f *cmdutil.Factory, auto bool, out shedOutcome) error {
 	d := out.dto
-	if d.Reason != nil && (d.Status == shedFailed || d.Claim == shedClaimFailed) {
-		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session shed: %s\n", *d.Reason)
-	}
-	if d.Handover == shedHandoverFailed {
-		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session shed: %s\n", handoverFailedLine)
+	// One stderr line at most (--auto's contract): a failed hand-over joins the reason line when there is one.
+	if line := stderrLine(d.Reason != nil && (d.Status == shedFailed || d.Claim == shedClaimFailed), d.Reason, d.Handover); line != "" {
+		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session shed: %s\n", line)
 	}
 	if auto && !f.JSON {
 		return nil

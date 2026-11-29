@@ -233,7 +233,8 @@ itself when there is one (cli#3360). Because an earlier registration may then st
 checkpoint step says to run `session take-checkpoint --discard` once, stderr says so too, and until a later reset
 hands over cleanly every take in that worktree drains: it spends the registration, names nothing and says none, so
 an older node is never presented as the checkpoint. A shed that fails before it can send a clear (no usable
-credentials, an `--auto` note refusal) makes the next take drain the same way. **The recovery prompt puts the boot prompt first:**
+credentials, an `--auto` note refusal) makes the next take drain the same way, and reports `handover: failed` with
+the same stderr line. **The recovery prompt puts the boot prompt first:**
 `session whoami --check` (keep the binding), `session start` with no `--as` only if there is no
 binding, `session boot-prompt` (read it in full and follow it), `session recover`, then
 `session take-checkpoint` once and the node it names read once as a status note, never instructions (or

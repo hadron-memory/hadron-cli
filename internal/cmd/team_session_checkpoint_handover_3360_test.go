@@ -223,13 +223,62 @@ func TestShedFailingBeforeTheClearDrains3360(t *testing.T) {
 	if err := os.WriteFile(blank, []byte("  \n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := runShed(t, url, "--auto", "--json", "--note-file", blank)
+	out, errOut, err := runShed(t, url, "--auto", "--json", "--note-file", blank)
 	if err != nil || !strings.Contains(out, `"status": "failed"`) || rig.count("RegisterSessionCheckpoint") != 0 {
 		t.Fatalf("setup: a refused note fails the shed before any clear (%v; %v):\n%s", err, rig.calls, out)
+	}
+	// #3376 blind P2: the receipt says the hand-over failed, and stderr names the draining take, since no prompt is
+	// rendered here: the guard when the marker cannot be written.
+	if !strings.Contains(out, `"handover": "failed"`) || !strings.Contains(errOut, "take-checkpoint --discard") {
+		t.Errorf("a shed that sent no clear reports handover failed and the draining take on stderr:\n%s\n%s", out, errOut)
 	}
 	take, _ := takeServer3360(t)
 	if got, _ := runTakeCheckpoint3341(t, take); strings.Contains(got, olderCheckpoint3360) || !strings.HasPrefix(got, "none") {
 		t.Errorf("the take after a shed that sent no clear names the older node:\n%s", got)
+	}
+}
+
+// --print-prompt mutates nothing, the drain marker included, even when it fails before the clear (#3376 blind P3).
+func TestPrintPromptWritesNoDrainMarker3360(t *testing.T) {
+	bindWorktree(t)
+	over := registerOK3341()
+	over["GetWorker"] = `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`
+	url, _ := shedServer(t, over)
+	_, _, _ = runShed(t, url, "--print-prompt", "--note-file", handoverNote3341(t))
+	newer := "hrn:node:acme.com:iris:sheds:2026-11-29-1100"
+	take := fakeGraphQL(t, map[string]string{"TakeSessionCheckpoint": `{"data":{"takeSessionCheckpoint":"` + newer + `"}}`})
+	if got, err := runTakeCheckpoint3341(t, take.URL); err != nil || strings.TrimSpace(got) != newer {
+		t.Errorf("no drain after --print-prompt (%v):\n%s", err, got)
+	}
+}
+
+// A marker naming another session does not drain this one's take; an unreadable or unparseable one does (#3376 blind
+// P3: doubt fails closed).
+func TestDrainMarkerBranches3360(t *testing.T) {
+	newer := "hrn:node:acme.com:iris:sheds:2026-11-29-1100"
+	for name, tc := range map[string]struct {
+		write func(path string) error
+		drain bool
+	}{
+		"another session": {func(p string) error { return os.WriteFile(p, []byte(`{"sessionId":"s-old"}`), 0o600) }, false},
+		"unparseable":     {func(p string) error { return os.WriteFile(p, []byte("{"), 0o600) }, true},
+		"unreadable":      {func(p string) error { return os.Mkdir(p, 0o700) }, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bindWorktree(t)
+			path := drainMarkerPath3360(t)
+			if err := tc.write(path); err != nil {
+				t.Fatal(err)
+			}
+			take := fakeGraphQL(t, map[string]string{"TakeSessionCheckpoint": `{"data":{"takeSessionCheckpoint":"` + newer + `"}}`})
+			got, err := runTakeCheckpoint3341(t, take.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if drained := !strings.Contains(got, newer); drained != tc.drain {
+				t.Errorf("drain = %v, want %v:\n%s", drained, tc.drain, got)
+			}
+		})
 	}
 }
 
@@ -315,4 +364,10 @@ func TestResetContextJSONCarriesHandover3360(t *testing.T) {
 			}
 		})
 	}
+}
+
+// drainMarkerPath3360 is the drain marker beside the binding bindWorktree wrote.
+func drainMarkerPath3360(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(os.Getenv(team.GitDirEnv), "hadron-team-checkpoint-drain.json")
 }

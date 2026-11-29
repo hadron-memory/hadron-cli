@@ -113,7 +113,8 @@ brings the worker back. A failed checkpoint writes no stamp and ends nothing.
 handover is the checkpoint hand-over:
 registered (the node is registered for ` + "`session take-checkpoint`" + `), cleared (no
 note or transcript, or a reset that failed: an explicit none is registered),
-failed (the registration was refused or lost twice; the recovery prompt then
+failed (the registration was refused or lost twice, or a failed reset could not
+send its clear; the recovery prompt then
 names the node inline when there is one, else says none, and has the next
 context run ` + "`session take-checkpoint --discard`" + ` once), none (nothing was
 registered). "promptFile":"written|failed|none" is the exit helper's prompt
@@ -220,11 +221,8 @@ func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) err
 			d.Relaunch = relaunchPending
 		}
 	}
-	if d.Reason != nil && (d.Status == shedFailed || d.Claim == shedClaimFailed || d.Relaunch == relaunchFailed) {
-		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", *d.Reason)
-	}
-	if d.Handover == shedHandoverFailed {
-		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", handoverFailedLine)
+	if line := stderrLine(d.Reason != nil && (d.Status == shedFailed || d.Claim == shedClaimFailed || d.Relaunch == relaunchFailed), d.Reason, d.Handover); line != "" {
+		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", line)
 	}
 	var agent ownAgent
 	if d.Relaunch == relaunchPending {

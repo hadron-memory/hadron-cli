@@ -614,12 +614,12 @@ section between the markers.
 | `team session log` |  |  | y | #1054 | 98dcd2702482 |  | unread |  |
 | `team session outcome` |  |  | y | #1054 | 447243aadda4 |  | unread |  |
 | `team session recover` |  |  | y | #1054 | 43cb1e7c3e43 |  | unread |  |
-| `team session reset-context` |  |  | y | #1054 | d285cbeef94d |  | unread |  |
+| `team session reset-context` |  |  | y | #1054 | 0a2817e4beb4 |  | unread |  |
 | `team session restart` |  |  | y | #1054 | 0498c3bc78f1 |  | unread |  |
 | `team session resume-claim` |  |  | y | #1054 | 766da90e0ff4 |  | unread |  |
 | `team session served-prompts` |  |  | y | #1054 | d668bb78f149 |  | unread |  |
 | `team session set-model` |  |  | y | #1054 | e51736abe5b9 |  | unread |  |
-| `team session shed` |  |  | y | #1054 | 08ef944e692e |  | unread |  |
+| `team session shed` |  |  | y | #1054 | 214168b709ce |  | unread |  |
 | `team session start` |  |  | y | #1054 | 756fcaa0c763 |  | unread |  |
 | `team session sync-model` |  |  | y | #1054 | 28bc63be5c00 |  | unread |  |
 | `team session take-checkpoint` |  |  | y | #1054 | 618014d04cb5 |  | unread |  |
