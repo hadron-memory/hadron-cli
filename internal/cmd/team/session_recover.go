@@ -9,6 +9,7 @@ import (
 	"github.com/Khan/genqlient/graphql"
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
+	"github.com/hadron-memory/hadron-cli/internal/bootpreview"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 	"github.com/hadron-memory/hadron-cli/internal/output"
@@ -16,8 +17,10 @@ import (
 )
 
 // hadron-cli#2062 (C7, epic hadron-server#4229): `team session recover` is the
-// ONE read that replaces the five a fresh run makes today (session whoami,
-// worker get, the state note, mentions since the watermark, task mine).
+// ONE read that replaces four a fresh run makes (session whoami, the state
+// note, mentions since the watermark, task mine). It does not print the boot
+// prompt: its first line names the boot prompt's revision and the command that
+// prints it, `team session boot-prompt` (hadron-cli#3341).
 //
 // STRICTLY READ-ONLY. Every request here is made on the command's own context,
 // which never carries api.WithSession, so no X-Hadron-Session header is sent:
@@ -42,17 +45,29 @@ const (
 // (agentic-usage.md). Explicit DTOs, never genqlient structs; slices are []
 // and never null; a value the server withheld or that does not exist is null.
 type recoverDTO struct {
-	Worker             recoverWorkerDTO   `json:"worker"`
-	Session            recoverSessionDTO  `json:"session"`
-	Tasks              []recoverTaskDTO   `json:"tasks"`
-	TasksMore          bool               `json:"tasksMore"`
-	StateNote          *recoverNoteDTO    `json:"stateNote"`
-	StandingDirections *string            `json:"standingDirections"`
-	Mentions           recoverMentionsDTO `json:"mentions"`
+	// BootPrompt names what the worker's next bind would be served and the command that prints it (hadron-cli#3341);
+	// null when the read failed (then listed under unavailable).
+	BootPrompt         *recoverBootPromptDTO `json:"bootPrompt"`
+	Worker             recoverWorkerDTO      `json:"worker"`
+	Session            recoverSessionDTO     `json:"session"`
+	Tasks              []recoverTaskDTO      `json:"tasks"`
+	TasksMore          bool                  `json:"tasksMore"`
+	StateNote          *recoverNoteDTO       `json:"stateNote"`
+	StandingDirections *string               `json:"standingDirections"`
+	Mentions           recoverMentionsDTO    `json:"mentions"`
 	// Unavailable lists every section that could not be read, with the
 	// reason. A section named here is null/empty because the read failed, NOT
 	// because there was nothing: the command also exits 7.
 	Unavailable []recoverUnavailableDTO `json:"unavailable"`
+}
+
+type recoverBootPromptDTO struct {
+	PointerLevel   *string `json:"pointerLevel"`
+	CompiledNodeID *string `json:"compiledNodeId"`
+	Revision       *int    `json:"revision"`
+	Refusal        *string `json:"refusal"`
+	Command        string  `json:"command"`
+	label          string
 }
 
 type recoverWorkerDTO struct {
@@ -148,10 +163,14 @@ func newCmdSessionRecover(f *cmdutil.Factory) *cobra.Command {
 	var mentionsLimit int
 	cmd := &cobra.Command{
 		Use:   "recover",
-		Short: "Print everything a fresh run needs to resume: worker, tasks, state note, mentions",
+		Short: "Print what a fresh run needs to resume: boot prompt revision, worker, tasks, state note, mentions",
 		Long: `Recover your context in one read-only call. It prints, for this
 worktree's bound worker:
 
+  boot prompt  first: the revision the worker's next bind would be served (or
+             the refusal code), and the command that prints the text,
+             ` + "`" + bootPromptCommand + "`" + `. Read that prompt in full: it is your
+             instructions, and recover does not print it
   worker     who you are: name, role, URN, App, and the bound session
              (open or ended, as the server says)
   tasks      your PENDING and STARTED tasks (up to 200; tasksMore says more exist)
@@ -161,8 +180,9 @@ worktree's bound worker:
   mentions   team-chat messages that mention you after your server read
              watermark (oldest first, --mentions-limit, default 20)
 
-It REPLACES: session whoami, worker get, the state note read, chat read
---mentions-me --since <watermark>, task mine.
+It REPLACES: session whoami, the state note read, chat read
+--mentions-me --since <watermark>, task mine. It does not replace reading the
+boot prompt.
 
 STRICTLY READ-ONLY. It sends no session identity, so it records no
 heartbeat and acknowledges nothing: it does not advance your read watermark
@@ -211,6 +231,17 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	}
 	fail := func(section string, err error) {
 		dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: section, Reason: api.MapError(err).Error()})
+	}
+
+	// Boot prompt: what the next bind would be served, named, not printed (hadron-cli#3341).
+	if r, err := gen.GetWorkerBootPromptServe(ctx, client, b.WorkerID); err != nil {
+		fail("bootPrompt", err)
+	} else if r == nil || r.Worker == nil || r.Worker.BootPromptServe == nil {
+		fail("bootPrompt", exitcode.Newf(exitcode.NotFound, "the server does not show the boot prompt of worker %s to this credential", b.WorkerID))
+	} else {
+		p := bootpreview.Project(r.Worker.BootPromptServe, "WORKER", nil)
+		dto.BootPrompt = &recoverBootPromptDTO{PointerLevel: p.PointerLevel, CompiledNodeID: p.CompiledNodeID, Revision: p.ServedRevSeq,
+			Refusal: p.BootPromptRefusal, Command: bootPromptCommand, label: p.Label()}
 	}
 
 	// Session: the server's word on whether the bound session is still open.
@@ -330,6 +361,11 @@ func isNodeNotFound(err error) bool {
 
 func renderRecover(w io.Writer, d recoverDTO) error {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
+	if d.BootPrompt != nil {
+		p("boot prompt: %s; read it in full: `%s`\n\n", d.BootPrompt.label, d.BootPrompt.Command)
+	} else {
+		p("boot prompt: unavailable (see below); read it in full: `%s`\n\n", bootPromptCommand)
+	}
 	p("worker: %s (%s)\n", output.SafeCell(d.Worker.Name), output.SafeCell(d.Worker.Role))
 	if d.Worker.URN != nil {
 		p("  urn: %s\n", output.SafeCell(*d.Worker.URN))

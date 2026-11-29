@@ -417,7 +417,7 @@ func writeBinding(ctx context.Context, b *binding) (string, error) {
 				return errBindingHeld
 			}
 		}
-		return h.writeAtomic(bindingFileName, data, 0o600)
+		return h.writeAtomic(bindingFileName, data)
 	}); err != nil {
 		if held != nil {
 			return "", errDirectoryHeld(path, held)
@@ -677,7 +677,8 @@ func (h cacheHandle) readBinding() (*binding, error) {
 
 // writeAtomic replaces name with data through a same-directory temp file and a
 // rename, as config.WriteFileAtomic does by path.
-func (h cacheHandle) writeAtomic(name string, data []byte, perm os.FileMode) error {
+func (h cacheHandle) writeAtomic(name string, data []byte) error {
+	const perm os.FileMode = 0o600 // every file in the binding cache is private
 	if h.root == nil {
 		return config.WriteFileAtomic(h.path(name), data, perm)
 	}
@@ -762,7 +763,7 @@ func updateBinding(ctx context.Context, mutate func(*binding) error) error {
 		if err != nil {
 			return err
 		}
-		if err := h.writeAtomic(bindingFileName, data, 0o600); err != nil {
+		if err := h.writeAtomic(bindingFileName, data); err != nil {
 			return fmt.Errorf("writing session binding %s: %w", path, err)
 		}
 		return nil

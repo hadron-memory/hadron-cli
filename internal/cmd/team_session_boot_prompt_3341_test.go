@@ -56,12 +56,12 @@ func runBootPrompt3341(t *testing.T, responses map[string]string, args ...string
 
 func TestSessionBootPromptPrintsTheNextBindsPrompt3341(t *testing.T) {
 	bindWorktree(t)
-	out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": sessionServed3341(7)})
+	out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(8), "SessionServedPrompts": sessionServed3341(8)})
 	if err != nil {
 		t.Fatalf("boot-prompt: %v", err)
 	}
 	first, rest, _ := strings.Cut(out, "\n")
-	if !strings.Contains(first, "WORKER") || !strings.Contains(first, "cmp1") || !strings.Contains(first, "revision 7") {
+	if !strings.Contains(first, "WORKER") || !strings.Contains(first, "cmp1") || !strings.Contains(first, "revision 8") {
 		t.Errorf("the first line names level and revision, got %q", first)
 	}
 	if !strings.Contains(rest, bootPromptText3341) {
