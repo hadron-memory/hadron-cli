@@ -38,8 +38,17 @@ func bootPromptJSONOf3346(t *testing.T, out string) bootPromptJSON3346 {
 // refuses a page that holds more than one, whatever its total says, and a zero total with items.
 func TestSessionBootPromptNamesWhySessionBindIsUnavailable3346(t *testing.T) {
 	one := sessionServed3341(6)
-	item := one[strings.Index(one, `{"id":"sp1"`):strings.LastIndex(one, `]}}}}`)]
-	twoItemsTotalOne := strings.Replace(one, item, item+","+strings.Replace(item, `"sp1"`, `"sp2"`, 1), 1)
+	// Edited as JSON, never by string slicing: a drifted fixture fails with a message instead of a panic or a silent
+	// no-op (hadron-cli#3366 E6, E10).
+	twoItemsTotalOne := editServedPage3366(t, one, func(items []any) []any {
+		second := map[string]any{}
+		for k, v := range items[0].(map[string]any) {
+			second[k] = v
+		}
+		second["id"] = "sp2"
+		return append(items, second)
+	})
+	nullItem := editServedPage3366(t, one, func([]any) []any { return []any{nil} })
 	cases := []struct {
 		name, served, reason string
 	}{
@@ -48,6 +57,7 @@ func TestSessionBootPromptNamesWhySessionBindIsUnavailable3346(t *testing.T) {
 		{"two items, total one (D8)", twoItemsTotalOne, "ambiguous"},
 		{"total zero with an item (D8)", strings.Replace(one, `"total":1`, `"total":0`, 1), "ambiguous"},
 		{"not a bind", strings.Replace(one, `"kind":"BIND"`, `"kind":"CHAT"`, 1), "not-bind"},
+		{"a null item in a page that adds up (#3366 E5)", nullItem, "ambiguous"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -61,7 +71,7 @@ func TestSessionBootPromptNamesWhySessionBindIsUnavailable3346(t *testing.T) {
 				t.Errorf("sessionBind is null and sessionBindUnavailable true: %s", out)
 			}
 			if d.SessionBindUnavailableReason == nil || *d.SessionBindUnavailableReason != c.reason {
-				t.Errorf("sessionBindUnavailableReason is %q: %s", c.reason, out)
+				t.Errorf("sessionBindUnavailableReason is %v, want %q: %s", d.SessionBindUnavailableReason, c.reason, out)
 			}
 		})
 	}

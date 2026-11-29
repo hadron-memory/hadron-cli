@@ -249,18 +249,24 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	// Boot prompt: what the next bind would be served, named, not printed (hadron-cli#3341).
 	// The same field `session boot-prompt` reads (hadron-cli#3353), so the two cannot disagree.
 	if r, err := gen.SessionBootPromptOutcome(ctx, client, b.SessionID); err != nil {
-		mapped := mapSessionBootPromptError(err, b.SessionID)
-		if api.HasErrorCode(err, "BAD_USER_INPUT") {
+		mapped := mapSessionBootPromptError(err, b.SessionID, b.WorkerName)
+		if sessionNotVisible(err) {
 			// Not visible, not failed: the server answers a session of someone else's, or none, as absent, the case
 			// `boot-prompt` exits 4 for. The answer is final, so a retry cannot change it and recover does not exit 7 for
 			// it (hadron-cli#3346 D3). Decided on the server's code, never on the mapped exit code: another not-found
-			// (a NOT_FOUND or *_NOT_FOUND code on the default arm) is a failed read and exits 7 (#3358 blind delta F1).
+			// (a NOT_FOUND or *_NOT_FOUND code on the default arm) is a failed read and exits 7 (#3358 blind delta F1). And only
+			// when the masking code is the ONLY error and sits at sessionBootPrompt's own path: a real failure riding
+			// beside it is not folded into not-visible (hadron-cli#3366 E13, #3372 G2).
+			//
+			// A null outcome on a 200 answer is not this case: it is the server saying nothing, an unread section
+			// (kind error, exit 7) below, as a nil worker is. Masking arrives only as the typed error; a field that can
+			// be null for another reason (version skew) must never read as "not visible" (hadron-cli#3366 E2).
 			dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: "bootPrompt", Kind: recoverUnavailableNotVisible, Reason: mapped.Error()})
 		} else {
 			fail("bootPrompt", mapped)
 		}
 	} else if r == nil || r.SessionBootPrompt == nil {
-		fail("bootPrompt", exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", b.SessionID))
+		fail("bootPrompt", exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", output.SafeCell(b.SessionID)))
 	} else {
 		p := bootpreview.Project(r.SessionBootPrompt, "WORKER", nil)
 		dto.BootPrompt = &recoverBootPromptDTO{PointerLevel: p.PointerLevel, CompiledNodeID: p.CompiledNodeID, Revision: p.ServedRevSeq,

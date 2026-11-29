@@ -159,9 +159,9 @@ self-hosted backend.
 | 8    | forbidden — authenticated, but not permitted |
 | 10   | Orca not reachable — `hadron orca …` run off the Orca host (command-specific; see below) |
 | 13   | `team chat read --wait` timed out: every poll succeeded and no new message arrived (command-specific; not an error — wait again from the same `--since`) |
-| 14   | the bound session has ENDED: `team session whoami --check` (the answer is still printed, end time included, text or `--json`) and `team session boot-prompt` (`SESSION_ENDED`; nothing is printed on stdout) (command-specific; not an auth failure — rebind with `session start`) |
+| 14   | the bound session has ENDED: `team session whoami --check` (the answer is still printed, end time included, text or `--json`) and `team session boot-prompt` (`SESSION_ENDED`; no prompt text is printed on stdout, and under `--json` only the failure envelope with `serverCode`) (command-specific; not an auth failure — rebind with `session start`) |
 | 15   | `team task find-untracked --adapter` found an intake adapter that speaks another contract version (cor:agt:120:04; command-specific; nothing was asked of the adapter and Hadron was not touched: upgrade the adapter or the CLI) |
-| 16   | `team session boot-prompt` found the bound session has no worker on the server (`SESSION_NOT_WORKER_BOUND`; command-specific; nothing is printed on stdout) |
+| 16   | `team session boot-prompt` found the bound session has no worker on the server (`SESSION_NOT_WORKER_BOUND`; command-specific; no prompt text is printed on stdout, and under `--json` only the failure envelope with `serverCode`) |
 
 `hadron orca …` exits **10** when the Orca CLI/app does not answer (this is not the host that runs
 Orca). A worker with no terminal is NOT that: it is a `dark`/`no_terminal` status and exit 0. The other
@@ -3219,22 +3219,26 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   then the text as served, ending in exactly one newline (one is added, or
   extra trailing ones are dropped, cli#3346). A would-be refusal (`BOOT_PROMPT_NOT_SET`,
   `_TARGET_DELETED`, `_NOT_APPROVED`, `_NOT_SIGNED`, or another typed one)
-  prints the code and exits 5, never a fallback text. Read-only, no
+  prints the code and exits 5, never a fallback text, and a refusal wins over a
+  worker the credential is not shown (the bound worker's name from the binding
+  is used; cli#3372). Read-only, no
   `X-Hadron-Session`. `--json` `{worker:{id,name}, nextBind:{pointerLevel,
   compiledNodeId,revision,refusal}, sessionBind:{sessionId,pointerLevel,
   compiledNodeId,revision}|null, sessionBindUnavailable,
   sessionBindUnavailableReason, prompt}` (revision and refusal never both set;
   prompt null on a refusal). `sessionBindUnavailableReason` (cli#3346) is
-  `read-failed`, `ambiguous` (the bind history is not exactly one record, by
-  count and by items) or `not-bind` when `sessionBindUnavailable` is true, and
+  `read-failed` (the read failed), `ambiguous` (the bind history is not exactly
+  one record, by count and by items, or holds a null item) or `not-bind` (the
+  one record is not the bind) when `sessionBindUnavailable` is true, and
   null otherwise. The decision is
   `Query.sessionBootPrompt` for the BOUND session (cli#3353, hadron-server#5541;
   an older server fails as schema skew), the text `Worker.prompt` in the same
   request. It is answered only for your own open worker session, so an ended
-  session prints nothing, even though the worker still has a prompt. Exits 2 no
-  binding (names `team session start`); 4 the session is unknown or not yours
-  (the server answers both as absent), or the worker or its text is not shown to
-  you; 5 the next bind would be refused; 7 the server answered nothing usable; 14
+  session prints no prompt text, even though the worker still has a prompt.
+  Exits 2 no binding (names `team session start`); 4 the session is unknown or
+  not yours (the server answers both as absent: `BAD_USER_INPUT` as the ONLY
+  error, at `sessionBootPrompt`'s own path; any other `BAD_USER_INPUT` keeps the
+  CLI-wide mapping), or the worker or its text is not shown to you; 5 the next bind would be refused; 7 the server answered nothing usable; 14
   `SESSION_ENDED`; 16 `SESSION_NOT_WORKER_BOUND`. A `--json` failure for a typed
   session refusal carries `serverCode`.
   **`team session take-checkpoint` (cli#3341 item 6, hadron-server#5532)** takes,
@@ -3266,9 +3270,11 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   the same `Query.sessionBootPrompt` that command reads (cli#3353), so an ended
   session or one with no worker lists `bootPrompt` under `unavailable`, naming
   `SESSION_ENDED` or `SESSION_NOT_WORKER_BOUND` (recover itself still exits 7).
-  The case `boot-prompt` exits 4 for (a session the server answers as absent)
-  is listed with `kind: "not-visible"` and does not by itself exit 7; every
-  other entry is `kind: "error"` (cli#3346).
+  The case `boot-prompt` exits 4 for (a session the server answers as absent:
+  `BAD_USER_INPUT` as the only error, at `sessionBootPrompt`'s own path) is listed
+  with `kind: "not-visible"` and does not by itself exit 7; every other entry,
+  a null answer and a server without the field included, is `kind: "error"`
+  (cli#3346, cli#3366).
   It sends NO `X-Hadron-Session` header, so it records no heartbeat, never
   acknowledges, never advances the watermark (`team chat mark-read` does) and
   never makes a session live. `--json` shape (keys always present):
