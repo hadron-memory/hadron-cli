@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/vektah/gqlparser/v2/ast"
@@ -48,5 +49,34 @@ func TestIsConcealedVariableInput3352(t *testing.T) {
 		if IsConcealedVariableInput(err) {
 			t.Errorf("%s: must not be taken for the concealed answer", name)
 		}
+	}
+}
+
+// hadron-cli#3364: surrounding whitespace on the server's message is tolerated.
+func TestIsConcealedVariableInputTrimsWhitespace3364(t *testing.T) {
+	err := gqlerror.List{{
+		Message:    " \t\nInvalid GraphQL variable input.\r\n ",
+		Extensions: map[string]any{"code": "BAD_USER_INPUT"},
+	}}
+	if !IsConcealedVariableInput(err) {
+		t.Error("a concealed message with surrounding whitespace must be recognised")
+	}
+}
+
+// hadron-cli#3364: the envelope is read through the %w chain, and a wrapped
+// list is still judged as a whole.
+func TestIsConcealedVariableInputUnwraps3364(t *testing.T) {
+	concealed := &gqlerror.Error{Message: "Invalid GraphQL variable input.", Extensions: map[string]any{"code": "BAD_USER_INPUT"}}
+	for name, err := range map[string]error{
+		"wrapped list":   fmt.Errorf("assign worker: %w", gqlerror.List{concealed}),
+		"wrapped single": fmt.Errorf("assign worker: %w", concealed),
+	} {
+		if !IsConcealedVariableInput(err) {
+			t.Errorf("%s: the concealed answer must be recognised", name)
+		}
+	}
+	other := &gqlerror.Error{Message: "no", Extensions: map[string]any{"code": "FORBIDDEN"}}
+	if IsConcealedVariableInput(fmt.Errorf("assign worker: %w", gqlerror.List{concealed, other})) {
+		t.Error("wrapped mixed list: every error must be judged, not only the first")
 	}
 }
