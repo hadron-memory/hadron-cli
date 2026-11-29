@@ -169,7 +169,7 @@ func TestSchemaSourceMoveGuardRefusesBadInput3351(t *testing.T) {
 // guardInvocation matches the one line that runs the guard: "bash" (the script is
 // not executable in every checkout, so no bare path and no sh), the script, a base
 // and a head that may be quoted, and nothing after them (hadron-cli#3371 item 5).
-var guardInvocation = regexp.MustCompile(`(?m)^[ \t]*bash[ \t]+(?:\./)?scripts/check-schema-source-moves\.sh[ \t]+("[^"]*"|\S+)[ \t]+("[^"]*"|\$\{\{[^}]*\}\}|\S+)[ \t]*$`)
+var guardInvocation = regexp.MustCompile(`(?m)^[ \t]*bash[ \t]+(?:\./)?scripts/check-schema-source-moves\.sh[ \t]+("[^"\n]*"|[^\s"';&|<>]+)[ \t]+("[^"\n]*"|\$\{\{[^}]*\}\}|[^\s"';&|<>]+)[ \t]*$`)
 
 // TestGuardInvocationPattern3371 pins what the invocation pattern accepts and refuses.
 func TestGuardInvocationPattern3371(t *testing.T) {
@@ -189,7 +189,10 @@ func TestGuardInvocationPattern3371(t *testing.T) {
 		"scripts/check-schema-source-moves.sh origin/main " + head,
 		"bash scripts/check-schema-source-moves.sh origin/main " + head + " || true",
 		"bash scripts/check-schema-source-moves.sh origin/main",
-		"# bash scripts/check-schema-source-moves.sh origin/main x y",
+		"# bash scripts/check-schema-source-moves.sh origin/main " + head,
+		"bash scripts/check-schema-source-moves.sh origin/main x;true",
+		"bash scripts/check-schema-source-moves.sh \"origin/main " + head,
+		"bash scripts/check-schema-source-moves.sh \"origin/main\nx\" " + head,
 	} {
 		if guardInvocation.MatchString(bad) {
 			t.Errorf("the pattern accepts %q", bad)
@@ -419,5 +422,56 @@ func TestSchemaSourceMoveGuardValidatesASourceOnlyChange3371(t *testing.T) {
 	// untouched. Nothing moved that needs a new pin, so it passes.
 	if out, code := runGuard(t, build(t, "server_sha="+strings.Repeat("1", 40)+"\n# tool bump\n"), "main", "pr"); code != 0 {
 		t.Fatalf("SOURCE-only change at the same server_sha: exit %d, want 0:\n%s", code, out)
+	}
+}
+
+// A PR that repairs a SOURCE that was broken on main (no server_sha= line at the
+// merge base) and leaves the schema alone must pass: the base value is only needed
+// when the schema changed (hadron-cli#3379 blind finding).
+func TestSchemaSourceMoveGuardRepairsABrokenBaseSource3371(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q", "-b", "main")
+	writeSnap(t, dir, "type A", strings.Repeat("1", 40), "")
+	if err := os.WriteFile(filepath.Join(dir, "schema/SOURCE"), []byte("tsx=4.23.15\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "base with a broken SOURCE")
+	gitIn(t, dir, "switch", "-q", "-c", "pr")
+	writeSnap(t, dir, "type A", strings.Repeat("a", 40), "")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "repair")
+	if out, code := runGuard(t, dir, "main", "pr"); code != 0 {
+		t.Fatalf("repairing a broken base SOURCE: exit %d, want 0:\n%s", code, out)
+	}
+	// With the schema changed too, the base value is needed and its absence is refused.
+	writeSnap(t, dir, "type B", strings.Repeat("b", 40), "")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "schema too")
+	if out, code := runGuard(t, dir, "main", "pr"); code != 2 {
+		t.Fatalf("schema changed against a broken base SOURCE: exit %d, want 2:\n%s", code, out)
+	}
+}
+
+// The rejected server_sha is file content a PR (a fork's too) controls, so it must
+// not reach a workflow command unescaped: % becomes %25 in the annotation.
+func TestSchemaSourceMoveGuardEscapesTheAnnotationValue3371(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not on PATH")
+	}
+	out, code := runGuard(t, prRepo(t, "server_sha=a%0A::error::x\n"), "main", "pr")
+	if code != 2 {
+		t.Fatalf("exit %d, want 2:\n%s", code, out)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "::error file=schema/SOURCE::") && strings.Contains(line, "%0A") && !strings.Contains(line, "%250A") {
+			t.Fatalf("the annotation carries a raw %%0A from the file:\n%s", line)
+		}
+	}
+	if !strings.Contains(out, "%250A") {
+		t.Fatalf("the annotation does not show the escaped value:\n%s", out)
 	}
 }
