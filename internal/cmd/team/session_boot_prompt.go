@@ -3,6 +3,7 @@ package team
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Khan/genqlient/graphql"
 	"github.com/spf13/cobra"
@@ -33,9 +34,19 @@ type sessionBootPromptDTO struct {
 	SessionBind *bootPromptSessionDTO `json:"sessionBind"`
 	// SessionBindUnavailable is true when the session's bind-time record could not be read; sessionBind is then null
 	// because the read failed, not because there was none.
-	SessionBindUnavailable bool    `json:"sessionBindUnavailable"`
-	Prompt                 *string `json:"prompt"`
+	SessionBindUnavailable bool `json:"sessionBindUnavailable"`
+	// SessionBindUnavailableReason says why (hadron-cli#3346 D4): "read-failed", "ambiguous" (the history holds
+	// more or less than one record, or its count disagrees with its items) or "not-bind"; null when it was read.
+	SessionBindUnavailableReason *string `json:"sessionBindUnavailableReason"`
+	Prompt                       *string `json:"prompt"`
 }
+
+// The reasons a session's bind record is unavailable (sessionBindUnavailableReason).
+const (
+	sessionBindReadFailed = "read-failed"
+	sessionBindAmbiguous  = "ambiguous"
+	sessionBindNotBind    = "not-bind"
+)
 
 type bootPromptWorkerDTO struct {
 	ID   string `json:"id"`
@@ -71,7 +82,8 @@ It is what the worker's NEXT bind would be served now, read for the session
 bound here, not the revision this session was served when it was bound: a
 revision approved since then is the one printed. The first line names the level,
 compiled node and revision. When this session was bound on another revision, a
-second line says so. The text follows after a blank line, exactly as served.
+second line says so. The text follows after a blank line, as served, ending
+in exactly one newline (one is added, or extra trailing ones are dropped).
 
 When a bind would be refused (BOOT_PROMPT_NOT_SET, BOOT_PROMPT_TARGET_DELETED,
 BOOT_PROMPT_NOT_APPROVED, BOOT_PROMPT_NOT_SIGNED, or another typed refusal), it
@@ -87,9 +99,12 @@ nothing is recorded as served. It needs a worker binding; without one it exits
 
 --json prints {"worker":{id,name},"nextBind":{pointerLevel,compiledNodeId,
 revision,refusal},"sessionBind":{sessionId,pointerLevel,compiledNodeId,revision}
-or null,"sessionBindUnavailable","prompt"}. revision and refusal are never both
-set; prompt is null on a refusal. sessionBind is null when this session has no
-bind record, or when the read failed: sessionBindUnavailable is then true.
+or null,"sessionBindUnavailable","sessionBindUnavailableReason","prompt"}.
+revision and refusal are never both set; prompt is null on a refusal.
+sessionBind is null when this session has no bind record, or when it could not
+be read: sessionBindUnavailable is then true, and sessionBindUnavailableReason
+says why ("read-failed", "ambiguous" when the history is not exactly one
+record, "not-bind"); the reason is null otherwise.
 
 Exits: 2 no binding; 4 the server knows no such session of yours, or does not
 show you the prompt; 5 the next bind would be refused (the code is printed);
@@ -149,7 +164,11 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 		}
 		dto.Prompt = w.Prompt
 	}
-	dto.SessionBind, dto.SessionBindUnavailable = readSessionBind(cmd, client, b.SessionID)
+	var unavailable string
+	dto.SessionBind, unavailable = readSessionBind(cmd, client, b.SessionID)
+	if unavailable != "" {
+		dto.SessionBindUnavailable, dto.SessionBindUnavailableReason = true, &unavailable
+	}
 
 	if err := output.Write(f.IOStreams, f.JSON, dto, func(out io.Writer) error {
 		if _, err := fmt.Fprintf(out, "boot prompt: %s\n", preview.Label()); err != nil {
@@ -163,7 +182,9 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 		if dto.Prompt == nil {
 			return nil
 		}
-		_, err := fmt.Fprintf(out, "\n%s", *dto.Prompt)
+		// Exactly one final newline (hadron-cli#3346 D6; #3358 blind F3): none is added to, extra ones are trimmed.
+		text := strings.TrimRight(*dto.Prompt, "\n") + "\n"
+		_, err := fmt.Fprintf(out, "\n%s", text)
 		return err
 	}); err != nil {
 		return err
@@ -195,24 +216,33 @@ func mapSessionBootPromptError(err error, sessionID string) error {
 	return api.WithServerCode(mapped, err)
 }
 
-// readSessionBind reads the revision the bound session was served at its bind. A failure is reported as unavailable
-// and never hides the next bind's text.
-func readSessionBind(cmd *cobra.Command, client graphql.Client, sessionID string) (*bootPromptSessionDTO, bool) {
-	r, err := gen.SessionServedPrompts(cmd.Context(), client, sessionID, 1, 0, 1, 0)
+// readSessionBind reads the revision the bound session was served at its bind. A failure is reported with its
+// reason (sessionBindUnavailableReason), "" when the record was read or there is none, and never hides the next
+// bind's text.
+func readSessionBind(cmd *cobra.Command, client graphql.Client, sessionID string) (*bootPromptSessionDTO, string) {
+	// Two items, not one: a second record must be seen, never cut off by the page (hadron-cli#3346 D8).
+	r, err := gen.SessionServedPrompts(cmd.Context(), client, sessionID, 2, 0, 1, 0)
 	if err != nil || r == nil || r.Session == nil {
-		return nil, true
+		return nil, sessionBindReadFailed
 	}
 	page := r.Session.ServedPrompts
-	if page.Total == 0 {
-		return nil, false
+	if page.Total == 0 && len(page.Items) == 0 {
+		return nil, ""
 	}
-	// A session is served once, at its bind (cor:agt:040:03). Anything but exactly one BIND record is not compared:
-	// the list's order is not part of the contract, so items[0] of a longer history could be the wrong record.
-	if page.Total != 1 || len(page.Items) != 1 || page.Items[0] == nil || page.Items[0].Kind != gen.ServedPromptKindBind {
-		return nil, true
+	// A session is served once, at its bind (cor:agt:040:03). Anything but exactly one record, by the count AND by
+	// the items, is not compared: the list's order is not part of the contract, so items[0] of a longer history
+	// could be the wrong record, and a count that disagrees with its items is not trusted either way.
+	if page.Total != 1 || len(page.Items) != 1 {
+		return nil, sessionBindAmbiguous
 	}
 	s := page.Items[0]
-	return &bootPromptSessionDTO{SessionID: sessionID, PointerLevel: string(s.PointerLevel), CompiledNodeID: s.CompiledNodeId, Revision: s.ServedRevSeq}, false
+	if s == nil {
+		return nil, sessionBindReadFailed
+	}
+	if s.Kind != gen.ServedPromptKindBind {
+		return nil, sessionBindNotBind
+	}
+	return &bootPromptSessionDTO{SessionID: sessionID, PointerLevel: string(s.PointerLevel), CompiledNodeID: s.CompiledNodeId, Revision: s.ServedRevSeq}, ""
 }
 
 // sessionBindLine says when this session was bound on another revision than the next bind gets; "" when the same,
