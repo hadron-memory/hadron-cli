@@ -272,7 +272,7 @@ func TestAppChatbotAiConfigClearSendsExplicitNull1913(t *testing.T) {
 	}
 	vars := mgVars(t, captured["SetAppChatbotAiConfig"])
 	if v, has := vars["configRef"]; !has || string(v) != "null" {
-		t.Fatalf("clear must send an explicit null configId, got %v", vars)
+		t.Fatalf("clear must send an explicit null configRef, got %v", vars)
 	}
 	if count("SetAppChatbotAiConfig") != 1 {
 		t.Fatalf("one mutation, got %d", count("SetAppChatbotAiConfig"))

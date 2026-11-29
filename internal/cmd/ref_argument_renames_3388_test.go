@@ -12,9 +12,12 @@ import (
 // names, or it fails validation against a 0.68.0 server. The variable names of the
 // question, recovery and chatbot operations mirror their arguments and are pinned by the
 // command tests next door (question_cmd_test, node_recovery_graph_edge_1238_test,
-// app_chatbot_ai_config_1913_test); this pins the ai-config operations, whose
-// variable stays $id while the ARGUMENT it feeds is now `ref`, and the old names across
-// every renamed operation.
+// app_chatbot_ai_config_1913_test), which assert the variable names on the wire. THIS test
+// pins only the seven ai-config operations, whose variable stays $id (the Go parameter is
+// still id) while the ARGUMENT it feeds is now `ref`: a permanent, deliberate mismatch that
+// keeps every caller and test unchanged. The guarantee that EVERY operation validates
+// against the snapshot is not a Go test: genqlient checks each document against
+// schema/schema.graphql at `make generate`, and CI fails when generated.go drifts.
 func TestOperationsUseTheRenamedRefArguments3388(t *testing.T) {
 	docs := map[string]string{
 		"TestAiServiceConfig":               gen.TestAiServiceConfig_Operation,
@@ -25,14 +28,21 @@ func TestOperationsUseTheRenamedRefArguments3388(t *testing.T) {
 		"UpdateAiServiceConfigWithEndpoint": gen.UpdateAiServiceConfigWithEndpoint_Operation,
 		"DeleteAiServiceConfig":             gen.DeleteAiServiceConfig_Operation,
 	}
-	newArg := regexp.MustCompile(`(?:test|update|delete)AiServiceConfig\(\s*ref:\s*\$id\b`)
-	oldArg := regexp.MustCompile(`(?:test|update|delete)AiServiceConfig\(\s*id:`)
+	// The argument list is read whole, so the order of the arguments does not matter.
+	call := regexp.MustCompile(`(?:test|update|delete)AiServiceConfig\(([^)]*)\)`)
+	newArg := regexp.MustCompile(`(?:^|[\s,])ref:\s*\$id\b`)
+	oldArg := regexp.MustCompile(`(?:^|[\s,])id:`)
 	for name, doc := range docs {
-		if !newArg.MatchString(doc) {
-			t.Errorf("%s must pass the config as `ref: $id`, got:\n%s", name, doc)
+		m := call.FindStringSubmatch(doc)
+		if m == nil {
+			t.Errorf("%s: no test/update/delete AiServiceConfig call found in:\n%s", name, doc)
+			continue
 		}
-		if oldArg.MatchString(doc) {
-			t.Errorf("%s still passes the retired `id:` argument:\n%s", name, doc)
+		if !newArg.MatchString(m[1]) {
+			t.Errorf("%s must pass the config as `ref: $id`, got arguments %q", name, m[1])
+		}
+		if oldArg.MatchString(m[1]) {
+			t.Errorf("%s still passes the retired `id:` argument: %q", name, m[1])
 		}
 	}
 }
