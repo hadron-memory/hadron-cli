@@ -139,8 +139,9 @@ func TestResetContextRunsTheConfiguredHelperAndSaysHelperPending3299(t *testing.
 		t.Fatal("the configured helper did not run")
 	}
 	got, _ := os.ReadFile(rig.marker)
-	if strings.TrimSpace(string(got)) != "--checkpoint "+*d.Node {
-		t.Fatalf("the helper is run as <helper> --checkpoint <node URN>, got %q", got)
+	// cli#3341 item 7 appends --prompt-file <path> (pinned in team_session_boot_prompt_helper_3341_test.go).
+	if !strings.HasPrefix(strings.TrimSpace(string(got)), "--checkpoint "+*d.Node+" --prompt-file ") {
+		t.Fatalf("the helper is run as <helper> --checkpoint <node URN> --prompt-file <path>, got %q", got)
 	}
 }
 

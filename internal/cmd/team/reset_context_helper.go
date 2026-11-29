@@ -22,7 +22,8 @@ import (
 // The helper is named in user-level host configuration: a file `session-exit-helper` in the Hadron config
 // directory holding ONE absolute path. A file, not an environment variable, so an agent that is already running
 // gets it without a wrapper restart; never read from a repository, a binding or the server. The helper is run
-// without a shell as `<helper> --checkpoint <node URN>`, with a bounded timeout, its output discarded (so --json
+// without a shell as `<helper> --checkpoint <node URN> --prompt-file <path>` (the prompt file since hadron-cli#3341:
+// the rendered recovery prompt, so a host stages the CLI's text), with a bounded timeout, its output discarded (so --json
 // stdout stays one receipt and nothing the helper prints reaches the receipt or a reason).
 //
 // The helper ends the AGENT only, never the session (cor:agt:050:27: a reset is a shed, the binding and session
@@ -142,10 +143,14 @@ func readOnePath(cfg string) (string, string) {
 
 // runExitHelper runs the helper without a shell, bounded, with no standard streams (so nothing it prints reaches
 // this command's receipt) and without the API token in its environment.
-func runExitHelper(path, checkpoint string) error {
+func runExitHelper(path, checkpoint, promptFile string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), exitHelperTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "--checkpoint", checkpoint)
+	args := []string{"--checkpoint", checkpoint}
+	if promptFile != "" {
+		args = append(args, "--prompt-file", promptFile)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Env = envWithout(os.Environ(), "HADRON_TOKEN")
 	if err := cmd.Run(); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -169,7 +174,9 @@ func envWithout(env []string, name string) []string {
 // exitHelper is a validated helper as the "agent" finishResetContext ends: signal runs it, after the receipt.
 type exitHelper struct {
 	path, checkpoint string
-	validated        os.FileInfo
+	// promptFile is the rendered recovery prompt's file (hadron-cli#3341), or "" when it could not be written.
+	promptFile string
+	validated  os.FileInfo
 }
 
 func (h exitHelper) signal() error {
@@ -178,7 +185,7 @@ func (h exitHelper) signal() error {
 	if err != nil || unsafeFile(fi) != "" || !os.SameFile(fi, h.validated) || unsafeAncestors(h.path) != "" {
 		return fmt.Errorf("changed after it was checked")
 	}
-	return runExitHelper(h.path, h.checkpoint)
+	return runExitHelper(h.path, h.checkpoint, h.promptFile)
 }
 func (h exitHelper) close() {}
 

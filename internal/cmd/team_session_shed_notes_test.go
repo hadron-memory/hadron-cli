@@ -12,7 +12,8 @@ import (
 )
 
 // hadron-cli#1648: `team session shed --note-file` appends the worker's own
-// narrative as `## Notes`, after Recovery prompt and before Transcript tail.
+// narrative as `## Notes`, before Transcript tail. Since hadron-cli#3341 the
+// note is the checkpoint's first section: there is no Recovery prompt to follow.
 
 const shedNotesCap = 64 << 10
 
@@ -41,7 +42,7 @@ func shedStampExists() bool {
 	return err == nil
 }
 
-func TestSessionShedNoteFileAppendsNotesAfterRecoveryPrompt(t *testing.T) {
+func TestSessionShedNoteFileIsTheCheckpointsNotesSection(t *testing.T) {
 	bindWorktree(t)
 	url, rig := shedServer(t, nil)
 	notes := "## In flight\n- cli#1648: keep café ✓ bytes exact\r\n\ttabbed  \n\nno trailing newline"
@@ -49,12 +50,8 @@ func TestSessionShedNoteFileAppendsNotesAfterRecoveryPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := shedCreatedBody(t, rig)
-	rp, np := strings.Index(body, "## Recovery prompt"), strings.Index(body, "\n## Notes\n")
-	if rp < 0 || np < rp {
-		t.Fatalf("## Notes must follow ## Recovery prompt:\n%s", body)
-	}
-	if !strings.HasSuffix(body, "\n## Notes\n"+notes) {
-		t.Errorf("the file's bytes must land unchanged and last (no tail):\n%q", body[np:])
+	if body != "## Notes\n"+notes {
+		t.Errorf("the file's bytes must land unchanged as the Notes section, and nothing else (no tail):\n%q", body)
 	}
 	if rig.count("CreateResumeClaim") != 1 {
 		t.Errorf("a good notes file still ends with the claim: %v", rig.calls)
@@ -78,15 +75,16 @@ func TestSessionShedNoteFileComposesWithTranscriptNotesFirst(t *testing.T) {
 	}
 }
 
-// Without the flag the node is exactly what it was: no Notes heading at all.
-func TestSessionShedWithoutNoteFileHasNoNotesSection(t *testing.T) {
+// Without the flag the node says there is no note (hadron-cli#3341: the node is
+// kept for troubleshooting, and the recovery prompt names no checkpoint).
+func TestSessionShedWithoutNoteFileSaysThereIsNoNote(t *testing.T) {
 	bindWorktree(t)
 	url, rig := shedServer(t, nil)
 	if _, _, err := runShed(t, url); err != nil {
 		t.Fatal(err)
 	}
-	if body := shedCreatedBody(t, rig); strings.Contains(body, "## Notes") {
-		t.Errorf("no flag, no section:\n%s", body)
+	if body := shedCreatedBody(t, rig); !strings.HasPrefix(body, "## Notes\nnone: no note was given") {
+		t.Errorf("no flag: the Notes section says there is none:\n%s", body)
 	}
 }
 

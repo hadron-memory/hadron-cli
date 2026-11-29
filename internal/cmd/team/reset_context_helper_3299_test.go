@@ -21,7 +21,7 @@ func TestRunExitHelperTimesOut3299(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	err := runExitHelper(script, "hrn:node:acme.com:iris:checkpoints:x")
+	err := runExitHelper(script, "hrn:node:acme.com:iris:checkpoints:x", "")
 	if err == nil || !strings.Contains(err.Error(), "timed out") || strings.Contains(err.Error(), "SECRET") {
 		t.Fatalf("want a timeout without the helper's output, got %v", err)
 	}
@@ -39,7 +39,7 @@ func TestRunExitHelperDropsTheToken3299(t *testing.T) {
 	if err := os.WriteFile(script, []byte("#!/bin/sh\nenv > "+marker+"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := runExitHelper(script, "x"); err != nil {
+	if err := runExitHelper(script, "x", ""); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(marker)
