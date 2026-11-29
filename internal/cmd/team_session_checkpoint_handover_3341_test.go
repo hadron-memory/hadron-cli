@@ -65,13 +65,18 @@ func TestShedRegistersTheCheckpointItWrote3341(t *testing.T) {
 		t.Errorf("register after the read-back and before the claim: %v", rig.calls)
 	}
 	var d struct {
-		Handover string `json:"handover"`
+		Handover string  `json:"handover"`
+		Prompt   *string `json:"prompt"`
 	}
 	if err := json.Unmarshal([]byte(out), &d); err != nil {
 		t.Fatalf("--json: %v\n%s", err, out)
 	}
 	if d.Handover != "registered" {
 		t.Errorf(`--json says "handover":"registered", got %q:\n%s`, d.Handover, out)
+	}
+	// The prompt a written shed hands over is the one the registration made true: it names the take, not the node.
+	if d.Prompt == nil || !strings.Contains(*d.Prompt, "`hadron team session take-checkpoint`") || strings.Contains(*d.Prompt, "hadron node get") {
+		t.Errorf("a registered shed's prompt names the take and no node read:\n%v", d.Prompt)
 	}
 }
 
@@ -258,5 +263,56 @@ func TestFalseRegistrationIsAFailedHandover3341(t *testing.T) {
 	}
 	if d.Handover != "failed" || d.Prompt == nil || !strings.Contains(*d.Prompt, "`hadron node get -m mw1 sheds:") {
 		t.Errorf("a false answer is a failed hand-over and the prompt names the node inline: %q\n%v", d.Handover, d.Prompt)
+	}
+}
+
+// A shed that fails after it has a client hands nothing over, so it clears an earlier registration never taken: the
+// next context's take must not get an older node.
+func TestFailedShedClearsTheRegistration3341(t *testing.T) {
+	bindWorktree(t)
+	over := registerOK3341()
+	over["CreateNode"] = `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`
+	url, rig := shedServer(t, over)
+	out, _, err := runShed(t, url, "--json", "--note-file", handoverNote3341(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := registerVars3341(t, rig)
+	if raw, ok := v["checkpointNodeId"]; !ok || string(raw) != "null" {
+		t.Errorf("a failed shed registers an explicit null: %v", v)
+	}
+	var d struct{ Status, Handover string }
+	_ = json.Unmarshal([]byte(out), &d)
+	if d.Status != "failed" || d.Handover != "cleared" {
+		t.Errorf("failed, and the registration cleared: %+v\n%s", d, out)
+	}
+	if rig.count("CreateResumeClaim") != 0 {
+		t.Errorf("a failed write still leaves no claim: %v", rig.calls)
+	}
+}
+
+// --print-prompt mutates nothing even when its worker read fails.
+func TestFailedPrintPromptRegistersNothing3341(t *testing.T) {
+	bindWorktree(t)
+	over := registerOK3341()
+	over["GetWorker"] = `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`
+	url, rig := shedServer(t, over)
+	_, _, _ = runShed(t, url, "--print-prompt", "--note-file", handoverNote3341(t))
+	if n := rig.count("RegisterSessionCheckpoint"); n != 0 {
+		t.Errorf("a failed --print-prompt registers nothing, sent %d", n)
+	}
+}
+
+// An ended session's take is the server's SESSION_ENDED: exit 5, never "none".
+func TestTakeCheckpointOnAnEndedSession3341(t *testing.T) {
+	bindWorktree(t)
+	gql := fakeGraphQL(t, map[string]string{"TakeSessionCheckpoint": `{"errors":[{"message":"session ended","extensions":{"code":"SESSION_ENDED"}}]}`})
+	out, err := runTakeCheckpoint3341(t, gql.URL)
+	var ec *exitcode.CodedError
+	if !errors.As(err, &ec) || ec.Code != exitcode.Conflict {
+		t.Fatalf("exit 5 on an ended session, got %v", err)
+	}
+	if strings.Contains(out, "none") {
+		t.Errorf("an ended session is not none:\n%s", out)
 	}
 }

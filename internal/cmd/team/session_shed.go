@@ -47,7 +47,7 @@ const (
 
 	// The checkpoint hand-over (hadron-cli#3341 item 6, hadron-server#5532 item 2): registered names the node
 	// written, cleared is the explicit null of a run that names no checkpoint, failed means the registration was
-	// refused or lost (the prompt then names the node inline), none means nothing was registered (no write).
+	// refused or lost (the prompt then names the node inline, when there is one), none means nothing was registered.
 	shedHandoverRegistered = "registered"
 	shedHandoverCleared    = "cleared"
 	shedHandoverFailed     = "failed"
@@ -447,9 +447,19 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 		}
 		notes = text
 	}
+	// A shed that fails from here on hands nothing over, so it clears, best effort, an earlier registration
+	// that was never taken: only the most recent reset counts, and the next context's take must not get an older
+	// node (hadron-cli#3341 item 6).
+	failClear := func(reason string) shedOutcome {
+		out := fail(reason)
+		if !o.printPrompt { // --print-prompt mutates nothing, even when it fails
+			out.dto.Handover = registerCheckpoint(rctx, client, b.SessionID, "", false)
+		}
+		return out
+	}
 	w, err := gen.GetWorker(rctx, client, b.WorkerID)
 	if err != nil || w.Worker == nil || w.Worker.MemoryId == nil || *w.Worker.MemoryId == "" {
-		return fail("the worker memory could not be read")
+		return failClear("the worker memory could not be read")
 	}
 	memoryID := *w.Worker.MemoryId
 	if o.printPrompt {
@@ -473,11 +483,11 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 		MemoryRef: memoryID, Loc: loc, Name: checkpointName(now, o, b), Content: &body, NodeType: &nt,
 	})
 	if err != nil || created.CreateNode == nil {
-		return fail("the checkpoint node could not be written")
+		return failClear("the checkpoint node could not be written")
 	}
 	back, err := gen.GetNode(rctx, client, created.CreateNode.Id)
 	if err != nil || back.Node == nil || back.Node.Loc != loc || back.Node.Content == nil || *back.Node.Content != body {
-		return fail("the checkpoint node could not be read back")
+		return failClear("the checkpoint node could not be read back")
 	}
 	// The hand-over, after the read-back and before the claim (the claim stays last: it lasts 60 seconds). A run that
 	// names no checkpoint registers an explicit null, which clears an earlier registration never taken. A failed
@@ -554,9 +564,10 @@ receipt line (and in --json as "prompt"): hand it to the next context.
 The hand-over: after the read-back, a written shed registers the node as this
 session's checkpoint, and the next context takes it once with
 ` + "`session take-checkpoint`" + `. A shed with neither --note-file nor --transcript
-registers none instead, which clears an earlier one that was never taken. If
-the registration fails, the recovery prompt names the node itself
-(` + "`hadron node get`" + `), so the note is not lost.
+registers none instead, which clears an earlier one that was never taken; so
+does a shed that fails after it reaches the server (best effort), so the next
+take can never get an older node. If the registration fails, the recovery
+prompt names the node itself (` + "`hadron node get`" + `), so the note is not lost.
 
 The recovery prompt puts your boot prompt first: keep the binding, read the
 boot prompt in full and follow it (` + "`session boot-prompt`" + `), run ` + "`session recover`" + `,
@@ -599,8 +610,10 @@ seconds, so reset immediately afterwards.
 --json prints {"status":"written|skipped|failed|printed","node","claim":
 "written|failed|none","reason","handover":"registered|cleared|failed|none",
 "prompt"}; "prompt" is set when printed or written. "handover" is the checkpoint
-hand-over: registered, cleared (none registered), failed (the prompt names the
-node inline), or none (nothing was written). No claim value is ever printed.
+hand-over: registered, cleared (an explicit none registered: no note, or a failed
+shed), failed (the registration was refused or lost; the prompt names the node
+inline when there is one, else says none), or none (nothing was registered).
+No claim value is ever printed.
 
 THE EXIT CODE DOES NOT PROVE THE SHED. Failures still exit 0 (above), so read
 the status: "written" with claim "written" is a complete shed. Then reset the

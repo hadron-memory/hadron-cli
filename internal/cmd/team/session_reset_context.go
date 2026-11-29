@@ -92,8 +92,8 @@ is named, as a status note only.
 
 --print-prompt  print the recovery prompt this reset would hand on, and nothing
           else: no node, no claim, no stamp, no signal, no helper. The note file
-          is not read; given --note-file, the prompt names the checkpoint a
-          reset at this moment would write.
+          is not read; given --note-file, the prompt names
+          ` + "`session take-checkpoint`" + `, which a reset at this moment would register.
 If anything does not line up (no stamp, another session, a refusal, the cap,
 the host is not running), nothing is started early and the host's ordinary relaunch sweep
 brings the worker back. A failed checkpoint writes no stamp and ends nothing.
@@ -102,8 +102,10 @@ brings the worker back. A failed checkpoint writes no stamp and ends nothing.
 "relaunch":"pending|failed|none","exit":"signal-pending|helper-pending|exit-now|none","reason",
 "handover":"registered|cleared|failed|none"}. handover is the checkpoint hand-over:
 registered (the node is registered for ` + "`session take-checkpoint`" + `), cleared (no
-note or transcript, so an explicit none is registered), failed (the recovery
-prompt then names the node inline), none (nothing was written).
+note or transcript, or a reset that failed: an explicit none is registered),
+failed (the registration was refused or lost; the recovery prompt then names
+the node inline when there is one, else says none), none (nothing was
+registered).
 "signal-pending" is NOT success: it means the CLI signals next, and the
 outcome is not in this receipt. The agent's pid is proven and pinned, and
 SIGTERM goes to it right after this receipt is written. A receipt that

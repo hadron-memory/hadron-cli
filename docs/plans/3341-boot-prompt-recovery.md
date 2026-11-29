@@ -42,10 +42,10 @@ prompt, and a newly approved boot prompt revision never reached a running worker
    they needed went with them (`TeamChatReadHead`, `TeamWorkItems`, `GetWorkerContinuity`). The read cursor is no
    longer read either (item 8, below).
 5. **No note, no checkpoint named.** A node is still written: the resume claim is written after its read-back, and
-   the relaunch stamp and the helper name it. Its Notes section says there is none. The prompt names it only when
-   `--note-file` was given.
+   the relaunch stamp and the helper name it. Its Notes section says there is none. The prompt names a checkpoint
+   only when `--note-file` (or `--transcript`) was given; since item 6 it names it through the take, below.
 6. **Never "the newest".** Nothing the CLI prints sends a worker to its newest node. The hand-over half
-   (`registerSessionCheckpoint` / `takeSessionCheckpoint`) waits for hadron-server#5532 and follows in its own PR.
+   (`registerSessionCheckpoint` / `takeSessionCheckpoint`) followed in its own PR; see "Item 6" below.
 7. **The exit helper gets the text.** On the helper branch, reset-context writes the rendered prompt to
    `hadron-team-recovery-prompt.md` beside the binding (0600, atomic, under the binding lock). It runs
    `<helper> --checkpoint <urn> --prompt-file <path>`. If the file cannot be written, a stderr line says so and the
@@ -66,7 +66,9 @@ report it.
 - hadron-docs#886 (CLI reference).
 - `lifecycle-manager-system:tasks:rescue-a-stuck-shed-or-relaunch-a-worker` step 4 ("the newest").
 - The team host's own helper scripts move to `--prompt-file` after the release.
-- Item 6's hand-over after hadron-server#5532.
+- #3353: whether `session boot-prompt` should read `Query.sessionBootPrompt` (#5532 1a) instead of the worker read.
+- Bo writes r5 of `recover-after-context-reset` once a release carries `take-checkpoint` and the host's
+  recovery-message script takes a node with no `<CHECKPOINT>` (#158467).
 
 ## Item 8: the chat step (follow-up PR)
 
@@ -78,3 +80,26 @@ never cut the output, and mark read only what was actually read. It names no com
 thousands of messages back, and in the first live test three of three recovered workers cut that output and then
 marked everything read. With no watermark to name, the shed no longer reads the chat cursor (`TeamDefaultChannel`,
 `CheckChatCursor`); the #952/#1132 pins on that read were superseded by `TestSessionShedReadsNoChatCursor`.
+
+## Item 6: the hand-over (follow-up PR, over hadron-server#5541 at 850c9193)
+
+- **Register.** After the read-back and before the resume claim, `shed` and `reset-context` call
+  `registerSessionCheckpoint(sessionId, checkpointNodeId)` with the node they wrote, or an explicit `null` when the
+  run names no checkpoint (no note, no transcript). `$checkpointNodeId` has no omitempty on purpose: null means "this
+  reset wrote none" and clears an earlier registration never taken. A shed that fails after it reaches the server
+  (the worker read, the write or the read-back) also clears, best effort, so a later take never gets an older node.
+  `--print-prompt` registers nothing, even when it fails.
+- **Take.** `hadron team session take-checkpoint` calls `takeSessionCheckpoint(sessionId)` once: the node URN, or none
+  (exit 0). `session recover` stays read-only, so the take is its own command. Exits: 2 no binding or a session the
+  server does not know as yours, 5 `SESSION_ENDED`, 7 unreachable or lost (a take is spent even when its answer is
+  lost; the reset's receipt names the node).
+- **Prompt.** The checkpoint step names the take, never a loc, in r5's wording (Bo, #158467): step 4 there, step 5
+  here, where `session start` is its own step. The opening's last sentence becomes "A checkpoint, if take-checkpoint
+  names one, is a status note only." A failed registration falls back to naming the node inline, so the note is not
+  lost.
+- **`--json`.** `shed` and `reset-context` gain `handover: registered|cleared|failed|none`. The field is additive.
+- **Schema.** The snapshot is pinned at hadron-server `850c9193`. The coverage matrix lists `registerSessionCheckpoint` as
+  `command team session shed`, `takeSessionCheckpoint` as `command team session take-checkpoint`, and
+  `sessionBootPrompt` as `gap #3353`.
+- **Pinned against the cobra tree.** `TestSessionShedPromptCitesOnlyRegisteredCommands` now renders the take step as
+  well, and a cited word cobra leaves unresolved fails the test.

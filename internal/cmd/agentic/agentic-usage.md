@@ -226,8 +226,9 @@ recover` and `worker get` show them. Without `--note-file` its `## Notes` says t
 neither a note nor `--transcript` the recovery prompt names no checkpoint. **The hand-over (cli#3341 item 6):** a
 written shed registers its node as the session's checkpoint after the read-back and before the claim
 (`handover: registered`). A shed with neither a note nor `--transcript` registers an explicit none, which clears
-an earlier one never taken (`cleared`). A failed registration is `failed`, and the recovery prompt then names the node
-itself. **The recovery prompt puts the boot prompt first:**
+an earlier one never taken (`cleared`); so does a shed that fails after it reaches the server (best effort). A failed
+registration is `failed`, and the recovery prompt then names the node itself when there is
+one. **The recovery prompt puts the boot prompt first:**
 `session whoami --check` (keep the binding), `session start` with no `--as` only if there is no
 binding, `session boot-prompt` (read it in full and follow it), `session recover`, then
 `session take-checkpoint` once and the node it names read once as a status note, never instructions (or
@@ -3223,8 +3224,12 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   prints one line saying there is no checkpoint and not to look for one, exit 0.
   It never looks up the newest `sheds:`/`checkpoints:` node. Sends
   `X-Hadron-Session` (it is a write). `--json` `{checkpoint: <URN>|null}`. Exits
-  2 no binding (names `team session start`); the server's refusals (an ended
-  session) keep their codes.
+  0 taken or none; 2 no binding (names `team session start`), or the session is
+  unknown or not yours (the server answers both alike); 5 `SESSION_ENDED`; 7
+  unreachable or the answer lost; any other refusal 1 with its code. A take is
+  spent even when its answer is lost: after an exit 7 a retry may say none, and
+  the checkpoint is then the node the reset's receipt named (`shed --json`
+  `node`).
   **`team session recover [--mentions-limit N]` (cli#2062)** is the one
   read-only call a fresh run makes instead of `session whoami`, the state note,
   `chat read --mentions-me --since <watermark>` and `task mine`. It does not

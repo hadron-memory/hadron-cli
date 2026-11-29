@@ -42,8 +42,14 @@ Only the caller's own open worker session can take; an ended one is refused.
 
 --json prints {"checkpoint": "<node URN>"} or {"checkpoint": null}.
 
-Exits: 0 taken, or none waiting; 2 no binding; 7 the server could not be
-reached. The server's refusals keep their documented codes.`,
+Exits: 0 taken, or none waiting; 2 no binding, or the server does not know
+the session as yours (an unknown or another user's session answers the same);
+5 the session has ended (SESSION_ENDED); 7 the server could not be reached or
+its answer was lost. Any other refusal exits 1 with its code.
+
+A take is spent on the server even when its answer is lost. After an exit 7 a
+retry may say none: the checkpoint is then the node the reset's own receipt
+named (` + "`shed --json`" + ` "node"), which you may read once, as above.`,
 		Example: `  hadron team session take-checkpoint
   hadron team session take-checkpoint --json | jq -r '.checkpoint // empty'`,
 		Args: cobra.NoArgs,
