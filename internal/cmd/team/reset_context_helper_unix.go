@@ -9,8 +9,22 @@ import (
 	"syscall"
 )
 
+// fileInfoUID reports the owner of an Lstat result: its uid, and whether the stat could be read as one. A variable
+// so a test can stand in for the kernel (#3348 item 4): an unprivileged test cannot construct a directory or link
+// owned by ANOTHER user (one owned by root is trusted by design, so only a non-root stranger exercises the branch).
+// path is the component being judged ("" for a file the caller already holds), so a stand-in can target one
+// component; the real owner does not look at it.
+var fileInfoUID = func(path string, fi os.FileInfo) (int, bool) {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, false
+	}
+	return int(st.Uid), true
+}
+
 // unsafeFile judges an Lstat result: a symlink or anything but a regular file, a file another user owns, or one
 // group or others can write is refused. "" means safe. The same no-follow posture as the host credential store.
+// The file must be YOURS exactly: root is trusted for the directories on the way, not for the helper itself.
 func unsafeFile(fi os.FileInfo) string {
 	switch {
 	case fi.Mode()&os.ModeSymlink != 0:
@@ -18,7 +32,7 @@ func unsafeFile(fi os.FileInfo) string {
 	case !fi.Mode().IsRegular():
 		return "is not a regular file"
 	}
-	if st, ok := fi.Sys().(*syscall.Stat_t); !ok || int(st.Uid) != os.Geteuid() {
+	if uid, ok := fileInfoUID("", fi); !ok || uid != os.Geteuid() {
 		return "is not owned by you"
 	}
 	if fi.Mode().Perm()&0o022 != 0 {
@@ -82,7 +96,7 @@ func unsafeAncestorsUpTo(path, stop string) string {
 			if hops++; hops > maxLinkHops {
 				return cannotResolve
 			}
-			if st, ok := fi.Sys().(*syscall.Stat_t); !ok || (st.Uid != 0 && int(st.Uid) != os.Geteuid()) {
+			if uid, ok := fileInfoUID(next, fi); !ok || (uid != 0 && uid != os.Geteuid()) {
 				return "has a link another user owns"
 			}
 			target, err := os.Readlink(next)
@@ -127,7 +141,7 @@ func unsafeDirInfo(dir string, fi os.FileInfo, stop string) string {
 	if stop != "" && dir != stop && (dir == string(filepath.Separator) || strings.HasPrefix(stop, dir+string(filepath.Separator))) {
 		return ""
 	}
-	if st, ok := fi.Sys().(*syscall.Stat_t); !ok || (st.Uid != 0 && int(st.Uid) != os.Geteuid()) {
+	if uid, ok := fileInfoUID(dir, fi); !ok || (uid != 0 && uid != os.Geteuid()) {
 		return "is in a directory another user owns"
 	}
 	if fi.Mode().Perm()&0o022 != 0 && fi.Mode()&os.ModeSticky == 0 {

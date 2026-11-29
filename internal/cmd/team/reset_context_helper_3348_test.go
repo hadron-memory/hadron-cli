@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -94,5 +95,119 @@ func TestExitHelperSignalRefusalsAreDistinguishable3348(t *testing.T) {
 				other, tc.name, tc.err)
 		}
 		byText[tc.err.Error()] = tc.name
+	}
+}
+
+// #3348 item 4: the uid seam. An unprivileged test cannot construct a directory or link owned by ANOTHER user on disk
+// (one owned by root is trusted by design, so only a non-root stranger exercises those branches), which is why they
+// stayed unpinned. These pins stand in for the kernel's stat at one named component instead.
+
+// uidAt makes the uid seam report (uid, ok) for exactly the named path - "" matches the file checks, which pass the
+// path they already hold - and the real owner everywhere else. Restored on cleanup.
+func uidAt(t *testing.T, path string, uid int, ok bool) {
+	t.Helper()
+	old := fileInfoUID
+	fileInfoUID = func(p string, fi os.FileInfo) (int, bool) {
+		if p == path {
+			return uid, ok
+		}
+		return old(p, fi)
+	}
+	t.Cleanup(func() { fileInfoUID = old })
+}
+
+// A directory on the way owned by a stranger (not root: root is trusted) is refused.
+func TestUnsafeAncestorsRefusesADirectoryAnotherUserOwns3348(t *testing.T) {
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"mid", "bin"}, []os.FileMode{0o755, 0o700})
+	uidAt(t, filepath.Join(top, "mid"), 4242, true)
+	if why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), top); !strings.Contains(why, "a directory another user owns") {
+		t.Fatalf("a stranger-owned directory on the way must be refused, got %q", why)
+	}
+}
+
+// The same directory owned by ROOT is trusted and the walk continues: root cannot be excluded without refusing the
+// filesystem root itself.
+func TestUnsafeAncestorsAllowsARootOwnedDirectory3348(t *testing.T) {
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"mid", "bin"}, []os.FileMode{0o755, 0o700})
+	uidAt(t, filepath.Join(top, "mid"), 0, true)
+	if why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), top); why != "" {
+		t.Fatalf("a root-owned directory on the way is trusted, got %q", why)
+	}
+}
+
+// A link on the way owned by a stranger is refused: whoever owns it can repoint it.
+func TestUnsafeAncestorsRefusesALinkAnotherUserOwns3348(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean"}, []os.FileMode{0o700})
+	link := symlinkTo3316(t, clean, filepath.Join(top, "lnk"))
+	uidAt(t, filepath.Join(top, "lnk"), 4242, true)
+	if why := unsafeAncestorsUpTo(filepath.Join(link, "helper"), top); !strings.Contains(why, "a link another user owns") {
+		t.Fatalf("a stranger-owned link on the way must be refused, got %q", why)
+	}
+}
+
+// The same link owned by ROOT is trusted and followed: the walk judges the chain it lands in.
+func TestUnsafeAncestorsAllowsARootOwnedLink3348(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean"}, []os.FileMode{0o700})
+	link := symlinkTo3316(t, clean, filepath.Join(top, "lnk"))
+	uidAt(t, filepath.Join(top, "lnk"), 0, true)
+	if why := unsafeAncestorsUpTo(filepath.Join(link, "helper"), top); why != "" {
+		t.Fatalf("a root-owned link on the way is trusted, got %q", why)
+	}
+}
+
+// An unreadable stat is judged as not yours (fail closed) on every branch: the file, a directory, a link.
+func TestUnreadableStatIsRefusedEverywhere3348(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "helper")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uidAt(t, "", 0, false)
+	if why := unsafeFile(fi); why != "is not owned by you" {
+		t.Fatalf("a file whose stat cannot be read must be refused, got %q", why)
+	}
+
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"mid", "bin"}, []os.FileMode{0o755, 0o700})
+	uidAt(t, filepath.Join(top, "mid"), 0, false)
+	if why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), top); !strings.Contains(why, "a directory another user owns") {
+		t.Fatalf("a directory whose stat cannot be read must be refused, got %q", why)
+	}
+
+	clean := mkChain3316(t, top, []string{"clean"}, []os.FileMode{0o700})
+	link := symlinkTo3316(t, clean, filepath.Join(top, "lnk2"))
+	uidAt(t, filepath.Join(top, "lnk2"), 0, false)
+	if why := unsafeAncestorsUpTo(filepath.Join(link, "helper"), top); !strings.Contains(why, "a link another user owns") {
+		t.Fatalf("a link whose stat cannot be read must be refused, got %q", why)
+	}
+}
+
+// unsafeFile demands YOUR file exactly: root, trusted for every directory and link on the way, is NOT trusted for the
+// helper file itself.
+func TestUnsafeFileRefusesEvenARootOwnedFile3348(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "helper")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uidAt(t, "", 0, true)
+	if why := unsafeFile(fi); why != "is not owned by you" {
+		t.Fatalf("a root-owned helper file must still be refused for the file itself, got %q", why)
+	}
+	uidAt(t, "", 4242, true)
+	if why := unsafeFile(fi); why != "is not owned by you" {
+		t.Fatalf("a stranger-owned helper file must be refused, got %q", why)
 	}
 }
