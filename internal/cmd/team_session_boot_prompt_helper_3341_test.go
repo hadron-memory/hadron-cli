@@ -17,7 +17,7 @@ import (
 func TestResetContextGivesTheHelperThePromptFile3341(t *testing.T) {
 	bindWorktree(t)
 	t.Setenv(team.AgentPIDEnv, "")
-	url, _ := shedServer(t, nil)
+	url, _ := shedServer(t, registerOK3341()) // a clean hand-over: a failed one adds the draining take (cli#3360)
 	rig, out, _, err := runRig3299(t, url, nil, nil)
 	if err != nil {
 		t.Fatalf("reset-context: %v", err)
