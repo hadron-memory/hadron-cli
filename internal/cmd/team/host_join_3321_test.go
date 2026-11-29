@@ -51,21 +51,34 @@ func TestProbeTransport3321HostMismatch(t *testing.T) {
 // refuseClearJoin: what it accepts and refuses (blind P3), before any request.
 func TestRefuseClearJoin3321(t *testing.T) {
 	for server, ok := range map[string]bool{
-		"https://hadron.example.com":   true,
-		"HTTPS://hadron.example.com":   true,
-		"http://127.0.0.1:8080":        true,
-		"http://localhost:3000":        true,
-		"http://[::1]:8080":            true,
-		"http://hadron.example.com":    false,
-		"http://203.0.113.5":           false,
-		"ftp://hadron.example.com":     false,
-		"hadron.example.com":           false,
-		"":                             false,
-		"http://localhost.example.com": false,
-		"http://127.0.0.1.example.com": false,
+		"https://hadron.example.com":    true,
+		"HTTPS://hadron.example.com":    true,
+		"http://127.0.0.1:8080":         true,
+		"http://localhost:3000":         true,
+		"http://[::1]:8080":             true,
+		"http://localho\u017ft:8080":    false, // U+017F long s is not "localhost" (the transport's ASCII-only rule)
+		"http://app.localhost:8080":     true,
+		"http://evillocalhost":          false,
+		"http://foo.localhost.evil.com": false,
+		"http://hadron.example.com":     false,
+		"http://203.0.113.5":            false,
+		"ftp://hadron.example.com":      false,
+		"hadron.example.com":            false,
+		"":                              false,
+		"http://localhost.example.com":  false,
+		"http://127.0.0.1.example.com":  false,
 	} {
 		if err := refuseClearJoin(server); (err == nil) != ok {
 			t.Errorf("refuseClearJoin(%q) = %v, accepted should be %v", server, err, ok)
+		}
+	}
+}
+
+// loopbackHost is the transport's own rule, so leave's probe and join agree on it (local P3, sec10 P3).
+func TestLoopbackHost3321FoldsASCIIOnly(t *testing.T) {
+	for h, want := range map[string]bool{"localhost": true, "LOCALHOST": true, "app.localhost": true, "127.0.0.1": true, "::1": true, "localho\u017ft": false, "evillocalhost": false, "example.com": false} {
+		if got := loopbackHost(h); got != want {
+			t.Errorf("loopbackHost(%q) = %v, want %v", h, got, want)
 		}
 	}
 }
