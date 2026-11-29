@@ -138,3 +138,113 @@ func TestUnsafeAncestorsRefusesAnUnenterableDirectoryOnTheWay3316(t *testing.T) 
 		t.Fatalf("a directory that cannot be entered must be refused, got %q", why)
 	}
 }
+
+// symlinkTo3316 makes link -> target (both absolute) and returns link.
+func symlinkTo3316(t *testing.T, target, link string) string {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	return link
+}
+
+// LOCAL P2 on #3344: the walk judged only the RESOLVED chain, so a helper configured through a symlink kept in a
+// world-writable non-sticky directory was accepted: whoever can write that directory can repoint the link. The
+// directory holding a link is a directory on the way, and must be judged as one.
+func TestUnsafeAncestorsRefusesALinkKeptInAWritableDirectory3316(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean", "bin"}, []os.FileMode{0o700, 0o700})
+	open := mkChain3316(t, top, []string{"open"}, []os.FileMode{0o777})
+	link := symlinkTo3316(t, clean, filepath.Join(open, "link"))
+	if why := unsafeAncestorsUpTo(filepath.Join(link, "helper"), top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("a link kept in a writable non-sticky directory must be refused, got %q", why)
+	}
+}
+
+// A link in a sticky directory that the user owns cannot be renamed or replaced by anyone else, so it is allowed; the
+// same link in a clean directory is allowed. Guards the fix against refusing every link.
+func TestUnsafeAncestorsAllowsLinksInStickyAndCleanDirectories3316(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean", "bin"}, []os.FileMode{0o700, 0o700})
+	sticky := mkChain3316(t, top, []string{"sticky"}, []os.FileMode{0o777 | os.ModeSticky})
+	inSticky := symlinkTo3316(t, clean, filepath.Join(sticky, "link"))
+	if why := unsafeAncestorsUpTo(filepath.Join(inSticky, "helper"), top); why != "" {
+		t.Fatalf("a link of yours in a sticky directory is safe, got %q", why)
+	}
+	quiet := mkChain3316(t, top, []string{"quiet"}, []os.FileMode{0o755})
+	inClean := symlinkTo3316(t, clean, filepath.Join(quiet, "link"))
+	if why := unsafeAncestorsUpTo(filepath.Join(inClean, "helper"), top); why != "" {
+		t.Fatalf("a link in a clean directory is safe, got %q", why)
+	}
+}
+
+// Several hops: a link in a clean directory pointing at a second link that sits in a writable directory is refused
+// at the second hop.
+func TestUnsafeAncestorsFollowsEveryLinkHop3316(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"clean", "bin"}, []os.FileMode{0o700, 0o700})
+	open := mkChain3316(t, top, []string{"open"}, []os.FileMode{0o777})
+	second := symlinkTo3316(t, clean, filepath.Join(open, "second"))
+	quiet := mkChain3316(t, top, []string{"quiet"}, []os.FileMode{0o755})
+	first := symlinkTo3316(t, second, filepath.Join(quiet, "first"))
+	if why := unsafeAncestorsUpTo(filepath.Join(first, "helper"), top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("the second link's writable directory must be refused, got %q", why)
+	}
+}
+
+// A link loop cannot be resolved: refused, never followed forever.
+func TestUnsafeAncestorsRefusesALinkLoop3316(t *testing.T) {
+	top := top3316(t)
+	a := filepath.Join(top, "a")
+	b := filepath.Join(top, "b")
+	symlinkTo3316(t, b, a)
+	symlinkTo3316(t, a, b)
+	if why := unsafeAncestorsUpTo(filepath.Join(a, "helper"), top); !strings.Contains(why, "cannot be resolved") {
+		t.Fatalf("a link loop must be refused, got %q", why)
+	}
+}
+
+// Juniper F4: a stop that is not an ancestor of the path never ends the walk early: the walk still judges the real
+// chain (here the writable ancestor), it does not skip it.
+func TestUnsafeAncestorsStopThatIsNotAnAncestorEndsNothing3316(t *testing.T) {
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"open", "sealed"}, []os.FileMode{0o777, 0o700})
+	elsewhere := top3316(t)
+	if why := unsafeAncestorsUpTo(filepath.Join(leaf, "helper"), elsewhere); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("an unrelated stop must not hide a writable ancestor, got %q", why)
+	}
+}
+
+// LOCAL F2 (from #3299): the check just before the run is real: making an ancestor writable after the helper was
+// validated makes signal() refuse, and the helper does not run.
+func TestExitHelperIsRefusedWhenAnAncestorBecomesWritableBeforeTheRun3316(t *testing.T) {
+	top := top3316(t)
+	leaf := mkChain3316(t, top, []string{"mid", "bin"}, []os.FileMode{0o755, 0o700})
+	marker := filepath.Join(top, "ran")
+	script := filepath.Join(leaf, "helper")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho x > "+marker+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(SetExitHelperWalkEndForTest(top))
+	fi, err := os.Lstat(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := exitHelper{path: script, checkpoint: "hrn:node:x:y:z", validated: fi}
+	if err := os.Chmod(filepath.Dir(leaf), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.signal(); err == nil {
+		t.Fatal("a helper whose ancestor became writable must not be run")
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the helper ran")
+	}
+}
+
+// LOCAL F3: production walks to the filesystem root: the walk's end is empty unless a test sets it.
+func TestExitHelperWalkEndIsEmptyInProduction3316(t *testing.T) {
+	if exitHelperWalkEnd != "" {
+		t.Fatalf("production must walk to the root, the end is %q", exitHelperWalkEnd)
+	}
+}
