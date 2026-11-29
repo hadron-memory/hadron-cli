@@ -415,4 +415,9 @@ func TestSchemaSourceMoveGuardValidatesASourceOnlyChange3371(t *testing.T) {
 	if out, code := runGuard(t, build(t, "server_sha="+strings.Repeat("a", 40)+"\n"), "main", "pr"); code != 0 {
 		t.Fatalf("SOURCE-only valid sha: exit %d, want 0:\n%s", code, out)
 	}
+	// The documented tool-bump route: SOURCE changes, server_sha stays, the schema is
+	// untouched. Nothing moved that needs a new pin, so it passes.
+	if out, code := runGuard(t, build(t, "server_sha="+strings.Repeat("1", 40)+"\n# tool bump\n"), "main", "pr"); code != 0 {
+		t.Fatalf("SOURCE-only change at the same server_sha: exit %d, want 0:\n%s", code, out)
+	}
 }

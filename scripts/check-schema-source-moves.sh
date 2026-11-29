@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PR guard: a change to schema/schema.graphql must move schema/SOURCE's server_sha
-# (hadron-cli#3351).
+# (hadron-cli#3351), and a changed schema/SOURCE must name a real one (hadron-cli#3371).
 #
 # The snapshot is the export of ONE hadron-server commit, the one server_sha names
 # (see schema/SOURCE). cli#3336 refreshed the snapshot and left server_sha behind,
@@ -13,15 +13,20 @@
 #
 # What the PR changed is judged from the merge base of the two refs, so main moving
 # the snapshot after the PR branched is not counted as the PR's change.
-# Exit 0: schema.graphql unchanged, or server_sha changed with it.
+# Exit 0: neither file changed, or schema.graphql unchanged and SOURCE's server_sha
+#         valid, or server_sha changed with schema.graphql.
 # Exit 1: schema.graphql changed and server_sha did not.
 # Exit 2: the guard could not judge (bad usage, unknown ref, a SOURCE without exactly
 #         one server_sha= line, a head server_sha that is not 40 lowercase hex). It
-#         never passes by default.
+#         never passes by default. The 40-hex rule applies whenever schema/SOURCE
+#         changed, with or without the schema: a SOURCE-only edit to TODO is refused.
 # It judges the same from any directory of the work tree (top-anchored pathspec).
 # A deliberate re-export at the SAME server_sha is refused (exit 1) by design: see
 # "Re-exporting at the same server_sha" in schema/SOURCE for the route.
 set -euo pipefail
+# The hex check below and the messages the tests read must not depend on the locale
+# ([0-9a-f] ranges and git/grep wording differ outside C).
+export LC_ALL=C
 
 if [ "$#" -ne 2 ]; then
   echo "usage: check-schema-source-moves.sh <base-ref> <head-ref>" >&2
@@ -34,8 +39,12 @@ git rev-parse --verify --quiet "$base_ref^{commit}" >/dev/null || { echo "check-
 git rev-parse --verify --quiet "$head_ref^{commit}" >/dev/null || { echo "check-schema-source-moves: unknown ref $head_ref" >&2; exit 2; }
 base=$(git merge-base "$base_ref" "$head_ref") || { echo "check-schema-source-moves: no merge base between $base_ref and $head_ref (a shallow clone? fetch the history)" >&2; exit 2; }
 
-if git diff --quiet "$base" "$head_ref" -- ':(top)schema/schema.graphql'; then
-  echo "schema/schema.graphql unchanged: nothing to pin."
+schema_changed=1
+git diff --quiet "$base" "$head_ref" -- ':(top)schema/schema.graphql' && schema_changed=0
+source_changed=1
+git diff --quiet "$base" "$head_ref" -- ':(top)schema/SOURCE' && source_changed=0
+if [ "$schema_changed" = 0 ] && [ "$source_changed" = 0 ]; then
+  echo "schema/schema.graphql and schema/SOURCE unchanged: nothing to pin."
   exit 0
 fi
 
@@ -52,8 +61,14 @@ after=$(sha_at "$head_ref") || exit 2
 
 # An emptied, TODO, spaced, CRLF or uppercase value would otherwise count as "moved".
 if ! [[ $after =~ ^[0-9a-f]{40}$ ]]; then
+  echo "::error file=schema/SOURCE::schema/SOURCE server_sha must be 40 lowercase hex characters (a full commit SHA), got '$after' (hadron-cli#3371)."
   echo "check-schema-source-moves: schema/SOURCE server_sha at $head_ref must be 40 lowercase hex characters (a full commit SHA), got '$after'" >&2
   exit 2
+fi
+
+if [ "$schema_changed" = 0 ]; then
+  echo "schema/schema.graphql unchanged; schema/SOURCE server_sha is a full commit SHA: $after"
+  exit 0
 fi
 
 if [ "$before" = "$after" ]; then
