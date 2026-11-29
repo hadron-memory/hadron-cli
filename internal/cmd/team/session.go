@@ -60,6 +60,7 @@ WHICH COMMAND, IN ORDER:
                                then your host's own reset; session resume-claim
                                alone for a manual one
   get my bearings afterwards   session recover (worker, tasks, state note, mentions)
+  read what my reset left      session take-checkpoint (once; then the node it names)
   stop being this worker       session end --handoff-file <notes> — only now
   see sessions                 session list
   report my model or effort    session set-model (sync-model is the hook form)
@@ -99,6 +100,7 @@ holds nothing), so it has nothing to release.`,
 	cmd.AddCommand(newCmdSessionWhoami(f))
 	cmd.AddCommand(newCmdSessionRecover(f))
 	cmd.AddCommand(newCmdSessionBootPrompt(f))
+	cmd.AddCommand(newCmdSessionTakeCheckpoint(f))
 	cmd.AddCommand(newCmdSessionLog(f))
 	cmd.AddCommand(newCmdSessionEnd(f))
 	cmd.AddCommand(newCmdSessionResumeClaim(f))

@@ -50381,8 +50381,8 @@ func (v *DeleteAgentRevisionDeleteAgentRevisionRevisionResult) GetCreatedAt() st
 // DeleteAgentRevisionResponse is returned by DeleteAgentRevision on success.
 type DeleteAgentRevisionResponse struct {
 	// Delete one of an Agent's revisions by loc (#4488). Same gate as restoreRevision: the Agent's manager.
-	// Refuses, before any write, the published (pinned) revision (REVISION_PUBLISHED) and the Agent's only
-	// revision (REVISION_ONLY). A deleted revision leaves the list and can no longer be restored; its slot
+	// Refuses, before any write, the published (pinned) revision (REVISION_PUBLISHED), the Agent's only
+	// revision (REVISION_ONLY), and an Agent with no system memory (AGENT_HAS_NO_SYSTEM_MEMORY, #5142). A deleted revision leaves the list and can no longer be restored; its slot
 	// number is not reused, so a delete does not free a slot (see agentRevisions).
 	//
 	// Accepts the entity's ID or URN.
@@ -62053,7 +62053,7 @@ func (v *GrantActionActionGrantAction) __premarshalJSON() (*__premarshalGrantAct
 type GrantActionFields struct {
 	// The dotted code, unique, e.g. schedule.create.
 	Name string `json:"name"`
-	// The parameters a grant of this action must supply.
+	// The parameters a grant of this action supplies: every one not marked optional, and an optional one only when it restricts the grant.
 	Parameters []*GrantActionFieldsParametersGrantActionParameter `json:"parameters"`
 	// The tool that performs it, if any.
 	Tool *string `json:"tool"`
@@ -75070,7 +75070,7 @@ type NodeApprovalFields struct {
 	// The approved revision number (Node.revision at approval time).
 	Revision   int    `json:"revision"`
 	ApprovedAt string `json:"approvedAt"`
-	// The approving user's public identifiers; null when the approver was not a user (see approvedByInfo).
+	// The approving user's public identifiers. Null when the approver was not a user (see approvedByInfo), and null when the node is in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10).
 	ApprovedBy *NodeApprovalFieldsApprovedByNodeRevisionEditor `json:"approvedBy"`
 	// The approving principal when no user is known, e.g. app:<id>.
 	ApprovedByInfo *string `json:"approvedByInfo"`
@@ -89461,6 +89461,20 @@ const (
 var AllRegisterRouteKind = []RegisterRouteKind{
 	RegisterRouteKindUser,
 	RegisterRouteKindWorker,
+}
+
+// RegisterSessionCheckpointResponse is returned by RegisterSessionCheckpoint on success.
+type RegisterSessionCheckpointResponse struct {
+	// #5532 (hrn:node:hadronmemory.com:specs:cor:agt:050:27 part 3) - say which checkpoint node the reset you are about to
+	// take wrote for you to read, or, with a null checkpointNodeId, that this reset wrote none (an earlier one that was never
+	// taken is cleared: only the most recent reset counts). The node must be a live node in your worker's own working memory.
+	// Only your own open worker session; refusals as sessionBootPrompt. The node is never changed or deleted.
+	RegisterSessionCheckpoint bool `json:"registerSessionCheckpoint"`
+}
+
+// GetRegisterSessionCheckpoint returns RegisterSessionCheckpointResponse.RegisterSessionCheckpoint, and is useful for accessing the field via an interface.
+func (v *RegisterSessionCheckpointResponse) GetRegisterSessionCheckpoint() bool {
+	return v.RegisterSessionCheckpoint
 }
 
 // ReinstallAppResponse is returned by ReinstallApp on success.
@@ -107387,6 +107401,19 @@ var AllSyncStatus = []SyncStatus{
 	SyncStatusSyncing,
 }
 
+// TakeSessionCheckpointResponse is returned by TakeSessionCheckpoint on success.
+type TakeSessionCheckpointResponse struct {
+	// #5532 - take the registered checkpoint once: returns its node URN and clears the registration in the same guarded
+	// update, so a second take (or two at once) returns null for all but one. Null too when nothing is registered. Only your
+	// own open worker session; the host key's contextReset read never takes anything.
+	TakeSessionCheckpoint *string `json:"takeSessionCheckpoint"`
+}
+
+// GetTakeSessionCheckpoint returns TakeSessionCheckpointResponse.TakeSessionCheckpoint, and is useful for accessing the field via an interface.
+func (v *TakeSessionCheckpointResponse) GetTakeSessionCheckpoint() *string {
+	return v.TakeSessionCheckpoint
+}
+
 // TaskFindingDispositionFields includes the GraphQL fields of AgentTaskFindingDisposition requested by the fragment TaskFindingDispositionFields.
 // The GraphQL type's documentation follows.
 //
@@ -112083,7 +112110,7 @@ func (v *TeamCreateGrantCreateGrant) __premarshalJSON() (*__premarshalTeamCreate
 
 // TeamCreateGrantResponse is returned by TeamCreateGrant on success.
 type TeamCreateGrantResponse struct {
-	// #3690 PR 2 (hrn:node:hadronmemory.com:specs:cor:acl:140:05) — ask for a grant. A bound worker session may call it, in its own App, for itself or its role agent (installed in the App). #3711: a PERSON who manages the App may call it too, naming the App in input.appRef, for a worker of the App or an agent installed in it; the row records that person, never a worker. Either way the row is born pending and allows nothing until it is signed (#3649). Returns the grant as grant(ref:) reads it (a manager reads it as appGrants does). Refusals, each before any write and none naming a submitted value: GRANT_REQUESTER_NOT_WORKER, GRANT_NOT_MANAGER (a person arm caller who does not manage the App, and an unknown App: the same answer), GRANT_HOLDER_NOT_ALLOWED (any other holder, or an agent not installed here), GRANT_ACTION_UNKNOWN, GRANT_VALUES_INVALID (a value that does not match the action's declared parameters, or an undeclared key, or a list above 100 entries per parameter, or a node-typed value that does not name a node the requester can read: a missing, deleted, unreadable and malformed id are the same answer, hrn:node:hadronmemory.com:specs:cor:acl:140:07), GRANT_TERMS_INVALID (including a reason above 2,000 Unicode code points; hrn:node:hadronmemory.com:specs:cor:acl:140:01). These write-path limits never prevent rebuilding an existing grant's signature terms. Over MCP only the person arm exists (hadron_create_grant, ruling 0255 item 21). Present only where signing is switched on (PASSKEY_SIGNING_ENABLED).
+	// #3690 PR 2 (hrn:node:hadronmemory.com:specs:cor:acl:140:05) — ask for a grant. A bound worker session may call it, in its own App, for itself or its role agent (installed in the App). #3711: a PERSON who manages the App may call it too, naming the App in input.appRef, for a worker of the App or an agent installed in it; the row records that person, never a worker. Either way the row is born pending and allows nothing until it is signed (#3649). Returns the grant as grant(ref:) reads it (a manager reads it as appGrants does). Refusals, each before any write and none naming a submitted value: GRANT_REQUESTER_NOT_WORKER, GRANT_NOT_MANAGER (a person arm caller who does not manage the App, and an unknown App: the same answer), GRANT_HOLDER_NOT_ALLOWED (any other holder, or an agent not installed here), GRANT_ACTION_UNKNOWN, GRANT_VALUES_INVALID (a value that does not match the action's declared parameters, or an undeclared key, or a list above 100 entries per parameter, or a node-typed value that does not name a node the requester can read: a missing, deleted, unreadable and malformed id are the same answer, hrn:node:hadronmemory.com:specs:cor:acl:140:07), GRANT_TERMS_INVALID (including a reason above 2,000 Unicode code points; hrn:node:hadronmemory.com:specs:cor:acl:140:01). These write-path limits never prevent rebuilding an existing grant's signature terms. Over MCP only the person arm exists (hadron_create_grant, ruling 0255 item 21). Present only where signing is switched on (PASSKEY_SIGNING_ENABLED). A memory.read grant with a branch (hadron-server#5412) is narrower than its words in one way: a memory its holder reaches only through branch grants is readable only by point read, listing and search (node(ref) and findNodes; hadron_get_node, hadron_get_nodes, hadron_list_nodes and hadron_find_nodes), and only inside the branch; every other surface (edges, comments, revisions, exports, assets, the memory record, graph view, sync) treats it as unreadable, and memory lists do not show it, so its holder finds it only by reference.
 	CreateGrant *TeamCreateGrantCreateGrant `json:"createGrant"`
 }
 
@@ -147382,6 +147409,18 @@ type __RegisterHostWithRefusedInput struct {
 // GetInput returns __RegisterHostWithRefusedInput.Input, and is useful for accessing the field via an interface.
 func (v *__RegisterHostWithRefusedInput) GetInput() *RegisterHostInput { return v.Input }
 
+// __RegisterSessionCheckpointInput is used internally by genqlient
+type __RegisterSessionCheckpointInput struct {
+	SessionId        string  `json:"sessionId"`
+	CheckpointNodeId *string `json:"checkpointNodeId"`
+}
+
+// GetSessionId returns __RegisterSessionCheckpointInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__RegisterSessionCheckpointInput) GetSessionId() string { return v.SessionId }
+
+// GetCheckpointNodeId returns __RegisterSessionCheckpointInput.CheckpointNodeId, and is useful for accessing the field via an interface.
+func (v *__RegisterSessionCheckpointInput) GetCheckpointNodeId() *string { return v.CheckpointNodeId }
+
 // __ReinstallAppInput is used internally by genqlient
 type __ReinstallAppInput struct {
 	Ref string `json:"ref"`
@@ -149167,6 +149206,14 @@ type __SyncMemoryInput struct {
 
 // GetRef returns __SyncMemoryInput.Ref, and is useful for accessing the field via an interface.
 func (v *__SyncMemoryInput) GetRef() string { return v.Ref }
+
+// __TakeSessionCheckpointInput is used internally by genqlient
+type __TakeSessionCheckpointInput struct {
+	SessionId string `json:"sessionId"`
+}
+
+// GetSessionId returns __TakeSessionCheckpointInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__TakeSessionCheckpointInput) GetSessionId() string { return v.SessionId }
 
 // __TaskLinkDefectInput is used internally by genqlient
 type __TaskLinkDefectInput struct {
@@ -187224,6 +187271,44 @@ func RegisterHostWithRefused(
 	return data_, err_
 }
 
+// The mutation executed by RegisterSessionCheckpoint.
+const RegisterSessionCheckpoint_Operation = `
+mutation RegisterSessionCheckpoint ($sessionId: ID!, $checkpointNodeId: ID) {
+	registerSessionCheckpoint(sessionId: $sessionId, checkpointNodeId: $checkpointNodeId)
+}
+`
+
+// hadron-cli#3341 item 6 over hadron-server#5532 item 2 (cor:agt:050:27 part 3): a reset hands its checkpoint over
+// once. `session shed` / `reset-context` register the node they wrote; a run that names no checkpoint registers an
+// EXPLICIT null ("this reset wrote none"), which clears an earlier registration that was never taken. So
+// $checkpointNodeId carries no omitempty on purpose: omitted is not this call's meaning, null is.
+func RegisterSessionCheckpoint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+	checkpointNodeId *string,
+) (data_ *RegisterSessionCheckpointResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RegisterSessionCheckpoint",
+		Query:  RegisterSessionCheckpoint_Operation,
+		Variables: &__RegisterSessionCheckpointInput{
+			SessionId:        sessionId,
+			CheckpointNodeId: checkpointNodeId,
+		},
+	}
+
+	data_ = &RegisterSessionCheckpointResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by ReinstallApp.
 const ReinstallApp_Operation = `
 mutation ReinstallApp ($ref: ID!) {
@@ -194566,6 +194651,40 @@ func SyncMemory(
 	}
 
 	data_ = &SyncMemoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by TakeSessionCheckpoint.
+const TakeSessionCheckpoint_Operation = `
+mutation TakeSessionCheckpoint ($sessionId: ID!) {
+	takeSessionCheckpoint(sessionId: $sessionId)
+}
+`
+
+// hadron-cli#3341 item 6: take the registered checkpoint once. The server returns its node URN and clears the
+// registration in one guarded update; null when nothing is registered or it was already taken.
+func TakeSessionCheckpoint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+) (data_ *TakeSessionCheckpointResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TakeSessionCheckpoint",
+		Query:  TakeSessionCheckpoint_Operation,
+		Variables: &__TakeSessionCheckpointInput{
+			SessionId: sessionId,
+		},
+	}
+
+	data_ = &TakeSessionCheckpointResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

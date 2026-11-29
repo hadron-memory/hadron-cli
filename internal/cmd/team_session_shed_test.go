@@ -294,6 +294,16 @@ func TestSessionShedPromptCitesOnlyRegisteredCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// hadron-cli#3341 item 6: with a note the checkpoint step cites `session take-checkpoint`, so render that
+	// prompt too (--offline never opens the note file).
+	named, _, err := runShed(t, url, "--print-prompt", "--offline", "--note-file", "unread.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(named, "`hadron team session take-checkpoint`") {
+		t.Fatalf("the named-checkpoint prompt cites the take:\n%s", named)
+	}
+	out += named
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
 	found := 0
@@ -315,11 +325,12 @@ func TestSessionShedPromptCitesOnlyRegisteredCommands(t *testing.T) {
 			}
 		}
 		c, rest, ferr := root.Find(path)
-		if ferr != nil || c == root {
+		// A cited word cobra does not resolve is left in rest: the path names a command that does not exist
+		// (hadron-cli#3341 item 6 review: a renamed take-checkpoint passed with rest ignored).
+		if ferr != nil || c == root || len(rest) > 0 {
 			t.Errorf("prompt cites unknown command %q", cited)
 			continue
 		}
-		_ = rest
 		for _, fl := range flags {
 			name := strings.TrimLeft(fl, "-")
 			known := c.Flags().Lookup(name) != nil || c.InheritedFlags().Lookup(name) != nil
