@@ -107,8 +107,8 @@ was given.`,
 			if err := refuseDetachedProtectedValue(cmd, args); err != nil {
 				return err
 			}
-			for _, flag := range []string{"delete-after-use", "no-delete-after-use"} {
-				if err := refuseDetachedBoolValue(cmd, args, flag, "write --delete-after-use or --no-delete-after-use"); err != nil {
+			for _, spelling := range []string{"delete-after-use", "no-delete-after-use"} {
+				if err := refuseDetachedBoolValue(cmd, args, spelling, "drop the separate value and write --delete-after-use or --no-delete-after-use"); err != nil {
 					return err
 				}
 			}

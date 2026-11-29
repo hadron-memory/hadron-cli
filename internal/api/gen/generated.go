@@ -31484,76 +31484,6 @@ var AllBootPromptSigningPreviewState = []BootPromptSigningPreviewState{
 	BootPromptSigningPreviewStateUnsignedStops,
 }
 
-// BoundWorkerBootPromptResponse is returned by BoundWorkerBootPrompt on success.
-type BoundWorkerBootPromptResponse struct {
-	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
-	// NAME (#1015), the ergonomic handle a human already knows. The name form is
-	// ADDITIVE: it is activated by appRef, since a name is unique only within an
-	// App. Without appRef the ref must be an id or URN, and anything else refuses
-	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
-	// checked against it, so a typo'd URN never degrades into a roster search.
-	//
-	// Selecting `prompt` re-renders the worker's boot briefing live from the
-	// role agent's template — the read that lets an agent recover a briefing it
-	// lost to a context compaction, instead of opening a second session or
-	// forcing a takeover of itself.
-	//
-	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
-	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
-	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
-	// them; the working-state fields stay masked unless the caller participates
-	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
-	// user-owned App, or the App's own key). An anonymous caller, another App's
-	// key or run, a support session outside the App's org and a deleted App are
-	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
-	// participant-only: its gate runs BEFORE the lookup and a denial is reported
-	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
-	Worker *BoundWorkerBootPromptWorker `json:"worker"`
-}
-
-// GetWorker returns BoundWorkerBootPromptResponse.Worker, and is useful for accessing the field via an interface.
-func (v *BoundWorkerBootPromptResponse) GetWorker() *BoundWorkerBootPromptWorker { return v.Worker }
-
-// BoundWorkerBootPromptWorker includes the requested fields of the GraphQL type Worker.
-// The GraphQL type's documentation follows.
-//
-// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
-// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
-// The Agent carries the reusable persona dressing; the Worker is the local
-// named identity that does attributable work. Names are unique per App,
-// case-insensitively, forever (retirement and uninstall never free them —
-// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
-// by its id or by the computed `urn` below (#991).
-type BoundWorkerBootPromptWorker struct {
-	Id string `json:"id"`
-	// The worker's name ('Iris') — the identity every surface renders.
-	Name string `json:"name"`
-	// The worker's boot prompt: the approved revision of the compiled boot
-	// prompt a bind of this worker is served (hrn:node:hadronmemory.com:specs:cor:agt:040:07),
-	// with the platform variables filled. Null when no prompt can be served.
-	Prompt *string `json:"prompt"`
-	// #2708 — what this worker's NEXT bind would be served now (hrn:node:hadronmemory.com:specs:cor:agt:040:10): its own
-	// pointer, else the install's, else the Agent's. Computed by the resolver the bind itself uses, so the bind is refused
-	// exactly when refusal is set and records exactly the revision served names. Only the boot prompt is judged: a bind
-	// can still be refused for other reasons (a retired worker, a held worker). Null when the caller may not see it (same
-	// gate as bootPromptRef, WORKING-STATE), which is judged before anything is resolved.
-	BootPromptServe *BootPromptPreviewFields `json:"bootPromptServe"`
-}
-
-// GetId returns BoundWorkerBootPromptWorker.Id, and is useful for accessing the field via an interface.
-func (v *BoundWorkerBootPromptWorker) GetId() string { return v.Id }
-
-// GetName returns BoundWorkerBootPromptWorker.Name, and is useful for accessing the field via an interface.
-func (v *BoundWorkerBootPromptWorker) GetName() string { return v.Name }
-
-// GetPrompt returns BoundWorkerBootPromptWorker.Prompt, and is useful for accessing the field via an interface.
-func (v *BoundWorkerBootPromptWorker) GetPrompt() *string { return v.Prompt }
-
-// GetBootPromptServe returns BoundWorkerBootPromptWorker.BootPromptServe, and is useful for accessing the field via an interface.
-func (v *BoundWorkerBootPromptWorker) GetBootPromptServe() *BootPromptPreviewFields {
-	return v.BootPromptServe
-}
-
 // CalendarCreateEventCalendarCreateEventCalendarEvent includes the requested fields of the GraphQL type CalendarEvent.
 type CalendarCreateEventCalendarCreateEventCalendarEvent struct {
 	CalendarReadEvent `json:"-"`
@@ -89507,6 +89437,20 @@ var AllRegisterRouteKind = []RegisterRouteKind{
 	RegisterRouteKindWorker,
 }
 
+// RegisterSessionCheckpointResponse is returned by RegisterSessionCheckpoint on success.
+type RegisterSessionCheckpointResponse struct {
+	// #5532 (hrn:node:hadronmemory.com:specs:cor:agt:050:27 part 3) - say which checkpoint node the reset you are about to
+	// take wrote for you to read, or, with a null checkpointNodeId, that this reset wrote none (an earlier one that was never
+	// taken is cleared: only the most recent reset counts). The node must be a live node in your worker's own working memory.
+	// Only your own open worker session; refusals as sessionBootPrompt. The node is never changed or deleted.
+	RegisterSessionCheckpoint bool `json:"registerSessionCheckpoint"`
+}
+
+// GetRegisterSessionCheckpoint returns RegisterSessionCheckpointResponse.RegisterSessionCheckpoint, and is useful for accessing the field via an interface.
+func (v *RegisterSessionCheckpointResponse) GetRegisterSessionCheckpoint() bool {
+	return v.RegisterSessionCheckpoint
+}
+
 // ReinstallAppResponse is returned by ReinstallApp on success.
 type ReinstallAppResponse struct {
 	// #3774 — Reinstall an uninstalled App: the SAME App (id, keys, members, memories) is installed again; no row is created
@@ -99117,6 +99061,91 @@ func (v *ServerInfoServerInfo) GetVersion() string { return v.Version }
 // GetBaseUrl returns ServerInfoServerInfo.BaseUrl, and is useful for accessing the field via an interface.
 func (v *ServerInfoServerInfo) GetBaseUrl() string { return v.BaseUrl }
 
+// SessionBootPromptOutcomeResponse is returned by SessionBootPromptOutcome on success.
+type SessionBootPromptOutcomeResponse struct {
+	// #5532 (hrn:node:hadronmemory.com:specs:cor:agt:040:10, "what would be served") - the boot prompt a bind of your
+	// own worker would be served now: the same resolver and the same typed refusals, never a fallback, and it records
+	// NOTHING (not a served-prompt record). Only for your own open worker session, for its own worker: another worker's
+	// session, an unknown one and an unbound caller answer as an absent session, an ended one SESSION_ENDED, a session with
+	// no worker SESSION_NOT_WORKER_BOUND.
+	SessionBootPrompt *BootPromptPreviewFields `json:"sessionBootPrompt"`
+}
+
+// GetSessionBootPrompt returns SessionBootPromptOutcomeResponse.SessionBootPrompt, and is useful for accessing the field via an interface.
+func (v *SessionBootPromptOutcomeResponse) GetSessionBootPrompt() *BootPromptPreviewFields {
+	return v.SessionBootPrompt
+}
+
+// SessionBootPromptResponse is returned by SessionBootPrompt on success.
+type SessionBootPromptResponse struct {
+	// #5532 (hrn:node:hadronmemory.com:specs:cor:agt:040:10, "what would be served") - the boot prompt a bind of your
+	// own worker would be served now: the same resolver and the same typed refusals, never a fallback, and it records
+	// NOTHING (not a served-prompt record). Only for your own open worker session, for its own worker: another worker's
+	// session, an unknown one and an unbound caller answer as an absent session, an ended one SESSION_ENDED, a session with
+	// no worker SESSION_NOT_WORKER_BOUND.
+	SessionBootPrompt *BootPromptPreviewFields `json:"sessionBootPrompt"`
+	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
+	// NAME (#1015), the ergonomic handle a human already knows. The name form is
+	// ADDITIVE: it is activated by appRef, since a name is unique only within an
+	// App. Without appRef the ref must be an id or URN, and anything else refuses
+	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
+	// checked against it, so a typo'd URN never degrades into a roster search.
+	//
+	// Selecting `prompt` re-renders the worker's boot briefing live from the
+	// role agent's template — the read that lets an agent recover a briefing it
+	// lost to a context compaction, instead of opening a second session or
+	// forcing a takeover of itself.
+	//
+	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
+	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
+	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
+	// them; the working-state fields stay masked unless the caller participates
+	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
+	// user-owned App, or the App's own key). An anonymous caller, another App's
+	// key or run, a support session outside the App's org and a deleted App are
+	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
+	// participant-only: its gate runs BEFORE the lookup and a denial is reported
+	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
+	Worker *SessionBootPromptWorker `json:"worker"`
+}
+
+// GetSessionBootPrompt returns SessionBootPromptResponse.SessionBootPrompt, and is useful for accessing the field via an interface.
+func (v *SessionBootPromptResponse) GetSessionBootPrompt() *BootPromptPreviewFields {
+	return v.SessionBootPrompt
+}
+
+// GetWorker returns SessionBootPromptResponse.Worker, and is useful for accessing the field via an interface.
+func (v *SessionBootPromptResponse) GetWorker() *SessionBootPromptWorker { return v.Worker }
+
+// SessionBootPromptWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type SessionBootPromptWorker struct {
+	Id string `json:"id"`
+	// The worker's name ('Iris') — the identity every surface renders.
+	Name string `json:"name"`
+	// The worker's boot prompt: the approved revision of the compiled boot
+	// prompt a bind of this worker is served (hrn:node:hadronmemory.com:specs:cor:agt:040:07),
+	// with the platform variables filled. Null when no prompt can be served.
+	Prompt *string `json:"prompt"`
+}
+
+// GetId returns SessionBootPromptWorker.Id, and is useful for accessing the field via an interface.
+func (v *SessionBootPromptWorker) GetId() string { return v.Id }
+
+// GetName returns SessionBootPromptWorker.Name, and is useful for accessing the field via an interface.
+func (v *SessionBootPromptWorker) GetName() string { return v.Name }
+
+// GetPrompt returns SessionBootPromptWorker.Prompt, and is useful for accessing the field via an interface.
+func (v *SessionBootPromptWorker) GetPrompt() *string { return v.Prompt }
+
 // #1156 — hrn:node:hadronmemory.com:specs:cor:dmo:070:05: closed end causes; unknown is reserved for legacy rows.
 type SessionEndReason string
 
@@ -107455,6 +107484,19 @@ var AllSyncStatus = []SyncStatus{
 	SyncStatusOk,
 	SyncStatusPending,
 	SyncStatusSyncing,
+}
+
+// TakeSessionCheckpointResponse is returned by TakeSessionCheckpoint on success.
+type TakeSessionCheckpointResponse struct {
+	// #5532 - take the registered checkpoint once: returns its node URN and clears the registration in the same guarded
+	// update, so a second take (or two at once) returns null for all but one. Null too when nothing is registered. Only your
+	// own open worker session; the host key's contextReset read never takes anything.
+	TakeSessionCheckpoint *string `json:"takeSessionCheckpoint"`
+}
+
+// GetTakeSessionCheckpoint returns TakeSessionCheckpointResponse.TakeSessionCheckpoint, and is useful for accessing the field via an interface.
+func (v *TakeSessionCheckpointResponse) GetTakeSessionCheckpoint() *string {
+	return v.TakeSessionCheckpoint
 }
 
 // TaskFindingDispositionFields includes the GraphQL fields of AgentTaskFindingDisposition requested by the fragment TaskFindingDispositionFields.
@@ -140954,14 +140996,6 @@ type __BootPromptApprovalBatchInput struct {
 // GetRefs returns __BootPromptApprovalBatchInput.Refs, and is useful for accessing the field via an interface.
 func (v *__BootPromptApprovalBatchInput) GetRefs() []string { return v.Refs }
 
-// __BoundWorkerBootPromptInput is used internally by genqlient
-type __BoundWorkerBootPromptInput struct {
-	WorkerId string `json:"workerId"`
-}
-
-// GetWorkerId returns __BoundWorkerBootPromptInput.WorkerId, and is useful for accessing the field via an interface.
-func (v *__BoundWorkerBootPromptInput) GetWorkerId() string { return v.WorkerId }
-
 // __CalendarCreateEventInput is used internally by genqlient
 type __CalendarCreateEventInput struct {
 	ConnectionRef   string                  `json:"connectionRef"`
@@ -147452,6 +147486,18 @@ type __RegisterHostWithRefusedInput struct {
 // GetInput returns __RegisterHostWithRefusedInput.Input, and is useful for accessing the field via an interface.
 func (v *__RegisterHostWithRefusedInput) GetInput() *RegisterHostInput { return v.Input }
 
+// __RegisterSessionCheckpointInput is used internally by genqlient
+type __RegisterSessionCheckpointInput struct {
+	SessionId        string  `json:"sessionId"`
+	CheckpointNodeId *string `json:"checkpointNodeId"`
+}
+
+// GetSessionId returns __RegisterSessionCheckpointInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__RegisterSessionCheckpointInput) GetSessionId() string { return v.SessionId }
+
+// GetCheckpointNodeId returns __RegisterSessionCheckpointInput.CheckpointNodeId, and is useful for accessing the field via an interface.
+func (v *__RegisterSessionCheckpointInput) GetCheckpointNodeId() *string { return v.CheckpointNodeId }
+
 // __ReinstallAppInput is used internally by genqlient
 type __ReinstallAppInput struct {
 	Ref string `json:"ref"`
@@ -148394,6 +148440,26 @@ type __SelectedSkillFilePlanInput struct {
 // GetInput returns __SelectedSkillFilePlanInput.Input, and is useful for accessing the field via an interface.
 func (v *__SelectedSkillFilePlanInput) GetInput() *SelectedSkillFilePlanInput { return v.Input }
 
+// __SessionBootPromptInput is used internally by genqlient
+type __SessionBootPromptInput struct {
+	SessionId string `json:"sessionId"`
+	WorkerId  string `json:"workerId"`
+}
+
+// GetSessionId returns __SessionBootPromptInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__SessionBootPromptInput) GetSessionId() string { return v.SessionId }
+
+// GetWorkerId returns __SessionBootPromptInput.WorkerId, and is useful for accessing the field via an interface.
+func (v *__SessionBootPromptInput) GetWorkerId() string { return v.WorkerId }
+
+// __SessionBootPromptOutcomeInput is used internally by genqlient
+type __SessionBootPromptOutcomeInput struct {
+	SessionId string `json:"sessionId"`
+}
+
+// GetSessionId returns __SessionBootPromptOutcomeInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__SessionBootPromptOutcomeInput) GetSessionId() string { return v.SessionId }
+
 // __SessionInboxInput is used internally by genqlient
 type __SessionInboxInput struct {
 	AppRef     string   `json:"appRef"`
@@ -149237,6 +149303,14 @@ type __SyncMemoryInput struct {
 
 // GetRef returns __SyncMemoryInput.Ref, and is useful for accessing the field via an interface.
 func (v *__SyncMemoryInput) GetRef() string { return v.Ref }
+
+// __TakeSessionCheckpointInput is used internally by genqlient
+type __TakeSessionCheckpointInput struct {
+	SessionId string `json:"sessionId"`
+}
+
+// GetSessionId returns __TakeSessionCheckpointInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__TakeSessionCheckpointInput) GetSessionId() string { return v.SessionId }
 
 // __TaskLinkDefectInput is used internally by genqlient
 type __TaskLinkDefectInput struct {
@@ -164666,54 +164740,6 @@ func BootPromptApprovalBatch(
 	}
 
 	data_ = &BootPromptApprovalBatchResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by BoundWorkerBootPrompt.
-const BoundWorkerBootPrompt_Operation = `
-query BoundWorkerBootPrompt ($workerId: ID!) {
-	worker(ref: $workerId) {
-		id
-		name
-		prompt
-		bootPromptServe {
-			served {
-				pointerLevel
-				compiledNodeId
-				servedRevSeq
-			}
-			refusal
-		}
-	}
-}
-`
-
-// cli#3341: `team session boot-prompt`, the bound worker's boot prompt as its NEXT bind would be served now
-// (cor:agt:040:10): the rendered text (Worker.prompt) and the decision naming level, compiled node and revision
-// (Worker.bootPromptServe), in one request so the two describe the same state. The revision this session was served
-// at its bind is a separate read (SessionServedPrompts), so a failure there never hides the text.
-func BoundWorkerBootPrompt(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	workerId string,
-) (data_ *BoundWorkerBootPromptResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "BoundWorkerBootPrompt",
-		Query:  BoundWorkerBootPrompt_Operation,
-		Variables: &__BoundWorkerBootPromptInput{
-			WorkerId: workerId,
-		},
-	}
-
-	data_ = &BoundWorkerBootPromptResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -187296,6 +187322,44 @@ func RegisterHostWithRefused(
 	return data_, err_
 }
 
+// The mutation executed by RegisterSessionCheckpoint.
+const RegisterSessionCheckpoint_Operation = `
+mutation RegisterSessionCheckpoint ($sessionId: ID!, $checkpointNodeId: ID) {
+	registerSessionCheckpoint(sessionId: $sessionId, checkpointNodeId: $checkpointNodeId)
+}
+`
+
+// hadron-cli#3341 item 6 over hadron-server#5532 item 2 (cor:agt:050:27 part 3): a reset hands its checkpoint over
+// once. `session shed` / `reset-context` register the node they wrote; a run that names no checkpoint registers an
+// EXPLICIT null ("this reset wrote none"), which clears an earlier registration that was never taken. So
+// $checkpointNodeId carries no omitempty on purpose: omitted is not this call's meaning, null is.
+func RegisterSessionCheckpoint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+	checkpointNodeId *string,
+) (data_ *RegisterSessionCheckpointResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RegisterSessionCheckpoint",
+		Query:  RegisterSessionCheckpoint_Operation,
+		Variables: &__RegisterSessionCheckpointInput{
+			SessionId:        sessionId,
+			CheckpointNodeId: checkpointNodeId,
+		},
+	}
+
+	data_ = &RegisterSessionCheckpointResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by ReinstallApp.
 const ReinstallApp_Operation = `
 mutation ReinstallApp ($ref: ID!) {
@@ -191396,6 +191460,98 @@ func ServerInfo(
 	return data_, err_
 }
 
+// The query executed by SessionBootPrompt.
+const SessionBootPrompt_Operation = `
+query SessionBootPrompt ($sessionId: ID!, $workerId: ID!) {
+	sessionBootPrompt(sessionId: $sessionId) {
+		served {
+			pointerLevel
+			compiledNodeId
+			servedRevSeq
+		}
+		refusal
+	}
+	worker(ref: $workerId) {
+		id
+		name
+		prompt
+	}
+}
+`
+
+// cli#3341/#3353: `team session boot-prompt`, the bound worker's boot prompt as its NEXT bind would be served now
+// (cor:agt:040:10). The decision naming level, compiled node and revision is Query.sessionBootPrompt
+// (hadron-server#5541), judged on the caller's own open session, so an ended session and a session with no worker get
+// typed refusals. It carries no text: the rendered text is Worker.prompt, read in the same request so the two
+// describe the same state. The revision this session was served at its bind is a separate read
+// (SessionServedPrompts), so a failure there never hides the text.
+func SessionBootPrompt(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+	workerId string,
+) (data_ *SessionBootPromptResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SessionBootPrompt",
+		Query:  SessionBootPrompt_Operation,
+		Variables: &__SessionBootPromptInput{
+			SessionId: sessionId,
+			WorkerId:  workerId,
+		},
+	}
+
+	data_ = &SessionBootPromptResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by SessionBootPromptOutcome.
+const SessionBootPromptOutcome_Operation = `
+query SessionBootPromptOutcome ($sessionId: ID!) {
+	sessionBootPrompt(sessionId: $sessionId) {
+		served {
+			pointerLevel
+			compiledNodeId
+			servedRevSeq
+		}
+		refusal
+	}
+}
+`
+
+// cli#3353: `session recover` names the same decision and prints no text, so it reads no worker.
+func SessionBootPromptOutcome(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+) (data_ *SessionBootPromptOutcomeResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SessionBootPromptOutcome",
+		Query:  SessionBootPromptOutcome_Operation,
+		Variables: &__SessionBootPromptOutcomeInput{
+			SessionId: sessionId,
+		},
+	}
+
+	data_ = &SessionBootPromptOutcomeResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by SessionInbox.
 const SessionInbox_Operation = `
 query SessionInbox ($appRef: String!, $workerRefs: [String!]!, $after: String) {
@@ -194638,6 +194794,40 @@ func SyncMemory(
 	}
 
 	data_ = &SyncMemoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by TakeSessionCheckpoint.
+const TakeSessionCheckpoint_Operation = `
+mutation TakeSessionCheckpoint ($sessionId: ID!) {
+	takeSessionCheckpoint(sessionId: $sessionId)
+}
+`
+
+// hadron-cli#3341 item 6: take the registered checkpoint once. The server returns its node URN and clears the
+// registration in one guarded update; null when nothing is registered or it was already taken.
+func TakeSessionCheckpoint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+) (data_ *TakeSessionCheckpointResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TakeSessionCheckpoint",
+		Query:  TakeSessionCheckpoint_Operation,
+		Variables: &__TakeSessionCheckpointInput{
+			SessionId: sessionId,
+		},
+	}
+
+	data_ = &TakeSessionCheckpointResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

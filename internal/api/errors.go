@@ -835,6 +835,35 @@ func IsUnknownInputFieldOnly(err error, inputType string, fields ...string) bool
 	return true
 }
 
+// concealedVariableInputMessage is the fixed text hadron-server's
+// formatGraphQLError (#2087/#2091) puts on EVERY execution-time variable-coercion
+// failure. The concealment is deliberate and the server names no field, so a
+// compat path cannot key on an input field's name for an input that travels in a
+// variable (hadron-cli#3352).
+const concealedVariableInputMessage = "Invalid GraphQL variable input."
+
+// IsConcealedVariableInput reports whether err is a GraphQL envelope in which
+// EVERY error is the server's concealed variable-coercion answer: the fixed
+// message, extensions.code BAD_USER_INPUT, and no path. Coercion runs before any
+// resolver, so nothing was written. It says only that an INPUT was refused, never
+// which field: callers use it where the operation's only skew-prone part is a
+// known optional input field, and must not claim a field it cannot see. Transport
+// failures, an error with a path, another code or message, and a mixed envelope
+// are not this.
+func IsConcealedVariableInput(err error) bool {
+	list := graphQLErrors(err)
+	if len(list) == 0 {
+		return false
+	}
+	for _, e := range list {
+		if e == nil || len(e.Path) > 0 || extensionCode(e) != "BAD_USER_INPUT" ||
+			strings.TrimSpace(e.Message) != concealedVariableInputMessage {
+			return false
+		}
+	}
+	return true
+}
+
 // IsDefiniteRefusal reports whether err is the server ANSWERING with a coded
 // refusal of the operation: a non-empty GraphQL error list in which every error
 // carries a code other than INTERNAL_SERVER_ERROR. Only then is it safe to say

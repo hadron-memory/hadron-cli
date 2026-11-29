@@ -96,8 +96,9 @@ Apps:
   --app <app> --agent <agent> --class app --name <name>
   creates an app memory for an Agent installed in the App. There is no --slug:
   the server names it. To make a memory you can already read visible to an
-  App without creating a new one, use memory attach: a read-only link, any class
-  except system.
+  App without creating a new one, use memory attach: it puts a memory you
+  can read in the App's scope and gives access to nobody; the server decides
+  the class.
 
   --app <app> --agent <agent> --class personal|private
   creates your own personal or private memory in the App. Give no --name: the

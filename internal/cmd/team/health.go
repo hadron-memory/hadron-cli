@@ -329,9 +329,16 @@ phase; never screen text. A report in this list is not a storage receipt.`,
 			}
 			if len(inputs) > 0 {
 				resp, err := gen.HealthSweepSetTerminals(c.Context(), server.client, &gen.SetHostWorkerTerminalsInput{AppRef: cfg.App, Reports: inputs})
-				if err != nil && api.IsUnknownInputFieldOnly(err, "WorkerTerminalReportInput", "contextTokens", "contextMeasuredAt") {
+				if err != nil && (api.IsUnknownInputFieldOnly(err, "WorkerTerminalReportInput", "contextTokens", "contextMeasuredAt") ||
+					api.IsConcealedVariableInput(err)) {
 					// A server from before hadron-server#4238 refuses the whole
-					// batch at validation for the unknown fields. Terminal health
+					// batch at validation for the unknown fields: graphql-js says so
+					// by name, the real server answers the concealed
+					// "Invalid GraphQL variable input." (#2087), and the pair is the
+					// batch's only skew-prone part, so a concealed answer to a
+					// batch that carries it is the same refusal (cli#3352; a batch
+					// without it has nothing to strip, so is never resent). Both
+					// are pre-execution, so nothing was stored. Terminal health
 					// outranks context size: send the same reports without the
 					// pair, once (cli#2063).
 					stripped := false

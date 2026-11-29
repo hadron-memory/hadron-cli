@@ -22,7 +22,8 @@ func TestRecoveryPromptNamesATranscriptOnlyCheckpoint3341(t *testing.T) {
 		"reset-context": recoveryPrompt3341(t, "reset-context", "--transcript", transcript),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if !strings.Contains(p, "hadron node get") || strings.Contains(p, "Checkpoint: none") {
+			// hadron-cli#3341 item 6: named by its take.
+			if !strings.Contains(p, "`hadron team session take-checkpoint`") || strings.Contains(p, "Checkpoint: none") {
 				t.Errorf("a transcript-only checkpoint is named, never denied:\n%s", p)
 			}
 		})
@@ -82,7 +83,7 @@ func TestSessionBootPromptComparesOnlyTheSingleBindRecord3341(t *testing.T) {
 	for name, served := range map[string]string{"two records": two, "not a bind": chat} {
 		t.Run(name, func(t *testing.T) {
 			bindWorktree(t)
-			out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": served}, "--json")
+			out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": served}, "--json")
 			if err != nil {
 				t.Fatal(err)
 			}

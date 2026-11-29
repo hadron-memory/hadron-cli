@@ -27,7 +27,7 @@
 # reached list query's filter input. A gap here is not a claim of full parity: while any line
 # says gap, the CLI does not cover the platform.
 
-[Query] 255: 222 command, 9 gap, 24 excluded
+[Query] 255: 223 command, 8 gap, 24 excluded
 accountUsageAccounts  command team usage accounts
 accountUsageProjection  command team usage project
 action  command team grant action
@@ -240,7 +240,7 @@ secrets  command secret list
 selectedSkillFilePlan  command skill export
 serverInfo  command server-info
 session  command team session end
-sessionBootPrompt  gap #3353: Query.sessionBootPrompt parity ("what would be served now"), hadron-server#5541 #5532 scope 1a
+sessionBootPrompt  command team session boot-prompt
 sessions  excluded not-a-capability: superseded by its sessionsPage twin, which the same command reads (cli#1339); Proposed class unruled under #1334 (33-row review)
 sessionsPage  command team session list
 signingRequest  command node signing-request get
@@ -284,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 381: 352 command, 12 gap, 17 excluded
+[Mutation] 381: 354 command, 10 gap, 17 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -494,7 +494,7 @@ recordUsage  command usage record
 regenerateAppKey  command app key rotate
 registerContextResetRecovery  excluded host-protocol: reset recovery went with the removed host-side handler (cli#3017); no reset runs, so no checkpoint is registered or replayed
 registerHost  command team host run
-registerSessionCheckpoint  gap #3341: item 6 — shed/reset-context register their checkpoint once #5532 landed
+registerSessionCheckpoint  command team session shed
 reinstallApp  command app reinstall
 releaseAgentTaskExternalId  command team task release
 releaseEditorLock  command agent lock release
@@ -604,7 +604,7 @@ startSession  command team session start
 stopImpersonation  command auth impersonate
 subscribeWorker  command ticker subscribe
 syncMemory  command memory sync pull
-takeSessionCheckpoint  gap #3341: item 6 — the recovering worker takes the registered checkpoint once
+takeSessionCheckpoint  command team session take-checkpoint
 testAiServiceConfig  command ai-config test
 testExchangeConnection  command email test
 transferMemoryOwnership  command memory transfer

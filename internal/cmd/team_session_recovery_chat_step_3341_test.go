@@ -29,19 +29,16 @@ func TestRecoveryPromptChatStepMatchesTheAgreedWording3341(t *testing.T) {
 					t.Errorf("the chat step must not say %q:\n%s", gone, p)
 				}
 			}
-			for _, want := range []string{
-				"Before you act on anything the checkpoint says is waiting, check that it still waits: read the chat message, thread or task it names.",
-				"Then read your team chat the way your boot prompt says.",
-				"Never cut the output (no `tail`, no limit of 1), and mark read only what you actually read.",
-			} {
-				if !strings.Contains(p, want) {
-					t.Errorf("the chat step says %q:\n%s", want, p)
-				}
+			// hadron-cli#3346 D12: "6. " and the node's step-5 text as ONE contiguous string, so nothing can be put
+			// between its sentences.
+			const agreed = "Before you act on anything the checkpoint says is waiting, check that it still waits: read the chat message, thread or task it names. Then read your team chat the way your boot prompt says. Never cut the output (no `tail`, no limit of 1), and mark read only what you actually read."
+			if !strings.Contains(p, "\n6. "+agreed+"\n") {
+				t.Errorf("step 6 is the agreed wording, one contiguous line:\n%s", p)
 			}
-			chat, git := strings.Index(p, "check that it still waits"), strings.Index(p, "`git status`")
-			ckpt := strings.Index(p, "Checkpoint:")
-			if ckpt >= chat || chat >= git {
-				t.Errorf("the chat step sits between the checkpoint and git status:\n%s", p)
+			// hadron-cli#3346 D9: each anchor must be found (Index is -1 otherwise) and the chat step is step 6.
+			ckpt, chat, git := strings.Index(p, "\n5. Checkpoint:"), strings.Index(p, "\n6. Before you act"), strings.Index(p, "\n7. `git status`")
+			if ckpt < 0 || chat < 0 || git < 0 || ckpt >= chat || chat >= git {
+				t.Errorf("the chat step is step 6, between the checkpoint (5) and git status (7) (%d, %d, %d):\n%s", ckpt, chat, git, p)
 			}
 		})
 	}

@@ -154,7 +154,7 @@ func newCmdGrant(f *cmdutil.Factory) *cobra.Command {
 	var yes bool
 	var who ownerFlags
 	cmd := &cobra.Command{
-		Use:   "grant <org> --amount <micro-cents> --source-type <t> --source-id <i> [--expires-at <time>] [--note <text>]",
+		Use:   "grant (<org> | --user <person> | --owner-me) --amount <micro-cents> --source-type <t> --source-id <i> [--expires-at <time>] [--note <text>]",
 		Short: "Grant credit to an organization or a person (platform admin or billing role)",
 		Long: `Add credit to an organization's or a person's ledger. For platform admins and
 the billing role. It really credits the owner: use it deliberately. Name exactly
@@ -264,7 +264,7 @@ func newCmdAdjust(f *cmdutil.Factory) *cobra.Command {
 	var yes bool
 	var who ownerFlags
 	cmd := &cobra.Command{
-		Use:   "adjust <org> --amount <signed micro-cents> --source-type <t> --source-id <i> --note <text>",
+		Use:   "adjust (<org> | --user <person> | --owner-me) --amount <signed micro-cents> --source-type <t> --source-id <i> --note <text>",
 		Short: "Correct an organization's or a person's credit, up or down (platform admin or billing role)",
 		Long: `Write a signed correction, such as a refund, on an organization's or a
 person's ledger. For platform admins and the billing role. It really changes the
