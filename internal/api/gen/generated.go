@@ -89463,6 +89463,20 @@ var AllRegisterRouteKind = []RegisterRouteKind{
 	RegisterRouteKindWorker,
 }
 
+// RegisterSessionCheckpointResponse is returned by RegisterSessionCheckpoint on success.
+type RegisterSessionCheckpointResponse struct {
+	// #5532 (hrn:node:hadronmemory.com:specs:cor:agt:050:27 part 3) - say which checkpoint node the reset you are about to
+	// take wrote for you to read, or, with a null checkpointNodeId, that this reset wrote none (an earlier one that was never
+	// taken is cleared: only the most recent reset counts). The node must be a live node in your worker's own working memory.
+	// Only your own open worker session; refusals as sessionBootPrompt. The node is never changed or deleted.
+	RegisterSessionCheckpoint bool `json:"registerSessionCheckpoint"`
+}
+
+// GetRegisterSessionCheckpoint returns RegisterSessionCheckpointResponse.RegisterSessionCheckpoint, and is useful for accessing the field via an interface.
+func (v *RegisterSessionCheckpointResponse) GetRegisterSessionCheckpoint() bool {
+	return v.RegisterSessionCheckpoint
+}
+
 // ReinstallAppResponse is returned by ReinstallApp on success.
 type ReinstallAppResponse struct {
 	// #3774 — Reinstall an uninstalled App: the SAME App (id, keys, members, memories) is installed again; no row is created
@@ -107385,6 +107399,19 @@ var AllSyncStatus = []SyncStatus{
 	SyncStatusOk,
 	SyncStatusPending,
 	SyncStatusSyncing,
+}
+
+// TakeSessionCheckpointResponse is returned by TakeSessionCheckpoint on success.
+type TakeSessionCheckpointResponse struct {
+	// #5532 - take the registered checkpoint once: returns its node URN and clears the registration in the same guarded
+	// update, so a second take (or two at once) returns null for all but one. Null too when nothing is registered. Only your
+	// own open worker session; the host key's contextReset read never takes anything.
+	TakeSessionCheckpoint *string `json:"takeSessionCheckpoint"`
+}
+
+// GetTakeSessionCheckpoint returns TakeSessionCheckpointResponse.TakeSessionCheckpoint, and is useful for accessing the field via an interface.
+func (v *TakeSessionCheckpointResponse) GetTakeSessionCheckpoint() *string {
+	return v.TakeSessionCheckpoint
 }
 
 // TaskFindingDispositionFields includes the GraphQL fields of AgentTaskFindingDisposition requested by the fragment TaskFindingDispositionFields.
@@ -147382,6 +147409,18 @@ type __RegisterHostWithRefusedInput struct {
 // GetInput returns __RegisterHostWithRefusedInput.Input, and is useful for accessing the field via an interface.
 func (v *__RegisterHostWithRefusedInput) GetInput() *RegisterHostInput { return v.Input }
 
+// __RegisterSessionCheckpointInput is used internally by genqlient
+type __RegisterSessionCheckpointInput struct {
+	SessionId        string  `json:"sessionId"`
+	CheckpointNodeId *string `json:"checkpointNodeId"`
+}
+
+// GetSessionId returns __RegisterSessionCheckpointInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__RegisterSessionCheckpointInput) GetSessionId() string { return v.SessionId }
+
+// GetCheckpointNodeId returns __RegisterSessionCheckpointInput.CheckpointNodeId, and is useful for accessing the field via an interface.
+func (v *__RegisterSessionCheckpointInput) GetCheckpointNodeId() *string { return v.CheckpointNodeId }
+
 // __ReinstallAppInput is used internally by genqlient
 type __ReinstallAppInput struct {
 	Ref string `json:"ref"`
@@ -149167,6 +149206,14 @@ type __SyncMemoryInput struct {
 
 // GetRef returns __SyncMemoryInput.Ref, and is useful for accessing the field via an interface.
 func (v *__SyncMemoryInput) GetRef() string { return v.Ref }
+
+// __TakeSessionCheckpointInput is used internally by genqlient
+type __TakeSessionCheckpointInput struct {
+	SessionId string `json:"sessionId"`
+}
+
+// GetSessionId returns __TakeSessionCheckpointInput.SessionId, and is useful for accessing the field via an interface.
+func (v *__TakeSessionCheckpointInput) GetSessionId() string { return v.SessionId }
 
 // __TaskLinkDefectInput is used internally by genqlient
 type __TaskLinkDefectInput struct {
@@ -187224,6 +187271,44 @@ func RegisterHostWithRefused(
 	return data_, err_
 }
 
+// The mutation executed by RegisterSessionCheckpoint.
+const RegisterSessionCheckpoint_Operation = `
+mutation RegisterSessionCheckpoint ($sessionId: ID!, $checkpointNodeId: ID) {
+	registerSessionCheckpoint(sessionId: $sessionId, checkpointNodeId: $checkpointNodeId)
+}
+`
+
+// hadron-cli#3341 item 6 over hadron-server#5532 item 2 (cor:agt:050:27 part 3): a reset hands its checkpoint over
+// once. `session shed` / `reset-context` register the node they wrote; a run that names no checkpoint registers an
+// EXPLICIT null ("this reset wrote none"), which clears an earlier registration that was never taken. So
+// $checkpointNodeId carries no omitempty on purpose: omitted is not this call's meaning, null is.
+func RegisterSessionCheckpoint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+	checkpointNodeId *string,
+) (data_ *RegisterSessionCheckpointResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RegisterSessionCheckpoint",
+		Query:  RegisterSessionCheckpoint_Operation,
+		Variables: &__RegisterSessionCheckpointInput{
+			SessionId:        sessionId,
+			CheckpointNodeId: checkpointNodeId,
+		},
+	}
+
+	data_ = &RegisterSessionCheckpointResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by ReinstallApp.
 const ReinstallApp_Operation = `
 mutation ReinstallApp ($ref: ID!) {
@@ -194566,6 +194651,40 @@ func SyncMemory(
 	}
 
 	data_ = &SyncMemoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by TakeSessionCheckpoint.
+const TakeSessionCheckpoint_Operation = `
+mutation TakeSessionCheckpoint ($sessionId: ID!) {
+	takeSessionCheckpoint(sessionId: $sessionId)
+}
+`
+
+// hadron-cli#3341 item 6: take the registered checkpoint once. The server returns its node URN and clears the
+// registration in one guarded update; null when nothing is registered or it was already taken.
+func TakeSessionCheckpoint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	sessionId string,
+) (data_ *TakeSessionCheckpointResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TakeSessionCheckpoint",
+		Query:  TakeSessionCheckpoint_Operation,
+		Variables: &__TakeSessionCheckpointInput{
+			SessionId: sessionId,
+		},
+	}
+
+	data_ = &TakeSessionCheckpointResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

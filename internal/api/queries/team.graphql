@@ -1989,3 +1989,20 @@ query TeamChatTagsMultiAttributed(
     items { ...TeamChatMessageFields }
   }
 }
+
+# hadron-cli#3341 item 6 over hadron-server#5532 item 2 (cor:agt:050:27 part 3): a reset hands its checkpoint over
+# once. `session shed` / `reset-context` register the node they wrote; a run that names no checkpoint registers an
+# EXPLICIT null ("this reset wrote none"), which clears an earlier registration that was never taken. So
+# $checkpointNodeId carries no omitempty on purpose: omitted is not this call's meaning, null is.
+mutation RegisterSessionCheckpoint(
+  $sessionId: ID!
+  $checkpointNodeId: ID
+) {
+  registerSessionCheckpoint(sessionId: $sessionId, checkpointNodeId: $checkpointNodeId)
+}
+
+# hadron-cli#3341 item 6: take the registered checkpoint once. The server returns its node URN and clears the
+# registration in one guarded update; null when nothing is registered or it was already taken.
+mutation TakeSessionCheckpoint($sessionId: ID!) {
+  takeSessionCheckpoint(sessionId: $sessionId)
+}

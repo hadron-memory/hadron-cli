@@ -52,6 +52,8 @@ type resetContextDTO struct {
 	Relaunch string  `json:"relaunch"`
 	Exit     string  `json:"exit"`
 	Reason   *string `json:"reason"`
+	// Handover is the checkpoint hand-over, as `session shed` reports it (hadron-cli#3341 item 6).
+	Handover string `json:"handover"`
 	// Prompt is set only by --print-prompt.
 	Prompt *string `json:"prompt,omitempty"`
 }
@@ -97,7 +99,11 @@ the host is not running), nothing is started early and the host's ordinary relau
 brings the worker back. A failed checkpoint writes no stamp and ends nothing.
 
 --json prints {"status":"written|failed","node","claim":"written|failed|none",
-"relaunch":"pending|failed|none","exit":"signal-pending|helper-pending|exit-now|none","reason"}.
+"relaunch":"pending|failed|none","exit":"signal-pending|helper-pending|exit-now|none","reason",
+"handover":"registered|cleared|failed|none"}. handover is the checkpoint hand-over:
+registered (the node is registered for ` + "`session take-checkpoint`" + `), cleared (no
+note or transcript, so an explicit none is registered), failed (the recovery
+prompt then names the node inline), none (nothing was written).
 "signal-pending" is NOT success: it means the CLI signals next, and the
 outcome is not in this receipt. The agent's pid is proven and pinned, and
 SIGTERM goes to it right after this receipt is written. A receipt that
@@ -169,7 +175,7 @@ Exit 0 unless the command line is wrong.`,
 // printResetPrompt is reset-context --print-prompt: the prompt runShed would render, with nothing written.
 func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
 	p := runShed(ctx, f, o).dto
-	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, Prompt: p.Prompt}
+	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, Handover: p.Handover, Prompt: p.Prompt}
 	if d.Reason != nil && d.Status == shedFailed {
 		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", *d.Reason)
 	}
@@ -185,7 +191,7 @@ func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) er
 func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
 	shed := runShed(ctx, f, o)
 	out := shed.dto
-	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason}
+	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason, Handover: out.Handover}
 	if out.Status == shedWritten && out.Node != nil {
 		if err := writeRelaunchStamp(ctx, *out.Node, o.now()); err != nil {
 			// No stamp: nothing is ended, so the agent does not wait on a

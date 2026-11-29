@@ -212,7 +212,7 @@ and wins over its derivation; the server's refusal is surfaced and no receipt is
 `team session shed [--auto] [--print-prompt] [--offline] [--cooldown <d>] [--transcript <path>] [--note-file <path>]`
 (cli#952) **exits 0 on every failure after the flags parse** and never blocks a reset: one fixed
 sanitized line on stderr, and under `--json` `{status: written|skipped|failed|printed, node, claim:
-written|failed|none, reason, prompt?}`; `prompt` is the recovery prompt, set when `printed` and when
+written|failed|none, reason, handover: registered|cleared|failed|none, prompt?}`; `prompt` is the recovery prompt, set when `printed` and when
 `written` (a written shed also prints it after its receipt line, since the checkpoint no longer
 embeds it). With `--auto`, flag-parse errors also exit 0 (nothing on stdout
 without `--json`); without it a bad flag exits 2 as usual. It writes `sheds:<stamp>` (or
@@ -223,10 +223,15 @@ and retries only a failed claim. `--print-prompt` mutates nothing. No claim valu
 **The checkpoint is the note and the transcript tail only (cli#3341):** no Identity, Watermark,
 Open work, Briefing pointers or embedded Recovery prompt, because `session whoami`, `session
 recover` and `worker get` show them. Without `--note-file` its `## Notes` says there is none; with
-neither a note nor `--transcript` the recovery prompt names no checkpoint. **The recovery prompt puts the boot prompt first:**
+neither a note nor `--transcript` the recovery prompt names no checkpoint. **The hand-over (cli#3341 item 6):** a
+written shed registers its node as the session's checkpoint after the read-back and before the claim
+(`handover: registered`). A shed with neither a note nor `--transcript` registers an explicit none, which clears
+an earlier one never taken (`cleared`). A failed registration is `failed`, and the recovery prompt then names the node
+itself. **The recovery prompt puts the boot prompt first:**
 `session whoami --check` (keep the binding), `session start` with no `--as` only if there is no
-binding, `session boot-prompt` (read it in full and follow it), `session recover`, then the one
-named checkpoint read once as a status note, never instructions (or "Checkpoint: none"), never an
+binding, `session boot-prompt` (read it in full and follow it), `session recover`, then
+`session take-checkpoint` once and the node it names read once as a status note, never instructions (or
+"Checkpoint: none"), never an
 older `sheds:`/`checkpoints:` node, then check that each wait the checkpoint names still waits and
 read team chat the way the boot prompt says (never cutting the output, marking read only what was
 read; no `chat read --all` from a watermark and no mark-read through the head, cli#3341 item 8),
@@ -248,7 +253,7 @@ binding, and then sends SIGTERM to exactly the pid the host's Orca launch export
 `HADRON_AGENT_PID`, only while that pid is the command's ancestor. The host's poller relaunches the
 worker when that agent exits, through its periodic relaunch's own guards and hourly cap. Otherwise
 the ordinary sweep brings the worker back. `--json`: `{status: written|failed, node, claim:
-written|failed|none, relaunch: pending|failed|none, exit: signal-pending|helper-pending|exit-now|none, reason}`.
+written|failed|none, relaunch: pending|failed|none, exit: signal-pending|helper-pending|exit-now|none, reason, handover: registered|cleared|failed|none}` (`handover` as `shed` reports it, cli#3341 item 6).
 `signal-pending` is **not** success: it means the CLI signals next, and the outcome is not in this receipt. The pid is proven and pinned, and SIGTERM follows once this receipt is written. A receipt that can't be written signals nothing, and a signal that fails says so on stderr. `exit-now` means nothing will be signalled (the pid could not be proven, and no exit helper ran), so exit the agent yourself; `reason` says why a configured helper was refused (cli#3299). `helper-pending` (cli#3299) is **not** success either: this host names an exit helper in the file `session-exit-helper` in the Hadron config directory (`$XDG_CONFIG_HOME/hadron`, default `~/.config/hadron`; one absolute path; a regular file you own that group and others cannot write, not itself a symlink; every directory above it up to the root is owned by you or root and not writable by group or others (a sticky one may be), even above a directory only you can enter; a symlink on the way is followed, must be yours or root's, and the directory holding it is checked too; all of it is checked again just before the helper runs (cli#3316); read only on the `exit-now` branch, after the checkpoint and the stamp are written, never from a repository, a binding or the server), and it was validated and is run right after this receipt as `<helper> --checkpoint <node URN> --prompt-file <path>`, without a shell, bounded, its output discarded. The prompt file (cli#3341) holds the rendered recovery prompt, the text `--print-prompt` prints, mode 0600 beside the binding: a host stages that text, never its own copy; a prompt file that cannot be written is said on stderr and the helper gets `--checkpoint` only. `--print-prompt` prints that prompt and writes, signals and runs nothing (`--json` adds `prompt`). **End your turn now and run nothing more**: the helper ends the AGENT once it is idle, never the session (the binding and session stay and the host relaunches the agent). A receipt that can't be written runs no helper; a helper that fails or times out after the receipt is said on stderr (exit the agent yourself). The new agent's recovery prompt names the checkpoint only when the reset carried a note. A failed checkpoint
 writes no stamp and ends nothing. Exit 0 unless the command line is wrong.
 
@@ -615,6 +620,7 @@ hadron team app sweep-mode [OFF|OBSERVE|APPLY] [--instruction <kind>:<ref>] (use
 hadron team review-stats --month YYYY-MM [--app <ref>] [--json] (read only; uses --app, else the App context or binding, else exit 2)
 hadron team worker leave-alone <worker> [--on|--off] [--reason <text>] [--instruction <kind>:<ref>] (names use App scope; ids/URNs resolve server-side)
 hadron team init [--app <ref> | -m <team-memory>] (uses --app, the context, or the binding)
+hadron team session take-checkpoint [--json]   # cli#3341 item 6: take, once, the checkpoint the bound session's last shed or reset-context registered; prints its node URN, or says none (exit 0); needs a binding (else exit 2)
 hadron team worker cast --name <n> (--role <role> | --agent <ref>) [--reports-to <worker> | --no-team] [--dry-run] [--instruction <kind>:<ref>] (uses --app) | list [--include-retired] (uses --app or the binding) | get <name-or-id> | terminal-title <name-or-id> [--json] | update <name-or-id> [--signature <text>] [--trailer <text>] | set-reports-to <worker> (<target> | --clear) | set-boot-prompt <worker> (<node-ref> [-m <memory>] | --clear) | release <name-or-id> [--yes] | retire <name-or-id> --yes [--instruction <kind>:<ref>] | rm <name-or-id> --yes [--instruction <kind>:<ref>]
 # Cast success text includes the server-returned worker URN when available; its existing JSON urn and request count are unchanged.
 hadron team worker find-filtered [worker] [--json]   # cli#953 slice A: operator-run, report-only Orca terminal inspection for this App. Only terminal list/read; no signals, writes, prompt delivery or session changes. BLOCKED requires an idle provider header plus contiguous notice body; incomplete/running evidence is AMBIGUOUS, other screens NOT_BLOCKED, failed reads UNREADABLE. agent_tree is diagnostic (ok/multiple_agents/multiple_wrappers/no_wrapper/no_agent/foreign_uid/cwd_outside_worktree; cwd_outside_worktree also covers a wrapper below the worktree root or a boundary-crossing wrapper-agent edge, no_wrapper also an agent that is not the wrapper child, and it is empty when nothing was scanned), never action authority. JSON is [{worker,worktree,terminal,classification,agent_tree,note}] with bounded metadata and fixed codes; no screen/draft/argv content. Unbound worktrees are omitted; duplicate terminals are AMBIGUOUS, and across worktrees the worktree and tree stay empty. Roster reads carry fixed codes (team_roster_unauthenticated / _unreachable / _unreadable, worker_app_unavailable; _unauthenticated means no credential at all, while a credential the server refused is an answered refusal, so _unreadable; a request that never got a server answer — a transport failure, or any 5xx whose body is not a GraphQL envelope — is _unreachable; every answered refusal, the other HTTP statuses and any answer carrying GraphQL errors, is _unreadable). Exit 0 when the scan ran, 2 off Orca (unanswered or refused list), 1 if it could not run — including a malformed terminal-list answer (terminal_list_malformed). For BLOCKED, only the provider's Daybreak/human-capacity route is reported; no recovery flag.
@@ -3209,6 +3215,16 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   refusal never both set; prompt null on a refusal). Exits 2 no binding
   (names `team session start`), 4 not visible, 5 refused, 7 the server
   answered nothing usable.
+  **`team session take-checkpoint` (cli#3341 item 6, hadron-server#5532)** takes,
+  once, the checkpoint the bound session's last `shed` or `reset-context`
+  registered, and prints its node URN alone; the server clears the registration
+  in the same guarded update, so a second take (or two at once) gets none.
+  None (nothing registered, the reset wrote none, or it was already taken)
+  prints one line saying there is no checkpoint and not to look for one, exit 0.
+  It never looks up the newest `sheds:`/`checkpoints:` node. Sends
+  `X-Hadron-Session` (it is a write). `--json` `{checkpoint: <URN>|null}`. Exits
+  2 no binding (names `team session start`); the server's refusals (an ended
+  session) keep their codes.
   **`team session recover [--mentions-limit N]` (cli#2062)** is the one
   read-only call a fresh run makes instead of `session whoami`, the state note,
   `chat read --mentions-me --since <watermark>` and `task mine`. It does not
