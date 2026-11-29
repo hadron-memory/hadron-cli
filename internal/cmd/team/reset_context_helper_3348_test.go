@@ -211,3 +211,74 @@ func TestUnsafeFileRefusesEvenARootOwnedFile3348(t *testing.T) {
 		t.Fatalf("a stranger-owned helper file must be refused, got %q", why)
 	}
 }
+
+// #3348 item 1: edge paths of the walk. Empty ("//") and "." components are skipped, not judged as directories; a
+// trailing ".." is the dropped file component, so the chain up to its parent is judged (the kernel resolves the FILE
+// ".." to the parent directory; its directory is the parent's); ".." at the root is the root; a relative path never
+// reaches the component walk.
+
+// "//" and "/./" components change nothing: a clean chain addressed through them is safe, a writable ancestor
+// addressed through them is still refused, and a leading "//" walks the same chain as one "/".
+func TestUnsafeAncestorsSkipsEmptyAndDotComponents3348(t *testing.T) {
+	top := top3316(t)
+	mkChain3316(t, top, []string{"mid", "bin", "sub"}, []os.FileMode{0o755, 0o700, 0o700})
+	if why := unsafeAncestorsUpTo(top+"/mid//bin/./sub/helper", top); why != "" {
+		t.Fatalf("empty and dot components in a clean chain are safe, got %q", why)
+	}
+	led := "//" + strings.TrimPrefix(top, "/")
+	if why := unsafeAncestorsUpTo(led+"/mid/bin/helper", top); why != "" {
+		t.Fatalf("a leading double slash walks the same chain as one, got %q", why)
+	}
+	mkChain3316(t, top, []string{"open", "x"}, []os.FileMode{0o777, 0o700})
+	if why := unsafeAncestorsUpTo(top+"/open//x/./helper", top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("empty and dot components must not hide a writable ancestor, got %q", why)
+	}
+}
+
+// A trailing ".." is the file component the walk drops: the chain up to its parent is judged - it is NOT resolved
+// away lexically the way filepath.Dir would.
+func TestUnsafeAncestorsTrailingDotDotJudgesTheParentChain3348(t *testing.T) {
+	top := top3316(t)
+	clean := mkChain3316(t, top, []string{"mid", "bin"}, []os.FileMode{0o755, 0o700})
+	if why := unsafeAncestorsUpTo(clean+"/..", top); why != "" {
+		t.Fatalf("a trailing .. over a clean chain is safe, got %q", why)
+	}
+	open := mkChain3316(t, top, []string{"open", "x"}, []os.FileMode{0o777, 0o700})
+	if why := unsafeAncestorsUpTo(open+"/..", top); !strings.Contains(why, "group or others can write") {
+		t.Fatalf("a trailing .. must not hide a writable ancestor below it, got %q", why)
+	}
+}
+
+// ".." at the root is the root: "/../helper" judges exactly what "/helper" judges (only the root, with the
+// production end ""), never a phantom directory above it.
+func TestUnsafeAncestorsDotDotAtRootIsTheRoot3348(t *testing.T) {
+	direct := unsafeAncestorsUpTo("/helper", "")
+	throughDotDot := unsafeAncestorsUpTo("/../helper", "")
+	if throughDotDot != direct {
+		t.Fatalf("/../helper must judge exactly what /helper judges: %q vs %q", throughDotDot, direct)
+	}
+}
+
+// A relative path is refused before any component is walked - with a slash, and with none (the path[:slash] slice
+// below the IsAbs check would misbehave on a slash-less path; the check above it is what guards it).
+func TestUnsafeAncestorsRelativePathIsRefused3348(t *testing.T) {
+	for _, p := range []string{"mid/bin/helper", "helper"} {
+		if why := unsafeAncestorsUpTo(p, ""); !strings.Contains(why, "cannot be resolved") {
+			t.Fatalf("a relative path (%q) must be refused before the walk, got %q", p, why)
+		}
+	}
+}
+
+// A link loop that climbs out through ".." and back in hits the hop cap and is refused, never followed forever
+// (the 3316 loop pins cross absolute links; this one re-enters through a ".." each round).
+func TestUnsafeAncestorsDotDotLinkLoopHitsTheHopCap3348(t *testing.T) {
+	top := top3316(t)
+	n := mkChain3316(t, top, []string{"n"}, []os.FileMode{0o700})
+	self := filepath.Join(n, "self")
+	if err := os.Symlink("../n/self", self); err != nil {
+		t.Fatal(err)
+	}
+	if why := unsafeAncestorsUpTo(self+"/helper", top); !strings.Contains(why, "cannot be resolved") {
+		t.Fatalf("a ..-climbing link loop must hit the hop cap, got %q", why)
+	}
+}
