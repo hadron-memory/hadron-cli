@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -39,6 +38,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/hostcred"
 	"github.com/hadron-memory/hadron-cli/internal/hostid"
 	"github.com/hadron-memory/hadron-cli/internal/output"
+	"github.com/hadron-memory/hadron-cli/internal/urlsec"
 )
 
 // agentTeamHostsMissing names the server these commands need.
@@ -493,14 +493,11 @@ func refuseClearJoin(server string) error {
 	}
 }
 
-// loopbackHost reports a host name that is this machine: localhost or a loopback address.
-func loopbackHost(h string) bool {
-	if strings.EqualFold(h, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(h)
-	return ip != nil && ip.IsLoopback()
-}
+// loopbackHost reports a host name that is this machine: localhost (or *.localhost) or a loopback address. It is
+// the session transport's own rule (urlsec.IsLoopbackHost), so join, leave and the client agree, and it folds ASCII
+// case only: strings.EqualFold("localhost") would accept "localho\u017ft", a name that is not this machine
+// (hadron-cli#3321, local review P3 on D3).
+func loopbackHost(h string) bool { return urlsec.IsLoopbackHost(h) }
 
 // storedKeyRevoked presents the stored key, once, to ask whether it still
 // authenticates (ruling RC3). Only REFUSED proves it revoked; an error, an
