@@ -64,9 +64,9 @@ func TestSessionBootPromptSessionRefusalsHaveExitsOfTheirOwn3353(t *testing.T) {
 		says []string
 	}{
 		{"SESSION_ENDED", exitcode.SessionEnded, []string{"has ended", "SESSION_ENDED", "s-new", "team session start"}},
-		{"SESSION_NOT_WORKER_BOUND", 16, []string{"no worker", "SESSION_NOT_WORKER_BOUND", "s-new", "team session start"}},
+		{"SESSION_NOT_WORKER_BOUND", 16, []string{"no worker", "SESSION_NOT_WORKER_BOUND", "s-new", "team session whoami --check"}},
 		// Unknown, another worker's and an unbound caller all answer as an absent session.
-		{"BAD_USER_INPUT", exitcode.NotFound, []string{"s-new", "team session whoami"}},
+		{"BAD_USER_INPUT", exitcode.NotFound, []string{"s-new", "team session whoami --check"}},
 		// Any other refusal keeps the CLI-wide mapping.
 		{"FORBIDDEN", exitcode.Forbidden, nil},
 	} {

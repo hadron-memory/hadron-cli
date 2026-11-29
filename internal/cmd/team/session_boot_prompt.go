@@ -184,7 +184,7 @@ func mapSessionBootPromptError(err error, sessionID string) error {
 	case api.HasErrorCode(err, "SESSION_ENDED"):
 		mapped = exitcode.Newf(exitcode.SessionEnded, "the bound session %s has ended (SESSION_ENDED), so it has no boot prompt to read — `hadron team session start --as <name>` binds a new one", id)
 	case api.HasErrorCode(err, "SESSION_NOT_WORKER_BOUND"):
-		mapped = exitcode.Newf(exitcode.SessionNotWorkerBound, "the bound session %s has no worker on the server (SESSION_NOT_WORKER_BOUND), so it has no boot prompt — `hadron team session start --as <name>` binds a worker", id)
+		mapped = exitcode.Newf(exitcode.SessionNotWorkerBound, "the bound session %s has no worker on the server (SESSION_NOT_WORKER_BOUND), so it has no boot prompt — `hadron team session whoami --check` shows the binding", id)
 	case api.HasErrorCode(err, "BAD_USER_INPUT"):
 		// The one input is the binding's session id: the server answers an unknown session, another worker's and a
 		// caller it is not bound for alike, as an absent one.
