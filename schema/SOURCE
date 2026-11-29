@@ -12,7 +12,7 @@
 # uses; the schema-drift workflow runs it nightly against server main, and its snapshot-reproduces job exports exactly server_sha with the tool versions below and compares the bytes.
 #
 # Re-exporting at the same server_sha. The PR guard (scripts/check-schema-source-moves.sh,
-# cli#3351) refuses a change to schema/schema.graphql that leaves server_sha as it was,
+# hadron-cli#3351) refuses a change to schema/schema.graphql that leaves server_sha as it was,
 # and there is deliberately no override: the snapshot is "the export of server_sha", so
 # bytes that differ at one sha mean the pin is wrong or the exporter changed. The route:
 #   - a tool bump (tsx=/graphql= below) that leaves the SDL bytes unchanged does not
@@ -21,7 +21,12 @@
 #     hadron-server main commit (refresh skill) and name that commit as the new
 #     server_sha, so the pin and the bytes agree again (the nightly snapshot-reproduces
 #     job checks exactly that). Say in the PR why the pin moved.
-#   - server_sha must be 40 lowercase hex; anything else is exit 2, not "moved".
+#   - server_sha must be 40 lowercase hex; anything else is exit 2, not "moved". The
+#     guard checks this whenever SOURCE changes, also in a PR that leaves
+#     schema.graphql alone (hadron-cli#3371).
+#   - re-exporting from the CURRENT server main can carry SDL changes unrelated to
+#     your PR (everything merged on the server since the old server_sha): expect an
+#     unrelated diff in schema.graphql and generated.go, and say so in the PR.
 #
 # tsx= and graphql= are the exporter's tool versions, the single place they live: the
 # schema-drift workflow installs exactly these (scripts/read-tool-pins.sh reads them),

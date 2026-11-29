@@ -18,6 +18,8 @@ type shedRig struct {
 	calls    []string
 	override map[string]string
 	captured map[string]json.RawMessage
+	// dynamic, when set, answers an op first (a stateful answer, such as a retry that succeeds; cli#3360).
+	dynamic func(op string) (string, bool)
 }
 
 func (r *shedRig) count(op string) int {
@@ -38,6 +40,11 @@ func shedServer(t *testing.T, override map[string]string) (string, *shedRig) {
 	var captured map[string]json.RawMessage
 	respond := func(op string) string {
 		rig.calls = append(rig.calls, op)
+		if rig.dynamic != nil {
+			if v, ok := rig.dynamic(op); ok {
+				return v
+			}
+		}
 		if v, ok := rig.override[op]; ok {
 			var c struct {
 				Input struct{ Loc string } `json:"input"`
