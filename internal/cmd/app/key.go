@@ -95,7 +95,13 @@ A scope that needs a host (host:operate today) is granted for ONE host, named wi
 reports as that host and no other. A host the App has not joined, or has
 removed, is refused HOST_NOT_FOUND (exit 4). A key already operating as another
 host is refused APP_KEY_SCOPE_HOST_CONFLICT (exit 5): revoke host:operate first,
-or use another key. --host-id is refused for every other scope (exit 2). Prints which scope the
+or use another key. --host-id is refused for every other scope (exit 2).
+
+grant:read is a key's side of a memory.read grant the App holds ("hadron team
+grant create --holder app"): while a key holds it, that key reads what the grant
+opened. It needs no --host-id and only matters for a grant over named memories —
+an organization memory.read grant reaches the App's userless runs only, never a
+key. Prints which scope the
 key now holds, then the key's scopes.`,
 		Example: `  hadron app key scope grant key_123 host:operate --host-id orca1
   hadron app key scope grant key_123 attention:deliver`,
