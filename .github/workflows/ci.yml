@@ -67,7 +67,8 @@ jobs:
           git fetch --no-tags origin main ${{ github.event.pull_request.head.sha }}
           make help-inventory-revert-check BASE=origin/main HEAD=${{ github.event.pull_request.head.sha }}
 
-      # hadron-cli#3351: schema/SOURCE's server_sha names the one hadron-server commit the
+      # hadron-cli#3351 (and #3371: a changed SOURCE must carry a well-formed server_sha even
+      # when the schema is untouched): schema/SOURCE's server_sha names the one hadron-server commit the
       # snapshot is the export of, so a PR that changes schema/schema.graphql must move
       # it too (cli#3336 did not, and the nightly snapshot-reproduces job failed on every
       # run until cli#3347). Reads git only: no secret, so it also runs on fork PRs. The
