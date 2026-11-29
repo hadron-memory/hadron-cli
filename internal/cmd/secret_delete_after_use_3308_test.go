@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -251,6 +252,43 @@ func runSecretArgs3308(t *testing.T, srvURL string, args ...string) (stdout stri
 	return out.String(), err
 }
 
+// cli#3345 item 2: with no id, a detached value after either spelling is refused with zero calls (the
+// refusal names the flag, not "accepts 1 arg").
+func TestSecretUpdateDetachedValueWithNoIDSendsNothing3345(t *testing.T) {
+	for _, flag := range []string{"--delete-after-use", "--no-delete-after-use"} {
+		srv, calls := attnServer(t, map[string]string{})
+		_, err := runSecretArgs3308(t, srv.URL, "update", flag, "false")
+		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "takes no separate value") || len(*calls) != 0 {
+			t.Errorf("update %s false: exit=%d calls=%d err=%v", flag, exitCodeFor(err), len(*calls), err)
+		}
+	}
+}
+
+// cli#3345 item 8 (the pin branch): the two ATTACHED false spellings are not symmetric, on purpose.
+// --delete-after-use=false is the ordinary bool form and sends false (clears the mark, as #3308 pins);
+// --no-delete-after-use=false would mean "do not not delete", asks for nothing, and is refused.
+func TestSecretUpdateAttachedFalseSpellings3345(t *testing.T) {
+	srv, calls := attnServer(t, updated3308(secret3308(false, `,"deleteAfterUse":false`)))
+	if _, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--delete-after-use=false"); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("one call: %v", opsOf2631(calls))
+	}
+	var vars map[string]any
+	if err := json.Unmarshal((*calls)[0].RawVars, &vars); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := vars["deleteAfterUse"]; !ok || v != false {
+		t.Errorf("--delete-after-use=false sends deleteAfterUse:false: %v", vars)
+	}
+	srv, calls = attnServer(t, map[string]string{})
+	_, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--no-delete-after-use=false")
+	if err == nil || exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+		t.Errorf("--no-delete-after-use=false is refused as asking for nothing: exit=%d calls=%d err=%v", exitCodeFor(err), len(*calls), err)
+	}
+}
+
 // ---- cli#3315 pins ----
 
 // renderJSON3315 renders err the way the root does under --json and returns the error envelope.
@@ -272,10 +310,17 @@ func renderJSON3315(t *testing.T, err error) map[string]any {
 // one call on the flagged document, no retry on an older one (a retry would drop the flag silently).
 func TestSecretUpdateDeleteAfterUseOnAServerWithoutTheField3315(t *testing.T) {
 	unknown := `{"errors":[{"message":"Unknown argument \"deleteAfterUse\" on field \"Mutation.updateSecret\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	// cli#3345 item 5: the "UpdateSecret" key holds a SUCCESS response on purpose, a retry tripwire: a client that
+	// fell back to the older document (dropping the flag) would succeed silently and the call list below would
+	// show it. A refusal with no retry is the contract.
 	srv, calls := attnServer(t, map[string]string{"UpdateSecretDeleteAfterUse": unknown, "UpdateSecret": updated3308(secret3308(false, ""))["UpdateSecretDeleteAfterUse"]})
 	out, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--delete-after-use")
-	if err == nil || exitCodeFor(err) == 0 || out != "" {
+	if err == nil || out != "" {
 		t.Fatalf("a refusal is expected: exit=%d out=%q err=%v", exitCodeFor(err), out, err)
+	}
+	// cli#3345 item 1: the exit class this answer maps to, pinned as the sibling tests do.
+	if got := exitCodeFor(err); got != exitcode.Usage {
+		t.Errorf("GRAPHQL_VALIDATION_FAILED maps to exit %d, want %d", got, exitcode.Usage)
 	}
 	if got := opsOf2631(calls); len(got) != 1 || got[0] != "UpdateSecretDeleteAfterUse" {
 		t.Errorf("one call on the flagged document and no retry without the flag: %v", got)
@@ -291,23 +336,32 @@ func TestSecretClientIssueAutoDeleteHintRendered3315(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected a refusal")
 	}
+	// Human path: the error line goes to stderr as "hadron: <msg>", nothing to stdout.
 	f, out := testFactory(t)
 	var errOut strings.Builder
 	f.IOStreams.ErrOut = &errOut
 	renderError(f, err)
-	text := errOut.String() + out.String()
-	if !strings.HasPrefix(strings.TrimPrefix(text, "Error: "), message+"\n") && !strings.Contains(text, message+"\nThe server refuses the mark with this one answer for either cause") {
-		t.Errorf("the server's message then the hint: %q", text)
+	if out.String() != "" {
+		t.Errorf("the human path writes nothing to stdout: %q", out.String())
 	}
-	if !strings.Contains(text, "hadron secret update <id|urn> --delete-after-use") {
-		t.Errorf("the way out is named: %q", text)
+	const hintStart = message + "\nThe server refuses the mark with this one answer for either cause"
+	if !strings.HasPrefix(errOut.String(), "hadron: "+hintStart) {
+		t.Errorf("stderr is the server's message then the hint: %q", errOut.String())
 	}
+	if !strings.Contains(errOut.String(), "hadron secret update <id|urn> --delete-after-use") {
+		t.Errorf("the way out is named: %q", errOut.String())
+	}
+	// --json: with nothing written yet the envelope goes to stdout. `code` is the exit number,
+	// `serverCode` the server's own.
 	env := renderJSON3315(t, err)
-	if env["serverCode"] != "SECRET_AUTO_DELETE_NOT_ALLOWED" || env["code"] == nil && env["exitCode"] == nil && env["class"] == nil {
-		t.Errorf("the envelope keeps serverCode: %v", env)
+	if got := env["code"]; got != float64(exitcode.Forbidden) {
+		t.Errorf("code is the exit number %d: %v", exitcode.Forbidden, env)
 	}
-	if msg, _ := env["message"].(string); !strings.Contains(msg, message) || !strings.Contains(msg, "either cause") {
-		t.Errorf("the envelope message carries the hint: %v", env)
+	if got := env["serverCode"]; got != "SECRET_AUTO_DELETE_NOT_ALLOWED" {
+		t.Errorf("serverCode is the server's: %v", env)
+	}
+	if msg, _ := env["message"].(string); !strings.HasPrefix(msg, hintStart) {
+		t.Errorf("the envelope message is the server's message then the hint: %v", env)
 	}
 }
 
@@ -356,10 +410,14 @@ func TestSecretUpdateProtectedWithDeleteAfterUse3315(t *testing.T) {
 	if got := opsOf2631(calls); len(got) != 1 || got[0] != "UpdateSecretDeleteAfterUse" {
 		t.Fatalf("one flagged call: %v", got)
 	}
-	if got, want := string((*calls)[0].RawVars), `{"ref":"s1","protected":false,"deleteAfterUse":true}`; got != want {
-		t.Errorf("variables:\n got %s\nwant %s", got, want)
+	var vars map[string]any
+	if err := json.Unmarshal((*calls)[0].RawVars, &vars); err != nil {
+		t.Fatal(err)
 	}
-	refused := serverRefusal2720("BAD_USER_INPUT", "Turning protection on clears delete-after-use.")
+	if want := map[string]any{"ref": "s1", "protected": false, "deleteAfterUse": true}; !reflect.DeepEqual(vars, want) {
+		t.Errorf("variables:\n got %v\nwant %v", vars, want)
+	}
+	refused := serverRefusal2720("BAD_USER_INPUT", "Turning protection off clears delete-after-use.")
 	srv, calls = attnServer(t, map[string]string{"UpdateSecretDeleteAfterUse": refused})
 	_, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--protected=false", "--delete-after-use")
 	if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "clears delete-after-use") || len(*calls) != 1 {
