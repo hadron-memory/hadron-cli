@@ -176,7 +176,7 @@ func TestSecretUpdateDetachedValueNamesTheFlag3315(t *testing.T) {
 	for _, flag := range []string{"--delete-after-use", "--no-delete-after-use"} {
 		srv, calls := attnServer(t, map[string]string{})
 		_, err := runSecretArgs3308(t, srv.URL, "update", "s1", flag, "false")
-		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "takes no separate value") || len(*calls) != 0 {
+		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "takes no separate value: drop the separate value and write --delete-after-use or --no-delete-after-use") || len(*calls) != 0 {
 			t.Errorf("%s false: exit=%d calls=%d err=%v", flag, exitCodeFor(err), len(*calls), err)
 		}
 	}
