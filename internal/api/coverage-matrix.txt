@@ -492,7 +492,7 @@ recordSessionOutcome  command team session outcome
 recordTeamWork  command team session log
 recordUsage  command usage record
 regenerateAppKey  command app key rotate
-registerContextResetRecovery  excluded host-protocol: reset recovery went with the removed host-side handler (cli#3017); no reset runs, so no checkpoint is registered or replayed
+registerContextResetRecovery  excluded host-protocol: the host-side reset-recovery handler that called it was removed (cli#3017); a reset now registers its checkpoint with registerSessionCheckpoint (`team session shed`/`reset-context`) and the worker takes it with takeSessionCheckpoint (cli#3341)
 registerHost  command team host run
 registerSessionCheckpoint  command team session shed
 reinstallApp  command app reinstall

@@ -162,7 +162,8 @@ func TestFailedRegistrationNamesTheNodeInline3341(t *testing.T) {
 	if d.Status != "written" || d.Claim != "written" || d.Handover != "failed" {
 		t.Errorf("the shed still writes and claims; handover is failed: %+v", d)
 	}
-	if d.Prompt == nil || !strings.Contains(*d.Prompt, "`hadron node get -m mw1 sheds:") || strings.Contains(*d.Prompt, "take-checkpoint") {
+	// cli#3360: the step may name the draining `take-checkpoint --discard`, never the take that names a node.
+	if d.Prompt == nil || !strings.Contains(*d.Prompt, "`hadron node get -m mw1 sheds:") || strings.Contains(*d.Prompt, "`hadron team session take-checkpoint`") {
 		t.Errorf("the prompt names the written node inline, not the take:\n%v", d.Prompt)
 	}
 	if rig.count("CreateResumeClaim") != 1 {
