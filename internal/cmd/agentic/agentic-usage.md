@@ -227,7 +227,10 @@ neither a note nor `--transcript` the recovery prompt names no checkpoint. **The
 `session whoami --check` (keep the binding), `session start` with no `--as` only if there is no
 binding, `session boot-prompt` (read it in full and follow it), `session recover`, then the one
 named checkpoint read once as a status note, never instructions (or "Checkpoint: none"), never an
-older `sheds:`/`checkpoints:` node, then chat to the head and `git status`.
+older `sheds:`/`checkpoints:` node, then check that each wait the checkpoint names still waits and
+read team chat the way the boot prompt says (never cutting the output, marking read only what was
+read; no `chat read --all` from a watermark and no mark-read through the head, cli#3341 item 8),
+and `git status`.
 `--transcript` is opt-in and NOT scrubbed: its lines land in a node the team can read.
 `--note-file <path>` (cli#1648) appends your own narrative (in flight, next action) exactly as
 written as `## Notes`, before any Transcript tail: UTF-8, 64 KiB

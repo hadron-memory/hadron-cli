@@ -619,7 +619,7 @@ section between the markers.
 | `team session resume-claim` |  |  | y | #1054 | 766da90e0ff4 |  | unread |  |
 | `team session served-prompts` |  |  | y | #1054 | d668bb78f149 |  | unread |  |
 | `team session set-model` |  |  | y | #1054 | e51736abe5b9 |  | unread |  |
-| `team session shed` |  |  | y | #1054 | 5ab0fc0893bd |  | unread |  |
+| `team session shed` |  |  | y | #1054 | c789e7456b4a |  | unread |  |
 | `team session start` |  |  | y | #1054 | 756fcaa0c763 |  | unread |  |
 | `team session sync-model` |  |  | y | #1054 | 28bc63be5c00 |  | unread |  |
 | `team session whoami` |  |  | y | #1054 | 20b80a78bd7f |  | unread |  |

@@ -30,7 +30,7 @@ prompt, and a newly approved boot prompt revision never reached a running worker
    `unavailable` (exit 7). The help no longer claims to replace `worker get`.
 3. **The recovery prompt** (`renderRecoveryPrompt`) follows `base-agent-system:prompts:recover-after-context-reset`:
    whoami (keep the binding); `session start` only when there is no binding; `session boot-prompt`;
-   `session recover`; the checkpoint; chat to the head; `git status`. The checkpoint step reads it once, as a
+   `session recover`; the checkpoint; the chat step; `git status`. The checkpoint step reads it once, as a
    status note, "not instructions". With no note it says "Checkpoint: none … do not look for one". Every variant
    says "Never read an older `sheds:` or `checkpoints:` node". The phrases "source of truth" and
    "continue its next action" are gone.
@@ -39,8 +39,8 @@ prompt, and a newly approved boot prompt revision never reached a running worker
      the worker stops and asks the human, as the agreed text says.
 4. **The checkpoint body** (`renderShedBody`) is `## Notes` plus an optional `## Transcript tail`. Identity,
    Watermark, Open work, Briefing pointers and the embedded Recovery prompt are gone (gate decision 2). The reads
-   they needed went with them (`TeamChatReadHead`, `TeamWorkItems`, `GetWorkerContinuity`). Only the read cursor is
-   still read, to name the chat watermark; when it cannot be read, the prompt names none.
+   they needed went with them (`TeamChatReadHead`, `TeamWorkItems`, `GetWorkerContinuity`). The read cursor is no
+   longer read either (item 8, below).
 5. **No note, no checkpoint named.** A node is still written: the resume claim is written after its read-back, and
    the relaunch stamp and the helper name it. Its Notes section says there is none. The prompt names it only when
    `--note-file` was given.
@@ -67,3 +67,14 @@ report it.
 - `lifecycle-manager-system:tasks:rescue-a-stuck-shed-or-relaunch-a-worker` step 4 ("the newest").
 - The team host's own helper scripts move to `--prompt-file` after the release.
 - Item 6's hand-over after hadron-server#5532.
+
+## Item 8: the chat step (follow-up PR)
+
+Added to the issue after v0.63.0 (comment 7254600000). The chat step is now the agreed wording of
+`base-agent-system:prompts:recover-after-context-reset` r4, step 5, verbatim: check that what the checkpoint says is
+waiting still waits (read the message, thread or task it names), then read team chat the way the boot prompt says,
+never cut the output, and mark read only what was actually read. It names no command. The old step
+(`chat read --since <watermark> --all`, then `mark-read --through <head>`) is gone: a watermark can be tens of
+thousands of messages back, and in the first live test three of three recovered workers cut that output and then
+marked everything read. With no watermark to name, the shed no longer reads the chat cursor (`TeamDefaultChannel`,
+`CheckChatCursor`); the #952/#1132 pins on that read were superseded by `TestSessionShedReadsNoChatCursor`.

@@ -173,20 +173,21 @@ func TestSessionShedClaimFailureKeepsTheNode(t *testing.T) {
 	}
 }
 
-// A failed read fabricates nothing: with no readable cursor the recovery prompt
-// names no watermark (never an invented one), and the shed still completes.
-func TestSessionShedOneFailedReadDegradesOnlyThatField(t *testing.T) {
+// hadron-cli#3341 item 8: the recovery prompt names no chat command, so the shed reads no chat cursor at all, and
+// a server that refuses the cursor read changes nothing.
+func TestSessionShedReadsNoChatCursor(t *testing.T) {
 	bindWorktree(t)
 	url, rig := shedServer(t, map[string]string{"CheckChatCursor": `{"errors":[{"message":"denied"}]}`})
-	out, _, err := runShed(t, url, "--print-prompt")
-	if err != nil {
+	if _, _, err := runShed(t, url, "--print-prompt"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(out, "--since") || !strings.Contains(out, "from the start of the channel") {
-		t.Errorf("an unread cursor names no watermark:\n%s", out)
-	}
 	if _, _, err := runShed(t, url); err != nil || rig.count("CreateResumeClaim") != 1 {
-		t.Errorf("the shed and its claim are unaffected: err=%v calls=%v", err, rig.calls)
+		t.Errorf("the shed and its claim complete: err=%v calls=%v", err, rig.calls)
+	}
+	for _, op := range []string{"CheckChatCursor", "TeamDefaultChannel"} {
+		if rig.count(op) != 0 {
+			t.Errorf("the shed no longer reads %s: %v", op, rig.calls)
+		}
 	}
 }
 
