@@ -282,6 +282,19 @@ func finishResetContext(errOut io.Writer, agent ownAgent, receipt func() error) 
 	}
 }
 
+// writeRecoveryPromptAtomic is the prompt file's write. A variable only so a test can make it fail
+// (SetRecoveryPromptWriteFailForTest).
+var writeRecoveryPromptAtomic = func(h cacheHandle, data []byte) error {
+	return h.writeAtomic(recoveryPromptFile, data)
+}
+
+// SetRecoveryPromptWriteFailForTest makes the prompt file's write fail, without writing, and returns a restore func.
+func SetRecoveryPromptWriteFailForTest() func() {
+	old := writeRecoveryPromptAtomic
+	writeRecoveryPromptAtomic = func(cacheHandle, []byte) error { return fmt.Errorf("injected write failure") }
+	return func() { writeRecoveryPromptAtomic = old }
+}
+
 // writeRecoveryPromptFile writes the rendered recovery prompt beside the binding, under the binding's lock,
 // atomically and private (0600), and returns its path. "" with an error when it cannot be written.
 func writeRecoveryPromptFile(ctx context.Context, prompt string) (string, error) {
@@ -293,7 +306,7 @@ func writeRecoveryPromptFile(ctx context.Context, prompt string) (string, error)
 		return "", err
 	}
 	if err := withBindingLockAt(loc, func(h cacheHandle) error {
-		return h.writeAtomic(recoveryPromptFile, []byte(prompt))
+		return writeRecoveryPromptAtomic(h, []byte(prompt))
 	}); err != nil {
 		return "", err
 	}
