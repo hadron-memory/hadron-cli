@@ -3,6 +3,7 @@
 package team
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,20 +73,24 @@ func TestExitHelperSignalRefusalsAreDistinguishable3348(t *testing.T) {
 
 	cases := []struct {
 		name string
+		want error
 		err  error
 	}{
-		{"the helper is gone", reread},
-		{"the file checks refuse", fileCheck},
-		{"the helper was swapped", swap},
-		{"the ancestor walk refuses", ancestry},
+		{"the helper is gone", errExitHelperReread, reread},
+		{"the file checks refuse", errExitHelperUnsafe, fileCheck},
+		{"the helper was swapped", errExitHelperSwapped, swap},
+		{"the ancestor walk refuses", errExitHelperAncestry, ancestry},
 	}
 	byText := map[string]string{}
 	for _, tc := range cases {
 		if tc.err == nil {
 			t.Fatalf("%s: a refused helper must be an error, got nil (it ran)", tc.name)
 		}
+		if !errors.Is(tc.err, tc.want) {
+			t.Errorf("%s: the refusal must say its check (%v), got %v", tc.name, tc.want, tc.err)
+		}
 		if other, dup := byText[tc.err.Error()]; dup {
-			t.Fatalf("%s and %s answer the same error %q: the re-check cannot say which check refused",
+			t.Errorf("%s and %s answer the same error %q: the re-check cannot say which check refused",
 				other, tc.name, tc.err)
 		}
 		byText[tc.err.Error()] = tc.name

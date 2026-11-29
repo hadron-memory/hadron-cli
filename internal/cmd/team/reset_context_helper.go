@@ -179,11 +179,31 @@ type exitHelper struct {
 	validated  os.FileInfo
 }
 
+// The pre-run re-check's sentinels (#3348 item 2): signal refused every changed helper with one fixed phrase, so
+// nothing could say WHICH check refused. Each sentinel names its check; where one wraps a phrase, the phrase is one
+// of the fixed refusal phrases, never a path. Nothing a person sees changes: finishResetContext prints its own line
+// and discards this error.
+var (
+	errExitHelperReread   = errors.New("the exit helper cannot be read again")
+	errExitHelperUnsafe   = errors.New("the exit helper file changed")
+	errExitHelperSwapped  = errors.New("the exit helper was swapped after it was checked")
+	errExitHelperAncestry = errors.New("a directory on the way to the exit helper changed")
+)
+
 func (h exitHelper) signal() error {
 	// Re-judged right before the run, so a swap after the receipt (which can be slow to write) is refused.
 	fi, err := os.Lstat(h.path)
-	if err != nil || unsafeFile(fi) != "" || !os.SameFile(fi, h.validated) || unsafeAncestors(h.path) != "" {
-		return fmt.Errorf("changed after it was checked")
+	if err != nil {
+		return errExitHelperReread
+	}
+	if why := unsafeFile(fi); why != "" {
+		return fmt.Errorf("%w (%s)", errExitHelperUnsafe, why)
+	}
+	if !os.SameFile(fi, h.validated) {
+		return errExitHelperSwapped
+	}
+	if why := unsafeAncestors(h.path); why != "" {
+		return fmt.Errorf("%w (%s)", errExitHelperAncestry, why)
 	}
 	return runExitHelper(h.path, h.checkpoint, h.promptFile)
 }

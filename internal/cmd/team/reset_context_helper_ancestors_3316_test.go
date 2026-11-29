@@ -3,6 +3,7 @@
 package team
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -235,9 +236,9 @@ func TestExitHelperIsRefusedWhenAnAncestorBecomesWritableBeforeTheRun3316(t *tes
 	if err := os.Chmod(filepath.Dir(leaf), 0o777); err != nil {
 		t.Fatal(err)
 	}
-	// signal answers one fixed phrase for every reason a helper changed (it never names a path); the ancestor
-	// is the only thing that changed here, so this refusal is the pre-run re-check.
-	if err := h.signal(); err == nil || err.Error() != "changed after it was checked" {
+	// signal's refusal says which check refused (#3348 item 2); the ancestor is the only thing that changed here,
+	// so this refusal is the pre-run re-check's walk.
+	if err := h.signal(); err == nil || !errors.Is(err, errExitHelperAncestry) {
 		t.Fatalf("a helper whose ancestor became writable must not be run, got %v", err)
 	}
 	if _, err := os.Stat(marker); err == nil {
