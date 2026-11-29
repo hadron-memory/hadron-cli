@@ -58,6 +58,8 @@ type resetContextDTO struct {
 	Relaunch string  `json:"relaunch"`
 	Exit     string  `json:"exit"`
 	Reason   *string `json:"reason"`
+	// Handover is the checkpoint hand-over, as `session shed` reports it (hadron-cli#3341 item 6).
+	Handover string `json:"handover"`
 	// PromptFile is the exit helper's recovery prompt file (hadron-cli#3346 D2): "written", "failed" (the helper
 	// is given --checkpoint only) or "none" when no helper consumes one.
 	PromptFile string `json:"promptFile"`
@@ -99,16 +101,22 @@ is named, as a status note only.
 
 --print-prompt  print the recovery prompt this reset would hand on, and nothing
           else: no node, no claim, no stamp, no signal, no helper. The note file
-          is not read; given --note-file, the prompt names the checkpoint a
-          reset at this moment would write.
+          is not read; given --note-file, the prompt names
+          ` + "`session take-checkpoint`" + `, which a reset at this moment would register.
 If anything does not line up (no stamp, another session, a refusal, the cap,
 the host is not running), nothing is started early and the host's ordinary relaunch sweep
 brings the worker back. A failed checkpoint writes no stamp and ends nothing.
 
 --json prints {"status":"written|failed","node","claim":"written|failed|none",
 "relaunch":"pending|failed|none","exit":"signal-pending|helper-pending|exit-now|none","reason",
-"promptFile":"written|failed|none"}. promptFile is the exit helper's prompt file
-(below): "none" when no helper is run.
+"handover":"registered|cleared|failed|none","promptFile":"written|failed|none"}.
+handover is the checkpoint hand-over:
+registered (the node is registered for ` + "`session take-checkpoint`" + `), cleared (no
+note or transcript, or a reset that failed: an explicit none is registered),
+failed (the registration was refused or lost; the recovery prompt then names
+the node inline when there is one, else says none), none (nothing was
+registered). "promptFile":"written|failed|none" is the exit helper's prompt
+file (below): "none" when no helper is run.
 "signal-pending" is NOT success: it means the CLI signals next, and the
 outcome is not in this receipt. The agent's pid is proven and pinned, and
 SIGTERM goes to it right after this receipt is written. A receipt that
@@ -181,7 +189,7 @@ Exit 0 unless the command line is wrong.`,
 // printResetPrompt is reset-context --print-prompt: the prompt runShed would render, with nothing written.
 func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
 	p := runShed(ctx, f, o).dto
-	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, PromptFile: promptFileNone, Prompt: p.Prompt}
+	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, Handover: p.Handover, PromptFile: promptFileNone, Prompt: p.Prompt}
 	if d.Reason != nil && d.Status == shedFailed {
 		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", *d.Reason)
 	}
@@ -197,7 +205,7 @@ func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) er
 func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
 	shed := runShed(ctx, f, o)
 	out := shed.dto
-	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason, PromptFile: promptFileNone}
+	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason, Handover: out.Handover, PromptFile: promptFileNone}
 	if out.Status == shedWritten && out.Node != nil {
 		if err := writeRelaunchStamp(ctx, *out.Node, o.now()); err != nil {
 			// No stamp: nothing is ended, so the agent does not wait on a

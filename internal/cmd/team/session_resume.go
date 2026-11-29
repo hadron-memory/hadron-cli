@@ -10,6 +10,7 @@ import (
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
+	"github.com/hadron-memory/hadron-cli/internal/build"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 	"github.com/hadron-memory/hadron-cli/internal/output"
@@ -152,6 +153,13 @@ func runSessionResume(cmd *cobra.Command, f *cmdutil.Factory, rf resumeFlags) er
 			return exitcode.New(exitcode.Usage, &causedRefusal{msg: "this server does not know the expected-worker field expectedWorkerRef (it needs server 0.48.0 or later, hadron-server#5163), so it cannot check that the claim waiting is this worktree's own, " +
 				"and the resume was not retried without that check. No claim was consumed and nothing was written. " +
 				"Name the worker you mean with `hadron team session start --as <worker>`, or upgrade the server", err: err})
+		}
+		if expectedWorker != nil && api.IsConcealedVariableInput(err) {
+			// The real server hides which input it refused (#2087), so the field
+			// cannot be named: say what is known, and why nothing was retried.
+			return exitcode.New(exitcode.Usage, &causedRefusal{msg: "the server refused this resume's input as invalid, naming no field. " + versionSkewClause() +
+				" The resume sends the worker this worktree was last bound to, which needs server 0.48.0 or later, so an older server is the likely cause; the resume was not retried without that check. " +
+				"No claim was consumed and nothing was written. Name the worker you mean with `hadron team session start --as <worker>`, or upgrade `hadron` or the server so they agree", err: err})
 		}
 		return api.MapError(err)
 	}
@@ -413,6 +421,12 @@ func resumeMismatchRefusal(existing *binding, m api.ResumeMismatch, raw error) e
 		"Run `hadron team session start` in %s's own worktree, or name this worktree's worker with `hadron team session start --as <worker>`",
 		lead, found, what, found)
 	return api.WithServerCode(exitcode.New(exitcode.Conflict, &causedRefusal{msg: msg, err: raw}), raw)
+}
+
+// versionSkewClause is the sentence a concealed-coercion refusal opens its
+// diagnosis with: it names this CLI's version and does not pick a side.
+func versionSkewClause() string {
+	return "This is hadron " + build.Version + ", and the server may be older or newer than this CLI expects."
 }
 
 func firstNonEmpty(vals ...string) string {
