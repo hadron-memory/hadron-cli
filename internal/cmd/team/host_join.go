@@ -239,6 +239,11 @@ key elsewhere), 7 answer lost, 8 not permitted.`,
 			if err != nil {
 				return err
 			}
+			// The server hostApp resolved is the one the join request goes to: judged again, so the guard does not
+			// rest on both resolving the same way (blind P2-2 at 43552d56). No key exists yet.
+			if err := refuseClearJoin(server); err != nil {
+				return err
+			}
 			store, err := hostcred.Lock()
 			if err != nil {
 				return storeErr(err)
