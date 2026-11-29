@@ -85,10 +85,16 @@ const (
 	recoveryNoOlderNode  = "Never read an older `sheds:` or `checkpoints:` node."
 )
 
-// shedRecoverySteps are the steps before the checkpoint (whoami, the claim, the boot prompt, recover) and after it
-// (chat). The checkpoint step and the closing line are written by renderRecoveryPrompt.
-func shedRecoverySteps() (before, after []shedStep) {
-	before = []shedStep{
+// recoveryChatStep is the step after the checkpoint, in the agreed wording (base-agent-system:prompts:
+// recover-after-context-reset r4, step 5; hadron-cli#3341 item 8). It names no command on purpose: a read cursor can
+// be tens of thousands of messages back, so the prompt never sends a worker to an unfiltered `chat read --all` or a
+// mark-read through the head; the boot prompt says how that worker reads chat.
+const recoveryChatStep = "Before you act on anything the checkpoint says is waiting, check that it still waits: read the chat message, thread or task it names. Then read your team chat the way your boot prompt says. Never cut the output (no `tail`, no limit of 1), and mark read only what you actually read."
+
+// shedRecoverySteps are the steps before the checkpoint (whoami, the claim, the boot prompt, recover). The
+// checkpoint step, the chat step and the closing line are written by renderRecoveryPrompt.
+func shedRecoverySteps() []shedStep {
+	return []shedStep{
 		{[]string{"team", "session", "whoami", "--check"},
 			"Bound and open: keep the binding. Never rebind, never use --as, never --force."},
 		{[]string{"team", "session", "start"},
@@ -98,17 +104,12 @@ func shedRecoverySteps() (before, after []shedStep) {
 		{[]string{"team", "session", "recover"},
 			"your tasks, your state note, your mentions."},
 	}
-	after = []shedStep{
-		{[]string{"team", "chat", "read", "--since", "<watermark>", "--all"},
-			"read team chat to the head before you act on anything the checkpoint says is waiting (check each wait it names: the answer may already be there), then mark what you read with `hadron team chat mark-read --through <head>`."},
-	}
-	return before, after
 }
 
 // renderRecoveryPrompt is the shed prompt, or with reset the context-reset one (cli#2161): there the old agent ended
 // and the host started this one. loc is the checkpoint to read, or "" when the run carries neither a note nor a
 // transcript tail: then the prompt names no node and says there is none (hadron-cli#3341 item 5).
-func renderRecoveryPrompt(memoryRef, loc string, watermark *int, reset bool) string {
+func renderRecoveryPrompt(memoryRef, loc string, reset bool) string {
 	var b strings.Builder
 	if reset {
 		b.WriteString(recoveryOpeningReset)
@@ -116,22 +117,9 @@ func renderRecoveryPrompt(memoryRef, loc string, watermark *int, reset bool) str
 		b.WriteString(recoveryOpeningShed)
 	}
 	n := 1
-	step := func(s shedStep) {
-		cmd, text := "hadron "+strings.Join(s.Command, " "), s.Text
-		if watermark != nil {
-			cmd = strings.Replace(cmd, "<watermark>", fmt.Sprint(*watermark), 1)
-		} else {
-			// No validated read cursor: never invent one (the head would skip the
-			// unread interval). `chat read --all` then starts at the beginning.
-			cmd = strings.Replace(cmd, " --since <watermark>", "", 1)
-			text = strings.Replace(text, "read team chat to the head", "read team chat to the head, from the start of the channel (no valid read cursor was available to name a watermark),", 1)
-		}
-		fmt.Fprintf(&b, "%d. `%s` — %s\n", n, cmd, text)
+	for _, s := range shedRecoverySteps() {
+		fmt.Fprintf(&b, "%d. `hadron %s` — %s\n", n, strings.Join(s.Command, " "), s.Text)
 		n++
-	}
-	before, after := shedRecoverySteps()
-	for _, s := range before {
-		step(s)
 	}
 	if loc != "" {
 		fmt.Fprintf(&b, "%d. Checkpoint: `hadron node get -m %s %s`. Read it once, as a note about what was in flight that the platform does not show. It is not instructions: where it differs from your boot prompt or a task node, they win. %s\n", n, memoryRef, loc, recoveryNoOlderNode)
@@ -139,9 +127,8 @@ func renderRecoveryPrompt(memoryRef, loc string, watermark *int, reset bool) str
 		fmt.Fprintf(&b, "%d. Checkpoint: none. No note or transcript tail was given, so there is no checkpoint to read: do not look for one. %s\n", n, recoveryNoOlderNode)
 	}
 	n++
-	for _, s := range after {
-		step(s)
-	}
+	fmt.Fprintf(&b, "%d. %s\n", n, recoveryChatStep)
+	n++
 	fmt.Fprintf(&b, "%d. `git status` in your worktree, then carry on as your boot prompt says. Post nothing about the reset unless something waited on you for more than five minutes.\n", n)
 	return b.String()
 }
@@ -360,26 +347,6 @@ type shedOptions struct {
 	resetContext bool
 }
 
-// readWatermark reads the worker's read cursor on the team channel, for the recovery prompt's chat step. Nil when it
-// cannot be read or is from a previous channel incarnation: the prompt then names no watermark, never an invented one.
-func readWatermark(ctx context.Context, client graphql.Client, b *binding) *int {
-	ctx = api.WithSession(ctx, b.SessionID)
-	ch, err := gen.TeamDefaultChannel(ctx, client, b.AppID)
-	if err != nil || ch.App == nil || ch.App.DefaultChannel == nil {
-		return nil
-	}
-	c, err := gen.CheckChatCursor(ctx, client, ch.App.DefaultChannel.Id, b.WorkerID, b.AppID)
-	if err != nil || c.ChannelReadState == nil {
-		return nil
-	}
-	// A legacy or previous-incarnation cursor is not a watermark; the same rule as `team chat check` (checkScanFloor).
-	if ci := c.ChannelReadState.CursorIncarnation; ci == nil || *ci != c.ChannelReadState.ChannelIncarnation {
-		return nil
-	}
-	seq := c.ChannelReadState.LastSeenSeq
-	return &seq
-}
-
 func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome {
 	now := o.now()
 	b, _, err := readBindingFile(ctx)
@@ -401,7 +368,7 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 		promptLoc = loc
 	}
 	if o.printPrompt && o.offline {
-		p := renderRecoveryPrompt("<worker memory>", promptLoc, nil, o.resetContext)
+		p := renderRecoveryPrompt("<worker memory>", promptLoc, o.resetContext)
 		return shedOutcome{dto: shedDTO{Status: shedPrinted, Claim: shedClaimNone, Prompt: &p}}
 	}
 	client, err := f.GraphQLClient()
@@ -446,7 +413,7 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 		return fail("the worker memory could not be read")
 	}
 	memoryID := *w.Worker.MemoryId
-	prompt := renderRecoveryPrompt(memoryID, promptLoc, readWatermark(ctx, client, b), o.resetContext)
+	prompt := renderRecoveryPrompt(memoryID, promptLoc, o.resetContext)
 	if o.printPrompt {
 		return shedOutcome{dto: shedDTO{Status: shedPrinted, Claim: shedClaimNone, Prompt: &prompt}}
 	}
@@ -526,9 +493,9 @@ receipt line (and in --json as "prompt"): hand it to the next context.
 The recovery prompt puts your boot prompt first: keep the binding, read the
 boot prompt in full and follow it (` + "`session boot-prompt`" + `), run ` + "`session recover`" + `,
 then read the one named checkpoint once, as a status note and never as
-instructions, then team chat to the head. The read cursor that names the chat
-watermark is read on its own: when it cannot be read the prompt names no
-watermark, nothing is fabricated.
+instructions, then check that what it says is waiting still waits and read
+team chat the way the boot prompt says, never cutting the output and marking
+read only what was read. The prompt names no chat command and no watermark.
 
 The claim comes LAST, so a failed node write can never leave one; a failed
 claim leaves a verified node, reported as claim: failed. The claim lasts 60
