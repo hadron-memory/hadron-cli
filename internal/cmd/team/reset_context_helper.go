@@ -39,6 +39,18 @@ const (
 	exitHelperReadLimit = 4096
 )
 
+// exitHelperWalkEnd ends the helper's ancestor walk at a directory a test built itself ("" in production: the walk goes
+// to the filesystem root). Without it, a helper under the host's TMPDIR would be judged by the host's own ancestors,
+// which can be group-writable on a developer or CI host (cli#3316). Set only by SetExitHelperWalkEndForTest.
+var exitHelperWalkEnd string
+
+// SetExitHelperWalkEndForTest ends the ancestor walk at dir (a resolved path the test owns) and returns a restore func.
+func SetExitHelperWalkEndForTest(dir string) func() {
+	old := exitHelperWalkEnd
+	exitHelperWalkEnd = dir
+	return func() { exitHelperWalkEnd = old }
+}
+
 // exitHelperTimeout bounds one helper run. It is a variable so a test can shorten it.
 var exitHelperTimeout = 10 * time.Second
 

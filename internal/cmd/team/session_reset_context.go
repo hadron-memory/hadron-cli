@@ -108,8 +108,9 @@ helper is run without a shell as "<helper> --checkpoint <node URN>" with a
 bounded timeout, its output discarded and never echoed. It must return
 promptly (fork a watcher and return; never wait for this command to exit) and
 end the agent only after this command has returned and the agent is idle.
-The helper's directories must not be writable by group or others either
-(a sticky directory is allowed), and it is checked again just before it runs. A refused helper is not run: "exit-now" with the reason.
+Every directory above the helper, up to the root, must be owned by you or root
+and not writable by group or others (a sticky directory is allowed), even above
+a directory only you can enter; it is checked again just before it runs. A refused helper is not run: "exit-now" with the reason.
 Exit 0 unless the command line is wrong.`,
 		Example: `  # reset with your own narrative carried into the checkpoint
   hadron team session reset-context --note-file reset-notes.md --json`,

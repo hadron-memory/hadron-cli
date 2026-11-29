@@ -48,6 +48,13 @@ func newHelperRig(t *testing.T) *helperRig {
 	if err := os.Chmod(work, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// The ancestor walk ends at this directory: the host's own TMPDIR ancestors (group-writable on some hosts) are
+	// not what these tests are about (cli#3316). The walk's own refusals are pinned in the team package.
+	resolved, err := filepath.EvalSymlinks(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(team.SetExitHelperWalkEndForTest(resolved))
 	r := &helperRig{cfg: filepath.Join(dir, "session-exit-helper"), script: filepath.Join(work, "exit-helper"), marker: filepath.Join(work, "ran")}
 	body := "#!/bin/sh\necho \"$@\" > " + r.marker + "\n"
 	if err := os.WriteFile(r.script, []byte(body), 0o700); err != nil {
