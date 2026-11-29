@@ -1,0 +1,202 @@
+package cmd
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/hadron-memory/hadron-cli/internal/api/gen"
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+)
+
+// cli#3377 (hadron-server#5526, issue #4175, cor:acl:140:01): an install must
+// say what it did with the Agent's grant requests. A request allows nothing
+// until a person signs the grant, so an installer who skips this report
+// silently loses the Agent's requested capabilities.
+
+const appAgentRow3377 = `"createdAt":"2026-08-14T00:00:00Z",
+		"agent":{"id":"agt1","urn":"hrn:agent:acme.com:iris","name":"Iris","personaRole":"backend-engineer"},
+		"app":{"id":"capp100000000000000000000","urn":"hrn:app:acme.com:eng-team","name":"Eng Team"}`
+
+const installGrantReportResp3377 = `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `},
+	"grantRequests":{
+		"written":[{"grantId":"grnt1","requestNodeId":"nod1"}],
+		"alreadyPending":[{"grantId":"grnt2","requestNodeId":"nod2"}],
+		"skipped":[{"reason":"TERMS_INVALID","requestNodeId":"nod3"}]}}}}`
+
+const installEmptyGrantReportResp3377 = `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `},
+	"grantRequests":{"written":[],"alreadyPending":[],"skipped":[]}}}}`
+
+func runAppAgentAdd3377(t *testing.T, response string, jsonMode bool) string {
+	t.Helper()
+	gql, _ := captureGraphQL(t, map[string]string{"InstallAgentIntoApp": response})
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	args := []string{"app", "agent", "add", "hrn:app:acme.com:eng-team", "hrn:agent:acme.com:iris", "--server", gql.URL}
+	if jsonMode {
+		args = append(args, "--json")
+	}
+	if err := root.Execute(); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	return out.String()
+}
+
+// The three buckets are the report: written (PENDING grants — cor:acl:140:07,
+// never granted capabilities), already pending, skipped with the server's own
+// reason and the request node every entry is traceable by.
+func TestAppAgentAddReportsGrantRequests(t *testing.T) {
+	got := runAppAgentAdd3377(t, installGrantReportResp3377, false)
+	for _, want := range []string{
+		"grant requests: 1 written, 1 already pending, 1 skipped",
+		"grnt1", "nod1", "grnt2", "nod2", "TERMS_INVALID", "nod3",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q:\n%s", want, got)
+		}
+	}
+	// FIT (cor:acl:140:07): a written grant is a PENDING grant, never a
+	// granted capability — the output must say so next to the bucket.
+	if !strings.Contains(got, "pending") {
+		t.Errorf("written grants must render as pending, never as granted capabilities:\n%s", got)
+	}
+	// FIT: a skipped request is not consumed — it stays readable where it
+	// was; the output must not read as if the request vanished.
+	if !strings.Contains(got, "stays as it was") {
+		t.Errorf("skipped requests must say they stay as they were:\n%s", got)
+	}
+}
+
+// The --json contract is additive: a grantRequests object whose three buckets
+// are arrays, empty ones included.
+func TestAppAgentAddGrantRequestsJSON(t *testing.T) {
+	out := runAppAgentAdd3377(t, installGrantReportResp3377, true)
+	var dto struct {
+		GrantRequests struct {
+			Written []struct {
+				GrantID       string `json:"grantId"`
+				RequestNodeID string `json:"requestNodeId"`
+			} `json:"written"`
+			AlreadyPending []struct {
+				GrantID       string `json:"grantId"`
+				RequestNodeID string `json:"requestNodeId"`
+			} `json:"alreadyPending"`
+			Skipped []struct {
+				Reason        string `json:"reason"`
+				RequestNodeID string `json:"requestNodeId"`
+			} `json:"skipped"`
+		} `json:"grantRequests"`
+	}
+	if err := json.Unmarshal([]byte(out), &dto); err != nil {
+		t.Fatalf("unmarshal: %v (%s)", err, out)
+	}
+	r := dto.GrantRequests
+	if len(r.Written) != 1 || r.Written[0].GrantID != "grnt1" || r.Written[0].RequestNodeID != "nod1" {
+		t.Errorf("written: %+v", r.Written)
+	}
+	if len(r.AlreadyPending) != 1 || r.AlreadyPending[0].GrantID != "grnt2" || r.AlreadyPending[0].RequestNodeID != "nod2" {
+		t.Errorf("alreadyPending: %+v", r.AlreadyPending)
+	}
+	if len(r.Skipped) != 1 || r.Skipped[0].Reason != "TERMS_INVALID" || r.Skipped[0].RequestNodeID != "nod3" {
+		t.Errorf("skipped: %+v", r.Skipped)
+	}
+}
+
+// An agent with no requests gets a stated nothing — exit 0, no error — and
+// the empty buckets render as [] in --json, never null.
+func TestAppAgentAddEmptyGrantReportIsStatedNothing(t *testing.T) {
+	got := runAppAgentAdd3377(t, installEmptyGrantReportResp3377, false)
+	if !strings.Contains(got, "no grant requests") {
+		t.Errorf("an empty report must be stated, not skipped:\n%s", got)
+	}
+	if strings.Contains(got, "written") {
+		t.Errorf("no bucket lines for an empty report:\n%s", got)
+	}
+	out := runAppAgentAdd3377(t, installEmptyGrantReportResp3377, true)
+	var dto struct {
+		GrantRequests struct {
+			Written        []json.RawMessage `json:"written"`
+			AlreadyPending []json.RawMessage `json:"alreadyPending"`
+			Skipped        []json.RawMessage `json:"skipped"`
+		} `json:"grantRequests"`
+	}
+	if err := json.Unmarshal([]byte(out), &dto); err != nil {
+		t.Fatalf("unmarshal: %v (%s)", err, out)
+	}
+	if dto.GrantRequests.Written == nil || dto.GrantRequests.AlreadyPending == nil || dto.GrantRequests.Skipped == nil {
+		t.Errorf("empty buckets must be [], not null: %s", out)
+	}
+}
+
+// Every InstallGrantSkipReason has a stable, distinguishable rendering: the
+// server's own value passes through unchanged, one distinct line per reason.
+func TestAppAgentAddAllSixSkipReasonsRenderDistinguishably(t *testing.T) {
+	entries := make([]string, 0, len(gen.AllInstallGrantSkipReason))
+	for _, r := range gen.AllInstallGrantSkipReason {
+		entries = append(entries, `{"reason":"`+string(r)+`","requestNodeId":"nod-`+string(r)+`"}`)
+	}
+	resp := `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `},
+		"grantRequests":{"written":[],"alreadyPending":[],"skipped":[` + strings.Join(entries, ",") + `]}}}}`
+	got := runAppAgentAdd3377(t, resp, false)
+	if !strings.Contains(got, "6 skipped") {
+		t.Errorf("count line must name all six:\n%s", got)
+	}
+	lines := map[string]bool{}
+	for _, r := range gen.AllInstallGrantSkipReason {
+		if !strings.Contains(got, string(r)) {
+			t.Errorf("reason %s must pass through unchanged:\n%s", r, got)
+		}
+		for _, line := range strings.Split(got, "\n") {
+			if strings.Contains(line, string(r)) {
+				lines[line] = true
+			}
+		}
+	}
+	if len(lines) != len(gen.AllInstallGrantSkipReason) {
+		t.Errorf("the six reasons must render as six distinguishable lines, got %d:\n%s", len(lines), got)
+	}
+}
+
+// grantRequests is InstallGrantRequestsReport! on the server: an absent or
+// null report is a contract break and must surface as an error — never as a
+// quiet "no requests" (which would read as the Agent having asked for
+// nothing, the exact loss the report exists to prevent).
+func TestAppAgentAddMissingGrantReportIsAContractBreak(t *testing.T) {
+	gql, _ := captureGraphQL(t, map[string]string{
+		"InstallAgentIntoApp": `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `}}}}`,
+	})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"app", "agent", "add", "hrn:app:acme.com:eng-team", "hrn:agent:acme.com:iris", "--server", gql.URL})
+	err := root.Execute()
+	if err == nil {
+		t.Fatal("an absent report must be refused, not rendered as no requests")
+	}
+	if strings.Contains(err.Error(), "no grant requests") {
+		t.Errorf("a contract break must not read as an empty report: %v", err)
+	}
+	if !strings.Contains(err.Error(), "grant") {
+		t.Errorf("the refusal must name the grant-requests report: %v", err)
+	}
+	if code := exitCodeFor(err); code != exitcode.Error {
+		t.Errorf("exit code = %d, want Error", code)
+	}
+}
+
+// An unmapped skip reason fails loudly with the visible value — a blank or
+// silently-dropped skip row would read as an accounted-for request.
+func TestAppAgentAddUnknownSkipReasonFailsLoudly(t *testing.T) {
+	resp := `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `},
+		"grantRequests":{"written":[],"alreadyPending":[],"skipped":[{"reason":"SOMETHING_NEW","requestNodeId":"nodX"}]}}}}`
+	gql, _ := captureGraphQL(t, map[string]string{"InstallAgentIntoApp": resp})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"app", "agent", "add", "hrn:app:acme.com:eng-team", "hrn:agent:acme.com:iris", "--server", gql.URL})
+	err := root.Execute()
+	if err == nil {
+		t.Fatal("an unknown skip reason must fail, not render a blank row")
+	}
+	if !strings.Contains(err.Error(), "SOMETHING_NEW") {
+		t.Errorf("the refusal must show the unmapped value: %v", err)
+	}
+}
