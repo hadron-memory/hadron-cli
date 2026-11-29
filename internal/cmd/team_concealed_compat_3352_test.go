@@ -26,7 +26,13 @@ func TestResumeConcealedCoercionIsAVersionSkewRefusal3352(t *testing.T) {
 		"GetBoundSessionLiveness": `{"data":{"session":{"id":"s-new","startedAt":"2026-08-11T10:00:00Z","endedAt":null,"isLive":false}}}`,
 		"ResumeTeamSession":       concealedCoercion3352,
 	}
-	gql, captured := captureGraphQL(t, stubs)
+	resumes := 0
+	gql, captured := captureGraphQLFunc(t, func(op string) string {
+		if op == "ResumeTeamSession" {
+			resumes++
+		}
+		return stubs[op]
+	})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
 	root.SetArgs([]string{"team", "session", "start", "--server", gql.URL})
@@ -42,8 +48,8 @@ func TestResumeConcealedCoercionIsAVersionSkewRefusal3352(t *testing.T) {
 	if strings.Contains(err.Error(), "expectedWorkerRef") {
 		t.Errorf("the refusal must not name a field the server never named: %v", err)
 	}
-	if n := len(captured["ResumeTeamSession"]); n != 1 {
-		t.Errorf("ResumeTeamSession was sent %d times, want once (never retried without the check)", n)
+	if resumes != 1 {
+		t.Errorf("ResumeTeamSession was sent %d times, want once (never retried without the check)", resumes)
 	}
 	if _, called := captured["StartTeamSession"]; called {
 		t.Error("a refused resume must not start anything")
