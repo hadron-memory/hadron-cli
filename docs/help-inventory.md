@@ -386,7 +386,7 @@ section between the markers.
 | `app key rotate` |  |  | y | #1053 | 3dd0492515f9 |  | unread |  |
 | `app key scope` |  |  | n | #1053 | 1560c1960003 |  | unread |  |
 | `app key scope catalogue` |  |  | y | #1053 | 34dd986e92f3 |  | unread |  |
-| `app key scope grant` |  |  | y | #1053 | a4f5f8f42dab |  | unread |  |
+| `app key scope grant` |  |  | y | #1053 | 49ab8b2e3ae4 |  | unread |  |
 | `app key scope revoke` |  |  | y | #1053 | dd5130e280df |  | unread |  |
 | `app leave` |  |  | y | #1053 | d91df8018ec3 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `app list` | ls |  | y | #1053 | 3cc11a01f7b2 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |

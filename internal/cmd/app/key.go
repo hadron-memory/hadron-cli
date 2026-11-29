@@ -101,8 +101,9 @@ grant:read is a key's side of a memory.read grant the App holds ("hadron team
 grant create --holder app"): while a key holds it, that key reads what the grant
 opened. It needs no --host-id and only matters for a grant over named memories —
 an organization memory.read grant reaches the App's userless runs only, never a
-key. Prints which scope the
-key now holds, then the key's scopes.`,
+key.
+
+Prints which scope the key now holds, then the key's scopes.`,
 		Example: `  hadron app key scope grant key_123 host:operate --host-id orca1
   hadron app key scope grant key_123 attention:deliver`,
 		Args: cobra.ExactArgs(2),

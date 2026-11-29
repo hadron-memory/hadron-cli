@@ -182,11 +182,14 @@ func TestGrant3322ForbiddenKeepsClassAndServerText(t *testing.T) {
 }
 
 // Item 3: grant:read is granted with no hostId — the variable is omitted
-// (omitempty), not sent null — and the scope shows in the answer.
+// (omitempty), not sent null — and the answer's scope table carries the
+// response's row. The ✓ receipt line prints the scope ARGUMENT, so the
+// response-derived pin is the grantedAt value, which only the server row
+// carries (a-positive-pin-must-discriminate-its-subject-from-the-fallback).
 func TestAppKeyScope3322GrantReadSendsNoHostId(t *testing.T) {
 	srv, calls := attnServer(t, map[string]string{
 		"GrantAppKeyScope": `{"data":{"grantAppKeyScope":{"id":"key_1","appId":"capp1","label":"prod","revokedAt":null,` +
-			`"scopes":[{"scope":"grant:read","hostId":null,"grantedAt":"at","grantedBy":"u1"}]}}}`,
+			`"scopes":[{"scope":"grant:read","hostId":null,"grantedAt":"gt3322","grantedBy":"u1"}]}}}`,
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -210,12 +213,18 @@ func TestAppKeyScope3322GrantReadSendsNoHostId(t *testing.T) {
 	if !strings.Contains(out.String(), "holds grant:read") {
 		t.Fatalf("output lacks the held scope:\n%s", out.String())
 	}
+	if !strings.Contains(out.String(), "gt3322") {
+		t.Fatalf("output lacks the response's scope row (grantedAt):\n%s", out.String())
+	}
 }
 
-// Item 3: the revoke twin sends no hostId either (its mutation has none).
+// Item 3: the revoke twin sends no hostId either (its mutation has none), and
+// the still-held table comes from the response — a remaining scope the
+// arguments cannot name is what proves the parse, not the ✓ receipt echo.
 func TestAppKeyScope3322RevokeGrantReadSendsNoHostId(t *testing.T) {
 	srv, calls := attnServer(t, map[string]string{
-		"RevokeAppKeyScope": `{"data":{"revokeAppKeyScope":{"id":"key_1","appId":"capp1","label":"prod","revokedAt":null,"scopes":[]}}}`,
+		"RevokeAppKeyScope": `{"data":{"revokeAppKeyScope":{"id":"key_1","appId":"capp1","label":"prod","revokedAt":null,` +
+			`"scopes":[{"scope":"attention:deliver","hostId":null,"grantedAt":"rt3322","grantedBy":"u2"}]}}}`,
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -235,6 +244,9 @@ func TestAppKeyScope3322RevokeGrantReadSendsNoHostId(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "no longer holds grant:read") {
 		t.Fatalf("output lacks the revocation:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "attention:deliver") || !strings.Contains(out.String(), "rt3322") {
+		t.Fatalf("output lacks the response's still-held row:\n%s", out.String())
 	}
 }
 
