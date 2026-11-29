@@ -40,7 +40,7 @@ func TestRecoveryPromptChatStepMatchesTheAgreedWording3341(t *testing.T) {
 			}
 			chat, git := strings.Index(p, "check that it still waits"), strings.Index(p, "`git status`")
 			ckpt := strings.Index(p, "Checkpoint:")
-			if !(ckpt < chat && chat < git) {
+			if ckpt >= chat || chat >= git {
 				t.Errorf("the chat step sits between the checkpoint and git status:\n%s", p)
 			}
 		})
