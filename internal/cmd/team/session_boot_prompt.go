@@ -82,8 +82,8 @@ It is what the worker's NEXT bind would be served now (the read ` + "`team worke
 makes), not the revision this session was served when it was bound: a revision
 approved since then is the one printed. The first line names the level,
 compiled node and revision. When this session was bound on another revision, a
-second line says so. The text follows after a blank line, exactly as served,
-with a final newline added when it has none.
+second line says so. The text follows after a blank line, as served, ending
+in exactly one newline (one is added, or extra trailing ones are dropped).
 
 When a bind would be refused (BOOT_PROMPT_NOT_SET, BOOT_PROMPT_TARGET_DELETED,
 BOOT_PROMPT_NOT_APPROVED, BOOT_PROMPT_NOT_SIGNED, or another typed refusal), it
@@ -176,11 +176,8 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 		if dto.Prompt == nil {
 			return nil
 		}
-		text := *dto.Prompt
-		if !strings.HasSuffix(text, "\n") {
-			// Exactly one final newline (hadron-cli#3346 D6): a shell prompt never lands on the last line.
-			text += "\n"
-		}
+		// Exactly one final newline (hadron-cli#3346 D6; #3358 blind F3): none is added to, extra ones are trimmed.
+		text := strings.TrimRight(*dto.Prompt, "\n") + "\n"
 		_, err := fmt.Fprintf(out, "\n%s", text)
 		return err
 	}); err != nil {

@@ -112,7 +112,7 @@ func TestSessionBootPromptReadsTwoBindRecords3346(t *testing.T) {
 
 // D6: text mode ends with exactly one trailing newline, whether the served text has one or not.
 func TestSessionBootPromptTextEndsWithOneNewline3346(t *testing.T) {
-	for name, text := range map[string]string{"with a newline": "You are Iris.\nRead the chat.\n", "without one": "You are Iris.\nRead the chat."} {
+	for name, text := range map[string]string{"with a newline": "You are Iris.\nRead the chat.\n", "without one": "You are Iris.\nRead the chat.", "with two (#3358 blind F3)": "You are Iris.\nRead the chat.\n\n"} {
 		t.Run(name, func(t *testing.T) {
 			bindWorktree(t)
 			served := strings.Replace(bootPromptServed3341(8), jsonStr1525(bootPromptText3341), jsonStr1525(text), 1)

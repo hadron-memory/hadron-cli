@@ -334,13 +334,7 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error { return renderRecover(w, dto) }); err != nil {
 		return err
 	}
-	names := make([]string, 0, len(dto.Unavailable))
-	for _, u := range dto.Unavailable {
-		if u.Kind == recoverUnavailableError {
-			names = append(names, u.Section)
-		}
-	}
-	if len(names) > 0 {
+	if names := failedSections(dto.Unavailable); len(names) > 0 {
 		return exitcode.Newf(exitcode.Unavailable, "recovery incomplete: could not read %s (see \"unavailable\"); an unread section is not an empty one — retry", strings.Join(names, ", "))
 	}
 	return nil
@@ -375,6 +369,18 @@ func recoverStateNote(ctx context.Context, client graphql.Client, memoryID strin
 // isNodeNotFound reports a missing node (an absent state note is normal).
 func isNodeNotFound(err error) bool {
 	return exitcode.FromError(api.MapError(err)) == exitcode.NotFound
+}
+
+// failedSections names the unavailable sections that make recover exit 7: every entry but a not-visible one. It
+// fails closed (#3358 blind F1): an entry of any other kind, or none, is a failed read, never "nothing to do".
+func failedSections(us []recoverUnavailableDTO) []string {
+	names := make([]string, 0, len(us))
+	for _, u := range us {
+		if u.Kind != recoverUnavailableNotVisible {
+			names = append(names, u.Section)
+		}
+	}
+	return names
 }
 
 // bootPromptNotVisible is true when the boot prompt is listed as masked rather than failed.

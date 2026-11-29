@@ -145,9 +145,11 @@ helper is run without a shell as "<helper> --checkpoint <node URN>
 echoed. The prompt file holds the rendered recovery prompt, the text
 --print-prompt prints, mode 0600 beside the session binding: stage that text
 for the relaunched agent rather than a copy of your own. The previous reset's
-file is removed first. A prompt file that cannot be written is said on stderr
-and in "promptFile":"failed", leaves no file at that path, and the helper is
-run with --checkpoint only. It must return
+file is removed first, so a write that fails leaves no file at that path. A
+prompt file that cannot be written is said on stderr and in
+"promptFile":"failed", and the helper is run with --checkpoint only, never
+given a path. When the binding's directory cannot be locked or the old file
+cannot be removed, that old file can remain, unnamed. It must return
 promptly (fork a watcher and return; never wait for this command to exit) and
 end the agent only after this command has returned and the agent is idle.
 Every directory above the helper, up to the root, must be owned by you or root
@@ -235,10 +237,11 @@ func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) err
 			} else {
 				reason := helperPendingReason
 				promptFile, perr := writeRecoveryPromptFile(ctx, shed.recovery)
-				d.PromptFile = promptFileWritten
 				if perr != nil {
 					d.PromptFile = promptFileFailed
 					_, _ = fmt.Fprintln(f.IOStreams.ErrOut, "hadron: team session reset-context: the recovery prompt file could not be written; the exit helper is given the checkpoint only")
+				} else {
+					d.PromptFile = promptFileWritten
 				}
 				agent, d.Exit, d.Reason = exitHelper{path: path, checkpoint: *out.Node, promptFile: promptFile, validated: validated}, agentHelperPending, &reason
 			}
@@ -321,8 +324,9 @@ func SetRecoveryPromptWriteFailForTest() func() {
 // atomically and private (0600), and returns its path. "" with an error when it cannot be written.
 //
 // The name is fixed, so the previous reset's file is removed first (hadron-cli#3346 D1): a write that then fails
-// leaves nothing at the path, because writeAtomic renames into place only once the whole text is written. A file
-// that cannot be removed fails the write, and the helper is given --checkpoint only.
+// leaves nothing at the path, because writeAtomic renames into place only once the whole text is written. When the
+// binding cannot be located or locked, or the old file cannot be removed, that file can remain (#3358 blind F2);
+// the error is returned, so the helper is given --checkpoint only and is never pointed at it.
 func writeRecoveryPromptFile(ctx context.Context, prompt string) (string, error) {
 	loc, err := locateBinding(ctx, false)
 	if err != nil {
