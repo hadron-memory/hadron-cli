@@ -258,7 +258,7 @@ func TestSecretUpdateDetachedValueWithNoIDSendsNothing3345(t *testing.T) {
 	for _, flag := range []string{"--delete-after-use", "--no-delete-after-use"} {
 		srv, calls := attnServer(t, map[string]string{})
 		_, err := runSecretArgs3308(t, srv.URL, "update", flag, "false")
-		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "takes no separate value") || len(*calls) != 0 {
+		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), flag+" takes no separate value") || len(*calls) != 0 {
 			t.Errorf("update %s false: exit=%d calls=%d err=%v", flag, exitCodeFor(err), len(*calls), err)
 		}
 	}
@@ -284,7 +284,7 @@ func TestSecretUpdateAttachedFalseSpellings3345(t *testing.T) {
 	}
 	srv, calls = attnServer(t, map[string]string{})
 	_, err := runSecretArgs3308(t, srv.URL, "update", "s1", "--no-delete-after-use=false")
-	if err == nil || exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+	if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "asks for nothing") || len(*calls) != 0 {
 		t.Errorf("--no-delete-after-use=false is refused as asking for nothing: exit=%d calls=%d err=%v", exitCodeFor(err), len(*calls), err)
 	}
 }
