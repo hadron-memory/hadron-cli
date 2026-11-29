@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/auth/store"
@@ -326,9 +327,26 @@ func (m memStore) Get(host string) (string, error) {
 func (m memStore) Set(host, token string) error { m[host] = token; return nil }
 func (m memStore) Delete(host string) error     { delete(m, host); return nil }
 
+// testConfigHomes records the config home testFactory chose for each test (hadron-cli#3321 F9), so a test that
+// needs it asks for it instead of reading the environment and guessing whether the factory set it.
+var testConfigHomes sync.Map // *testing.T -> string
+
+// testConfigHome is the XDG_CONFIG_HOME testFactory(t) isolated for t; it fails t when testFactory was not used.
+func testConfigHome(t *testing.T) string {
+	t.Helper()
+	home, ok := testConfigHomes.Load(t)
+	if !ok {
+		t.Fatalf("testConfigHome: testFactory(t) was not called for this test")
+	}
+	return home.(string)
+}
+
 func testFactory(t *testing.T) (*cmdutil.Factory, *strings.Builder) {
 	t.Helper()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	home := t.TempDir()
+	testConfigHomes.Store(t, home)
+	t.Cleanup(func() { testConfigHomes.Delete(t) })
+	t.Setenv("XDG_CONFIG_HOME", home)
 	t.Setenv("HADRON_TOKEN", "hdr_user_test")
 	t.Setenv("HADRON_SERVER", "")
 	// The spec commands read this env var ahead of the (temp-dir) config, so a

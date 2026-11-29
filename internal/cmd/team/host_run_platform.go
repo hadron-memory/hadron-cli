@@ -280,22 +280,30 @@ func startPlatformHost(ctx context.Context, f *cmdutil.Factory, deps platformDep
 	return h, p, lk, nil
 }
 
+// removeFailedStartLock: a failed start deletes its lock-only state directory. False on Windows (hadron-cli#3321 F4);
+// a variable so both branches are tested on every platform.
+var removeFailedStartLock = runtime.GOOS != "windows"
+
 // releaseFailedStart releases a failed start's run lock. A state directory holding nothing but the lock, as a
 // start refused after taking it leaves one, is removed, so the next host of that id does not adopt an empty,
 // unclaimed directory (hadron-cli#3288 S-2); one with a claim or any state is kept. The lock file is deleted while
-// still held where the OS allows it (not Windows), so no other run takes the lock and then loses its file.
+// still held where the OS allows it, so no other run takes the lock and then loses its file. On Windows a held
+// file cannot be deleted and an unlock-then-delete races a run that has just taken the lock, so the lock file
+// and its directory stay there; the S-2 clean-up is skipped, and a later host of the id claims the unclaimed
+// directory as it does any other (claimHostState) (hadron-cli#3321 F4).
 func releaseFailedStart(lk *flock.Flock) {
+	if !removeFailedStartLock {
+		_ = lk.Unlock()
+		return
+	}
 	dir := filepath.Dir(lk.Path())
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 1 || entries[0].Name() != hostRunLockFile {
 		_ = lk.Unlock()
 		return
 	}
-	removed := os.Remove(lk.Path()) == nil
+	_ = os.Remove(lk.Path())
 	_ = lk.Unlock()
-	if !removed {
-		_ = os.Remove(lk.Path())
-	}
 	// os.Remove refuses a non-empty directory, so a file written here in between keeps it.
 	_ = os.Remove(dir)
 }
