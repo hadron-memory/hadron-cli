@@ -175,11 +175,16 @@ func readSessionBind(cmd *cobra.Command, client graphql.Client, sessionID string
 	if err != nil || r == nil || r.Session == nil {
 		return nil, true
 	}
-	items := r.Session.ServedPrompts.Items
-	if len(items) == 0 || items[0] == nil {
+	page := r.Session.ServedPrompts
+	if page.Total == 0 {
 		return nil, false
 	}
-	s := items[0]
+	// A session is served once, at its bind (cor:agt:040:03). Anything but exactly one BIND record is not compared:
+	// the list's order is not part of the contract, so items[0] of a longer history could be the wrong record.
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0] == nil || page.Items[0].Kind != gen.ServedPromptKindBind {
+		return nil, true
+	}
+	s := page.Items[0]
 	return &bootPromptSessionDTO{SessionID: sessionID, PointerLevel: string(s.PointerLevel), CompiledNodeID: s.CompiledNodeId, Revision: s.ServedRevSeq}, false
 }
 

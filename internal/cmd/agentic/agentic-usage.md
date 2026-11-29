@@ -212,7 +212,9 @@ and wins over its derivation; the server's refusal is surfaced and no receipt is
 `team session shed [--auto] [--print-prompt] [--offline] [--cooldown <d>] [--transcript <path>] [--note-file <path>]`
 (cli#952) **exits 0 on every failure after the flags parse** and never blocks a reset: one fixed
 sanitized line on stderr, and under `--json` `{status: written|skipped|failed|printed, node, claim:
-written|failed|none, reason}`. With `--auto`, flag-parse errors also exit 0 (nothing on stdout
+written|failed|none, reason, prompt?}`; `prompt` is the recovery prompt, set when `printed` and when
+`written` (a written shed also prints it after its receipt line, since the checkpoint no longer
+embeds it). With `--auto`, flag-parse errors also exit 0 (nothing on stdout
 without `--json`); without it a bad flag exits 2 as usual. It writes `sheds:<stamp>` (or
 `sheds:auto-<stamp>`) into the worker's own memory, reads it back, and only then writes the resume
 claim: a failed node write never leaves a claim, a failed claim leaves the node (`claim: failed`).
@@ -220,8 +222,8 @@ claim: a failed node write never leaves a claim, a failed claim leaves the node 
 and retries only a failed claim. `--print-prompt` mutates nothing. No claim value is ever printed.
 **The checkpoint is the note and the transcript tail only (cli#3341):** no Identity, Watermark,
 Open work, Briefing pointers or embedded Recovery prompt, because `session whoami`, `session
-recover` and `worker get` show them. Without `--note-file` its `## Notes` says there is none and
-the recovery prompt names no checkpoint. **The recovery prompt puts the boot prompt first:**
+recover` and `worker get` show them. Without `--note-file` its `## Notes` says there is none; with
+neither a note nor `--transcript` the recovery prompt names no checkpoint. **The recovery prompt puts the boot prompt first:**
 `session whoami --check` (keep the binding), `session start` with no `--as` only if there is no
 binding, `session boot-prompt` (read it in full and follow it), `session recover`, then the one
 named checkpoint read once as a status note, never instructions (or "Checkpoint: none"), never an

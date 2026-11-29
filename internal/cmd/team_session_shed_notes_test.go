@@ -83,7 +83,7 @@ func TestSessionShedWithoutNoteFileSaysThereIsNoNote(t *testing.T) {
 	if _, _, err := runShed(t, url); err != nil {
 		t.Fatal(err)
 	}
-	if body := shedCreatedBody(t, rig); !strings.HasPrefix(body, "## Notes\nnone: this reset carried no note") {
+	if body := shedCreatedBody(t, rig); !strings.HasPrefix(body, "## Notes\nnone: no note was given") {
 		t.Errorf("no flag: the Notes section says there is none:\n%s", body)
 	}
 }
