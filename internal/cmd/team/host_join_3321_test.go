@@ -1,0 +1,49 @@
+package team
+
+import (
+	"strings"
+	"testing"
+)
+
+// hadron-cli#3321 D3: only ASCII letters fold; the Kelvin sign and the long s do not alias k and s.
+func TestAsciiEqualFold3321(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"Example.COM:443", "example.com:443", true},
+		{"example.com", "example.com", true},
+		{"example.com", "example.org", false},
+		{"example.com", "example.com.", false},
+		{"locals.example", "localſ.example", false}, // U+017F long s
+		{"kube.example", "Kube.example", false},     // U+212A Kelvin sign
+		{"a", "ab", false},
+	} {
+		if got := asciiEqualFold(c.a, c.b); got != c.want {
+			t.Errorf("asciiEqualFold(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+// D1 (exact match, no normalization) and D2 (the host-mismatch refusal names the leave remediation).
+func TestProbeTransport3321HostMismatch(t *testing.T) {
+	for _, c := range []struct{ entry, session string }{
+		{"https://hadron.example.com", "https://hadron.example.com:443"},
+		{"http://localhost:8080", "http://127.0.0.1:8080"},
+		{"http://127.0.0.1:8080", "http://[::1]:8080"},
+		{"https://hadron.example.com", "https://hadron.example.com."},
+		{"https://locals.example", "https://localſ.example"},
+	} {
+		err := probeTransport(c.entry, c.session)
+		if err == nil {
+			t.Errorf("%s vs %s: want a refusal", c.entry, c.session)
+			continue
+		}
+		if !strings.Contains(err.Error(), "team host leave") || !strings.Contains(err.Error(), "--server "+strings.SplitN(c.entry, "//", 2)[0]+"//") {
+			t.Errorf("%s vs %s: the refusal names the leave remediation for the stored server: %v", c.entry, c.session, err)
+		}
+	}
+	if err := probeTransport("https://Hadron.Example.com", "https://hadron.example.com"); err != nil {
+		t.Errorf("ASCII case is ignored: %v", err)
+	}
+}

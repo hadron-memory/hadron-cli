@@ -202,13 +202,18 @@ wherever its keys are, so another machine operating it loses its key.
 WHO: whoever manages the App, signed in as themselves (` + "`hadron auth login`" + `). The
 request never carries a worker session, so a bound worktree is fine.
 
+The key comes back over the connection to the server, so join refuses (exit
+2) a server that is not https, except plain http to this machine, before
+any request that would mint a key.
+
 A join whose answer is lost is not retried, and may have minted a key
 nobody holds: run join --replace with the same --host-id (or --label), which
 revokes it; the error names the command. --json prints {server,
 appId, hostId, label, replaced, next[]}; replaced is true when this machine
 held a key for the host and the new key replaced it (false for a first join,
 and for --replace with nothing held, which still revokes the host's other
-keys). Exit codes: 2 bad flags, 3 not
+keys). Exit codes: 2 bad flags or a plain-http
+non-local server, 3 not
 signed in, 4 App not found, 5 already a host (or the host is held by a live
 key elsewhere), 7 answer lost, 8 not permitted.`,
 		Example: `  hadron team host join --app acme.com:eng-team --label "build box"
@@ -224,6 +229,11 @@ key elsewhere), 7 answer lost, 8 not permitted.`,
 			hostID = strings.TrimSpace(hostID)
 			if cmd.Flags().Changed("host-id") && !hostid.Valid(hostID) {
 				return exitcode.Newf(exitcode.Usage, "--host-id is %s; the value given is not shown", hostIDRule)
+			}
+			if sv, err := f.Server(); err != nil {
+				return err
+			} else if err := refuseClearJoin(sv); err != nil {
+				return err
 			}
 			scope, client, server, appID, err := hostApp(cmd, f)
 			if err != nil {
@@ -413,6 +423,11 @@ sessions, 7 server unreachable or answer lost, 8 not permitted.`,
 // while the session is https://, and the reverse is a change nobody chose either. Plain http is allowed only to
 // this machine itself (a local server), where the key never leaves it. The host and port are compared here as
 // well (#3320 blind F1), so the guard holds on its own rather than resting on how the entry was selected.
+//
+// The host match is EXACT, ignoring only ASCII case (hadron-cli#3321 D1, D3): a spelled-out default port,
+// localhost against 127.0.0.1 or [::1], a trailing dot and IPv6 spellings are different hosts here. It fails
+// closed, and hostcred.Entry.Matches already demands the same host text, so these never reach the probe; a
+// normalizing rule would have to change in both places together.
 func probeTransport(entryServer, sessionServer string) error {
 	eu, err := url.Parse(entryServer)
 	if err != nil {
@@ -422,8 +437,8 @@ func probeTransport(entryServer, sessionServer string) error {
 	if err != nil {
 		return fmt.Errorf("the session's server URL does not parse")
 	}
-	if !strings.EqualFold(eu.Host, su.Host) {
-		return fmt.Errorf("it was stored for %s and the session is %s, and a stored key is presented only to the server it was stored for", output.SafeCell(eu.Host), output.SafeCell(su.Host))
+	if !asciiEqualFold(eu.Host, su.Host) {
+		return fmt.Errorf("it was stored for %s and the session is %s, and a stored key is presented only to the server it was stored for; run `hadron --server %s team host leave` to check it there", output.SafeCell(eu.Host), output.SafeCell(su.Host), output.SafeCell(eu.Scheme+"://"+eu.Host))
 	}
 	es, ss := strings.ToLower(eu.Scheme), strings.ToLower(su.Scheme)
 	if es != ss {
@@ -433,6 +448,47 @@ func probeTransport(entryServer, sessionServer string) error {
 		return fmt.Errorf("it was stored for %s:// to %s, and a stored key is never sent in plaintext off this machine", es, output.SafeCell(eu.Hostname()))
 	}
 	return nil
+}
+
+// asciiEqualFold compares host names ignoring ASCII case only: strings.EqualFold also folds U+212A (Kelvin
+// sign) to k and U+017F (long s) to s, which would alias hosts that differ byte for byte (hadron-cli#3321 D3).
+func asciiEqualFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		x, y := a[i], b[i]
+		if 'A' <= x && x <= 'Z' {
+			x += 'a' - 'A'
+		}
+		if 'A' <= y && y <= 'Z' {
+			y += 'a' - 'A'
+		}
+		if x != y {
+			return false
+		}
+	}
+	return true
+}
+
+// refuseClearJoin refuses a join whose request would carry the minted key over plain http to a server that is not
+// this machine (hadron-cli#3321 F10): https, or plain http to loopback only, as leave's probe (#3288 F10). It runs
+// BEFORE the join request, so no key is minted and none is sent in clear; a refusal after the call would leave a
+// live key on the wire and an orphaned one on the server.
+func refuseClearJoin(server string) error {
+	u, err := url.Parse(server)
+	if err != nil || u.Hostname() == "" {
+		return exitcode.Newf(exitcode.Usage, "the server URL does not parse as http(s)://host; no join request was sent")
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		if loopbackHost(u.Hostname()) {
+			return nil
+		}
+	}
+	return exitcode.Newf(exitcode.Usage, "host join sends the new host key over the session's connection, and %s is not https or plain http to this machine; the key would travel in plaintext, so no join request was sent. Use an https server URL (--server)", output.SafeCell(server))
 }
 
 // loopbackHost reports a host name that is this machine: localhost or a loopback address.
