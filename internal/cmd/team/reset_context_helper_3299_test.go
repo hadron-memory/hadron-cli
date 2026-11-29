@@ -54,6 +54,11 @@ func TestExitHelperSwappedAfterValidationIsNotRun3299(t *testing.T) {
 	if err := os.Chmod(work, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	resolved, err := filepath.EvalSymlinks(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(SetExitHelperWalkEndForTest(resolved))
 	marker := filepath.Join(work, "ran")
 	script := filepath.Join(work, "helper")
 	write := func() {
