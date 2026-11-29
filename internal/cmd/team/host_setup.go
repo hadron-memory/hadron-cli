@@ -283,6 +283,13 @@ assignment prints as one line (or as an object with --json).
 				if wantsProfile && serverLacksProfile(callErr) {
 					return exitcode.Newf(exitcode.Usage, "--effort and --account-profile need a server with the S1b launcher profile (hadron-server#4230); this server predates it. Nothing was written. Assign without them, or ask for the server to be upgraded")
 				}
+				if wantsProfile && api.IsConcealedVariableInput(callErr) {
+					// The real server hides which input it refused (#2087), so the
+					// profile fields cannot be named as the cause: they are this
+					// request's only skew-prone part, so say what is known
+					// (cli#3352). Coercion runs before any write.
+					return exitcode.Newf(exitcode.Usage, "the server refused this assignment's input as invalid, naming no field. %s --effort and --account-profile need a server with the S1b launcher profile (hadron-server#4230), the likely cause if this server predates it. Nothing was written. Assign without them, or upgrade `hadron` or the server so they agree", versionSkewClause())
+				}
 				return api.MapErrorKeepingCode(callErr)
 			}
 			if a == nil {

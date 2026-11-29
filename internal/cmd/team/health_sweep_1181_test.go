@@ -92,6 +92,18 @@ func health1181RunFixture(t *testing.T, wire string, statusCode int, jsonMode bo
 			writes++
 			sent = q.Variables
 			mu.Unlock()
+			if wire == "CONCEALED" || wire == "CONCEALED_ALWAYS" {
+				// The real server's answer (formatGraphQLError, #2087/#2091): every
+				// variable-coercion failure is the fixed message, BAD_USER_INPUT, no
+				// path, no field name (hadron-cli#3352).
+				raw, _ := json.Marshal(q.Variables)
+				if wire == "CONCEALED_ALWAYS" || strings.Contains(string(raw), "contextTokens") || strings.Contains(string(raw), "contextMeasuredAt") {
+					_, _ = io.WriteString(w, `{"errors":[{"message":"Invalid GraphQL variable input.","extensions":{"code":"BAD_USER_INPUT"}}],"data":null}`)
+					return
+				}
+				_, _ = io.WriteString(w, `{"data":{"setHostWorkerTerminals":{"stored":[{"id":"w1","urn":"u"}],"refused":[]}}}`)
+				return
+			}
 			if wire == "OLDSERVER" || wire == "OLDSERVER_ALWAYS" {
 				// A pre-#4238 server validates the variables against a schema without the pair.
 				raw, _ := json.Marshal(q.Variables)
