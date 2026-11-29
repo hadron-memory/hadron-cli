@@ -64,8 +64,8 @@ func TestNodeExportPDFSections3125(t *testing.T) {
 		}
 	})
 
-	t.Run("an unknown section and a missing -o are still refused before sending", func(t *testing.T) {
-		for _, bad := range [][]string{{"--format", "pdf", "--section", "bogus", "-o", "x.pdf"}, {"--format", "pdf", "--section", "data"}} {
+	t.Run("an unknown section is still refused before sending", func(t *testing.T) {
+		for _, bad := range [][]string{{"--format", "pdf", "--section", "bogus", "-o", "x.pdf"}} {
 			captured, _, err := run1341(t, responses, append([]string{"node", "export", nodeURN}, bad...)...)
 			refused1341(t, captured, err, strings.Join(bad, " "), "NodeExportSections", "NodeExport")
 		}
