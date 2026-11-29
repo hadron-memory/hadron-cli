@@ -432,6 +432,22 @@ func TestTeamMetricsOlderServerGetsAPlainMessage1826(t *testing.T) {
 	if strings.Contains(err.Error(), "does not serve teamMetrics") {
 		t.Errorf("only a rejection of teamMetrics itself may say so: %v", err)
 	}
+	// The counts' named field has its own floor: said in the command's words,
+	// with the date, not as the teamMetrics sentence.
+	r["TeamMetrics"] = missingFieldJSON("named")
+	_, _, err = runTeamTask(t, r, "team", "metrics")
+	if err == nil {
+		t.Fatal("a server without the named field is an error")
+	}
+	msg := strings.Join(strings.Fields(err.Error()), " ")
+	for _, want := range []string{"named field", "2026-11-24"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("the named-field refusal lacks %q: %v", want, err)
+		}
+	}
+	if strings.Contains(msg, "does not serve teamMetrics") {
+		t.Errorf("the named floor is not the teamMetrics floor: %v", err)
+	}
 }
 
 // The help says what the numbers are and are not, and carries no citation or issue number.
