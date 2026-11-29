@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/hadron-memory/hadron-cli/internal/config"
@@ -42,11 +43,20 @@ const (
 
 // exitHelperWalkEnd ends the helper's ancestor walk at a directory a test built itself ("" in production: the walk goes
 // to the filesystem root). Without it, a helper under the host's TMPDIR would be judged by the host's own ancestors,
-// which can be group-writable on a developer or CI host (cli#3316). Set only by SetExitHelperWalkEndForTest.
+// which can be group-writable on a developer or CI host (cli#3316). Set only by SetExitHelperWalkEndForTest, which
+// refuses to run outside a test binary.
 var exitHelperWalkEnd string
 
 // SetExitHelperWalkEndForTest ends the ancestor walk at dir (a resolved path the test owns) and returns a restore func.
+//
+// #3348 item 3: an export_test.go home would keep it out of production builds entirely, but it is impossible here -
+// the end-to-end test in internal/cmd (package cmd) sets it cross-package, and export_test.go is invisible across
+// packages - so the export stays and the setter instead panics outside a test binary (testing.Testing): production
+// code can no longer bound the walk. The panic branch has no pin: testing.Testing is true everywhere a test can run.
 func SetExitHelperWalkEndForTest(dir string) func() {
+	if !testing.Testing() {
+		panic("SetExitHelperWalkEndForTest called outside a test binary")
+	}
 	old := exitHelperWalkEnd
 	exitHelperWalkEnd = dir
 	return func() { exitHelperWalkEnd = old }
