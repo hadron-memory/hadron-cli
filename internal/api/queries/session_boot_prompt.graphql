@@ -1,20 +1,35 @@
-# cli#3341: `team session boot-prompt`, the bound worker's boot prompt as its NEXT bind would be served now
-# (cor:agt:040:10): the rendered text (Worker.prompt) and the decision naming level, compiled node and revision
-# (Worker.bootPromptServe), in one request so the two describe the same state. The revision this session was served
-# at its bind is a separate read (SessionServedPrompts), so a failure there never hides the text.
-query BoundWorkerBootPrompt($workerId: ID!) {
+# cli#3341/#3353: `team session boot-prompt`, the bound worker's boot prompt as its NEXT bind would be served now
+# (cor:agt:040:10). The decision naming level, compiled node and revision is Query.sessionBootPrompt
+# (hadron-server#5541), judged on the caller's own open session, so an ended session and a session with no worker get
+# typed refusals. It carries no text: the rendered text is Worker.prompt, read in the same request so the two
+# describe the same state. The revision this session was served at its bind is a separate read
+# (SessionServedPrompts), so a failure there never hides the text.
+query SessionBootPrompt($sessionId: ID!, $workerId: ID!) {
+  # @genqlient(typename: "BootPromptPreviewFields")
+  sessionBootPrompt(sessionId: $sessionId) {
+    served {
+      pointerLevel
+      compiledNodeId
+      servedRevSeq
+    }
+    refusal
+  }
   worker(ref: $workerId) {
     id
     name
     prompt
-    # @genqlient(typename: "BootPromptPreviewFields")
-    bootPromptServe {
-      served {
-        pointerLevel
-        compiledNodeId
-        servedRevSeq
-      }
-      refusal
+  }
+}
+
+# cli#3353: `session recover` names the same decision and prints no text, so it reads no worker.
+query SessionBootPromptOutcome($sessionId: ID!) {
+  # @genqlient(typename: "BootPromptPreviewFields")
+  sessionBootPrompt(sessionId: $sessionId) {
+    served {
+      pointerLevel
+      compiledNodeId
+      servedRevSeq
     }
+    refusal
   }
 }
