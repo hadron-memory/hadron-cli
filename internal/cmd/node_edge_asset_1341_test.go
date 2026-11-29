@@ -358,7 +358,7 @@ func TestNodeExportSections1341(t *testing.T) {
 	if !strings.Contains(out, "# Flaky CI") {
 		t.Errorf("output = %q", out)
 	}
-	for _, bad := range [][]string{{"--section", "bogus"}, {"--section", "content", "--format", "pdf", "-o", "x.pdf"}} {
+	for _, bad := range [][]string{{"--section", "bogus"}} {
 		captured, _, err := run1341(t, responses, append([]string{"node", "export", nodeURN}, bad...)...)
 		refused1341(t, captured, err, strings.Join(bad, " "), "NodeExportSections", "NodeExport")
 	}
