@@ -10892,9 +10892,10 @@ type Mutation {
   036-ai-service-config: delete a named AI config (hard delete; the
   resolution walk simply no longer finds it).
   
-  Auth: admin rights on the owning entity (as aiServiceConfigs).
+  Auth: admin rights on the owning entity (as aiServiceConfigs). ref (#5280): the config's
+  id or its hrn:aiconf: URN.
   """
-  deleteAiServiceConfig(id: ID!): Boolean!
+  deleteAiServiceConfig(ref: ID!): Boolean!
 
   """
   Soft-delete an App.
@@ -12741,13 +12742,13 @@ type Mutation {
   setAppAgentBootPrompt(agentRef: String!, appRef: String!, nodeRef: String): AppAgent!
 
   """
-  #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): set (configId) or clear (null) the App's chatbot
+  #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): set (configRef) or clear (null) the App's chatbot
   AI config. Whoever manages the App, a platform admin included even on a user-owned App: choosing a config reads,
-  sets and tests no key. A person acting as themselves. configId must be one of THIS App's own configs; another
-  App's, a deleted one and an unknown id all get the same AiServiceConfigNotFoundError. A disabled own config is
+  sets and tests no key. A person acting as themselves. configRef (#5280: an id or an hrn:aiconf: URN) must be one of THIS App's own configs; another
+  App's, a deleted one and an unknown ref all get the same AiServiceConfigNotFoundError. A disabled own config is
   accepted and skipped at turn time until it is enabled again.
   """
-  setAppChatbotAiConfig(appRef: ID!, configId: ID): App!
+  setAppChatbotAiConfig(appRef: ID!, configRef: ID): App!
 
   """
   App managers only; omitted preserves, null refuses. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
@@ -13202,7 +13203,7 @@ type Mutation {
   takeSessionCheckpoint(sessionId: ID!): String
 
   """
-  #1378: test a SAVED config by id with one small real call, through the same
+  #1378: test a SAVED config by ref (#5280: id or hrn:aiconf: URN) with one small real call, through the same
   client, endpoint and egress guard a run uses; the stored key never leaves
   the server. The override argument tests edited values without saving them. Auth: as
   updateAiServiceConfig; refused under impersonation. Every test that
@@ -13218,7 +13219,7 @@ type Mutation {
   ai-config-test-chat) under the same one rate-limit unit. Absent or false,
   the result and the call are exactly what they were.
   """
-  testAiServiceConfig(chatProbe: Boolean = false, id: ID!, override: AiServiceConfigTestOverride): AiServiceConfigTestResult!
+  testAiServiceConfig(chatProbe: Boolean = false, override: AiServiceConfigTestOverride, ref: ID!): AiServiceConfigTestResult!
   testExchangeConnection(id: ID!): Boolean!
 
   """
@@ -13381,6 +13382,7 @@ type Mutation {
 
   """
   036-ai-service-config: update a named AI config. All fields optional.
+  ref (#5280): the config's id or its hrn:aiconf: URN; one the caller may not manage answers as a missing one.
   
   apiKey semantics: omitted = keep the stored key; empty string =
   clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -13402,11 +13404,11 @@ type Mutation {
     #1373: omitted = unchanged; null or empty string = clear (provider default).
     """
     endpoint: String
-    id: ID!
     model: String
     name: String
     params: JSON
     provider: String
+    ref: ID!
   ): AiServiceConfig!
 
   """
@@ -18091,18 +18093,26 @@ type Query {
     #4428 — every question in the memories of this App that the caller can read. Not with logRef.
     """
     appRef: ID
-    askedByAppId: ID
+
+    """
+    #5280 — asked by this App (id or URN). An App that does not exist and one the caller may not read both match no question.
+    """
+    askedByAppRef: ID
 
     """
     #4428 — the caller asked it (same worker with a person behind it, same user, or same bare App key).
     """
     askedByMe: Boolean
-    askedByWorkerId: ID
 
     """
-    #4428 — the question's effective assignee is this user (an account merged into theirs matches).
+    #5280 — asked by this worker (id or URN). A worker that does not exist and one the caller may not read both match no question.
     """
-    assigneeId: ID
+    askedByWorkerRef: ID
+
+    """
+    #4428 — the question's effective assignee is this user (an account merged into theirs matches). #5280: a user id or hrn:user:<handle>; one that names nothing matches no question.
+    """
+    assigneeRef: ID
     authorizes: Boolean
     awaitingMe: Boolean
     limit: Int = 20
@@ -18114,7 +18124,7 @@ type Query {
     tier: QuestionTier
 
     """
-    #4428 — true: no effective assignee. With assigneeId, either match is kept; false alone: has one.
+    #4428 — true: no effective assignee. With assigneeRef, either match is kept; false alone: has one.
     """
     unassigned: Boolean
   ): QuestionPage!
@@ -18130,9 +18140,9 @@ type Query {
   rateLimitPolicies: [RateLimitPolicy!]!
 
   """
-  Inspect live edges and accessible deleted endpoints in one memory you can read and write. Default 20, maximum 200. edgeIds (1 to 200 ids) restricts the result, total included, to those edges; an id that is not a visible edge of this memory is absent. hrn:node:hadronmemory.com:specs:cor:api:110:02
+  Inspect live edges and accessible deleted endpoints in one memory you can read and write. Default 20, maximum 200. edgeRefs (1 to 200 edge ids or fully qualified edge URNs, #5280) restricts the result, total included, to those edges; a ref that is not a visible edge of this memory is absent. hrn:node:hadronmemory.com:specs:cor:api:110:02
   """
-  recoveryEdges(edgeIds: [ID!], limit: Int = 20, memoryRef: ID!, offset: Int = 0): RecoveryEdgesPage!
+  recoveryEdges(edgeRefs: [ID!], limit: Int = 20, memoryRef: ID!, offset: Int = 0): RecoveryEdgesPage!
 
   """
   Read a retained deleted node in a live memory that you can read and write. Returns the stored body without expanding templates or includes. hrn:node:hadronmemory.com:specs:cor:dmo:010:04

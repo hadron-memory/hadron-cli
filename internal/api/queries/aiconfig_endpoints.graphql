@@ -95,7 +95,7 @@ mutation UpdateAiServiceConfigWithEndpoint(
   $endpoint: String
 ) {
   updateAiServiceConfig(
-    id: $id
+    ref: $id
     name: $name
     provider: $provider
     model: $model
