@@ -258,7 +258,45 @@ and exit codes), see 'hadron agentic-usage'.`
 when you press Tab. It only prints the script; nothing changes until you load
 it. Run 'hadron completion <shell> --help' for how to install it in bash, zsh,
 fish or powershell. 'echo $SHELL' tells you which shell you use.`
+			describeBashCompletion(c)
 		}
+	}
+}
+
+// describeBashCompletion replaces cobra's install steps for bash, which
+// redirect into /etc/bash_completion.d/ without saying that only root can
+// write there (#2539).
+func describeBashCompletion(completion *cobra.Command) {
+	for _, c := range completion.Commands() {
+		if c.Name() != "bash" {
+			continue
+		}
+		c.Long = `Print the bash completion script for hadron.
+
+The script needs the 'bash-completion' package. If it is not installed, get it
+from your operating system's package manager.
+
+To load completions in your current shell session:
+
+	source <(hadron completion bash)
+
+To load them in every new session, do one of the following once.
+
+Linux, for your user only (no root needed; bash-completion 2 or later):
+
+	mkdir -p ~/.local/share/bash-completion/completions
+	hadron completion bash > ~/.local/share/bash-completion/completions/hadron
+
+Linux, for every user. Only root can write to /etc/bash_completion.d/, so a
+plain '>' redirect there is refused; write the file through sudo:
+
+	hadron completion bash | sudo tee /etc/bash_completion.d/hadron > /dev/null
+
+macOS:
+
+	hadron completion bash > $(brew --prefix)/etc/bash_completion.d/hadron
+
+Then start a new shell.`
 	}
 }
 

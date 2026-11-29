@@ -30,13 +30,18 @@ the server's GraphQL schema. The hosted server (the default) refuses
 introspection, so a '__schema' or '__type' query there fails with exit 2.
 Read the published schema instead:
 https://github.com/hadron-memory/hadron-cli/blob/main/schema/schema.graphql
-(a server newer than that file can have fields it does not list yet).
+Your server may be newer or older than that file, so it can have fields the
+file does not list, and the file can list fields your server does not have.
 
 A query only reads. A MUTATION CHANGES REAL DATA, on the server this command
 talks to (--server, HADRON_SERVER, or 'hadron config get server'), with your
-sign-in's permissions, and nothing asks you to confirm. There is no dry run:
-try a mutation on a test server first. 'hadron api' sends no App context, so
---app has no effect here; an operation that needs one takes it as an argument.
+sign-in's permissions, and nothing asks you to confirm. There is no dry run,
+so try a mutation first on data you can afford to lose, such as a node in a
+memory made for the test ('hadron memory set' creates one). If you have a test
+server (ask whoever runs your Hadron), sign in to it with
+'hadron auth login --server <url>' and pass the same --server to 'hadron api'.
+'hadron api' sends no App context, so --app has no effect here; an operation
+that needs one takes it as an argument.
 
 Variables are passed with repeated -F key=value flags. Values are sent as
 JSON when they parse as JSON (numbers, true/false, objects), otherwise as
