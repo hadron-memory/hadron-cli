@@ -61,8 +61,9 @@ const (
 	// changed beyond the reads, so it is not 1/4/7; 9-12 are taken by `team
 	// push` and `team chat check`, hence 13. A script re-waits on it.
 	WaitTimeout = 13
-	// SessionEnded (cli#1835) is `team session whoami --check` finding the bound
-	// session ENDED (by a person, a supersede or the server reaping it): the
+	// SessionEnded (cli#1835) is `team session whoami --check` and `team session
+	// boot-prompt` (cli#3353) finding the bound session ENDED (by a person, a
+	// supersede or the server reaping it): the
 	// stale-binding answer, distinct from open (0), not found (4) and an
 	// unanswerable check (its own code). Not 3: that is "sign in", and a script
 	// must not read a closed session as a credentials failure.
@@ -72,6 +73,12 @@ const (
 	// was asked of it. Distinct from 1/2 so a script tells "upgrade the adapter
 	// or the CLI" from a usage slip or an adapter failure.
 	AdapterSkew = 15
+	// SessionNotWorkerBound (cli#3353) is `team session boot-prompt` finding
+	// that the session this worktree is bound on has no worker on the server
+	// (SESSION_NOT_WORKER_BOUND): there is no boot prompt to read, which is
+	// neither "not visible" (4) nor a refused bind (5). Its sibling on the same
+	// read, an ended session, exits SessionEnded.
+	SessionNotWorkerBound = 16
 )
 
 // CodedError carries an exit code alongside an error. The root

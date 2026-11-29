@@ -26,8 +26,9 @@ import (
 const bootPromptText3341 = "You are Iris, backend engineer.\nYour first action: read the team chat.\n"
 
 func bootPromptServed3341(rev int) string {
-	return `{"data":{"worker":{"id":"wkr1","name":"Iris","prompt":` + jsonStr1525(bootPromptText3341) +
-		`,"bootPromptServe":{"served":{"pointerLevel":"WORKER","compiledNodeId":"cmp1","servedRevSeq":` + itoa3341(rev) + `},"refusal":null}}}}`
+	// hadron-cli#3353: the decision is Query.sessionBootPrompt, the text Worker.prompt, in one request.
+	return `{"data":{"sessionBootPrompt":{"served":{"pointerLevel":"WORKER","compiledNodeId":"cmp1","servedRevSeq":` + itoa3341(rev) + `},"refusal":null},` +
+		`"worker":{"id":"wkr1","name":"Iris","prompt":` + jsonStr1525(bootPromptText3341) + `}}}`
 }
 
 func sessionServed3341(rev int) string {
@@ -56,7 +57,7 @@ func runBootPrompt3341(t *testing.T, responses map[string]string, args ...string
 
 func TestSessionBootPromptPrintsTheNextBindsPrompt3341(t *testing.T) {
 	bindWorktree(t)
-	out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(8), "SessionServedPrompts": sessionServed3341(8)})
+	out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(8), "SessionServedPrompts": sessionServed3341(8)})
 	if err != nil {
 		t.Fatalf("boot-prompt: %v", err)
 	}
@@ -75,7 +76,7 @@ func TestSessionBootPromptPrintsTheNextBindsPrompt3341(t *testing.T) {
 // Condition A: what the NEXT bind would be served, and a line when this session was bound on another revision.
 func TestSessionBootPromptSaysWhenTheSessionWasBoundOnAnotherRevision3341(t *testing.T) {
 	bindWorktree(t)
-	out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": sessionServed3341(6)}, "--json")
+	out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": sessionServed3341(6)}, "--json")
 	if err != nil {
 		t.Fatalf("boot-prompt: %v", err)
 	}
@@ -98,7 +99,7 @@ func TestSessionBootPromptSaysWhenTheSessionWasBoundOnAnotherRevision3341(t *tes
 	if d.Prompt == nil || *d.Prompt != bootPromptText3341 {
 		t.Errorf("the prompt is the next bind's text: %s", out)
 	}
-	text, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": sessionServed3341(6)})
+	text, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": sessionServed3341(6)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +114,8 @@ func TestSessionBootPromptRefusalExitsFiveWithTheCode3341(t *testing.T) {
 		t.Run(code, func(t *testing.T) {
 			bindWorktree(t)
 			resp := map[string]string{
-				"BoundWorkerBootPrompt": `{"data":{"worker":{"id":"wkr1","name":"Iris","prompt":null,"bootPromptServe":{"served":null,"refusal":"` + code + `"}}}}`,
-				"SessionServedPrompts":  sessionServed3341(6),
+				"SessionBootPrompt":    `{"data":{"sessionBootPrompt":{"served":null,"refusal":"` + code + `"},"worker":{"id":"wkr1","name":"Iris","prompt":null}}}`,
+				"SessionServedPrompts": sessionServed3341(6),
 			}
 			out, errOut, err := runBootPrompt3341(t, resp)
 			if exitCodeFor(err) != exitcode.Conflict {
@@ -146,7 +147,7 @@ func TestSessionBootPromptRefusalExitsFiveWithTheCode3341(t *testing.T) {
 
 func TestSessionBootPromptNeedsABinding3341(t *testing.T) {
 	teamGitDir(t) // a worktree with no binding
-	_, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7)})
+	_, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7)})
 	if exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "team session start") {
 		t.Errorf("no binding exits 2 naming `team session start`, got %v", err)
 	}
@@ -250,7 +251,7 @@ func TestShedCheckpointHoldsTheNoteAndNothingThePlatformShows3341(t *testing.T) 
 // replace `worker get`.
 func TestSessionRecoverNamesTheBootPrompt3341(t *testing.T) {
 	r := recoverResponses2062()
-	r["GetWorkerBootPromptServe"] = `{"data":{"worker":{"bootPromptRef":null,"bootPromptTargetDeleted":null,"bootPromptServe":{"served":{"pointerLevel":"AGENT","compiledNodeId":"cmp1","servedRevSeq":7},"refusal":null}}}}`
+	r["SessionBootPromptOutcome"] = `{"data":{"sessionBootPrompt":{"served":{"pointerLevel":"AGENT","compiledNodeId":"cmp1","servedRevSeq":7},"refusal":null}}}`
 	out, _, err := runRecover2062(t, r)
 	if err != nil {
 		t.Fatalf("recover: %v", err)

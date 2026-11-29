@@ -52,7 +52,7 @@ func TestSessionBootPromptNamesWhySessionBindIsUnavailable3346(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			bindWorktree(t)
-			out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": c.served}, "--json")
+			out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": c.served}, "--json")
 			if err != nil {
 				t.Fatalf("boot-prompt: %v", err)
 			}
@@ -67,7 +67,7 @@ func TestSessionBootPromptNamesWhySessionBindIsUnavailable3346(t *testing.T) {
 	}
 	t.Run("readable: the reason is null", func(t *testing.T) {
 		bindWorktree(t)
-		out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": one}, "--json")
+		out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": one}, "--json")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestSessionBootPromptReadsTwoBindRecords3346(t *testing.T) {
 	bindWorktree(t)
 	gql, calls := captureGraphQLFunc(t, func(op string) string {
 		switch op {
-		case "BoundWorkerBootPrompt":
+		case "SessionBootPrompt":
 			return bootPromptServed3341(7)
 		case "SessionServedPrompts":
 			return sessionServed3341(7)
@@ -116,7 +116,7 @@ func TestSessionBootPromptTextEndsWithOneNewline3346(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bindWorktree(t)
 			served := strings.Replace(bootPromptServed3341(8), jsonStr1525(bootPromptText3341), jsonStr1525(text), 1)
-			out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": served, "SessionServedPrompts": sessionServed3341(8)})
+			out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": served, "SessionServedPrompts": sessionServed3341(8)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -134,15 +134,16 @@ func TestSessionBootPromptExitBranches3346(t *testing.T) {
 		code         int
 		says         string
 	}{
-		{"nil worker", `{"data":{"worker":null}}`, exitcode.NotFound, "does not return worker"},
-		{"nil bootPromptServe", `{"data":{"worker":{"id":"wkr1","name":"Iris","prompt":null,"bootPromptServe":null}}}`, exitcode.NotFound, "not visible"},
-		{"neither revision nor refusal", `{"data":{"worker":{"id":"wkr1","name":"Iris","prompt":null,"bootPromptServe":{"served":null,"refusal":null}}}}`, exitcode.Unavailable, "neither the revision"},
-		{"revision without text", strings.Replace(bootPromptServed3341(8), `"prompt":`+jsonStr1525(bootPromptText3341), `"prompt":null`, 1), exitcode.Unavailable, "returned no text"},
+		// The branches as hadron-cli#3368 (cli#3353) left them: the decision is Query.sessionBootPrompt.
+		{"nil worker", `{"data":{"sessionBootPrompt":{"served":{"pointerLevel":"WORKER","compiledNodeId":"cmp1","servedRevSeq":8},"refusal":null},"worker":null}}`, exitcode.NotFound, "does not return worker"},
+		{"session answered as absent", sessionRefusal3353("BAD_USER_INPUT"), exitcode.NotFound, "knows no session"},
+		{"neither revision nor refusal", `{"data":{"sessionBootPrompt":{"served":null,"refusal":null},"worker":{"id":"wkr1","name":"Iris","prompt":null}}}`, exitcode.Unavailable, "neither the revision"},
+		{"revision without text", strings.Replace(bootPromptServed3341(8), `"prompt":`+jsonStr1525(bootPromptText3341), `"prompt":null`, 1), exitcode.NotFound, "does not show its text"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			bindWorktree(t)
-			out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": c.served, "SessionServedPrompts": sessionServed3341(8)})
+			out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": c.served, "SessionServedPrompts": sessionServed3341(8)})
 			if exitCodeFor(err) != c.code || !strings.Contains(err.Error(), c.says) {
 				t.Errorf("exit %d saying %q, got %v", c.code, c.says, err)
 			}
@@ -155,7 +156,7 @@ func TestSessionBootPromptExitBranches3346(t *testing.T) {
 
 // D7: the lines sessionBindLine writes for a failed read, a differing compiled node and a refusal.
 func TestSessionBootPromptSessionBindLines3346(t *testing.T) {
-	refusal := `{"data":{"worker":{"id":"wkr1","name":"Iris","prompt":null,"bootPromptServe":{"served":null,"refusal":"BOOT_PROMPT_NOT_APPROVED"}}}}`
+	refusal := `{"data":{"sessionBootPrompt":{"served":null,"refusal":"BOOT_PROMPT_NOT_APPROVED"},"worker":{"id":"wkr1","name":"Iris","prompt":null}}}`
 	cases := []struct {
 		name, served, session, line string
 	}{
@@ -166,7 +167,7 @@ func TestSessionBootPromptSessionBindLines3346(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			bindWorktree(t)
-			out, _, _ := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": c.served, "SessionServedPrompts": c.session})
+			out, _, _ := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": c.served, "SessionServedPrompts": c.session})
 			lines := strings.Split(out, "\n")
 			if len(lines) < 2 || lines[1] != c.line {
 				t.Errorf("the second line is %q:\n%s", c.line, out)
@@ -175,10 +176,12 @@ func TestSessionBootPromptSessionBindLines3346(t *testing.T) {
 	}
 }
 
-// D3: a masked boot prompt is a distinct, non-failing entry of recover's unavailable list; other entries say "error".
+// D3: the boot prompt `boot-prompt` exits 4 for (after hadron-cli#3368, a session the server answers as absent,
+// BAD_USER_INPUT) is a distinct, non-failing entry of recover's unavailable list; other entries say "error", an ended
+// session among them.
 func TestSessionRecoverMaskedBootPromptIsNotAFailure3346(t *testing.T) {
 	r := recoverResponses2062()
-	r["GetWorkerBootPromptServe"] = `{"data":{"worker":{"bootPromptRef":null,"bootPromptTargetDeleted":null,"bootPromptServe":null}}}`
+	r["SessionBootPromptOutcome"] = sessionRefusal3353("BAD_USER_INPUT")
 	type unavailable struct {
 		Section string  `json:"section"`
 		Reason  string  `json:"reason"`
@@ -223,6 +226,21 @@ func TestSessionRecoverMaskedBootPromptIsNotAFailure3346(t *testing.T) {
 	}
 	if kinds["bootPrompt"] != "not-visible" || kinds["worker"] != "error" {
 		t.Errorf("bootPrompt not-visible, worker error: %v\n%s", kinds, js)
+	}
+
+	// An ended session is final too, but it is not "not visible": it stays an error and exits 7 (hadron-cli#3368).
+	r = recoverResponses2062()
+	r["SessionBootPromptOutcome"] = sessionRefusal3353("SESSION_ENDED")
+	js, _, err = runRecover2062(t, r, "--json")
+	if exitCodeFor(err) != exitcode.Unavailable {
+		t.Errorf("an ended session's boot prompt read exits %d, got %v", exitcode.Unavailable, err)
+	}
+	d.Unavailable = nil
+	if e := json.Unmarshal([]byte(js), &d); e != nil {
+		t.Fatalf("not JSON: %v\n%s", e, js)
+	}
+	if len(d.Unavailable) != 1 || d.Unavailable[0].Kind == nil || *d.Unavailable[0].Kind != "error" {
+		t.Errorf("SESSION_ENDED is one bootPrompt entry of kind error: %s", js)
 	}
 }
 

@@ -159,12 +159,13 @@ self-hosted backend.
 | 8    | forbidden — authenticated, but not permitted |
 | 10   | Orca not reachable — `hadron orca …` run off the Orca host (command-specific; see below) |
 | 13   | `team chat read --wait` timed out: every poll succeeded and no new message arrived (command-specific; not an error — wait again from the same `--since`) |
-| 14   | `team session whoami --check` found the bound session ENDED (command-specific; the answer is still printed, end time included, text or `--json`; not an auth failure — rebind with `session start`) |
+| 14   | the bound session has ENDED: `team session whoami --check` (the answer is still printed, end time included, text or `--json`) and `team session boot-prompt` (`SESSION_ENDED`; nothing is printed on stdout) (command-specific; not an auth failure — rebind with `session start`) |
 | 15   | `team task find-untracked --adapter` found an intake adapter that speaks another contract version (cor:agt:120:04; command-specific; nothing was asked of the adapter and Hadron was not touched: upgrade the adapter or the CLI) |
+| 16   | `team session boot-prompt` found the bound session has no worker on the server (`SESSION_NOT_WORKER_BOUND`; command-specific; nothing is printed on stdout) |
 
 `hadron orca …` exits **10** when the Orca CLI/app does not answer (this is not the host that runs
 Orca). A worker with no terminal is NOT that: it is a `dark`/`no_terminal` status and exit 0. The other
-command-specific 9–12 below belong to `team push` / `team chat check` and are never emitted by `orca`; 13 belongs to `team chat read --wait`; 14 to `team session whoami --check`; 15 to `team task find-untracked --adapter`.
+command-specific 9–12 below belong to `team push` / `team chat check` and are never emitted by `orca`; 13 belongs to `team chat read --wait`; 14 to `team session whoami --check` and `team session boot-prompt`; 15 to `team task find-untracked --adapter`; 16 to `team session boot-prompt`.
 
 **Internal server faults exit 1, never 7** (cli#898, cor:api:260:01). The server
 answered, so it is not "unavailable". A response whose GraphQL `extensions.code` is
@@ -3221,9 +3222,16 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   prompt null on a refusal). `sessionBindUnavailableReason` (cli#3346) is
   `read-failed`, `ambiguous` (the bind history is not exactly one record, by
   count and by items) or `not-bind` when `sessionBindUnavailable` is true, and
-  null otherwise. Exits 2 no binding
-  (names `team session start`), 4 not visible, 5 refused, 7 the server
-  answered nothing usable.
+  null otherwise. The decision is
+  `Query.sessionBootPrompt` for the BOUND session (cli#3353, hadron-server#5541;
+  an older server fails as schema skew), the text `Worker.prompt` in the same
+  request. It is answered only for your own open worker session, so an ended
+  session prints nothing, even though the worker still has a prompt. Exits 2 no
+  binding (names `team session start`); 4 the session is unknown or not yours
+  (the server answers both as absent), or the worker or its text is not shown to
+  you; 5 the next bind would be refused; 7 the server answered nothing usable; 14
+  `SESSION_ENDED`; 16 `SESSION_NOT_WORKER_BOUND`. A `--json` failure for a typed
+  session refusal carries `serverCode`.
   **`team session take-checkpoint` (cli#3341 item 6, hadron-server#5532)** takes,
   once, the checkpoint the bound session's last `shed` or `reset-context`
   registered, and prints its node URN alone; the server clears the registration
@@ -3244,10 +3252,13 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   print the boot prompt: its first line names the next bind's boot prompt
   revision (or refusal) and `hadron team session boot-prompt`, which prints it
   (cli#3341); `--json` adds `bootPrompt:{pointerLevel,compiledNodeId,revision,
-  refusal,command}` (null when unreadable, then listed in `unavailable`).
-  A boot prompt the server masks from you is listed in `unavailable` with
-  `kind: "not-visible"` and does not by itself exit 7 (`boot-prompt` exits 4
-  for it); every other entry is `kind: "error"` (cli#3346).
+  refusal,command}` (null when unreadable, then listed in `unavailable`). It is
+  the same `Query.sessionBootPrompt` that command reads (cli#3353), so an ended
+  session or one with no worker lists `bootPrompt` under `unavailable`, naming
+  `SESSION_ENDED` or `SESSION_NOT_WORKER_BOUND` (recover itself still exits 7).
+  The case `boot-prompt` exits 4 for (a session the server answers as absent)
+  is listed with `kind: "not-visible"` and does not by itself exit 7; every
+  other entry is `kind: "error"` (cli#3346).
   It sends NO `X-Hadron-Session` header, so it records no heartbeat, never
   acknowledges, never advances the watermark (`team chat mark-read` does) and
   never makes a session live. `--json` shape (keys always present):

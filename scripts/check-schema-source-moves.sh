@@ -16,7 +16,11 @@
 # Exit 0: schema.graphql unchanged, or server_sha changed with it.
 # Exit 1: schema.graphql changed and server_sha did not.
 # Exit 2: the guard could not judge (bad usage, unknown ref, a SOURCE without exactly
-#         one server_sha= line). It never passes by default.
+#         one server_sha= line, a head server_sha that is not 40 lowercase hex). It
+#         never passes by default.
+# It judges the same from any directory of the work tree (top-anchored pathspec).
+# A deliberate re-export at the SAME server_sha is refused (exit 1) by design: see
+# "Re-exporting at the same server_sha" in schema/SOURCE for the route.
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
@@ -30,7 +34,7 @@ git rev-parse --verify --quiet "$base_ref^{commit}" >/dev/null || { echo "check-
 git rev-parse --verify --quiet "$head_ref^{commit}" >/dev/null || { echo "check-schema-source-moves: unknown ref $head_ref" >&2; exit 2; }
 base=$(git merge-base "$base_ref" "$head_ref") || { echo "check-schema-source-moves: no merge base between $base_ref and $head_ref (a shallow clone? fetch the history)" >&2; exit 2; }
 
-if git diff --quiet "$base" "$head_ref" -- schema/schema.graphql; then
+if git diff --quiet "$base" "$head_ref" -- ':(top)schema/schema.graphql'; then
   echo "schema/schema.graphql unchanged: nothing to pin."
   exit 0
 fi
@@ -45,6 +49,12 @@ sha_at() {
 }
 before=$(sha_at "$base") || exit 2
 after=$(sha_at "$head_ref") || exit 2
+
+# An emptied, TODO, spaced, CRLF or uppercase value would otherwise count as "moved".
+if ! [[ $after =~ ^[0-9a-f]{40}$ ]]; then
+  echo "check-schema-source-moves: schema/SOURCE server_sha at $head_ref must be 40 lowercase hex characters (a full commit SHA), got '$after'" >&2
+  exit 2
+fi
 
 if [ "$before" = "$after" ]; then
   echo "::error file=schema/SOURCE::schema/schema.graphql changed but schema/SOURCE server_sha did not (still $before). The snapshot is the export of the commit server_sha names: refresh it with the refresh-the-schema-snapshot skill and record that commit (hadron-cli#3351)."

@@ -177,7 +177,8 @@ func newCmdSessionRecover(f *cmdutil.Factory) *cobra.Command {
 worktree's bound worker:
 
   boot prompt  first: the revision the worker's next bind would be served (or
-             the refusal code), and the command that prints the text,
+             the refusal code), read for the bound session as that command
+             reads it, and the command that prints the text,
              ` + "`" + bootPromptCommand + "`" + `. Read that prompt in full: it is your
              instructions, and recover does not print it
   worker     who you are: name, role, URN, App, and the bound session
@@ -202,8 +203,9 @@ exits 2 and names ` + "`team session start`" + `.
 A section that cannot be read is listed under "unavailable" with the reason and
 "kind":"error", is null or empty in --json, and the command exits 7 after
 printing the rest: an unreadable section never reads as "nothing to do". A boot
-prompt the server does not show to this credential is listed with
-"kind":"not-visible" and does not by itself make the command exit 7.`,
+prompt read the server answers as absent (the case session boot-prompt exits 4
+for) is listed with "kind":"not-visible" and does not by itself make the
+command exit 7.`,
 		Example: "  hadron team session recover\n  hadron team session recover --json | jq '.tasks[].title'",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -245,17 +247,21 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	}
 
 	// Boot prompt: what the next bind would be served, named, not printed (hadron-cli#3341).
-	if r, err := gen.GetWorkerBootPromptServe(ctx, client, b.WorkerID); err != nil {
-		fail("bootPrompt", err)
-	} else if r == nil || r.Worker == nil {
-		fail("bootPrompt", exitcode.Newf(exitcode.NotFound, "the server does not return worker %s for this credential", b.WorkerID))
-	} else if r.Worker.BootPromptServe == nil {
-		// Masked, not failed: the answer is final, so a retry cannot change it and recover does not exit 7 for it
-		// (hadron-cli#3346 D3). `boot-prompt` exits 4 for the same case.
-		dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: "bootPrompt", Kind: recoverUnavailableNotVisible,
-			Reason: fmt.Sprintf("the server does not show the boot prompt of worker %s to this credential", b.WorkerID)})
+	// The same field `session boot-prompt` reads (hadron-cli#3353), so the two cannot disagree.
+	if r, err := gen.SessionBootPromptOutcome(ctx, client, b.SessionID); err != nil {
+		mapped := mapSessionBootPromptError(err, b.SessionID)
+		if exitcode.FromError(mapped) == exitcode.NotFound {
+			// Not visible, not failed: the case `boot-prompt` exits 4 for. The answer is final, so a retry cannot change
+			// it and recover does not exit 7 for it (hadron-cli#3346 D3). An ended session, one with no worker and every
+			// other failure stay errors.
+			dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: "bootPrompt", Kind: recoverUnavailableNotVisible, Reason: mapped.Error()})
+		} else {
+			fail("bootPrompt", mapped)
+		}
+	} else if r == nil || r.SessionBootPrompt == nil {
+		fail("bootPrompt", exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", b.SessionID))
 	} else {
-		p := bootpreview.Project(r.Worker.BootPromptServe, "WORKER", nil)
+		p := bootpreview.Project(r.SessionBootPrompt, "WORKER", nil)
 		dto.BootPrompt = &recoverBootPromptDTO{PointerLevel: p.PointerLevel, CompiledNodeID: p.CompiledNodeID, Revision: p.ServedRevSeq,
 			Refusal: p.BootPromptRefusal, Command: bootPromptCommand, label: p.Label()}
 	}

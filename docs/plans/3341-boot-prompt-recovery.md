@@ -66,7 +66,7 @@ report it.
 - hadron-docs#886 (CLI reference).
 - `lifecycle-manager-system:tasks:rescue-a-stuck-shed-or-relaunch-a-worker` step 4 ("the newest").
 - The team host's own helper scripts move to `--prompt-file` after the release.
-- #3353: whether `session boot-prompt` should read `Query.sessionBootPrompt` (#5532 1a) instead of the worker read.
+- #3353: `session boot-prompt` reads `Query.sessionBootPrompt` (#5532 1a). Built; see "#3353" below.
 - Bo writes r5 of `recover-after-context-reset` once a release carries `take-checkpoint` and the host's
   recovery-message script takes a node with no `<CHECKPOINT>` (#158467).
 
@@ -103,3 +103,22 @@ marked everything read. With no watermark to name, the shed no longer reads the 
   `sessionBootPrompt` as `gap #3353`.
 - **Pinned against the cobra tree.** `TestSessionShedPromptCitesOnlyRegisteredCommands` now renders the take step as
   well, and a cited word cobra leaves unresolved fails the test.
+
+## #3353: the session-scoped read (follow-up PR)
+
+Gate: CHECKED T1 (Xanthos, issue comment 7257193704): switch, do not exclude. Victor's spec read (7257164182):
+conditions A and B carry over.
+
+- `session boot-prompt` sends `SessionBootPrompt($sessionId, $workerId)`: `sessionBootPrompt` decides, and
+  `worker { prompt }` supplies the text in the same request (the field returns no text). `session recover` sends
+  `SessionBootPromptOutcome($sessionId)`: the same field, no worker read.
+- `SESSION_ENDED` exits 14 (the code `whoami --check` already uses for an ended binding), `SESSION_NOT_WORKER_BOUND`
+  exits 16 (new). `BAD_USER_INPUT`, the server's absent-session answer, exits 4. The CLI writes these messages, because
+  the server's are worded for the resume claim that shares the gate. `serverCode` is kept.
+- A change of behaviour: an ended session used to print the worker's prompt (the worker read does not look at the
+  session). It now prints nothing.
+- A revision with no text (the worker read gate masks `Worker.prompt` while the session read still answers) exits 4,
+  not 7: a retry would not show it.
+- Condition A's bind-time record (`SessionServedPrompts`) and the `--json` shape are unchanged.
+- No fallback to the worker read on a server older than hadron-server#5541: it fails as schema skew. The snapshot
+  already pins that server commit (`850c9193`, from item 6).

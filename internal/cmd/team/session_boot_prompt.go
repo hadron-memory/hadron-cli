@@ -78,9 +78,9 @@ func newCmdSessionBootPrompt(f *cmdutil.Factory) *cobra.Command {
 worktree, with no name or URN to give. Read it in full after a context reset;
 it is your instructions.
 
-It is what the worker's NEXT bind would be served now (the read ` + "`team worker get`" + `
-makes), not the revision this session was served when it was bound: a revision
-approved since then is the one printed. The first line names the level,
+It is what the worker's NEXT bind would be served now, read for the session
+bound here, not the revision this session was served when it was bound: a
+revision approved since then is the one printed. The first line names the level,
 compiled node and revision. When this session was bound on another revision, a
 second line says so. The text follows after a blank line, as served, ending
 in exactly one newline (one is added, or extra trailing ones are dropped).
@@ -90,7 +90,10 @@ BOOT_PROMPT_NOT_APPROVED, BOOT_PROMPT_NOT_SIGNED, or another typed refusal), it
 prints that code and exits 5. No other text is printed in its place, not even the
 revision this session was bound on.
 
-READ-ONLY. It sends no session identity, so it records no heartbeat and
+The session must still be open on the server: an ended session, or one with no
+worker, has no boot prompt to read and prints nothing.
+
+READ-ONLY. It sends no session identity header, so it records no heartbeat and
 nothing is recorded as served. It needs a worker binding; without one it exits
 2 and names ` + "`team session start`" + `.
 
@@ -103,9 +106,11 @@ be read: sessionBindUnavailable is then true, and sessionBindUnavailableReason
 says why ("read-failed", "ambiguous" when the history is not exactly one
 record, "not-bind"); the reason is null otherwise.
 
-Exits: 2 no binding, 4 the boot prompt is not visible to you, 5 the next bind
-would be refused (the code is printed), 7 the server could not be reached or
-answered nothing.`,
+Exits: 2 no binding; 4 the server knows no such session of yours, or does not
+show you the prompt; 5 the next bind would be refused (the code is printed);
+7 the server could not be reached or answered nothing; 14 the bound session has
+ended (SESSION_ENDED); 16 the bound session has no worker
+(SESSION_NOT_WORKER_BOUND).`,
 		Example: `  hadron team session boot-prompt
   hadron team session boot-prompt --json | jq -r .nextBind.revision`,
 		Args: cobra.NoArgs,
@@ -131,18 +136,18 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 	if err != nil {
 		return err
 	}
-	resp, err := gen.BoundWorkerBootPrompt(ctx, client, b.WorkerID)
+	resp, err := gen.SessionBootPrompt(ctx, client, b.SessionID, b.WorkerID)
 	if err != nil {
-		return api.MapError(err)
+		return mapSessionBootPromptError(err, b.SessionID)
 	}
-	if resp == nil || resp.Worker == nil {
+	if resp == nil || resp.SessionBootPrompt == nil {
+		return exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", output.SafeCell(b.SessionID))
+	}
+	if resp.Worker == nil {
 		return exitcode.Newf(exitcode.NotFound, "the server does not return worker %s for this credential", b.WorkerID)
 	}
 	w := resp.Worker
-	if w.BootPromptServe == nil {
-		return exitcode.Newf(exitcode.NotFound, "the boot prompt of worker %s is not visible to this credential", output.SafeCell(w.Name))
-	}
-	preview := bootpreview.Project(w.BootPromptServe, "WORKER", nil)
+	preview := bootpreview.Project(resp.SessionBootPrompt, "WORKER", nil)
 	dto := sessionBootPromptDTO{
 		Worker: bootPromptWorkerDTO{ID: w.Id, Name: w.Name},
 		NextBind: bootPromptNextDTO{PointerLevel: preview.PointerLevel, CompiledNodeID: preview.CompiledNodeID,
@@ -154,7 +159,8 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 	}
 	if dto.NextBind.Revision != nil {
 		if w.Prompt == nil {
-			return exitcode.Newf(exitcode.Unavailable, "the server names revision %d but returned no text for it", *dto.NextBind.Revision)
+			// The session read answers on the caller's own session; the text sits behind the worker read gate.
+			return exitcode.Newf(exitcode.NotFound, "the next bind of %s would be served revision %d, but the server does not show its text to this credential", output.SafeCell(w.Name), *dto.NextBind.Revision)
 		}
 		dto.Prompt = w.Prompt
 	}
@@ -187,6 +193,27 @@ func runSessionBootPrompt(cmd *cobra.Command, f *cmdutil.Factory) error {
 		return exitcode.Newf(exitcode.Conflict, "the next bind of %s would be refused: %s; no boot prompt is printed in its place", output.SafeCell(w.Name), *dto.NextBind.Refusal)
 	}
 	return nil
+}
+
+// mapSessionBootPromptError names the refusals of Query.sessionBootPrompt, which judges the caller's own open
+// session first (hadron-cli#3353). The CLI writes the messages: the server's are worded for the resume claim that
+// shares the gate. The server's code stays on the error for the --json envelope.
+func mapSessionBootPromptError(err error, sessionID string) error {
+	id := output.SafeCell(sessionID)
+	var mapped error
+	switch {
+	case api.HasErrorCode(err, "SESSION_ENDED"):
+		mapped = exitcode.Newf(exitcode.SessionEnded, "the bound session %s has ended (SESSION_ENDED), so it has no boot prompt to read — `hadron team session start --as <name>` binds a new one", id)
+	case api.HasErrorCode(err, "SESSION_NOT_WORKER_BOUND"):
+		mapped = exitcode.Newf(exitcode.SessionNotWorkerBound, "the bound session %s has no worker on the server (SESSION_NOT_WORKER_BOUND), so it has no boot prompt — `hadron team session whoami --check` shows the binding", id)
+	case api.HasErrorCode(err, "BAD_USER_INPUT"):
+		// The one input is the binding's session id: the server answers an unknown session, another worker's and a
+		// caller it is not bound for alike, as an absent one.
+		mapped = exitcode.Newf(exitcode.NotFound, "the server knows no session %s of this credential's — `hadron team session whoami --check` shows the binding", id)
+	default:
+		return api.MapError(err)
+	}
+	return api.WithServerCode(mapped, err)
 }
 
 // readSessionBind reads the revision the bound session was served at its bind. A failure is reported with its

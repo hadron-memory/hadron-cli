@@ -83,7 +83,7 @@ func TestSessionBootPromptComparesOnlyTheSingleBindRecord3341(t *testing.T) {
 	for name, served := range map[string]string{"two records": two, "not a bind": chat} {
 		t.Run(name, func(t *testing.T) {
 			bindWorktree(t)
-			out, _, err := runBootPrompt3341(t, map[string]string{"BoundWorkerBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": served}, "--json")
+			out, _, err := runBootPrompt3341(t, map[string]string{"SessionBootPrompt": bootPromptServed3341(7), "SessionServedPrompts": served}, "--json")
 			if err != nil {
 				t.Fatal(err)
 			}
