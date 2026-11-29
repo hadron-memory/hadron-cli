@@ -1993,13 +1993,16 @@ func codeForExtension(code string) int {
 		// as state conflicts (publish another first / there is nothing else to keep).
 		// AGENT_HAS_NO_SYSTEM_MEMORY (hadron-server#5142/#5110, cor:dmo:050:01):
 		// the Agent's system_memory_id is NULL — a broken invariant, not a product
-		// path — typed so the wire does not mask it as INTERNAL_SERVER_ERROR, and
-		// thrown past the gate and before any write by agentRevisions, revision
-		// create/publish/restore/delete, chat start and repairAgentSystemMemory.
-		// The Agent's state refuses, like its REVISION_* siblings, and no argument
-		// the caller passes changes it: 5. (Until the schema refresh #3324 this
-		// rode the unmapped default, exit 1 — including repair-system-memory,
-		// whose pass-through exit this moves to 5: same state, same exit.)
+		// path — typed so the wire does not mask it as INTERNAL_SERVER_ERROR. The
+		// server refuses with it after admission and before any write, in
+		// agentRevisions, revision create/publish/restore/delete, chat start and
+		// repairAgentSystemMemory. Why 5 and not 7 or 1: the server answered (not
+		// Unavailable) with a named, stable refusal an agent can branch on (not
+		// the unnamed Error) — the Agent's state refuses, like its REVISION_*
+		// siblings, and no argument the caller passes changes it. (Until the
+		// schema refresh #3324 this rode the unmapped default, exit 1 — including
+		// repair-system-memory, whose pass-through exit this moves to 5: same
+		// state, same exit.)
 		code == "REVISION_PUBLISHED" || code == "REVISION_ONLY" ||
 		code == "AGENT_HAS_NO_SYSTEM_MEMORY":
 		return exitcode.Conflict

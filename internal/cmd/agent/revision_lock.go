@@ -68,9 +68,12 @@ type agentRevisionDTO struct {
 func newCmdAgentRevisionCreate(f *cmdutil.Factory) *cobra.Command {
 	var description string
 	cmd := &cobra.Command{
-		Use:     "create <agent> [--description <text>]",
-		Short:   "Create a revision of an Agent's system memory",
-		Long:    "Create a revision of the Agent's system memory and print what the server returned. An Agent with no system memory at all is refused before any write (AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Needs ADMIN on the Agent; the server decides.",
+		Use:   "create <agent> [--description <text>]",
+		Short: "Create a revision of an Agent's system memory",
+		Long: `Create a revision of the Agent's system memory and print what the server
+returned. An Agent with no system memory at all is refused before any write
+(AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Needs ADMIN on the Agent; the server
+decides.`,
 		Example: `  hadron agent revision create hrn:agent:acme.com:bot --description "before launch"`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -124,7 +127,8 @@ func newCmdAgentRevisionPublish(f *cmdutil.Factory) *cobra.Command {
 that revision, so new chats load their system memory from it. Give the
 revision's loc as "hadron agent revision list" or "create" printed it. An
 Agent with no system memory at all is refused before any write
-(AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Needs ADMIN on the Agent; the server decides.
+(AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Needs ADMIN on the Agent; the server
+decides.
 
 --version-label names the published version; left out, the server picks a
 label, and an explicit empty label stores an empty one. Prints "✓ published

@@ -163,8 +163,8 @@ The server refuses, before changing anything, to delete the published revision
 (REVISION_PUBLISHED: publish another first) and an Agent's only revision
 (REVISION_ONLY), and an Agent with no system memory at all is refused the same
 way (AGENT_HAS_NO_SYSTEM_MEMORY); all exit 5. A loc that is not one of the
-Agent's revisions is
-refused by the server as bad input (BAD_USER_INPUT, "Revision not found"; exit 2). Needs ADMIN on the Agent; the server decides.
+Agent's revisions is refused by the server as bad input (BAD_USER_INPUT,
+"Revision not found"; exit 2). Needs ADMIN on the Agent; the server decides.
 
 On a terminal this asks first; without one, --yes is required and nothing is
 sent without it. One request is sent and never retried: if its answer is lost,

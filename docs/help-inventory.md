@@ -324,11 +324,11 @@ section between the markers.
 | `agent processes list` | ls |  | y | #1053 | c230b4d51819 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `agent repair-system-memory` |  |  | y | #1053 | fb66d8689403 |  | unread |  |
 | `agent revision` |  |  | n | #1053 | b1be8bac2fd7 |  | unread |  |
-| `agent revision create` |  |  | y | #1053 | 8e3fa39ea4b3 |  | unread |  |
+| `agent revision create` |  |  | y | #1053 | e433ba001b7b |  | unread |  |
 | `agent revision list` | ls |  | y | #1053 | 1879b71fd933 |  | unread |  |
-| `agent revision publish` |  |  | y | #1053 | 68552e345fe2 |  | unread |  |
+| `agent revision publish` |  |  | y | #1053 | a4516b5d9803 |  | unread |  |
 | `agent revision restore` |  |  | y | #1053 | ccf1dcf46506 |  | unread |  |
-| `agent revision rm` |  |  | y | #1053 | 8c973cb00ae9 |  | unread |  |
+| `agent revision rm` |  |  | y | #1053 | edec105ec3f8 |  | unread |  |
 | `agent rm` | delete |  | y | #1053 | 5e410603db21 |  | unread |  |
 | `agent session` |  |  | n | #1053 | 9e3ff7d2f95e |  | unread |  |
 | `agent session end` |  |  | y | #1053 | 1de047b2441b |  | unread |  |
@@ -523,8 +523,8 @@ section between the markers.
 | `team delivery-settings set` |  |  | y | #1054 | 3c1f5a386a3f | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team events` |  |  | n | #1054 | de8a2c0fa357 |  | unread |  |
 | `team grant` |  |  | n | #1054 | 242d865776b5 |  | unread |  |
-| `team grant action` |  |  | y | #1054 | a314ed99f7c6 |  | unread |  |
-| `team grant actions` |  |  | y | #1054 | fc00f9656ffd |  | unread |  |
+| `team grant action` |  |  | y | #1054 | 4ebe021a5c38 |  | unread |  |
+| `team grant actions` |  |  | y | #1054 | 9cd0bacf4e53 |  | unread |  |
 | `team grant add` |  |  | y | #1054 | cb7210e017cc |  | unread |  |
 | `team grant app-list` |  |  | y | #1054 | b61c6f7c436a |  | unread |  |
 | `team grant create` |  |  | y | #1054 | e1d325808b52 |  | unread |  |

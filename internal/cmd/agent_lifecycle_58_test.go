@@ -208,10 +208,13 @@ func TestAgent58RepairRefusalsKeepTheirMessage(t *testing.T) {
 		_, _, err := runAgent58(t, map[string]string{
 			"RepairAgentSystemMemory": `{"errors":[{"message":"server says no: ` + tc.code + `","extensions":{"code":"` + tc.code + `"}}]}`,
 		}, "repair-system-memory", "agt1")
-		if err == nil || !strings.Contains(err.Error(), "server says no: "+tc.code) {
+		if err == nil {
+			t.Fatalf("%s: the server's refusal must reach the user", tc.code)
+		}
+		if !strings.Contains(err.Error(), "server says no: "+tc.code) {
 			t.Errorf("%s: the server's message must survive: %v", tc.code, err)
 		}
-		if err == nil || exitCodeFor(err) != tc.want {
+		if exitCodeFor(err) != tc.want {
 			t.Errorf("%s: exit = %v, want %d", tc.code, err, tc.want)
 		}
 	}
