@@ -36,10 +36,13 @@ start, or once its App is deleted. allows does not judge the issuer: for
 secret.reveal, secret.use and boot-prompt grants the issuer's authority is judged
 again at each use, so an ACTIVE grant with allows yes can still be refused.`
 
-const workerGrantFieldsHelp = `Each grant has fifteen fields: id, action, values (the action's parameters, a
+const workerGrantFieldsHelp = `Each grant has sixteen fields: id, action, values (the action's parameters, a
 JSON object), holderKind and holderId (who holds it), startsAt and expiresAt
 (the window it allows in), maxUses and useCount, reason, createdAt, activatedAt
-(empty until a person signs it), revokedAt, allows and state. A pending
+(empty until a person signs it), revokedAt, allows, state and
+requestedByAgentId (the agent whose grant request an install copied into this
+grant — its own requester kind, never merged with requestedBy.userId, and a dash
+whenever a person, worker, session or run asked). A pending
 (unsigned) grant allows nothing. state is the server's own word, printed as sent
 (PENDING, ACTIVE, SPENT, EXPIRED, REVOKED, WITHDRAWN or HOLDER_GONE), never
 worked out here. state and allows are both shown as returned. A dash means the
@@ -49,12 +52,13 @@ value is unset. --json keeps the server values and nulls.
 
 list, get and request need a server released on or after 2026-11-17 (the state
 field; every other field request selects shipped by 2026-11-10, and list and get
-select only some of those); an older server refuses the read. list and get only
+select only some of those); requestedByAgentId additionally needs a server
+released on or after 2026-11-29; an older server refuses the read. list and get only
 read; to ask for a grant see 'hadron team grant request'. Organization action
 grants are a different thing: see 'hadron grant' ('hadron grant list'); 'hadron
 auth grants' reads the grants held by you personally across Apps.`
 
-var workerGrantNames = []string{"id", "action", "values", "holderKind", "holderId", "startsAt", "expiresAt", "maxUses", "useCount", "reason", "createdAt", "activatedAt", "revokedAt", "allows", "state"}
+var workerGrantNames = []string{"id", "action", "values", "holderKind", "holderId", "startsAt", "expiresAt", "maxUses", "useCount", "reason", "createdAt", "activatedAt", "revokedAt", "allows", "state", "requestedByAgentId"}
 
 func newCmdTeamGrant(f *cmdutil.Factory) *cobra.Command {
 	group := &cobra.Command{Use: "grant <command>", Short: "Worker action grants and named App grants", Long: `Grants let a worker (or its role agent) do something a platform rule otherwise
@@ -101,7 +105,8 @@ are not listed.
 
 Text mode prints a table with one column per field (ID, ACTION, VALUES, HOLDER
 KIND, HOLDER ID, STARTS, EXPIRES, MAX USES, USE COUNT, REASON, CREATED,
-ACTIVATED, REVOKED, ALLOWS, STATE) and a "total/offset/limit" line. --limit 0 prints
+ACTIVATED, REVOKED, ALLOWS, STATE, REQUESTED BY AGENT) and a
+"total/offset/limit" line. --limit 0 prints
 only the total count; --offset selects the page start. The default page limit is
 20. --json returns {items:[],total:N}, or {total:N} for count-only. No page is
 fetched automatically. If the page is empty and you expected rows, check that
@@ -138,7 +143,7 @@ page (an unbound worktree is refused instead, see above).`, Example: "  hadron t
 				_, e := fmt.Fprintln(w, "No rows returned on this worker-bound page; other caller kinds also receive an empty result.")
 				return e
 			}
-			table := output.NewTable(w, "ID", "ACTION", "VALUES", "HOLDER KIND", "HOLDER ID", "STARTS", "EXPIRES", "MAX USES", "USE COUNT", "REASON", "CREATED", "ACTIVATED", "REVOKED", "ALLOWS", "STATE")
+			table := output.NewTable(w, "ID", "ACTION", "VALUES", "HOLDER KIND", "HOLDER ID", "STARTS", "EXPIRES", "MAX USES", "USE COUNT", "REASON", "CREATED", "ACTIVATED", "REVOKED", "ALLOWS", "STATE", "REQUESTED BY AGENT")
 			for _, g := range dto.Items {
 				cells := g.cells()
 				for i := range cells {
@@ -157,7 +162,7 @@ page (an unbound worktree is refused instead, see above).`, Example: "  hadron t
 	list.Flags().IntVar(&offset, "offset", 0, "page offset, 0..2147483647")
 	get := &cobra.Command{Use: "get <id>", Short: "Read one worker grant by ID", Long: `Read one worker grant by its id: the ID column of 'hadron team grant list', or
 the id printed when you ran 'hadron team grant request'. Text mode prints one
-"field: value" line per field; --json prints the same fifteen fields as a list
+"field: value" line per field; --json prints the same sixteen fields as a list
 item. A missing or hidden row returns the same not-found line and exit 4: get
 sees the grants naming this worker as holder, plus this worker's own requests
 that are neither activated nor revoked, and the grants held by this worker's
@@ -235,6 +240,11 @@ type workerGrantDTO struct {
 	RevokedAt   *string          `json:"revokedAt"`
 	Allows      bool             `json:"allows"`
 	State       string           `json:"state"`
+	// RequestedByAgentID (cli#3377, hadron-server#5526) is the agent whose
+	// grant request an install copied into this grant — display-only
+	// provenance in its OWN requester kind, null on every person, worker,
+	// session or run request.
+	RequestedByAgentID *string `json:"requestedByAgentId"`
 }
 type workerGrantPage struct {
 	Items []workerGrantDTO `json:"items"`
@@ -256,10 +266,11 @@ type workerGrantFields interface {
 	GetRevokedAt() *string
 	GetAllows() bool
 	GetState() gen.GrantState
+	GetRequestedByAgentId() *string
 }
 
 func workerGrantFrom(g workerGrantFields) workerGrantDTO {
-	return workerGrantDTO{g.GetId(), g.GetAction(), g.GetValues(), string(g.GetHolderKind()), g.GetHolderId(), g.GetStartsAt(), g.GetExpiresAt(), g.GetMaxUses(), g.GetUseCount(), g.GetReason(), g.GetCreatedAt(), g.GetActivatedAt(), g.GetRevokedAt(), g.GetAllows(), string(g.GetState())}
+	return workerGrantDTO{g.GetId(), g.GetAction(), g.GetValues(), string(g.GetHolderKind()), g.GetHolderId(), g.GetStartsAt(), g.GetExpiresAt(), g.GetMaxUses(), g.GetUseCount(), g.GetReason(), g.GetCreatedAt(), g.GetActivatedAt(), g.GetRevokedAt(), g.GetAllows(), string(g.GetState()), g.GetRequestedByAgentId()}
 }
 func (g workerGrantDTO) cells() []string {
 	value := "null"
@@ -274,7 +285,7 @@ func (g workerGrantDTO) cells() []string {
 	if g.Allows {
 		allows = "yes"
 	}
-	return []string{g.ID, g.Action, value, g.HolderKind, g.HolderID, dashIfNil(g.StartsAt), dashIfNil(g.ExpiresAt), max, strconv.Itoa(g.UseCount), g.Reason, g.CreatedAt, dashIfNil(g.ActivatedAt), dashIfNil(g.RevokedAt), allows, g.State}
+	return []string{g.ID, g.Action, value, g.HolderKind, g.HolderID, dashIfNil(g.StartsAt), dashIfNil(g.ExpiresAt), max, strconv.Itoa(g.UseCount), g.Reason, g.CreatedAt, dashIfNil(g.ActivatedAt), dashIfNil(g.RevokedAt), allows, g.State, dashIfNil(g.RequestedByAgentID)}
 }
 func dashIfNil(v *string) string {
 	if v == nil {

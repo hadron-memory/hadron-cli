@@ -36,6 +36,7 @@ func runAppAgentAdd3377(t *testing.T, response string, jsonMode bool) string {
 	if jsonMode {
 		args = append(args, "--json")
 	}
+	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
 		t.Fatalf("execute: %v", err)
 	}

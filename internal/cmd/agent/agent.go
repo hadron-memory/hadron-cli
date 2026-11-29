@@ -1318,6 +1318,10 @@ type agentInstallDTO struct {
 	AppURN string `json:"appUrn,omitempty"`
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
+	// GrantRequests (cli#3377) is the install's grant-requests result —
+	// present whenever the install itself ran, omitempty only because a
+	// failed install has no report to carry.
+	GrantRequests *cmdutil.InstallGrantRequestsDTO `json:"grantRequests,omitempty"`
 }
 
 // installStatusFor distinguishes a refusal from an unknown outcome. Only
@@ -1367,7 +1371,13 @@ func installCreatedAgent(ctx context.Context, client graphql.Client, appRef, age
 	if app := resp.InstallAgentIntoApp.AppAgent.App; app != nil {
 		dto.AppID, dto.AppURN = app.Id, app.Urn
 	}
-	return dto, nil
+	// cli#3377: the mutation's grant-requests report rides along. A refusal
+	// here (absent report, unknown skip reason) does NOT undo the install —
+	// the DTO already says "installed" and the error names the report, so the
+	// caller's exit is about the report, never about a second create.
+	report, rerr := cmdutil.InstallGrantRequestsFrom(resp.InstallAgentIntoApp.GrantRequests)
+	dto.GrantRequests = report
+	return dto, rerr
 }
 
 // installIncompleteError states plainly that the create SUCCEEDED, and names the
@@ -1416,8 +1426,13 @@ func emitCreatedAgent(f *cmdutil.Factory, dto agentCreateDTO) error {
 			// carries the remedy; repeating it here would say it twice.
 			return nil
 		}
-		_, err := fmt.Fprintf(w, "✓ installed into %s\n", dto.Install.AppURN)
-		return err
+		if _, err := fmt.Fprintf(w, "✓ installed into %s\n", dto.Install.AppURN); err != nil {
+			return err
+		}
+		if dto.Install.GrantRequests != nil {
+			return cmdutil.WriteInstallGrantRequests(w, dto.Install.GrantRequests)
+		}
+		return nil
 	})
 }
 

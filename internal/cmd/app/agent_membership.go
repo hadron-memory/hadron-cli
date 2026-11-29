@@ -13,15 +13,18 @@ import (
 )
 
 // appAgentDTO is the stable --json shape of one AppAgent join row.
+// GrantRequests (cli#3377) is additive and always present: the server field is
+// non-null, and an absent report is refused before this DTO is written.
 type appAgentDTO struct {
-	AppID       string  `json:"appId"`
-	AppURN      string  `json:"appUrn"`
-	AgentID     string  `json:"agentId"`
-	AgentURN    string  `json:"agentUrn"`
-	AgentName   string  `json:"agentName"`
-	PersonaRole *string `json:"personaRole"`
-	InstalledAt string  `json:"installedAt"`
-	Status      string  `json:"status"`
+	AppID         string                           `json:"appId"`
+	AppURN        string                           `json:"appUrn"`
+	AgentID       string                           `json:"agentId"`
+	AgentURN      string                           `json:"agentUrn"`
+	AgentName     string                           `json:"agentName"`
+	PersonaRole   *string                          `json:"personaRole"`
+	InstalledAt   string                           `json:"installedAt"`
+	Status        string                           `json:"status"`
+	GrantRequests *cmdutil.InstallGrantRequestsDTO `json:"grantRequests"`
 }
 
 // appAgentRemovedDTO is the stable --json shape of a detach. The server returns
@@ -56,8 +59,13 @@ want the App's sessions used as training data, leave it out.
 You need CONTRIBUTOR or higher on the App's owning organization, or to own the
 App if it is user-owned: plain App membership is not enough, because attaching
 an Agent lets everyone in the App read the Agent's design. A FORBIDDEN says so.
-Prints "✓ installed <agent> (<urn>) into <app urn>"; --json is the installed
-row.`,
+Prints "✓ installed <agent> (<urn>) into <app urn>" followed by what the install
+did with the Agent's grant requests: grants written (PENDING — a request allows
+nothing until a person signs the grant it produced), requests that already had
+a pending grant, and requests skipped with the server's reason (a skipped
+request stays as it was, readable in the Agent's memory). --json is the
+installed row plus a grantRequests object with written, alreadyPending and
+skipped arrays. Reading the report needs a server released on or after 2026-11-29.`,
 		Example: `  hadron app agent add hrn:app:acme.com:eng-team hrn:agent:acme.com:iris
   hadron app agent add acme.com:eng-team hrn:agent:acme.com:iris --training-mode`,
 		Args: cobra.ExactArgs(2),
@@ -82,7 +90,14 @@ row.`,
 				return exitcode.Newf(exitcode.Error, "server returned no AppAgent row")
 			}
 			row := resp.InstallAgentIntoApp.AppAgent
-			dto := appAgentDTO{Status: "installed", InstalledAt: row.CreatedAt}
+			// cli#3377: the install's grant-requests result is part of the
+			// answer, not an optional extra — a request allows nothing until
+			// signed, so an installer must see what happened to each one.
+			report, err := cmdutil.InstallGrantRequestsFrom(resp.InstallAgentIntoApp.GrantRequests)
+			if err != nil {
+				return err
+			}
+			dto := appAgentDTO{Status: "installed", InstalledAt: row.CreatedAt, GrantRequests: report}
 			if row.Agent != nil {
 				dto.AgentID, dto.AgentURN, dto.AgentName = row.Agent.Id, row.Agent.Urn, row.Agent.Name
 				dto.PersonaRole = row.Agent.PersonaRole
@@ -92,7 +107,10 @@ row.`,
 			}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				_, err := fmt.Fprintf(w, "✓ installed %s (%s) into %s\n", dto.AgentName, dto.AgentURN, dto.AppURN)
-				return err
+				if err != nil {
+					return err
+				}
+				return cmdutil.WriteInstallGrantRequests(w, report)
 			})
 		},
 	}

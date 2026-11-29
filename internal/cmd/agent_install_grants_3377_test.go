@@ -25,6 +25,7 @@ func runAgentCreateInstallInto3377(t *testing.T, installResp string, jsonMode bo
 	if jsonMode {
 		args = append(args, "--json")
 	}
+	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
@@ -50,7 +51,7 @@ func TestAgentCreateInstallIntoGrantRequestsJSON(t *testing.T) {
 	out := runAgentCreateInstallInto3377(t, installEmptyGrantReportResp3377, true)
 	var dto struct {
 		Install *struct {
-			Status string `json:"status"`
+			Status        string `json:"status"`
 			GrantRequests struct {
 				Written        []json.RawMessage `json:"written"`
 				AlreadyPending []json.RawMessage `json:"alreadyPending"`
