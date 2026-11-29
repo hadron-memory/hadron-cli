@@ -50381,8 +50381,8 @@ func (v *DeleteAgentRevisionDeleteAgentRevisionRevisionResult) GetCreatedAt() st
 // DeleteAgentRevisionResponse is returned by DeleteAgentRevision on success.
 type DeleteAgentRevisionResponse struct {
 	// Delete one of an Agent's revisions by loc (#4488). Same gate as restoreRevision: the Agent's manager.
-	// Refuses, before any write, the published (pinned) revision (REVISION_PUBLISHED) and the Agent's only
-	// revision (REVISION_ONLY). A deleted revision leaves the list and can no longer be restored; its slot
+	// Refuses, before any write, the published (pinned) revision (REVISION_PUBLISHED), the Agent's only
+	// revision (REVISION_ONLY), and an Agent with no system memory (AGENT_HAS_NO_SYSTEM_MEMORY, #5142). A deleted revision leaves the list and can no longer be restored; its slot
 	// number is not reused, so a delete does not free a slot (see agentRevisions).
 	//
 	// Accepts the entity's ID or URN.
@@ -62053,7 +62053,7 @@ func (v *GrantActionActionGrantAction) __premarshalJSON() (*__premarshalGrantAct
 type GrantActionFields struct {
 	// The dotted code, unique, e.g. schedule.create.
 	Name string `json:"name"`
-	// The parameters a grant of this action must supply.
+	// The parameters a grant of this action supplies: every one not marked optional, and an optional one only when it restricts the grant.
 	Parameters []*GrantActionFieldsParametersGrantActionParameter `json:"parameters"`
 	// The tool that performs it, if any.
 	Tool *string `json:"tool"`
@@ -75070,7 +75070,7 @@ type NodeApprovalFields struct {
 	// The approved revision number (Node.revision at approval time).
 	Revision   int    `json:"revision"`
 	ApprovedAt string `json:"approvedAt"`
-	// The approving user's public identifiers; null when the approver was not a user (see approvedByInfo).
+	// The approving user's public identifiers. Null when the approver was not a user (see approvedByInfo), and null when the node is in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10).
 	ApprovedBy *NodeApprovalFieldsApprovedByNodeRevisionEditor `json:"approvedBy"`
 	// The approving principal when no user is known, e.g. app:<id>.
 	ApprovedByInfo *string `json:"approvedByInfo"`
@@ -112083,7 +112083,7 @@ func (v *TeamCreateGrantCreateGrant) __premarshalJSON() (*__premarshalTeamCreate
 
 // TeamCreateGrantResponse is returned by TeamCreateGrant on success.
 type TeamCreateGrantResponse struct {
-	// #3690 PR 2 (hrn:node:hadronmemory.com:specs:cor:acl:140:05) — ask for a grant. A bound worker session may call it, in its own App, for itself or its role agent (installed in the App). #3711: a PERSON who manages the App may call it too, naming the App in input.appRef, for a worker of the App or an agent installed in it; the row records that person, never a worker. Either way the row is born pending and allows nothing until it is signed (#3649). Returns the grant as grant(ref:) reads it (a manager reads it as appGrants does). Refusals, each before any write and none naming a submitted value: GRANT_REQUESTER_NOT_WORKER, GRANT_NOT_MANAGER (a person arm caller who does not manage the App, and an unknown App: the same answer), GRANT_HOLDER_NOT_ALLOWED (any other holder, or an agent not installed here), GRANT_ACTION_UNKNOWN, GRANT_VALUES_INVALID (a value that does not match the action's declared parameters, or an undeclared key, or a list above 100 entries per parameter, or a node-typed value that does not name a node the requester can read: a missing, deleted, unreadable and malformed id are the same answer, hrn:node:hadronmemory.com:specs:cor:acl:140:07), GRANT_TERMS_INVALID (including a reason above 2,000 Unicode code points; hrn:node:hadronmemory.com:specs:cor:acl:140:01). These write-path limits never prevent rebuilding an existing grant's signature terms. Over MCP only the person arm exists (hadron_create_grant, ruling 0255 item 21). Present only where signing is switched on (PASSKEY_SIGNING_ENABLED).
+	// #3690 PR 2 (hrn:node:hadronmemory.com:specs:cor:acl:140:05) — ask for a grant. A bound worker session may call it, in its own App, for itself or its role agent (installed in the App). #3711: a PERSON who manages the App may call it too, naming the App in input.appRef, for a worker of the App or an agent installed in it; the row records that person, never a worker. Either way the row is born pending and allows nothing until it is signed (#3649). Returns the grant as grant(ref:) reads it (a manager reads it as appGrants does). Refusals, each before any write and none naming a submitted value: GRANT_REQUESTER_NOT_WORKER, GRANT_NOT_MANAGER (a person arm caller who does not manage the App, and an unknown App: the same answer), GRANT_HOLDER_NOT_ALLOWED (any other holder, or an agent not installed here), GRANT_ACTION_UNKNOWN, GRANT_VALUES_INVALID (a value that does not match the action's declared parameters, or an undeclared key, or a list above 100 entries per parameter, or a node-typed value that does not name a node the requester can read: a missing, deleted, unreadable and malformed id are the same answer, hrn:node:hadronmemory.com:specs:cor:acl:140:07), GRANT_TERMS_INVALID (including a reason above 2,000 Unicode code points; hrn:node:hadronmemory.com:specs:cor:acl:140:01). These write-path limits never prevent rebuilding an existing grant's signature terms. Over MCP only the person arm exists (hadron_create_grant, ruling 0255 item 21). Present only where signing is switched on (PASSKEY_SIGNING_ENABLED). A memory.read grant with a branch (hadron-server#5412) is narrower than its words in one way: a memory its holder reaches only through branch grants is readable only by point read, listing and search (node(ref) and findNodes; hadron_get_node, hadron_get_nodes, hadron_list_nodes and hadron_find_nodes), and only inside the branch; every other surface (edges, comments, revisions, exports, assets, the memory record, graph view, sync) treats it as unreadable, and memory lists do not show it, so its holder finds it only by reference.
 	CreateGrant *TeamCreateGrantCreateGrant `json:"createGrant"`
 }
 
