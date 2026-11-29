@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -51,19 +52,28 @@ type resetContextDTO struct {
 	Relaunch string  `json:"relaunch"`
 	Exit     string  `json:"exit"`
 	Reason   *string `json:"reason"`
+	// Prompt is set only by --print-prompt.
+	Prompt *string `json:"prompt,omitempty"`
 }
+
+// recoveryPromptFile is the rendered recovery prompt, beside the binding, that the exit helper is given
+// (hadron-cli#3341 item 7): a host stages the CLI's text and carries no copy of its own.
+const recoveryPromptFile = "hadron-team-recovery-prompt.md"
 
 func newCmdSessionResetContext(f *cmdutil.Factory) *cobra.Command {
 	o := &shedOptions{resetContext: true}
 	cmd := &cobra.Command{
-		Use:   "reset-context [--note-file <path>] [--transcript <path>]",
+		Use:   "reset-context [--note-file <path>] [--transcript <path>] [--print-prompt]",
 		Short: "Reset your context: checkpoint, end this agent, and have the host relaunch it at once",
 		Long: `Reset this worktree's worker context and come back at once, in the same
 session. In order:
 
   1. the checkpoint node, ` + "`checkpoints:<YYYY-MM-DD-HHMMSS>`" + ` (UTC) in the worker's
      own memory, read back, exactly as ` + "`session shed`" + ` writes its node
-     (the same headings, --note-file and --transcript);
+     (the note and the transcript tail only, --note-file and --transcript).
+     Write a note only when something is in flight that the platform does not
+     show; without --note-file the node says so and the recovery prompt names
+     no checkpoint;
   2. the resume claim, last of the server writes;
   3. a relaunch stamp beside the session binding, naming this worker,
      session and checkpoint;
@@ -74,7 +84,14 @@ session. In order:
 The host (team host run) sees the agent it launched exit, finds the fresh stamp for
 the same session, and starts a new agent in the same worktree through the
 same launcher, guards and hourly cap as its periodic relaunch. The new
-agent's first prompt is ` + "`session recover`" + `, which finds the checkpoint.
+agent follows the recovery prompt: its boot prompt first
+(` + "`session boot-prompt`" + `), then ` + "`session recover`" + `, then the checkpoint, when one
+is named, as a status note only.
+
+--print-prompt  print the recovery prompt this reset would hand on, and nothing
+          else: no node, no claim, no stamp, no signal, no helper. The note file
+          is not read; given --note-file, the prompt names the checkpoint a
+          reset at this moment would write.
 If anything does not line up (no stamp, another session, a refusal, the cap,
 the host is not running), nothing is started early and the host's ordinary relaunch sweep
 brings the worker back. A failed checkpoint writes no stamp and ends nothing.
@@ -104,8 +121,12 @@ Hadron config directory ($XDG_CONFIG_HOME/hadron, default ~/.config/hadron)
 holds one absolute path. It is never read from a
 repository, a binding or the server. The file and the helper must be regular
 files you own that group and others cannot write; a symlink is refused. The
-helper is run without a shell as "<helper> --checkpoint <node URN>" with a
-bounded timeout, its output discarded and never echoed. It must return
+helper is run without a shell as "<helper> --checkpoint <node URN>
+--prompt-file <path>" with a bounded timeout, its output discarded and never
+echoed. The prompt file holds the rendered recovery prompt, the text
+--print-prompt prints, mode 0600 beside the session binding: stage that text
+for the relaunched agent rather than a copy of your own. A prompt file that
+cannot be written is said on stderr and the helper is run with --checkpoint only. It must return
 promptly (fork a watcher and return; never wait for this command to exit) and
 end the agent only after this command has returned and the agent is idle.
 The helper's directories must not be writable by group or others either
@@ -120,6 +141,10 @@ Exit 0 unless the command line is wrong.`,
 				return exitcode.Newf(exitcode.Usage, "--transcript names a file but was empty (an unset variable?); omit it for no transcript tail")
 			}
 			o.noteFileSet = cmd.Flags().Changed("note-file")
+			if o.printPrompt {
+				o.now = time.Now
+				return printResetPrompt(cmd.Context(), f, *o)
+			}
 			if o.noteFileSet {
 				text, refusal := shedNotesOf(o.noteFile)
 				if refusal != "" {
@@ -134,11 +159,29 @@ Exit 0 unless the command line is wrong.`,
 	fl := cmd.Flags()
 	fl.StringVar(&o.transcript, "transcript", "", "append the tail of this host transcript file to the node (opt-in; NOT scrubbed)")
 	fl.StringVar(&o.noteFile, "note-file", "", "append this file's text (UTF-8, 64 KiB at most) to the node as ## Notes (NOT scrubbed)")
+	fl.BoolVar(&o.printPrompt, "print-prompt", false, "print the recovery prompt only: no node, no claim, no stamp, nothing ended")
 	return cmd
 }
 
+// printResetPrompt is reset-context --print-prompt: the prompt runShed would render, with nothing written.
+func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
+	p := runShed(ctx, f, o).dto
+	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, Prompt: p.Prompt}
+	if d.Reason != nil && d.Status == shedFailed {
+		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", *d.Reason)
+	}
+	return output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
+		if d.Prompt == nil {
+			return nil
+		}
+		_, e := fmt.Fprint(w, *d.Prompt)
+		return e
+	})
+}
+
 func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
-	out := runShed(ctx, f, o).dto
+	shed := runShed(ctx, f, o)
+	out := shed.dto
 	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason}
 	if out.Status == shedWritten && out.Node != nil {
 		if err := writeRelaunchStamp(ctx, *out.Node, o.now()); err != nil {
@@ -168,7 +211,11 @@ func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) err
 				d.Reason = &reason
 			} else {
 				reason := helperPendingReason
-				agent, d.Exit, d.Reason = exitHelper{path: path, checkpoint: *out.Node, validated: validated}, agentHelperPending, &reason
+				promptFile, perr := writeRecoveryPromptFile(ctx, shed.recovery)
+				if perr != nil {
+					_, _ = fmt.Fprintln(f.IOStreams.ErrOut, "hadron: team session reset-context: the recovery prompt file could not be written; the exit helper is given the checkpoint only")
+				}
+				agent, d.Exit, d.Reason = exitHelper{path: path, checkpoint: *out.Node, promptFile: promptFile, validated: validated}, agentHelperPending, &reason
 			}
 		}
 	}
@@ -232,6 +279,24 @@ func finishResetContext(errOut io.Writer, agent ownAgent, receipt func() error) 
 	}
 }
 
+// writeRecoveryPromptFile writes the rendered recovery prompt beside the binding, under the binding's lock,
+// atomically and private (0600), and returns its path. "" with an error when it cannot be written.
+func writeRecoveryPromptFile(ctx context.Context, prompt string) (string, error) {
+	if prompt == "" {
+		return "", fmt.Errorf("no prompt")
+	}
+	loc, err := locateBinding(ctx, false)
+	if err != nil {
+		return "", err
+	}
+	if err := withBindingLockAt(loc, func(h cacheHandle) error {
+		return h.writeAtomic(recoveryPromptFile, []byte(prompt))
+	}); err != nil {
+		return "", err
+	}
+	return filepath.Join(loc.dir, recoveryPromptFile), nil
+}
+
 // writeRelaunchStamp writes the stamp beside the binding, under the binding's
 // lock, atomically (a private temp file renamed into place).
 func writeRelaunchStamp(ctx context.Context, checkpoint string, now time.Time) error {
@@ -248,6 +313,6 @@ func writeRelaunchStamp(ctx context.Context, checkpoint string, now time.Time) e
 		return err
 	}
 	return withBindingLockAt(loc, func(h cacheHandle) error {
-		return h.writeAtomic(delivery.RelaunchStampFile, raw, 0o600)
+		return h.writeAtomic(delivery.RelaunchStampFile, raw)
 	})
 }
