@@ -39,6 +39,7 @@ hadron_find_nodes
 hadron_find_objects
 hadron_get_automation_team_snapshot_grant
 hadron_get_comment
+hadron_get_instructions
 hadron_get_next_node
 hadron_get_node
 hadron_get_nodes

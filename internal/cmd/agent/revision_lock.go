@@ -48,6 +48,10 @@ Use the loc that "list" or "create" prints with publish, restore and rm. An
 Agent can save a limited number of revisions, ever: slot numbers are never
 reused, so deleting a revision does not free one. This is not node history: a
 single node's earlier versions live under "hadron node revision".
+Every verb can also be refused, before any write, with
+AGENT_HAS_NO_SYSTEM_MEMORY (exit 5): the Agent has no system memory at all — a
+broken state on the server, not something an argument fixes — so there is
+nothing to list, save, publish, restore or delete.
 Each command needs ADMIN on the Agent; the server decides.`,
 	}
 	cmd.AddCommand(newCmdAgentRevisionList(f), newCmdAgentRevisionCreate(f), newCmdAgentRevisionPublish(f), newCmdAgentRevisionRestore(f), newCmdAgentRevisionRm(f))
@@ -66,7 +70,7 @@ func newCmdAgentRevisionCreate(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create <agent> [--description <text>]",
 		Short:   "Create a revision of an Agent's system memory",
-		Long:    "Create a revision of the Agent's system memory and print what the server returned. Needs ADMIN on the Agent; the server decides.",
+		Long:    "Create a revision of the Agent's system memory and print what the server returned. An Agent with no system memory at all is refused before any write (AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Needs ADMIN on the Agent; the server decides.",
 		Example: `  hadron agent revision create hrn:agent:acme.com:bot --description "before launch"`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -118,8 +122,9 @@ func newCmdAgentRevisionPublish(f *cmdutil.Factory) *cobra.Command {
 		Short: "Publish a revision of an Agent's system memory",
 		Long: `Publish a saved revision of the Agent's system memory: the Agent then serves
 that revision, so new chats load their system memory from it. Give the
-revision's loc as "hadron agent revision list" or "create" printed it. Needs
-ADMIN on the Agent; the server decides.
+revision's loc as "hadron agent revision list" or "create" printed it. An
+Agent with no system memory at all is refused before any write
+(AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Needs ADMIN on the Agent; the server decides.
 
 --version-label names the published version; left out, the server picks a
 label, and an explicit empty label stores an empty one. Prints "✓ published
@@ -175,8 +180,9 @@ That automatic save can be refused when the Agent's revision slots are full
 (REVISION_SLOTS_EXHAUSTED); the refusal is printed as the server gives it.
 "hadron agent revision list" shows how many saves are left. Deleting a revision
 with "hadron agent revision rm" does not bring a save back: slot numbers are
-never reused. Give the revision's loc as "list" or "create" printed it. Needs
-ADMIN on the Agent; the server decides.
+never reused. An Agent with no system memory at all is refused before any
+write (AGENT_HAS_NO_SYSTEM_MEMORY, exit 5). Give the revision's loc as "list"
+or "create" printed it. Needs ADMIN on the Agent; the server decides.
 
 Prints "✓ restored revision <loc> (label <label>, published: <true|false>)";
 --json is {"revisionLoc", "label", "published", "createdAt"}.`,

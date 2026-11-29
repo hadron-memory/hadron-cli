@@ -35924,6 +35924,19 @@ type ChatMessagesResponse struct {
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
 	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
+	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
 	// (total 0, no existence disclosure). Combined with filter.isRunnable: true
@@ -55770,6 +55783,19 @@ type FindNodesResponse struct {
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
 	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
+	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
 	// (total 0, no existence disclosure). Combined with filter.isRunnable: true
@@ -56034,6 +56060,19 @@ type FindNodesWithCommentSummaryResponse struct {
 	// mode: regex fails loudly on bad syntax. `filter` is the structured, AND-combined filter context
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
+	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
 	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
@@ -62094,6 +62133,8 @@ type GrantActionFieldsParametersGrantActionParameter struct {
 	Name string `json:"name"`
 	// The kind of value it takes, e.g. node-ref.
 	Type string `json:"type"`
+	// hadron-server#5412 (hrn:node:hadronmemory.com:specs:cor:acl:140:09): true when a grant may leave this parameter's key out of its values. A missing key is the parameter's absence (it restricts nothing); a present key always holds a value, never null or an empty string.
+	Optional bool `json:"optional"`
 	// True when a wildcard value is refused for this parameter.
 	RefusesWildcard bool `json:"refusesWildcard"`
 }
@@ -62103,6 +62144,9 @@ func (v *GrantActionFieldsParametersGrantActionParameter) GetName() string { ret
 
 // GetType returns GrantActionFieldsParametersGrantActionParameter.Type, and is useful for accessing the field via an interface.
 func (v *GrantActionFieldsParametersGrantActionParameter) GetType() string { return v.Type }
+
+// GetOptional returns GrantActionFieldsParametersGrantActionParameter.Optional, and is useful for accessing the field via an interface.
+func (v *GrantActionFieldsParametersGrantActionParameter) GetOptional() bool { return v.Optional }
 
 // GetRefusesWildcard returns GrantActionFieldsParametersGrantActionParameter.RefusesWildcard, and is useful for accessing the field via an interface.
 func (v *GrantActionFieldsParametersGrantActionParameter) GetRefusesWildcard() bool {
@@ -75070,7 +75114,7 @@ type NodeApprovalFields struct {
 	// The approved revision number (Node.revision at approval time).
 	Revision   int    `json:"revision"`
 	ApprovedAt string `json:"approvedAt"`
-	// The approving user's public identifiers; null when the approver was not a user (see approvedByInfo).
+	// The approving user's public identifiers. Null when the approver was not a user (see approvedByInfo), and null when the node is in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10).
 	ApprovedBy *NodeApprovalFieldsApprovedByNodeRevisionEditor `json:"approvedBy"`
 	// The approving principal when no user is known, e.g. app:<id>.
 	ApprovedByInfo *string `json:"approvedByInfo"`
@@ -97304,6 +97348,19 @@ type SearchNodesResponse struct {
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
 	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
+	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
 	// (total 0, no existence disclosure). Combined with filter.isRunnable: true
@@ -105900,6 +105957,19 @@ type SpecPlaceholderScanResponse struct {
 	// mode: regex fails loudly on bad syntax. `filter` is the structured, AND-combined filter context
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
+	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
 	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
@@ -178000,6 +178070,7 @@ fragment GrantActionFields on GrantAction {
 	parameters {
 		name
 		type
+		optional
 		refusesWildcard
 	}
 	tool
@@ -178051,6 +178122,7 @@ fragment GrantActionFields on GrantAction {
 	parameters {
 		name
 		type
+		optional
 		refusesWildcard
 	}
 	tool

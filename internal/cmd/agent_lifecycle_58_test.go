@@ -197,14 +197,22 @@ func TestAgent58RefusalMapsOnEveryCommand(t *testing.T) {
 	}
 }
 
-// repair-system-memory's three documented refusals reach the user with their text.
+// repair-system-memory's three documented refusals reach the user with their text
+// and their exits (AGENT_HAS_NO_SYSTEM_MEMORY moved from the unmapped default 1
+// to Conflict 5 with the schema refresh #3324: same state as the revision verbs).
 func TestAgent58RepairRefusalsKeepTheirMessage(t *testing.T) {
-	for _, code := range []string{"FORBIDDEN", "AGENT_HAS_NO_SYSTEM_MEMORY", "SYSTEM_MEMORY_NOT_FOUND"} {
+	for _, tc := range []struct {
+		code string
+		want int
+	}{{"FORBIDDEN", exitcode.Forbidden}, {"AGENT_HAS_NO_SYSTEM_MEMORY", exitcode.Conflict}, {"SYSTEM_MEMORY_NOT_FOUND", exitcode.NotFound}} {
 		_, _, err := runAgent58(t, map[string]string{
-			"RepairAgentSystemMemory": `{"errors":[{"message":"server says no: ` + code + `","extensions":{"code":"` + code + `"}}]}`,
+			"RepairAgentSystemMemory": `{"errors":[{"message":"server says no: ` + tc.code + `","extensions":{"code":"` + tc.code + `"}}]}`,
 		}, "repair-system-memory", "agt1")
-		if err == nil || !strings.Contains(err.Error(), "server says no: "+code) {
-			t.Errorf("%s: the server's message must survive: %v", code, err)
+		if err == nil || !strings.Contains(err.Error(), "server says no: "+tc.code) {
+			t.Errorf("%s: the server's message must survive: %v", tc.code, err)
+		}
+		if err == nil || exitCodeFor(err) != tc.want {
+			t.Errorf("%s: exit = %v, want %d", tc.code, err, tc.want)
 		}
 	}
 }

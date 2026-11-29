@@ -69,7 +69,8 @@ never reused, so "highest slot used" counts every revision ever saved,
 deleted ones included, and "saves left" is the limit minus that. When no saves
 are left, "create" and the automatic save inside "restore" are refused
 (REVISION_SLOTS_EXHAUSTED); deleting a revision with "revision rm" does not
-bring a save back.
+bring a save back. An Agent with no system memory at all is refused with
+AGENT_HAS_NO_SYSTEM_MEMORY (exit 5): there are no revisions to list.
 
 --json is {"revisions": [{"revisionLoc", "label", "published", "createdAt"}],
 "slotLimit", "highestSlotUsed", "slotsRemaining"}; "revisions" is [] for an
@@ -160,7 +161,9 @@ is still there. Use it to remove a revision you do not want kept.
 
 The server refuses, before changing anything, to delete the published revision
 (REVISION_PUBLISHED: publish another first) and an Agent's only revision
-(REVISION_ONLY); both exit 5. A loc that is not one of the Agent's revisions is
+(REVISION_ONLY), and an Agent with no system memory at all is refused the same
+way (AGENT_HAS_NO_SYSTEM_MEMORY); all exit 5. A loc that is not one of the
+Agent's revisions is
 refused by the server as bad input (BAD_USER_INPUT, "Revision not found"; exit 2). Needs ADMIN on the Agent; the server decides.
 
 On a terminal this asks first; without one, --yes is required and nothing is
