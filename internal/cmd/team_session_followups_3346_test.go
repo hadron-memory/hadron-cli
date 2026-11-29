@@ -228,19 +228,33 @@ func TestSessionRecoverMaskedBootPromptIsNotAFailure3346(t *testing.T) {
 		t.Errorf("bootPrompt not-visible, worker error: %v\n%s", kinds, js)
 	}
 
-	// An ended session is final too, but it is not "not visible": it stays an error and exits 7 (hadron-cli#3368).
-	r = recoverResponses2062()
-	r["SessionBootPromptOutcome"] = sessionRefusal3353("SESSION_ENDED")
-	js, _, err = runRecover2062(t, r, "--json")
+	// Only BAD_USER_INPUT is not visible. Any other refusal, an ended session or another not-found code that also maps
+	// to exit 4 among them, stays an error and exits 7 (hadron-cli#3368; #3358 blind delta F1).
+	for _, code := range []string{"SESSION_ENDED", "NOT_FOUND", "WORKER_NOT_FOUND"} {
+		assertBootPromptReadIsAnError3346(t, code)
+	}
+}
+
+func assertBootPromptReadIsAnError3346(t *testing.T, code string) {
+	t.Helper()
+	type unavailable struct {
+		Section string  `json:"section"`
+		Kind    *string `json:"kind"`
+	}
+	var d struct {
+		Unavailable []unavailable `json:"unavailable"`
+	}
+	r := recoverResponses2062()
+	r["SessionBootPromptOutcome"] = sessionRefusal3353(code)
+	js, _, err := runRecover2062(t, r, "--json")
 	if exitCodeFor(err) != exitcode.Unavailable {
-		t.Errorf("an ended session's boot prompt read exits %d, got %v", exitcode.Unavailable, err)
+		t.Errorf("%s: the boot prompt read exits %d, got %v", code, exitcode.Unavailable, err)
 	}
-	d.Unavailable = nil
 	if e := json.Unmarshal([]byte(js), &d); e != nil {
-		t.Fatalf("not JSON: %v\n%s", e, js)
+		t.Fatalf("%s: not JSON: %v\n%s", code, e, js)
 	}
-	if len(d.Unavailable) != 1 || d.Unavailable[0].Kind == nil || *d.Unavailable[0].Kind != "error" {
-		t.Errorf("SESSION_ENDED is one bootPrompt entry of kind error: %s", js)
+	if len(d.Unavailable) != 1 || d.Unavailable[0].Section != "bootPrompt" || d.Unavailable[0].Kind == nil || *d.Unavailable[0].Kind != "error" {
+		t.Errorf("%s is one bootPrompt entry of kind error: %s", code, js)
 	}
 }
 

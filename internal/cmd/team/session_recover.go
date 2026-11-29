@@ -250,10 +250,11 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	// The same field `session boot-prompt` reads (hadron-cli#3353), so the two cannot disagree.
 	if r, err := gen.SessionBootPromptOutcome(ctx, client, b.SessionID); err != nil {
 		mapped := mapSessionBootPromptError(err, b.SessionID)
-		if exitcode.FromError(mapped) == exitcode.NotFound {
-			// Not visible, not failed: the case `boot-prompt` exits 4 for. The answer is final, so a retry cannot change
-			// it and recover does not exit 7 for it (hadron-cli#3346 D3). An ended session, one with no worker and every
-			// other failure stay errors.
+		if api.HasErrorCode(err, "BAD_USER_INPUT") {
+			// Not visible, not failed: the server answers a session of someone else's, or none, as absent, the case
+			// `boot-prompt` exits 4 for. The answer is final, so a retry cannot change it and recover does not exit 7 for
+			// it (hadron-cli#3346 D3). Decided on the server's code, never on the mapped exit code: another not-found
+			// (a NOT_FOUND or *_NOT_FOUND code on the default arm) is a failed read and exits 7 (#3358 blind delta F1).
 			dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: "bootPrompt", Kind: recoverUnavailableNotVisible, Reason: mapped.Error()})
 		} else {
 			fail("bootPrompt", mapped)
