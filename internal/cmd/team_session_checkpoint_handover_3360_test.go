@@ -238,6 +238,24 @@ func TestShedFailingBeforeTheClearDrains3360(t *testing.T) {
 	}
 }
 
+// A shed run against another server than the binding's sends no clear to the session's server, so it drains too
+// (#3376 local P3).
+func TestShedOnAnotherServerDrains3360(t *testing.T) {
+	dir := teamGitDir(t)
+	other := strings.Replace(bindingWithTeamFixture, `"sessionId":"s-new",`, `"sessionId":"s-new","server":"https://elsewhere.example",`, 1)
+	if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(other), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	url, rig := shedServer(t, registerOK3341())
+	out, errOut, _ := runShed(t, url, "--json")
+	if rig.count("RegisterSessionCheckpoint") != 0 || !strings.Contains(out, `"status": "failed"`) || !strings.Contains(out, `"handover": "failed"`) || !strings.Contains(errOut, "take-checkpoint --discard") {
+		t.Fatalf("a cross-server shed fails, sends no clear and reports the failed hand-over (%v):\n%s\n%s", rig.calls, out, errOut)
+	}
+	if _, err := os.Stat(drainMarkerPath3360(t)); err != nil {
+		t.Errorf("the drain marker is written: %v", err)
+	}
+}
+
 // --print-prompt mutates nothing, the drain marker included, even when it fails before the clear (#3376 blind P3).
 func TestPrintPromptWritesNoDrainMarker3360(t *testing.T) {
 	bindWorktree(t)

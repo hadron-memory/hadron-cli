@@ -420,6 +420,10 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 		return fail("no worker session is bound in this worktree")
 	}
 	if checkBindingServer(f, b) != nil {
+		// No clear reaches the session's own server either (#3376 local P3); --print-prompt still mutates nothing.
+		if !o.printPrompt {
+			return failUncleared(ctx, b.SessionID, "the bound session belongs to a different server")
+		}
 		return fail("the bound session belongs to a different server")
 	}
 	loc := shedLocFor(now, o.auto)
@@ -636,7 +640,8 @@ does a shed that fails after it reaches the server. A failed registration or
 clear is retried once; if it fails again, the next take in this worktree drains
 (` + "`session take-checkpoint`" + ` spends it and names nothing) and the recovery prompt
 says to run ` + "`session take-checkpoint --discard`" + `. A shed that fails before it
-can send a clear (no usable credentials, an --auto note refusal) makes the next
+can send a clear (another server than the binding's, no usable credentials, an
+--auto note refusal) makes the next
 take drain the same way, and reports handover "failed". So the next take can never get an older node. If the
 registration fails, the recovery prompt names the node
 itself (` + "`hadron node get`" + `), so the note is not lost.
