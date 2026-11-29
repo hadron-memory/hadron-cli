@@ -143,11 +143,11 @@ func TestTeamMetricsJSONNamesAdditive_3099(t *testing.T) {
 	}
 }
 
-// Jerry (cli#3099 BLIND P2): a server too old for the counts' named field —
-// one from before 2026-11-24, server#4992 — must say so in the command's own
-// words at exit 2 (Usage), the same house answer as the teamMetrics floor,
-// not fall through as a raw GraphQL validation error. Floors do not coincide:
-// a 2026-11-22..24 server serves teamMetrics but rejects `named`.
+// A server too old for the counts' named field (from before 2026-11-24,
+// server#4992) must say so in the command's own words at exit 2 (Usage), the
+// same answer as the teamMetrics floor, not fall through as a raw GraphQL
+// validation error. The floors differ: servers from 2026-11-22 up to
+// 2026-11-24 serve teamMetrics but reject `named`.
 func TestTeamMetricsNamedFloorSaidNotRaw_3099(t *testing.T) {
 	stale := `{"errors":[{"message":"Cannot query field \"named\" on type \"TeamMetricsCount\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
 	out, err := runMetrics3099With(t, stale, "--ids")

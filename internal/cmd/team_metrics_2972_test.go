@@ -10,8 +10,8 @@ import (
 const metricsProjectsHead2972 = `{
  "appId":"capp100000000000000000000","asOf":"2026-11-22T08:00:00Z",
  "window":{"since":"2026-11-15T08:00:00Z","until":"2026-11-22T08:00:00Z"},
- "startedOwned":{"all":{"total":1,"ids":["t1"],"truncated":false},
-  "byOwner":[{"owner":null,"tasks":{"total":1,"ids":["t1"],"truncated":false},"byProject":[],"projectsTruncated":false}],
+ "startedOwned":{"all":{"total":1,"ids":["t1"],"named":[{"id":"t1","name":null}],"truncated":false},
+  "byOwner":[{"owner":null,"tasks":{"total":1,"ids":["t1"],"named":[{"id":"t1","name":null}],"truncated":false},"byProject":[],"projectsTruncated":false}],
   "ownersTruncated":false},
  "projects":{"items":[%s],"truncated":%s},
  "workers":{"active":{"total":0,"ids":[],"truncated":false},"idle":{"total":0,"ids":[],"truncated":false},
@@ -35,8 +35,8 @@ func metricsText2972(t *testing.T, items, truncated string) string {
 // Item 1: the projects report carries no total, so the CLI says how many it shows, never a bare count that
 // reads as the server's own; a truncated report says so too (cor:agt:150).
 func TestTeamMetricsStartedProjectsSaysHowManyAreShown2972(t *testing.T) {
-	one := metricsProjectItem2972("AT1", `{"status":"STARTED","tasks":{"total":1,"ids":["t1"],"truncated":false}}`)
-	two := one + "," + metricsProjectItem2972("AT2", `{"status":"STARTED","tasks":{"total":1,"ids":["t2"],"truncated":false}}`)
+	one := metricsProjectItem2972("AT1", `{"status":"STARTED","tasks":{"total":1,"ids":["t1"],"named":[{"id":"t1","name":null}],"truncated":false}}`)
+	two := one + "," + metricsProjectItem2972("AT2", `{"status":"STARTED","tasks":{"total":1,"ids":["t2"],"named":[{"id":"t2","name":null}],"truncated":false}}`)
 	if text := metricsText2972(t, two, "false"); !strings.Contains(text, "Started projects: 2 shown\n") || strings.Contains(text, "more projects than shown") {
 		t.Errorf("two projects, none withheld: want 'Started projects: 2 shown' and no truncation line:\n%s", text)
 	}
