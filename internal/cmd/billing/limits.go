@@ -52,7 +52,7 @@ Some rows are only reported and cannot be set (the server says which).
 "billing limits set" and "billing limits clear" change them for platform admins
 and the billing role.
 
-Reading an organization's limits requires org ADMIN, a person's their own or a
+Reading an organization's limits requires org ADMIN or OWNER, a person's their own or a
 platform admin; the server decides and the CLI checks none of it.`,
 		Example: `  hadron billing limits hrn:org:acme.com
   hadron billing limits --user @ann --json

@@ -444,3 +444,72 @@ func TestNodeContentTooLargeIsUsageWithMaxBytes3072(t *testing.T) {
 		t.Errorf("serverCode and maxBytes must reach the failure: %s", out.String())
 	}
 }
+
+// hadron-cli#3311: polish left by the #3307 seats. Red on main for the reason
+// each comment gives.
+
+// grant and adjust advertise the owner trio on their Use line, as balance, ledger,
+// spend and limits do: it is what --help and usage errors quote.
+func TestBillingWriteUseLinesNameTheOwnerTrio3311(t *testing.T) {
+	const trio = "(<org> | --user <person> | --owner-me)"
+	for _, name := range []string{"grant", "adjust"} {
+		t.Run(name, func(t *testing.T) {
+			out, _, err := runBilling(t, map[string]string{}, "billing", name, "--help")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out, "hadron billing "+name+" "+trio) {
+				t.Errorf("--help must quote the owner trio on the usage line:\n%s", out)
+			}
+			if strings.Contains(out, name+" <org> ") {
+				t.Errorf("the bare <org> usage line is gone:\n%s", out)
+			}
+		})
+	}
+}
+
+// Naming no owner still refuses exactly as before: exit 2, nothing sent.
+func TestBillingWriteNoOwnerStillRefuses3311(t *testing.T) {
+	for _, name := range []string{"grant", "adjust"} {
+		t.Run(name, func(t *testing.T) {
+			_, captured, err := runBilling(t, map[string]string{}, "billing", name, "--amount", "1", "--source-type", "t", "--source-id", "i", "--note", "n", "--yes")
+			if got := exitCodeFor(err); got != exitcode.Usage || len(captured) != 0 {
+				t.Fatalf("want exit 2 and nothing sent, got %d, %v", got, captured)
+			}
+			if !strings.Contains(err.Error(), "name exactly one owner: an organization as the argument, --user <person>, or --owner-me") {
+				t.Errorf("refusal text changed: %v", err)
+			}
+		})
+	}
+}
+
+// --owner-me works on limits (reads the caller once, sends that id).
+func TestBillingLimitsOwnerMe3311(t *testing.T) {
+	resp := map[string]string{
+		"Me":          `{"data":{"me":{"id":"usr_me"}}}`,
+		"OwnerLimits": `{"data":{"ownerLimits":[]}}`,
+	}
+	_, captured, err := runBilling(t, resp, "billing", "limits", "--owner-me", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars := billingVars(t, captured["OwnerLimits"])
+	if vars["userRef"] != "usr_me" {
+		t.Errorf("userRef = %v", vars)
+	}
+	if _, sent := vars["orgRef"]; sent {
+		t.Errorf("orgRef must be omitted: %v", vars)
+	}
+}
+
+// limits help says the SDL's who: an organization's ADMIN or OWNER.
+func TestBillingLimitsHelpSaysAdminOrOwner3311(t *testing.T) {
+	out, _, err := runBilling(t, map[string]string{}, "billing", "limits", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(out), " ")
+	if !strings.Contains(flat, "requires org ADMIN or OWNER") {
+		t.Errorf("limits Long must say ADMIN or OWNER:\n%s", out)
+	}
+}

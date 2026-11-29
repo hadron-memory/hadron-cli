@@ -3,8 +3,10 @@ package team
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +44,10 @@ const (
 	agentEnded   = "signalled"
 	agentExitNow = "exit-now"
 	agentNone    = "none"
+
+	promptFileWritten = "written"
+	promptFileFailed  = "failed"
+	promptFileNone    = "none"
 )
 
 // resetContextDTO is the stable --json shape of `session reset-context`.
@@ -54,6 +60,9 @@ type resetContextDTO struct {
 	Reason   *string `json:"reason"`
 	// Handover is the checkpoint hand-over, as `session shed` reports it (hadron-cli#3341 item 6).
 	Handover string `json:"handover"`
+	// PromptFile is the exit helper's recovery prompt file (hadron-cli#3346 D2): "written", "failed" (the helper
+	// is given --checkpoint only) or "none" when no helper consumes one.
+	PromptFile string `json:"promptFile"`
 	// Prompt is set only by --print-prompt.
 	Prompt *string `json:"prompt,omitempty"`
 }
@@ -100,12 +109,14 @@ brings the worker back. A failed checkpoint writes no stamp and ends nothing.
 
 --json prints {"status":"written|failed","node","claim":"written|failed|none",
 "relaunch":"pending|failed|none","exit":"signal-pending|helper-pending|exit-now|none","reason",
-"handover":"registered|cleared|failed|none"}. handover is the checkpoint hand-over:
+"handover":"registered|cleared|failed|none","promptFile":"written|failed|none"}.
+handover is the checkpoint hand-over:
 registered (the node is registered for ` + "`session take-checkpoint`" + `), cleared (no
 note or transcript, or a reset that failed: an explicit none is registered),
 failed (the registration was refused or lost; the recovery prompt then names
 the node inline when there is one, else says none), none (nothing was
-registered).
+registered). "promptFile":"written|failed|none" is the exit helper's prompt
+file (below): "none" when no helper is run.
 "signal-pending" is NOT success: it means the CLI signals next, and the
 outcome is not in this receipt. The agent's pid is proven and pinned, and
 SIGTERM goes to it right after this receipt is written. A receipt that
@@ -133,8 +144,12 @@ helper is run without a shell as "<helper> --checkpoint <node URN>
 --prompt-file <path>" with a bounded timeout, its output discarded and never
 echoed. The prompt file holds the rendered recovery prompt, the text
 --print-prompt prints, mode 0600 beside the session binding: stage that text
-for the relaunched agent rather than a copy of your own. A prompt file that
-cannot be written is said on stderr and the helper is run with --checkpoint only. It must return
+for the relaunched agent rather than a copy of your own. The previous reset's
+file is removed first, so a write that fails leaves no file at that path. A
+prompt file that cannot be written is said on stderr and in
+"promptFile":"failed", and the helper is run with --checkpoint only, never
+given a path. When the binding's directory cannot be locked or the old file
+cannot be removed, that old file can remain, unnamed. It must return
 promptly (fork a watcher and return; never wait for this command to exit) and
 end the agent only after this command has returned and the agent is idle.
 Every directory above the helper, up to the root, must be owned by you or root
@@ -153,8 +168,8 @@ Exit 0 unless the command line is wrong.`,
 				return exitcode.Newf(exitcode.Usage, "--transcript names a file but was empty (an unset variable?); omit it for no transcript tail")
 			}
 			o.noteFileSet = cmd.Flags().Changed("note-file")
+			o.now = time.Now
 			if o.printPrompt {
-				o.now = time.Now
 				return printResetPrompt(cmd.Context(), f, *o)
 			}
 			if o.noteFileSet {
@@ -164,7 +179,6 @@ Exit 0 unless the command line is wrong.`,
 				}
 				o.notes, o.notesRead = text, true
 			}
-			o.now = time.Now
 			return runResetContext(cmd.Context(), f, *o)
 		},
 	}
@@ -178,7 +192,7 @@ Exit 0 unless the command line is wrong.`,
 // printResetPrompt is reset-context --print-prompt: the prompt runShed would render, with nothing written.
 func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
 	p := runShed(ctx, f, o).dto
-	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, Handover: p.Handover, Prompt: p.Prompt}
+	d := resetContextDTO{Status: p.Status, Node: p.Node, Claim: p.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: p.Reason, Handover: p.Handover, PromptFile: promptFileNone, Prompt: p.Prompt}
 	if d.Reason != nil && d.Status == shedFailed {
 		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session reset-context: %s\n", *d.Reason)
 	}
@@ -194,7 +208,7 @@ func printResetPrompt(ctx context.Context, f *cmdutil.Factory, o shedOptions) er
 func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) error {
 	shed := runShed(ctx, f, o)
 	out := shed.dto
-	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason, Handover: out.Handover}
+	d := resetContextDTO{Status: out.Status, Node: out.Node, Claim: out.Claim, Relaunch: relaunchNone, Exit: agentNone, Reason: out.Reason, Handover: out.Handover, PromptFile: promptFileNone}
 	if out.Status == shedWritten && out.Node != nil {
 		if err := writeRelaunchStamp(ctx, *out.Node, o.now()); err != nil {
 			// No stamp: nothing is ended, so the agent does not wait on a
@@ -225,7 +239,10 @@ func runResetContext(ctx context.Context, f *cmdutil.Factory, o shedOptions) err
 				reason := helperPendingReason
 				promptFile, perr := writeRecoveryPromptFile(ctx, shed.recovery)
 				if perr != nil {
+					d.PromptFile = promptFileFailed
 					_, _ = fmt.Fprintln(f.IOStreams.ErrOut, "hadron: team session reset-context: the recovery prompt file could not be written; the exit helper is given the checkpoint only")
+				} else {
+					d.PromptFile = promptFileWritten
 				}
 				agent, d.Exit, d.Reason = exitHelper{path: path, checkpoint: *out.Node, promptFile: promptFile, validated: validated}, agentHelperPending, &reason
 			}
@@ -291,18 +308,39 @@ func finishResetContext(errOut io.Writer, agent ownAgent, receipt func() error) 
 	}
 }
 
+// writeRecoveryPromptAtomic is the prompt file's write. A variable only so a test can make it fail
+// (SetRecoveryPromptWriteFailForTest).
+var writeRecoveryPromptAtomic = func(h cacheHandle, data []byte) error {
+	return h.writeAtomic(recoveryPromptFile, data)
+}
+
+// SetRecoveryPromptWriteFailForTest makes the prompt file's write fail, without writing, and returns a restore func.
+func SetRecoveryPromptWriteFailForTest() func() {
+	old := writeRecoveryPromptAtomic
+	writeRecoveryPromptAtomic = func(cacheHandle, []byte) error { return fmt.Errorf("injected write failure") }
+	return func() { writeRecoveryPromptAtomic = old }
+}
+
 // writeRecoveryPromptFile writes the rendered recovery prompt beside the binding, under the binding's lock,
 // atomically and private (0600), and returns its path. "" with an error when it cannot be written.
+//
+// The name is fixed, so the previous reset's file is removed first (hadron-cli#3346 D1): a write that then fails
+// leaves nothing at the path, because writeAtomic renames into place only once the whole text is written. When the
+// binding cannot be located or locked, or the old file cannot be removed, that file can remain (#3358 blind F2);
+// the error is returned, so the helper is given --checkpoint only and is never pointed at it.
 func writeRecoveryPromptFile(ctx context.Context, prompt string) (string, error) {
-	if prompt == "" {
-		return "", fmt.Errorf("no prompt")
-	}
 	loc, err := locateBinding(ctx, false)
 	if err != nil {
 		return "", err
 	}
 	if err := withBindingLockAt(loc, func(h cacheHandle) error {
-		return h.writeAtomic(recoveryPromptFile, []byte(prompt))
+		if err := h.remove(recoveryPromptFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if prompt == "" {
+			return fmt.Errorf("no prompt")
+		}
+		return writeRecoveryPromptAtomic(h, []byte(prompt))
 	}); err != nil {
 		return "", err
 	}

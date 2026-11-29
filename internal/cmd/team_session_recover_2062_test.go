@@ -26,7 +26,8 @@ func recoverResponses2062() map[string]string {
 		"ChannelReadState":     `{"data":{"channelReadState":{"channelId":"ch1","lastSeenSeq":4,"updatedAt":"2026-11-15T08:00:00Z"}}}`,
 		"TeamChatMessages":     teamChatPage(2, 5, 7),
 		// cli#3341: recover names the next bind's boot prompt revision first.
-		"GetWorkerBootPromptServe": `{"data":{"worker":{"bootPromptRef":null,"bootPromptTargetDeleted":null,"bootPromptServe":{"served":{"pointerLevel":"AGENT","compiledNodeId":"cmp1","servedRevSeq":7},"refusal":null}}}}`,
+		// cli#3353: read from Query.sessionBootPrompt.
+		"SessionBootPromptOutcome": `{"data":{"sessionBootPrompt":{"served":{"pointerLevel":"AGENT","compiledNodeId":"cmp1","servedRevSeq":7},"refusal":null}}}`,
 	}
 }
 

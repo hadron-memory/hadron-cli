@@ -72,7 +72,7 @@ section between the markers.
 | `find` |  |  | y | #1051 | 2c1d315bed5e |  | unread |  |
 | `memory` | memories |  | y | #1051 | fb37d696b07c |  | unread |  |
 | `memory approve-all` |  |  | y | #1051 | ce275ffbf884 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
-| `memory attach` |  |  | y | #1051 | 9557b9acd481 |  | unread |  |
+| `memory attach` |  |  | y | #1051 | cdf9326162d7 |  | unread |  |
 | `memory clone` | cp |  | y | #1051 | 2b0667cf898c | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory config` |  |  | y | #1051 | 880303ce9999 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory config get` |  |  | y | #1051 | 2d8bef37e68c | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
@@ -104,7 +104,7 @@ section between the markers.
 | `memory merge` |  |  | y | #1051 | 4b20935a8ed8 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/2565#issuecomment-7001730520) |
 | `memory reembed-failed` |  |  | y | #1051 | 9d22e757fb27 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory rm` | delete |  | y | #1051 | fbd39d657997 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
-| `memory set` | create, new, add |  | y | #1051 | 12f1f8e98c52 |  | unread |  |
+| `memory set` | create, new, add |  | y | #1051 | 97075f6045eb |  | unread |  |
 | `memory set-active` | use |  | y | #1051 | d52e91bd6c16 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory share` | shares |  | y | #1051 | cdcdf2ef5147 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory share create` |  |  | y | #1051 | 87ace39a4c88 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
@@ -608,13 +608,13 @@ section between the markers.
 | `team saturation-wake-roles get` |  |  | n | #1054 | f6458be8446f |  | unread |  |
 | `team saturation-wake-roles set` |  |  | y | #1054 | 79a345c5f27c |  | unread |  |
 | `team session` | sessions |  | n | #1054 | 4c4aa30e9bd8 |  | unread |  |
-| `team session boot-prompt` |  |  | y | #1054 | 4284c55411b7 |  | unread |  |
+| `team session boot-prompt` |  |  | y | #1054 | 9eb78e29bf9d |  | unread |  |
 | `team session end` |  |  | y | #1054 | 33caa1010adf |  | unread |  |
 | `team session list` | ls |  | y | #1054 | 8a852472e0e8 |  | unread |  |
 | `team session log` |  |  | y | #1054 | 98dcd2702482 |  | unread |  |
 | `team session outcome` |  |  | y | #1054 | 447243aadda4 |  | unread |  |
-| `team session recover` |  |  | y | #1054 | 9698cea79f3a |  | unread |  |
-| `team session reset-context` |  |  | y | #1054 | eecbaf641599 |  | unread |  |
+| `team session recover` |  |  | y | #1054 | 43cb1e7c3e43 |  | unread |  |
+| `team session reset-context` |  |  | y | #1054 | bb8c1590a704 |  | unread |  |
 | `team session restart` |  |  | y | #1054 | 0498c3bc78f1 |  | unread |  |
 | `team session resume-claim` |  |  | y | #1054 | 766da90e0ff4 |  | unread |  |
 | `team session served-prompts` |  |  | y | #1054 | d668bb78f149 |  | unread |  |
@@ -798,11 +798,11 @@ section between the markers.
 | `automation team-snapshot-grant revoke` |  |  | y | #1184 | 649541714120 |  | unread |  |
 | `automation team-snapshot-grant set` |  |  | y | #1184 | 58877c715061 |  | unread |  |
 | `billing` |  |  | y | #1184 | 83e4b2207580 |  | unread |  |
-| `billing adjust` |  |  | y | #1184 | 556f39197145 |  | unread |  |
+| `billing adjust` |  |  | y | #1184 | 15cc9be09bb3 |  | unread |  |
 | `billing balance` |  |  | y | #1184 | aabd5defe60e |  | unread |  |
-| `billing grant` |  |  | y | #1184 | 0099b1ab17fd |  | unread |  |
+| `billing grant` |  |  | y | #1184 | c402103524bd |  | unread |  |
 | `billing ledger` |  |  | y | #1184 | 2135705362a5 |  | unread |  |
-| `billing limits` |  |  | y | #1184 | c5c4d2f34c0e |  | unread |  |
+| `billing limits` |  |  | y | #1184 | 38aa68c29a9d |  | unread |  |
 | `billing limits clear` |  |  | y | #1184 | cdccd715236b |  | unread |  |
 | `billing limits set` |  |  | y | #1184 | 439f399af36f |  | unread |  |
 | `billing prices` |  |  | y | #1184 | fb30acdcaf4f |  | unread |  |

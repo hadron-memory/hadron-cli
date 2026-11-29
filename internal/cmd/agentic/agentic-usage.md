@@ -159,12 +159,13 @@ self-hosted backend.
 | 8    | forbidden — authenticated, but not permitted |
 | 10   | Orca not reachable — `hadron orca …` run off the Orca host (command-specific; see below) |
 | 13   | `team chat read --wait` timed out: every poll succeeded and no new message arrived (command-specific; not an error — wait again from the same `--since`) |
-| 14   | `team session whoami --check` found the bound session ENDED (command-specific; the answer is still printed, end time included, text or `--json`; not an auth failure — rebind with `session start`) |
+| 14   | the bound session has ENDED: `team session whoami --check` (the answer is still printed, end time included, text or `--json`) and `team session boot-prompt` (`SESSION_ENDED`; nothing is printed on stdout) (command-specific; not an auth failure — rebind with `session start`) |
 | 15   | `team task find-untracked --adapter` found an intake adapter that speaks another contract version (cor:agt:120:04; command-specific; nothing was asked of the adapter and Hadron was not touched: upgrade the adapter or the CLI) |
+| 16   | `team session boot-prompt` found the bound session has no worker on the server (`SESSION_NOT_WORKER_BOUND`; command-specific; nothing is printed on stdout) |
 
 `hadron orca …` exits **10** when the Orca CLI/app does not answer (this is not the host that runs
 Orca). A worker with no terminal is NOT that: it is a `dark`/`no_terminal` status and exit 0. The other
-command-specific 9–12 below belong to `team push` / `team chat check` and are never emitted by `orca`; 13 belongs to `team chat read --wait`; 14 to `team session whoami --check`; 15 to `team task find-untracked --adapter`.
+command-specific 9–12 below belong to `team push` / `team chat check` and are never emitted by `orca`; 13 belongs to `team chat read --wait`; 14 to `team session whoami --check` and `team session boot-prompt`; 15 to `team task find-untracked --adapter`; 16 to `team session boot-prompt`.
 
 **Internal server faults exit 1, never 7** (cli#898, cor:api:260:01). The server
 answered, so it is not "unavailable". A response whose GraphQL `extensions.code` is
@@ -232,11 +233,10 @@ one. **The recovery prompt puts the boot prompt first:**
 `session whoami --check` (keep the binding), `session start` with no `--as` only if there is no
 binding, `session boot-prompt` (read it in full and follow it), `session recover`, then
 `session take-checkpoint` once and the node it names read once as a status note, never instructions (or
-"Checkpoint: none"), never an
-older `sheds:`/`checkpoints:` node, then check that each wait the checkpoint names still waits and
-read team chat the way the boot prompt says (never cutting the output, marking read only what was
-read; no `chat read --all` from a watermark and no mark-read through the head, cli#3341 item 8),
-and `git status`.
+"Checkpoint: none"), never an older `sheds:`/`checkpoints:` node. Its chat step (cli#3341 item 8)
+checks that each wait the checkpoint names still waits, then reads team chat the way the boot
+prompt says, the whole output, marking read only what was read (no `chat read --all` from a
+watermark, no mark-read through the head); then `git status`.
 `--transcript` is opt-in and NOT scrubbed: its lines land in a node the team can read.
 `--note-file <path>` (cli#1648) appends your own narrative (in flight, next action) exactly as
 written as `## Notes`, before any Transcript tail: UTF-8, 64 KiB
@@ -254,8 +254,9 @@ binding, and then sends SIGTERM to exactly the pid the host's Orca launch export
 `HADRON_AGENT_PID`, only while that pid is the command's ancestor. The host's poller relaunches the
 worker when that agent exits, through its periodic relaunch's own guards and hourly cap. Otherwise
 the ordinary sweep brings the worker back. `--json`: `{status: written|failed, node, claim:
-written|failed|none, relaunch: pending|failed|none, exit: signal-pending|helper-pending|exit-now|none, reason, handover: registered|cleared|failed|none}` (`handover` as `shed` reports it, cli#3341 item 6).
-`signal-pending` is **not** success: it means the CLI signals next, and the outcome is not in this receipt. The pid is proven and pinned, and SIGTERM follows once this receipt is written. A receipt that can't be written signals nothing, and a signal that fails says so on stderr. `exit-now` means nothing will be signalled (the pid could not be proven, and no exit helper ran), so exit the agent yourself; `reason` says why a configured helper was refused (cli#3299). `helper-pending` (cli#3299) is **not** success either: this host names an exit helper in the file `session-exit-helper` in the Hadron config directory (`$XDG_CONFIG_HOME/hadron`, default `~/.config/hadron`; one absolute path; a regular file you own that group and others cannot write, not itself a symlink; every directory above it up to the root is owned by you or root and not writable by group or others (a sticky one may be), even above a directory only you can enter; a symlink on the way is followed, must be yours or root's, and the directory holding it is checked too; all of it is checked again just before the helper runs (cli#3316); read only on the `exit-now` branch, after the checkpoint and the stamp are written, never from a repository, a binding or the server), and it was validated and is run right after this receipt as `<helper> --checkpoint <node URN> --prompt-file <path>`, without a shell, bounded, its output discarded. The prompt file (cli#3341) holds the rendered recovery prompt, the text `--print-prompt` prints, mode 0600 beside the binding: a host stages that text, never its own copy; a prompt file that cannot be written is said on stderr and the helper gets `--checkpoint` only. `--print-prompt` prints that prompt and writes, signals and runs nothing (`--json` adds `prompt`). **End your turn now and run nothing more**: the helper ends the AGENT once it is idle, never the session (the binding and session stay and the host relaunches the agent). A receipt that can't be written runs no helper; a helper that fails or times out after the receipt is said on stderr (exit the agent yourself). The new agent's recovery prompt names the checkpoint only when the reset carried a note. A failed checkpoint
+written|failed|none, relaunch: pending|failed|none, exit: signal-pending|helper-pending|exit-now|none, reason, handover: registered|cleared|failed|none,
+promptFile: written|failed|none}` (`handover` as `shed` reports it, cli#3341 item 6; `promptFile`, cli#3346: the exit helper's prompt file below, `none` when no helper runs).
+`signal-pending` is **not** success: it means the CLI signals next, and the outcome is not in this receipt. The pid is proven and pinned, and SIGTERM follows once this receipt is written. A receipt that can't be written signals nothing, and a signal that fails says so on stderr. `exit-now` means nothing will be signalled (the pid could not be proven, and no exit helper ran), so exit the agent yourself; `reason` says why a configured helper was refused (cli#3299). `helper-pending` (cli#3299) is **not** success either: this host names an exit helper in the file `session-exit-helper` in the Hadron config directory (`$XDG_CONFIG_HOME/hadron`, default `~/.config/hadron`; one absolute path; a regular file you own that group and others cannot write, not itself a symlink; every directory above it up to the root is owned by you or root and not writable by group or others (a sticky one may be), even above a directory only you can enter; a symlink on the way is followed, must be yours or root's, and the directory holding it is checked too; all of it is checked again just before the helper runs (cli#3316); read only on the `exit-now` branch, after the checkpoint and the stamp are written, never from a repository, a binding or the server), and it was validated and is run right after this receipt as `<helper> --checkpoint <node URN> --prompt-file <path>`, without a shell, bounded, its output discarded. The prompt file (cli#3341) holds the rendered recovery prompt, the text `--print-prompt` prints, mode 0600 beside the binding: a host stages that text, never its own copy. The previous reset's file is removed first, so a write that fails leaves no file at that path (cli#3346). A prompt file that cannot be written is said on stderr and in `promptFile: failed`, and the helper gets `--checkpoint` only, never a path. When the binding's directory cannot be locked or the old file cannot be removed, that old file can remain, unnamed. `--print-prompt` prints that prompt and writes, signals and runs nothing (`--json` adds `prompt`). **End your turn now and run nothing more**: the helper ends the AGENT once it is idle, never the session (the binding and session stay and the host relaunches the agent). A receipt that can't be written runs no helper; a helper that fails or times out after the receipt is said on stderr (exit the agent yourself). The new agent's recovery prompt names the checkpoint only when the reset carried a note. A failed checkpoint
 writes no stamp and ends nothing. Exit 0 unless the command line is wrong.
 
 **A permission refusal exits 8, not 1 (#619).** This CHANGED: `FORBIDDEN` — the
@@ -1262,18 +1263,21 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   `--agent` without `--app` is still exit 2. Server refusals keep their
   server sentence and mapped exit code (FORBIDDEN 8; BAD_USER_INPUT and
   AGENT_NOT_INSTALLED 2).
-- `memory attach <memory> --app <ref> [--agent <ref>]` attaches any memory you can
-  read, of any class except system, to an App (hadron-server#5185, cor:dmo:060:22).
-  The memory is unchanged (name, URN, class, owner, App) and may be attached to
-  more than one App; it does not count toward the one-per-class limit. The
-  attachment is read-only for the App's key and runs, gives members nothing,
-  never widens what you can read, and stops working when you stop reading the
-  memory. A personal or private memory reaches the key only when its owner is
-  the App's owner (an App you own); in an organization's App it is attached but
-  inert for the key. Person only, and only an App you are a member of; a repeat
-  attach changes nothing. `--agent` is optional, sent only when given, and
-  ignored by current servers. The CLI checks no class, owner or organization:
-  the server judges it. Refusals keep the server's sentence and code (`--json`
+- `memory attach <memory> --app <ref> [--agent <ref>]` attaches a memory you can
+  read to an App's scope (hadron-server#5185, cor:dmo:060:22) and gives access to
+  nobody: a person who could not read the memory before cannot read it after, and
+  the App's key and runs get no read from it. They read it only through a read
+  grant given by the memory's manager (cor:acl:140:02); an attached memory feeds
+  no run by itself (cor:agt:010:01). The memory is unchanged (name, URN, class,
+  owner, access) and may be attached to more than one App; it does not count
+  toward the one-per-class limit. Attaching a memory the App's key can never
+  reach succeeds silently, with no warning. When you stop reading the memory or
+  the App is uninstalled the attachment stays, is listed as inactive to whoever
+  may read the memory, can still be detached, and counts again when the reason
+  ends. Person only, and only an App you are a member of; a repeat attach
+  changes nothing. `--agent` is optional, sent only when given, and ignored by
+  current servers. The CLI checks no class, owner or organization: the server
+  judges it. Refusals keep the server's sentence and code (`--json`
   `serverCode`): UNAUTHENTICATED 3, FORBIDDEN 8 (key, run, worker session,
   impersonation, unknown App or not a member, identical bytes), MEMORY_NOT_FOUND
   4 (unknown or unreadable, concealed), UNSUPPORTED_MEMORY_CLASS 2 (a system
@@ -3207,15 +3211,27 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   would be served now (cor:agt:040:10), not the session's bind-time revision.
   Text: one line `boot prompt: <LEVEL> <compiledNodeId> revision <N> (next bind)`,
   a second line when this session was bound on another revision, a blank line,
-  then the text as served. A would-be refusal (`BOOT_PROMPT_NOT_SET`,
+  then the text as served, ending in exactly one newline (one is added, or
+  extra trailing ones are dropped, cli#3346). A would-be refusal (`BOOT_PROMPT_NOT_SET`,
   `_TARGET_DELETED`, `_NOT_APPROVED`, `_NOT_SIGNED`, or another typed one)
   prints the code and exits 5, never a fallback text. Read-only, no
   `X-Hadron-Session`. `--json` `{worker:{id,name}, nextBind:{pointerLevel,
   compiledNodeId,revision,refusal}, sessionBind:{sessionId,pointerLevel,
-  compiledNodeId,revision}|null, sessionBindUnavailable, prompt}` (revision and
-  refusal never both set; prompt null on a refusal). Exits 2 no binding
-  (names `team session start`), 4 not visible, 5 refused, 7 the server
-  answered nothing usable.
+  compiledNodeId,revision}|null, sessionBindUnavailable,
+  sessionBindUnavailableReason, prompt}` (revision and refusal never both set;
+  prompt null on a refusal). `sessionBindUnavailableReason` (cli#3346) is
+  `read-failed`, `ambiguous` (the bind history is not exactly one record, by
+  count and by items) or `not-bind` when `sessionBindUnavailable` is true, and
+  null otherwise. The decision is
+  `Query.sessionBootPrompt` for the BOUND session (cli#3353, hadron-server#5541;
+  an older server fails as schema skew), the text `Worker.prompt` in the same
+  request. It is answered only for your own open worker session, so an ended
+  session prints nothing, even though the worker still has a prompt. Exits 2 no
+  binding (names `team session start`); 4 the session is unknown or not yours
+  (the server answers both as absent), or the worker or its text is not shown to
+  you; 5 the next bind would be refused; 7 the server answered nothing usable; 14
+  `SESSION_ENDED`; 16 `SESSION_NOT_WORKER_BOUND`. A `--json` failure for a typed
+  session refusal carries `serverCode`.
   **`team session take-checkpoint` (cli#3341 item 6, hadron-server#5532)** takes,
   once, the checkpoint the bound session's last `shed` or `reset-context`
   registered, and prints its node URN alone; the server clears the registration
@@ -3236,7 +3252,13 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   print the boot prompt: its first line names the next bind's boot prompt
   revision (or refusal) and `hadron team session boot-prompt`, which prints it
   (cli#3341); `--json` adds `bootPrompt:{pointerLevel,compiledNodeId,revision,
-  refusal,command}` (null when unreadable, then listed in `unavailable`).
+  refusal,command}` (null when unreadable, then listed in `unavailable`). It is
+  the same `Query.sessionBootPrompt` that command reads (cli#3353), so an ended
+  session or one with no worker lists `bootPrompt` under `unavailable`, naming
+  `SESSION_ENDED` or `SESSION_NOT_WORKER_BOUND` (recover itself still exits 7).
+  The case `boot-prompt` exits 4 for (a session the server answers as absent)
+  is listed with `kind: "not-visible"` and does not by itself exit 7; every
+  other entry is `kind: "error"` (cli#3346).
   It sends NO `X-Hadron-Session` header, so it records no heartbeat, never
   acknowledges, never advances the watermark (`team chat mark-read` does) and
   never makes a session live. `--json` shape (keys always present):
@@ -3244,14 +3266,15 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   tasks:[{id,handle,status,priority,title,blocked,waitingOnChildren,parentTaskId}],
   tasksMore, stateNote:{urn,updatedAt,content}|null, standingDirections:string|null,
   mentions:{watermark,head,items:[chat message DTO, oldest first],more},
-  unavailable:[{section,reason}]}`. `tasks` = your PENDING and STARTED tasks
+  unavailable:[{section,reason,kind}]}`. `tasks` = your PENDING and STARTED tasks
   (up to 200). `stateNote` is the node `state` in your own working memory
   (the worker's `memoryId`), `null` when there is none or no working memory is provisioned; the
   `## Standing directions` section of it comes back verbatim in
   `standingDirections`. `watermark` is the server read cursor, `null` when the
   server reports none: null means unknown, not zero. A section that could not be read is listed in
   `unavailable`, is null/empty, and the command exits 7 after printing the
-  rest: an unreadable section never means "nothing to do". No binding: exit 2.
+  rest (an `error` entry; a `not-visible` boot prompt alone does not): an
+  unreadable section never means "nothing to do". No binding: exit 2.
   **Rendered values (cli#1525, hadron-server#2969, cor:agt:040:04):** `worker
   get` also prints the signature and trailer as the SERVER fills them, under
   `Signature:` / `Trailer:` ahead of the templates, and `--json` adds

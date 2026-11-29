@@ -37,7 +37,7 @@ type owner struct {
 func (o *ownerFlags) label(args []string) string {
 	switch {
 	case o.me:
-		return "your own ledger"
+		return "your own account"
 	case o.user != "":
 		return "user " + promptValue(o.user)
 	}
@@ -104,7 +104,7 @@ func ownerText(orgID, userID *string) string {
 	switch {
 	case userID != nil && *userID != "":
 		return fmt.Sprintf("user %s", *userID)
-	case orgID != nil:
+	case orgID != nil && *orgID != "":
 		return fmt.Sprintf("organization %s", *orgID)
 	}
 	return "an unknown owner"
