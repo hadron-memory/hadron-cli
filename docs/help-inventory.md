@@ -131,7 +131,7 @@ section between the markers.
 | `node create` | add |  | y | #1051 | ac22a50be44a | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node delete` | rm |  | y | #1051 | 8cf9ed328e03 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node edge-removals` |  |  | y | #1051 | 370c98facc0a | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
-| `node export` |  |  | y | #1051 | fd8782b92f24 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
+| `node export` |  |  | y | #1051 | 2132b51744ba |  | unread |  |
 | `node get` |  |  | y | #1051 | 1f56df538b3b |  | unread |  |
 | `node import` |  |  | y | #1051 | 59b73dee40d7 |  | unread |  |
 | `node list` | ls |  | y | #1051 | 6d43928c0816 |  | unread |  |
@@ -386,7 +386,7 @@ section between the markers.
 | `app key rotate` |  |  | y | #1053 | 3dd0492515f9 |  | unread |  |
 | `app key scope` |  |  | n | #1053 | 1560c1960003 |  | unread |  |
 | `app key scope catalogue` |  |  | y | #1053 | 34dd986e92f3 |  | unread |  |
-| `app key scope grant` |  |  | y | #1053 | 6a1eed5b733c |  | unread |  |
+| `app key scope grant` |  |  | y | #1053 | 49ab8b2e3ae4 |  | unread |  |
 | `app key scope revoke` |  |  | y | #1053 | dd5130e280df |  | unread |  |
 | `app leave` |  |  | y | #1053 | d91df8018ec3 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `app list` | ls |  | y | #1053 | 3cc11a01f7b2 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
@@ -527,7 +527,7 @@ section between the markers.
 | `team grant actions` |  |  | y | #1054 | 9cd0bacf4e53 |  | unread |  |
 | `team grant add` |  |  | y | #1054 | cb7210e017cc |  | unread |  |
 | `team grant app-list` |  |  | y | #1054 | b61c6f7c436a |  | unread |  |
-| `team grant create` |  |  | y | #1054 | e1d325808b52 |  | unread |  |
+| `team grant create` |  |  | y | #1054 | e8b3e2d82ff0 |  | unread |  |
 | `team grant get` |  |  | y | #1054 | 52e8ca862e78 |  | unread |  |
 | `team grant list` | ls |  | y | #1054 | 70ddfc9df115 |  | unread |  |
 | `team grant request` |  |  | y | #1054 | e449859c472e |  | unread |  |
@@ -553,7 +553,7 @@ section between the markers.
 | `team host hosts` |  |  | y | #1054 | 75e3a60a14c9 |  | unread |  |
 | `team host import` |  |  | y | #1054 | dec913560d72 |  | unread |  |
 | `team host issue` |  |  | y | #1054 | 76d1ecad5fd3 |  | unread |  |
-| `team host join` |  |  | y | #1054 | f2fc23c268cc |  | unread |  |
+| `team host join` |  |  | y | #1054 | b253640c56a5 |  | unread |  |
 | `team host leave` |  |  | y | #1054 | 8f496c36763a |  | unread |  |
 | `team host list` | ls |  | y | #1054 | b76b099a3746 |  | unread |  |
 | `team host ops` |  |  | y | #1054 | a435002b8aa7 |  | unread |  |

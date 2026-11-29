@@ -6,6 +6,8 @@ import (
 	"os"
 	"syscall"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 // hadron-cli#3288 (S-1 from #3301's BLIND at 0ac7fff9): Windows answers a hard link on a volume without them
@@ -15,8 +17,8 @@ func TestNoHardLinksWindowsCodes3288(t *testing.T) {
 		errno syscall.Errno
 		want  bool
 	}{
-		{1, true},    // ERROR_INVALID_FUNCTION
-		{50, true},   // ERROR_NOT_SUPPORTED
+		{windows.ERROR_INVALID_FUNCTION, true},
+		{windows.ERROR_NOT_SUPPORTED, true},
 		{5, false},   // ERROR_ACCESS_DENIED
 		{112, false}, // ERROR_DISK_FULL
 	} {
