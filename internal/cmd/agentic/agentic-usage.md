@@ -1262,18 +1262,21 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   `--agent` without `--app` is still exit 2. Server refusals keep their
   server sentence and mapped exit code (FORBIDDEN 8; BAD_USER_INPUT and
   AGENT_NOT_INSTALLED 2).
-- `memory attach <memory> --app <ref> [--agent <ref>]` attaches any memory you can
-  read, of any class except system, to an App (hadron-server#5185, cor:dmo:060:22).
-  The memory is unchanged (name, URN, class, owner, App) and may be attached to
-  more than one App; it does not count toward the one-per-class limit. The
-  attachment is read-only for the App's key and runs, gives members nothing,
-  never widens what you can read, and stops working when you stop reading the
-  memory. A personal or private memory reaches the key only when its owner is
-  the App's owner (an App you own); in an organization's App it is attached but
-  inert for the key. Person only, and only an App you are a member of; a repeat
-  attach changes nothing. `--agent` is optional, sent only when given, and
-  ignored by current servers. The CLI checks no class, owner or organization:
-  the server judges it. Refusals keep the server's sentence and code (`--json`
+- `memory attach <memory> --app <ref> [--agent <ref>]` attaches a memory you can
+  read to an App's scope (hadron-server#5185, cor:dmo:060:22) and gives access to
+  nobody: a person who could not read the memory before cannot read it after, and
+  the App's key and runs get no read from it. They read it only through a read
+  grant given by the memory's manager (cor:acl:140:02); an attached memory feeds
+  no run by itself (cor:agt:010:01). The memory is unchanged (name, URN, class,
+  owner, access) and may be attached to more than one App; it does not count
+  toward the one-per-class limit. Attaching a memory the App's key can never
+  reach succeeds silently, with no warning. When you stop reading the memory or
+  the App is uninstalled the attachment stays, is listed as inactive to whoever
+  may read the memory, can still be detached, and counts again when the reason
+  ends. Person only, and only an App you are a member of; a repeat attach
+  changes nothing. `--agent` is optional, sent only when given, and ignored by
+  current servers. The CLI checks no class, owner or organization: the server
+  judges it. Refusals keep the server's sentence and code (`--json`
   `serverCode`): UNAUTHENTICATED 3, FORBIDDEN 8 (key, run, worker session,
   impersonation, unknown App or not a member, identical bytes), MEMORY_NOT_FOUND
   4 (unknown or unreadable, concealed), UNSUPPORTED_MEMORY_CLASS 2 (a system

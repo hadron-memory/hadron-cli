@@ -20,10 +20,12 @@ func attachArgs3185(extra ...string) []string {
 	return append([]string{"memory", "attach", "hrn:mem:acme.com:kb", "--app", "hrn:app:acme.com:coach"}, extra...)
 }
 
-// Both the help and agentic-usage describe the link law and none of the retired
-// bind wording.
-func TestMemoryAttachHelpStatesTheLinkLaw3185(t *testing.T) {
-	for _, args := range [][]string{{"memory", "attach", "--help"}, {"agentic-usage"}} {
+// hadron-cli#3350: attaching puts a memory in the App's scope and gives access to
+// nobody (cor:dmo:060:22, cor:acl:140:02). The help and agentic-usage say so, and
+// carry none of the retired interim read model or the word "link"
+// (D-2026-11-26-001).
+func TestMemoryAttachHelpStatesTheCurrentLaw3350(t *testing.T) {
+	for _, args := range [][]string{{"memory", "attach", "--help"}, {"memory", "set", "--help"}, {"agentic-usage"}} {
 		f, out := testFactory(t)
 		root := NewRootCmd(f)
 		root.SetOut(f.IOStreams.Out)
@@ -32,7 +34,9 @@ func TestMemoryAttachHelpStatesTheLinkLaw3185(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		if args[0] == "agentic-usage" {
+		attach := args[0] == "memory" && args[1] == "attach"
+		switch {
+		case args[0] == "agentic-usage":
 			i := strings.Index(text, "`memory attach")
 			if i < 0 {
 				t.Fatal("agentic-usage has no memory attach entry")
@@ -41,14 +45,29 @@ func TestMemoryAttachHelpStatesTheLinkLaw3185(t *testing.T) {
 			if j := strings.Index(text, "\n- "); j > 0 {
 				text = text[:j]
 			}
-		}
-		flat := strings.Join(strings.Fields(text), " ")
-		for _, banned := range []string{"free-standing", "not belong to an App yet", "App's organization", "as if you had created", "your memory in that App", "must be caller-owned", "already-scoped", "cross-org"} {
-			if strings.Contains(flat, banned) {
-				t.Errorf("%v still carries the retired bind wording %q:\n%s", args, banned, flat)
+			attach = true
+		case !attach:
+			// memory set's pointer to attach: only the wording about attach is judged.
+			i := strings.Index(text, "use memory attach")
+			if i < 0 {
+				t.Fatal("memory set help no longer points at memory attach")
+			}
+			text = text[i:]
+			if j := strings.Index(text, "\n\n"); j > 0 {
+				text = text[:j]
 			}
 		}
-		for _, want := range []string{"any memory you can read", "system", "unchanged", "more than one App", "read-only", "stop reading", "owner is the App's owner", "memory detach"} {
+		flat := strings.Join(strings.Fields(text), " ")
+		banned := []string{"link", "read-only", "stops working", "stop working", "so the App's key and its runs can", "owner is the App's owner", "inert for the key", "can read the memory but", "never reads more than you", "free-standing", "not belong to an App yet", "App's organization", "as if you had created", "your memory in that App", "must be caller-owned", "already-scoped", "cross-org"}
+		for _, w := range banned {
+			if strings.Contains(strings.ToLower(flat), strings.ToLower(w)) {
+				t.Errorf("%v still carries the retired wording %q:\n%s", args, w, flat)
+			}
+		}
+		if !attach {
+			continue
+		}
+		for _, want := range []string{"gives access to nobody", "read grant", "memory's manager", "scope", "unchanged", "more than one App", "system", "inactive", "succeeds silently", "memory detach"} {
 			if !strings.Contains(flat, want) {
 				t.Errorf("%v missing %q:\n%s", args, want, flat)
 			}
