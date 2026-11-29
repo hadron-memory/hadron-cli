@@ -19,6 +19,11 @@ func TestHelpPolish2539(t *testing.T) {
 		{[]string{"config", "set", "--help"}, []string{"✓ <key> = <value>"}, nil},
 		{[]string{"config", "list", "--help"}, []string{"Every value is a\nstring"}, nil},
 		{[]string{"version", "--help"}, []string{"release archive", "/releases"}, nil},
+		// The schema link is main's file, which can be ahead of or behind the
+		// server; and "a test server" alone says nothing a reader can act on.
+		{[]string{"api", "--help"}, []string{"newer or older than that file", "data you can afford to lose", "hadron memory set", "hadron auth login --server <url>"}, []string{"a server newer than that file can have fields", "try a mutation on a test server first"}},
+		// /etc/bash_completion.d/ is root's: a plain redirect there fails.
+		{[]string{"completion", "bash", "--help"}, []string{"~/.local/share/bash-completion/completions/hadron", "sudo tee /etc/bash_completion.d/hadron", "source <(hadron completion bash)", "$(brew --prefix)/etc/bash_completion.d/hadron", "--no-descriptions"}, []string{"hadron completion bash > /etc/bash_completion.d/hadron"}},
 	}
 	for _, c := range cases {
 		f, out := testFactory(t)
