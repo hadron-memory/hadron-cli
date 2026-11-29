@@ -2,21 +2,22 @@ package cmd
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// hadron-cli#3185 (C2): attach is a LINK now (hadron-server#5185, cor:dmo:060:20
-// "An attached memory"): any readable memory but `system`, unchanged, several Apps,
-// read-only for the App key, lapses with the attacher's read. Refusal codes are the
-// A3 table's.
-const attachedKnowledge3185 = `{"id":"m3","urn":"hrn:mem:acme.com:kb","name":"Knowledge","shortDescription":null,
+// hadron-cli#3185 (C2): attach takes any readable memory but `system`, leaves it
+// unchanged, and works for several Apps (hadron-server#5185, cor:dmo:060:20 "An
+// attached memory"; cor:dmo:060:22 for what it gives). Refusal codes are the A3
+// table's.
+const attachedKnowledge = `{"id":"m3","urn":"hrn:mem:acme.com:kb","name":"Knowledge","shortDescription":null,
 	"class":"knowledge","visibility":null,"organizationId":"o1",
 	"isEncrypted":false,"maxRevCount":10,"updatedAt":"2026-07-14T00:00:00Z"}`
 
-func attachArgs3185(extra ...string) []string {
+func attachArgs(extra ...string) []string {
 	return append([]string{"memory", "attach", "hrn:mem:acme.com:kb", "--app", "hrn:app:acme.com:coach"}, extra...)
 }
 
@@ -34,7 +35,9 @@ func TestMemoryAttachHelpStatesTheCurrentLaw3350(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := out.String()
-		attach := args[0] == "memory" && args[1] == "attach"
+		// judgesAll: the whole text is judged for the attach law; for memory set only
+		// its pointer to attach is.
+		judgesAll := args[0] != "memory" || args[1] != "set"
 		switch {
 		case args[0] == "agentic-usage":
 			i := strings.Index(text, "`memory attach")
@@ -45,26 +48,17 @@ func TestMemoryAttachHelpStatesTheCurrentLaw3350(t *testing.T) {
 			if j := strings.Index(text, "\n- "); j > 0 {
 				text = text[:j]
 			}
-			attach = true
-		case !attach:
-			// memory set's pointer to attach: only the wording about attach is judged.
-			i := strings.Index(text, "use memory attach")
-			if i < 0 {
-				t.Fatal("memory set help no longer points at memory attach")
-			}
-			text = text[i:]
-			if j := strings.Index(text, "\n\n"); j > 0 {
-				text = text[:j]
-			}
+		case !judgesAll:
+			text = attachPointer(t, text)
 		}
 		flat := strings.Join(strings.Fields(text), " ")
 		banned := []string{"link", "read-only", "stops working", "stop working", "so the App's key and its runs can", "owner is the App's owner", "inert for the key", "can read the memory but", "never reads more than you", "free-standing", "not belong to an App yet", "App's organization", "as if you had created", "your memory in that App", "must be caller-owned", "already-scoped", "cross-org"}
 		for _, w := range banned {
-			if strings.Contains(strings.ToLower(flat), strings.ToLower(w)) {
+			if containsWord(flat, w) {
 				t.Errorf("%v still carries the retired wording %q:\n%s", args, w, flat)
 			}
 		}
-		if !attach {
+		if !judgesAll {
 			continue
 		}
 		for _, want := range []string{"gives access to nobody", "read grant", "memory's manager", "scope", "unchanged", "more than one App", "system", "inactive", "succeeds silently", "memory detach"} {
@@ -72,6 +66,94 @@ func TestMemoryAttachHelpStatesTheCurrentLaw3350(t *testing.T) {
 				t.Errorf("%v missing %q:\n%s", args, want, flat)
 			}
 		}
+	}
+}
+
+// attachPointer is memory set's pointer to attach: from "use memory attach" to the
+// end of its paragraph, found in whitespace-flattened text so that re-wrapping the
+// help cannot hide the phrase or move the paragraph end.
+func attachPointer(t *testing.T, help string) string {
+	t.Helper()
+	i := strings.Index(help, "use memory attach")
+	if i < 0 {
+		// The phrase may be wrapped across lines.
+		flat := strings.Join(strings.Fields(help), " ")
+		j := strings.Index(flat, "use memory attach")
+		if j < 0 {
+			t.Fatal("memory set help no longer points at memory attach")
+		}
+		return flat[j:]
+	}
+	text := help[i:]
+	if j := strings.Index(text, "\n\n"); j > 0 {
+		text = text[:j]
+	}
+	return text
+}
+
+// containsWord reports whether phrase occurs in text as whole words, ignoring case:
+// "link" is banned, "linked" and "unlinks" are not (hadron-cli#3367).
+func containsWord(text, phrase string) bool {
+	re := regexp.MustCompile(`(?i)\b` + regexp.QuoteMeta(phrase) + `\b`)
+	return re.MatchString(text)
+}
+
+func TestContainsWordMatchesWholeWordsOnly3367(t *testing.T) {
+	for _, c := range []struct {
+		text, phrase string
+		want         bool
+	}{
+		{"an attachment is a link", "link", true},
+		{"A Link to the memory", "link", true},
+		{"a link, not a memory", "link", true},
+		{"see the linked issue", "link", false},
+		{"detach unlinks nothing", "link", false},
+		{"a hyperlink", "link", false},
+		{"it is read-only here", "read-only", true},
+		{"a read-onlyish word", "read-only", false},
+		{"it may stop working", "stop working", true},
+		{"it may stop working-ish", "stop working", true},
+		{"it may stop workings", "stop working", false},
+	} {
+		if got := containsWord(c.text, c.phrase); got != c.want {
+			t.Errorf("containsWord(%q, %q) = %v, want %v", c.text, c.phrase, got, c.want)
+		}
+	}
+}
+
+// The user-visible help stays well-formed (hadron-cli#3367 items 1-2): the first
+// sentence of attach's Long ends with a period, and memory set's attach pointer
+// keeps the surrounding column width and the spec's words (cor:dmo:060:22).
+func TestMemoryAttachHelpIsWellFormed3367(t *testing.T) {
+	help := func(args ...string) string {
+		f, out := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetOut(f.IOStreams.Out)
+		root.SetArgs(args)
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	attach := help("memory", "attach", "--help")
+	if !strings.Contains(attach, "so it is in the App's scope.\n") {
+		t.Errorf("attach's first sentence must end with a period:\n%s", attach)
+	}
+	set := help("memory", "set", "--help")
+	ptr := attachPointer(t, set)
+	for _, line := range strings.Split(strings.TrimRight(ptr, "\n"), "\n") {
+		if len(line) > 80 {
+			t.Errorf("memory set's attach pointer line is %d columns wide, want <= 80:\n%q", len(line), line)
+		}
+	}
+	// The line that holds the pointer is the paragraph's own line, not a joined one.
+	for _, line := range strings.Split(set, "\n") {
+		if strings.Contains(line, "use memory attach") && len(line) > 80 {
+			t.Errorf("the pointer line is %d columns wide, want <= 80:\n%q", len(line), line)
+		}
+	}
+	if flat := strings.Join(strings.Fields(ptr), " "); !strings.Contains(flat, "gives access to nobody") {
+		t.Errorf("the pointer must keep the spec's words:\n%s", flat)
 	}
 }
 
@@ -87,10 +169,10 @@ func TestMemoryAttachSendsAnyClassAndAgentIsOptional3185(t *testing.T) {
 		"with agent": {[]string{"--agent", "agent1"}, "agent1"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			gql, captured := captureGraphQL(t, map[string]string{"AttachMemoryToApp": `{"data":{"attachMemoryToApp":` + attachedKnowledge3185 + `}}`})
+			gql, captured := captureGraphQL(t, map[string]string{"AttachMemoryToApp": `{"data":{"attachMemoryToApp":` + attachedKnowledge + `}}`})
 			f, out := testFactory(t)
 			root := NewRootCmd(f)
-			root.SetArgs(append(attachArgs3185(c.extra...), "--server", gql.URL))
+			root.SetArgs(append(attachArgs(c.extra...), "--server", gql.URL))
 			if err := root.Execute(); err != nil {
 				t.Fatalf("a knowledge memory must be sent, not refused client-side: %v", err)
 			}
@@ -126,7 +208,7 @@ func TestMemoryAttachRefusalCodes3185(t *testing.T) {
 			gql, _ := captureGraphQL(t, map[string]string{"AttachMemoryToApp": reply})
 			f, out := testFactory(t)
 			root := NewRootCmd(f)
-			root.SetArgs(append(attachArgs3185("--json"), "--server", gql.URL))
+			root.SetArgs(append(attachArgs("--json"), "--server", gql.URL))
 			err := root.Execute()
 			if err == nil {
 				t.Fatal("a refusal must fail")
@@ -161,7 +243,7 @@ func TestMemoryAttachOlderServerSkew3185(t *testing.T) {
 	gql, _ := captureGraphQL(t, map[string]string{"AttachMemoryToApp": reply})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs(append(attachArgs3185(), "--server", gql.URL))
+	root.SetArgs(append(attachArgs(), "--server", gql.URL))
 	err := root.Execute()
 	if err == nil || !strings.Contains(err.Error(), "out of sync") || exitCodeFor(err) != exitcode.Usage {
 		t.Fatalf("want the schema-skew line (exit 2), got %v", err)
@@ -172,7 +254,7 @@ func TestMemoryAttachOlderServerSkew3185(t *testing.T) {
 	// With --agent given the plain skew line stands: the hint would be noise.
 	f2, _ := testFactory(t)
 	root2 := NewRootCmd(f2)
-	root2.SetArgs(append(attachArgs3185("--agent", "agent1"), "--server", gql.URL))
+	root2.SetArgs(append(attachArgs("--agent", "agent1"), "--server", gql.URL))
 	if err2 := root2.Execute(); err2 == nil || strings.Contains(err2.Error(), "pass --agent") {
 		t.Errorf("no hint when --agent was given: %v", err2)
 	}
@@ -181,10 +263,10 @@ func TestMemoryAttachOlderServerSkew3185(t *testing.T) {
 // No client-side rule decides what may be attached: the memory ref is sent as
 // canonicalised and nothing else is read first.
 func TestMemoryAttachDecidesNothingLocally3185(t *testing.T) {
-	gql, captured := captureGraphQL(t, map[string]string{"AttachMemoryToApp": `{"data":{"attachMemoryToApp":` + attachedKnowledge3185 + `}}`})
+	gql, captured := captureGraphQL(t, map[string]string{"AttachMemoryToApp": `{"data":{"attachMemoryToApp":` + attachedKnowledge + `}}`})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs(append(attachArgs3185(), "--server", gql.URL))
+	root.SetArgs(append(attachArgs(), "--server", gql.URL))
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
