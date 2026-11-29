@@ -180,7 +180,10 @@ func TestUnreadableStatIsRefusedEverywhere3348(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	uidAt(t, "", 0, false)
+	// Jeremy's F1 on #3375: the stand-in is (euid, false), not (0, false), so ONLY the !ok clause can refuse - a
+	// fail-open mutant that ignores ok accepts its own uid and this goes red (0 could never prove that: uid 0 is
+	// refused for a file under any non-root euid, ok or not).
+	uidAt(t, "", os.Geteuid(), false)
 	if why := unsafeFile(fi); why != "is not owned by you" {
 		t.Fatalf("a file whose stat cannot be read must be refused, got %q", why)
 	}
@@ -200,8 +203,10 @@ func TestUnreadableStatIsRefusedEverywhere3348(t *testing.T) {
 	}
 }
 
-// unsafeFile demands YOUR file exactly: root, trusted for every directory and link on the way, is NOT trusted for the
-// helper file itself.
+// unsafeFile demands YOUR file exactly: no other uid is trusted, root included (the directories and links on the way
+// trust root; the file itself does not). The root-owned sub-case is meaningful only when the test does not run as
+// root: as root, uid 0 IS you, so the ownership refusal correctly does not apply there, and the stranger sub-case
+// (4242 is a stranger under any euid, 0 included) covers the branch instead (Judy's F1 on #3375).
 func TestUnsafeFileRefusesEvenARootOwnedFile3348(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "helper")
@@ -212,9 +217,11 @@ func TestUnsafeFileRefusesEvenARootOwnedFile3348(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	uidAt(t, "", 0, true)
-	if why := unsafeFile(fi); why != "is not owned by you" {
-		t.Fatalf("a root-owned helper file must still be refused for the file itself, got %q", why)
+	if os.Geteuid() != 0 {
+		uidAt(t, "", 0, true)
+		if why := unsafeFile(fi); why != "is not owned by you" {
+			t.Fatalf("a root-owned helper file must still be refused for the file itself, got %q", why)
+		}
 	}
 	uidAt(t, "", 4242, true)
 	if why := unsafeFile(fi); why != "is not owned by you" {
