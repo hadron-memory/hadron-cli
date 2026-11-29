@@ -82,10 +82,10 @@ func TestSecretChangeRequesterLimitIsExit5WithServerText3305(t *testing.T) {
 }
 
 // Items 3 and 4: the memory set help names both exit-5 codes as the agentic-usage page does, and its attach sentence
-// is the attach contract (cli#3185: any readable class but system, a read-only link), not the old "attach a memory you own".
+// is the attach contract (cli#3350: it gives access to nobody, the server decides the class), not the old "attach a memory you own".
 func TestMemorySetHelpAndUsageAgreeOnExit5AndAttach3280(t *testing.T) {
 	help := strings.Join(strings.Fields(cmdHelpOut(t, "memory", "set")), " ")
-	for _, want := range []string{"APP_USER_MEMORY_ALREADY_EXISTS", "MEMORY_URN_CONFLICT", "APP_MEMORY_SLUG_FIXED", "read-only link", "any class except system"} {
+	for _, want := range []string{"APP_USER_MEMORY_ALREADY_EXISTS", "MEMORY_URN_CONFLICT", "APP_MEMORY_SLUG_FIXED", "gives access to nobody", "the server decides the class"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("memory set --help must say %q:\n%s", want, help)
 		}

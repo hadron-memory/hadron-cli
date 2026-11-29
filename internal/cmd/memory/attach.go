@@ -18,22 +18,25 @@ func newCmdAttach(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "attach <memoryRef> --app <app-id-or-urn> [--agent <agent-id-or-urn>]",
 		Short: "Attach a memory you can read to an App",
-		Long: `Attach any memory you can read to an App, so the App's key and its runs can
-read it (a personal or private memory only when you also own the App; see below).
-Use it for notes or a knowledge memory you want an App to see, instead of copying
-them into a new memory.
+		Long: `Attach a memory you can read to an App, so it is in the App's scope
+Attaching gives access to nobody: a person who could not read
+the memory before cannot read it after, and the App's key and its runs get no
+read from it. The App's key, or a run with no person behind it, reads an
+attached memory only through a read grant given by the memory's manager (the
+memory.read action in the access-control specs). An attached memory feeds no
+run by itself.
 
-The memory itself is unchanged: it keeps its name, URN, class, owner and App.
-It may be attached to more than one App, and an attached memory does not count
-toward the one-per-class limit on memories you create in an App. Any class
-except system can be attached. The attachment is read-only: the App's key and
-runs can read the memory but not write it, App members gain nothing from it,
-and the key never reads more than you can read yourself. A personal or private
-memory reaches the App's key only when the memory's owner is the App's owner
-(an App you own yourself); in an organization's App it is attached but does
-nothing for the key. An attachment stops working when you stop reading the
-memory, and works again if you read it again. Only a person can attach, and
-only to an App you are a member of. Attaching the same memory again changes
+The memory itself is unchanged: it keeps its name, URN, class, owner and
+access. It may be attached to more than one App, and an attached memory does
+not count toward the one-per-class limit on memories you create in an App. The
+server decides which memories may be attached; a system memory is refused.
+Attaching a memory the App's key can never reach succeeds silently, with no
+warning.
+
+If you stop reading the memory, or the App is uninstalled, the attachment stays:
+it is listed as inactive to whoever may read the memory, it can still be
+detached, and it counts again when the reason ends. Only a person can attach,
+and only to an App you are a member of. Attaching the same memory again changes
 nothing. To remove an attachment, use memory detach.
 
 Memory and App references accept an ID or a URN, with or without the hrn:
