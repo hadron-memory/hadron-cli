@@ -293,12 +293,9 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 			report.add(row.WorkerID, outcome, code)
 			continue
 		}
-		if row.SessionID == "" {
-			// cli#2980: a stop_on_end: always worker whose agent ended its own
-			// session. Local only: the row's run-record line below stays the
-			// NO_OPEN_SESSION skip relaunchRunner gives it.
-			p.sweepStopAfterEnd(ctx, d, initial, row)
-		}
+		// cli#2980: a stop_on_end: always worker whose agent ended its own
+		// session. The row's run record remains NO_OPEN_SESSION.
+		ifSessionEnded(row, func() { p.sweepStopAfterEnd(ctx, d, initial, row) })
 		runner, target, skip, ok := p.relaunchRunner(d, initial, row, journal, generation, nil)
 		if !ok {
 			report.add(row.WorkerID, "SKIPPED", skip)
@@ -306,6 +303,14 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 		}
 		result, _ := runner.Execute(ctx, target) // closed result/reason is emitted by Log
 		report.add(row.WorkerID, strings.ToUpper(result.Status), result.Reason)
+	}
+}
+
+// ifSessionEnded is the sweep call-site gate, separate from the helper's own
+// defensive guard so neither depends on the other.
+func ifSessionEnded(row RelaunchWorker, stop func()) {
+	if row.SessionID == "" {
+		stop()
 	}
 }
 
