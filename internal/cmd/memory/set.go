@@ -408,8 +408,9 @@ Apps:
 				if err != nil {
 					// cli#3242: an App personal or private memory keeps its slug: the server refuses the whole call
 					// (exit 2), and the refusal carries serverCode and memoryClass under --json. The CLI reports it;
-					// it never predicts it by class.
-					return api.WithSlugFixed(api.MapError(err), err)
+					// it never predicts it by class. cli#3400: every other refusal keeps the server's code in the
+					// --json envelope too, as the App-scoped create path does.
+					return api.WithSlugFixed(api.MapErrorKeepingCode(err), err)
 				}
 				if resp == nil || resp.UpdateMemory == nil {
 					return exitcode.Newf(exitcode.Error, "server returned no memory")

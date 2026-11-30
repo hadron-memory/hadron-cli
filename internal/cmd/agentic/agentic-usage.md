@@ -1278,6 +1278,8 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   with the server's message and a note that nothing in the call is applied (a `--name` passed
   with `--slug` is not saved; `--name` alone changes the display name); `--json` adds
   `serverCode` and `memoryClass` (`personal` or `private`) to the error envelope (cli#3242).
+  Any other refusal of a `memory set` update keeps the server's code as `serverCode` in the
+  `--json` envelope too (cli#3400).
 - `memory set --app <ref> --class app --name <name>` with NO `--agent` adds a
   new free-standing app memory to an App that has an installed Agent
   (`createAppMemory`, cli#1176): only an admin/owner of the App's org (or, for
