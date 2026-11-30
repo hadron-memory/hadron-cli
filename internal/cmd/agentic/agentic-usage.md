@@ -1272,11 +1272,20 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   hadron-server#5183): the server derives the slug and the display name from the App
   and your handle (`<app>-<handle>-<class>`, a numeric tail on a collision), ignores a
   name, and allows one memory of each class per App for you; the command prints the
-  derived URN and name (`--json` carries them). `--name` is still sent when given, so an
-  older server uses it, and `--class app` with `--agent` still requires it (exit 2, nothing
-  sent). A second create of the same class exits 5 (`APP_USER_MEMORY_ALREADY_EXISTS`),
-  and a create whose derived name kept colliding (`MEMORY_URN_CONFLICT`, no URN
-  shown) also exits 5, each with the server's message and `serverCode` under `--json`. An
+  derived URN and name (`--json` carries them). It works in a user-owned App (one with no
+  organization) too, for its owner and each member (cli#3187, hadron-server#5186), and
+  each member creates their own. The caller must be a member of the App, with one exception:
+  the owner of a user-owned App needs no membership row to create their own memory
+  there, but does need one to attach a memory. The memory is the caller's own: the
+  App's owner cannot read a member's private memory, and reads a personal one only if you share it with them
+  (`memory share`). An older server refuses the create in a user-owned App:
+  a member gets BAD_USER_INPUT (exit 2), an owner without a membership row gets
+  FORBIDDEN (exit 8).
+  `--name` is still sent when given, so an older server uses it, and `--class app` with
+  `--agent` still requires it (exit 2, nothing sent). A second create of the same class
+  exits 5 (`APP_USER_MEMORY_ALREADY_EXISTS`), and a create whose derived name kept
+  colliding (`MEMORY_URN_CONFLICT`, no URN shown) also exits 5, each with the server's
+  message and `serverCode` under `--json`. An
   older server refuses an omitted name as schema skew (exit 2). Changing the slug of an
   App personal or private memory afterwards (`memory set <ref> --slug`) is refused with
   exit 2 (`APP_MEMORY_SLUG_FIXED`, cli#3280: its slug is fixed and there is no rename),
@@ -1309,8 +1318,14 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   reach succeeds silently, with no warning. When you stop reading the memory or
   the App is uninstalled the attachment stays, is listed as inactive to whoever
   may read the memory, can still be detached, and counts again when the reason
-  ends. Person only, and only an App you are a member of; a repeat attach
-  changes nothing. `--agent` is optional, sent only when given, and ignored by
+  ends. Person only, and only an App you are a member of (else FORBIDDEN, exit 8):
+  the owner of a user-owned App needs no membership row to create their own memory
+  there, but does need one to attach a memory (installing the App normally gives
+  them one). A user-owned App (one
+  with no organization) takes the same memories: there is no organization to
+  match, so your own personal or private memory (made with `memory set
+  --owner-me`) attaches like any other memory you can read (cli#3187). A repeat
+  attach changes nothing. `--agent` is optional, sent only when given, and ignored by
   current servers. The CLI checks no class, owner or organization: the server
   judges it. Refusals keep the server's sentence and code (`--json`
   `serverCode`): UNAUTHENTICATED 3, FORBIDDEN 8 (key, run, worker session,

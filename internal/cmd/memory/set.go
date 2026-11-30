@@ -101,16 +101,25 @@ Apps:
   the class.
 
   --app <app> --agent <agent> --class personal|private
-  creates your own personal or private memory in the App. Give no --name: the
-  server names the memory from the App and your handle (your URN and name are
-  printed), a current server ignores a --name here, and you may hold one memory
-  of each class per App. A second create for the same class is refused with
-  exit 5 (APP_USER_MEMORY_ALREADY_EXISTS), and a create whose derived name kept
-  colliding (MEMORY_URN_CONFLICT, no URN shown) also exits 5, each with the
-  server's message. Changing the slug of such a memory later (memory set <ref>
-  --slug) is refused with exit 2 (APP_MEMORY_SLUG_FIXED): its slug is fixed. An older
-  server still uses --name and refuses a create without one as a version
-  mismatch (exit 2).
+  creates your own personal or private memory in the App. It works in a
+  user-owned App (one with no organization) too, for its owner and each member,
+  and each member creates their own. You must be a member of the App, with one
+  exception: the owner of a user-owned App needs no membership row to create
+  their own memory there, but does need one to attach a memory (memory attach).
+  The memory is yours: the App's owner cannot read a member's private memory,
+  and reads a personal one only if you share it with them (memory share). An
+  older server refuses the create in a user-owned App: a member gets
+  BAD_USER_INPUT (exit 2), an owner without a membership row gets FORBIDDEN
+  (exit 8).
+  Give no --name: the server names the memory from the App and your handle (your
+  URN and name are printed), a current server ignores a --name here, and you may
+  hold one memory of each class per App. A second create for the same class is
+  refused with exit 5 (APP_USER_MEMORY_ALREADY_EXISTS), and a create whose
+  derived name kept colliding (MEMORY_URN_CONFLICT, no URN shown) also exits 5,
+  each with the server's message. Changing the slug of such a memory later
+  (memory set <ref> --slug) is refused with exit 2 (APP_MEMORY_SLUG_FIXED): its
+  slug is fixed. An older server still uses --name and refuses a create without
+  one as a version mismatch (exit 2).
 
   --app <app> --class app --name <name>, without --agent, adds a new app memory
   that the App's participants read and write. The App must have an Agent
