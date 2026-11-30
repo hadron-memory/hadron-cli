@@ -237,7 +237,8 @@ Apps:
 					}
 				}
 				if err != nil {
-					return memoryDTO{}, api.MapError(err)
+					// cli#3418: the refusal keeps the server's code in the --json envelope, as the update path does.
+					return memoryDTO{}, api.MapErrorKeepingCode(err)
 				}
 				if res == nil {
 					return memoryDTO{}, exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -250,7 +251,7 @@ Apps:
 			// Set on create when the memory was made but the follow-up updateMemory
 			// (--slug rename and/or --schema) failed — a partial write we report,
 			// then exit non-zero.
-			var postCreateErr error
+			var postCreateErr, postCreateRaw error
 			// #592 (cor:acl:080:04): sent only when given, so an omitted flag
 			// preserves the current listing; false unasked would de-list.
 			var listedArg *bool
@@ -270,7 +271,7 @@ Apps:
 					}
 					resp, err := gen.CreateAppMemory(cmd.Context(), client, appRef, name, optional(short), optional(description), tagsArg)
 					if err != nil {
-						return api.MapError(err)
+						return api.MapErrorKeepingCode(err) // cli#3418
 					}
 					if resp == nil || resp.CreateAppMemory == nil {
 						return exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -381,7 +382,7 @@ Apps:
 				// it was sent in the create call.
 				if schemaArg != nil {
 					if resp, rerr := updateMemory(cmd, client, m.ID, nil, nil, nil, nil, nil, nil, nil, nil, schemaArg, nil, updateSettingArgs{}); rerr != nil {
-						postCreateErr = api.MapError(rerr)
+						postCreateErr, postCreateRaw = api.MapError(rerr), rerr
 					} else if resp == nil || resp.UpdateMemory == nil {
 						postCreateErr = exitcode.Newf(exitcode.Error, "server returned no memory on the post-create update")
 					} else {
@@ -449,9 +450,10 @@ Apps:
 			// non-zero so a script doesn't read a clean success (matches node import
 			// --with-edges).
 			if postCreateErr != nil {
-				return exitcode.Newf(exitcode.Error,
+				// cli#3418: the report keeps its wording and exit class, and carries the refusal's code.
+				return api.WithServerCode(exitcode.Newf(exitcode.Error,
 					"memory created as %s, but applying schema failed: %v — retry against the created memory (hadron memory set %s ...)",
-					m.URN, postCreateErr, m.URN)
+					m.URN, postCreateErr, m.URN), postCreateRaw)
 			}
 			return nil
 		},
