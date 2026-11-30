@@ -142,8 +142,9 @@ func TestRunGetJSONExistingKeysUnchanged(t *testing.T) {
 			t.Errorf("%s = %s, want %s", k, m[k], v)
 		}
 	}
-	if len(m) != 23+4 {
-		t.Errorf("expected exactly the 23 existing keys plus 4 additive, got %d", len(m))
+	// 4 additive from cli#1180, 1 from cli#3073 (correctedCostMicroCents).
+	if len(m) != 23+4+1 {
+		t.Errorf("expected exactly the 23 existing keys plus 5 additive, got %d", len(m))
 	}
 }
 

@@ -162,8 +162,9 @@ func TestBillingCorrectCostsStopsWhenACallCorrectsNothing(t *testing.T) {
 	if q.count() != 1 {
 		t.Errorf("no further request after a call that corrects nothing, got %d", q.count())
 	}
-	if !strings.Contains(stderr, "corrected nothing while 3 units remain") {
-		t.Errorf("stderr must say why it stopped:\n%s", stderr)
+	// With --json the failure envelope carries the message.
+	if !strings.Contains(out+stderr, "corrected nothing while 3 units remain") {
+		t.Errorf("the failure must say why it stopped:\n%s%s", out, stderr)
 	}
 	if strings.Contains(out, `"calls"`) {
 		t.Errorf("no result object on a failed run: %s", out)
@@ -228,7 +229,7 @@ func TestBillingCorrectCostsAsksOnceBeforeTheFirstCall(t *testing.T) {
 			t.Errorf("answer %q: err %v, %d requests, want %d", answer, err, q.count(), wantRequests)
 		}
 		prompt := errOut.String()
-		if n := strings.Count(prompt, "[y/N]"); n != 1 {
+		if n := strings.Count(prompt, "(y/N)"); n != 1 {
 			t.Errorf("answer %q: want one prompt, got %d:\n%s", answer, n, prompt)
 		}
 		for _, part := range []string{long, "row-right", "mistyped rate"} {

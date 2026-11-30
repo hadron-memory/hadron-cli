@@ -35,7 +35,8 @@ from 2026-11-24 or later; an older server refuses the value.
 The list pages to exhaustion. COST is the run's priced
 cost ("unknown" = no figure, not zero); REASON is the failure kind of a failed,
 timed-out or cancelled run ("unknown" if the server gave none; "run get" has
-the full reason).`,
+the full reason). CORRECTED COST is the cost after cost corrections ("—" =
+none to show); COST stays the original.`,
 		Example: `  hadron run list --app acme.com:ops --status FAILED
   hadron run list --org acme.com --json`,
 		Args: cobra.NoArgs,
@@ -136,9 +137,9 @@ the full reason).`,
 			}
 
 			return output.Write(f.IOStreams, f.JSON, runs, func(w io.Writer) error {
-				t := output.NewTable(w, "ID", "STATUS", "TRIGGER", "ENTRY", "FINISHED", "COST", "REASON")
+				t := output.NewTable(w, "ID", "STATUS", "TRIGGER", "ENTRY", "FINISHED", "COST", "CORRECTED COST", "REASON")
 				for _, r := range runs {
-					t.Row(output.SafeCell(r.ID), output.SafeCell(r.Status), output.SafeCell(r.TriggerKind), output.SafeCell(r.EntryNodeURN), output.SafeCell(output.Dash(r.FinishedAt)), costCell(r), reasonCell(r))
+					t.Row(output.SafeCell(r.ID), output.SafeCell(r.Status), output.SafeCell(r.TriggerKind), output.SafeCell(r.EntryNodeURN), output.SafeCell(output.Dash(r.FinishedAt)), costCell(r), correctedCostCell(r), reasonCell(r))
 				}
 				return t.Flush()
 			})

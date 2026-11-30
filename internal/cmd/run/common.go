@@ -43,10 +43,13 @@ type appRunDTO struct {
 	FinishedAt     *string          `json:"finishedAt"`
 
 	// Additive (#1180): null stays null (unknown), never 0.
-	FailureReason        *failureReasonDTO `json:"failureReason"`
-	CostMicroCents       *string           `json:"costMicroCents"`
-	BudgetActionsInitial *int              `json:"budgetActionsInitial"`
-	BudgetTokensInitial  *int              `json:"budgetTokensInitial"`
+	FailureReason  *failureReasonDTO `json:"failureReason"`
+	CostMicroCents *string           `json:"costMicroCents"`
+	// CorrectedCostMicroCents is the run's cost after corrections (cli#3073);
+	// null when the cost is unknown or no unit of the run was corrected.
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+	BudgetActionsInitial    *int    `json:"budgetActionsInitial"`
+	BudgetTokensInitial     *int    `json:"budgetTokensInitial"`
 }
 
 // failureReasonDTO is the server's plain-words failure cause, verbatim.
@@ -63,33 +66,34 @@ func dtoFromFields(f gen.AppRunFields) appRunDTO {
 		reason = &failureReasonDTO{Kind: fr.Kind, Summary: fr.Summary, WhoCanFix: fr.WhoCanFix, NextStep: fr.NextStep}
 	}
 	return appRunDTO{
-		FailureReason:        reason,
-		CostMicroCents:       f.CostMicroCents,
-		BudgetActionsInitial: f.BudgetActionsInitial,
-		BudgetTokensInitial:  f.BudgetTokensInitial,
-		ID:                   f.Id,
-		OrganizationID:       f.OrganizationId,
-		AppID:                f.AppId,
-		AgentID:              f.AgentId,
-		Status:               string(f.Status),
-		TriggerKind:          string(f.TriggerKind),
-		TriggerID:            f.TriggerId,
-		EntryNodeURN:         f.EntryNodeUrn,
-		CurNodeURN:           f.CurNodeUrn,
-		UserID:               f.UserId,
-		CreatedBy:            f.CreatedBy,
-		ParentRunID:          f.ParentRunId,
-		Attempts:             f.Attempts,
-		BudgetActions:        f.BudgetActions,
-		BudgetTokens:         f.BudgetTokens,
-		TimeoutMs:            f.TimeoutMs,
-		Policy:               f.Policy,
-		EventData:            f.EventData,
-		Data:                 f.Data,
-		Failure:              f.Failure,
-		CreatedAt:            f.CreatedAt,
-		StartedAt:            f.StartedAt,
-		FinishedAt:           f.FinishedAt,
+		FailureReason:           reason,
+		CostMicroCents:          f.CostMicroCents,
+		CorrectedCostMicroCents: f.CorrectedCostMicroCents,
+		BudgetActionsInitial:    f.BudgetActionsInitial,
+		BudgetTokensInitial:     f.BudgetTokensInitial,
+		ID:                      f.Id,
+		OrganizationID:          f.OrganizationId,
+		AppID:                   f.AppId,
+		AgentID:                 f.AgentId,
+		Status:                  string(f.Status),
+		TriggerKind:             string(f.TriggerKind),
+		TriggerID:               f.TriggerId,
+		EntryNodeURN:            f.EntryNodeUrn,
+		CurNodeURN:              f.CurNodeUrn,
+		UserID:                  f.UserId,
+		CreatedBy:               f.CreatedBy,
+		ParentRunID:             f.ParentRunId,
+		Attempts:                f.Attempts,
+		BudgetActions:           f.BudgetActions,
+		BudgetTokens:            f.BudgetTokens,
+		TimeoutMs:               f.TimeoutMs,
+		Policy:                  f.Policy,
+		EventData:               f.EventData,
+		Data:                    f.Data,
+		Failure:                 f.Failure,
+		CreatedAt:               f.CreatedAt,
+		StartedAt:               f.StartedAt,
+		FinishedAt:              f.FinishedAt,
 	}
 }
 
@@ -145,7 +149,11 @@ func writeRunDetail(w io.Writer, r appRunDTO) error {
 	if r.CurNodeURN != nil && *r.CurNodeURN != "" {
 		fmt.Fprintf(w, "  at %s\n", output.SafeCell(*r.CurNodeURN))
 	}
-	fmt.Fprintf(w, "  attempts %d  cost %s\n", r.Attempts, formatCost(r.CostMicroCents))
+	fmt.Fprintf(w, "  attempts %d  cost %s", r.Attempts, formatCost(r.CostMicroCents))
+	if r.CorrectedCostMicroCents != nil {
+		fmt.Fprintf(w, "  corrected cost %s", formatCost(r.CorrectedCostMicroCents))
+	}
+	fmt.Fprintln(w)
 	if r.BudgetActions != nil || r.BudgetTokens != nil {
 		fmt.Fprintf(w, "  budget %s actions / %s tokens\n", optInt(r.BudgetActions), optInt(r.BudgetTokens))
 	}
@@ -227,15 +235,29 @@ func formatCostValue(mc *string) string {
 	return fmt.Sprintf("$%s.%s (%s micro-cents)", whole, frac, s)
 }
 
-// costCell and reasonCell are the compact `run list` columns.
+// costCell, correctedCostCell and reasonCell are the compact `run list` columns.
 func costCell(r appRunDTO) string {
 	if r.CostMicroCents == nil {
 		return "unknown"
 	}
-	c := formatCost(r.CostMicroCents)
+	return compactCost(r.CostMicroCents)
+}
+
+// correctedCostCell shows "—" for no correction: null here is not an unknown
+// cost, which the COST column already says.
+func correctedCostCell(r appRunDTO) string {
+	if r.CorrectedCostMicroCents == nil {
+		return "—"
+	}
+	return compactCost(r.CorrectedCostMicroCents)
+}
+
+// compactCost is formatCost without the micro-cents tail; mc is not nil.
+func compactCost(mc *string) string {
+	c := formatCost(mc)
 	// Only the digit form carries a " (N micro-cents)" tail to cut; a non-digit
 	// cost keeps its marker (cli#1428 C3).
-	if isMicroCentCount(*r.CostMicroCents) {
+	if isMicroCentCount(*mc) {
 		if i := strings.Index(c, " ("); i > 0 {
 			c = c[:i]
 		}
