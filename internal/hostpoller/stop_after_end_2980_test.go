@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
@@ -476,17 +477,19 @@ func TestStopAfterEndSweepLeavesAnOpenSessionOut3453(t *testing.T) {
 	}
 }
 
-// The production call-site gate must itself suppress the call, independently
-// of sweepStopAfterEnd's defensive guard. The empty-session row is a control.
+// Observe the actual sweep call, independently of the helper's own guard.
+// A no-session row is a positive control for the observation seam.
 func TestStopAfterEndCallSiteGuard3472(t *testing.T) {
 	for _, tc := range []struct {
 		session string
-		want    int
+		want    int32
 	}{{"open", 0}, {"", 1}} {
-		calls := 0
-		ifSessionEnded(longRow2980(tc.session), func() { calls++ })
-		if calls != tc.want {
-			t.Errorf("session %q: calls=%d, want %d", tc.session, calls, tc.want)
+		f := newStopAfterEnd2980(t, longRow2980(tc.session), StopOnEndAlways)
+		var calls atomic.Int32
+		f.p.relaunch.stopAfterEnd = func(context.Context, *RelaunchDependencies, RelaunchSnapshot, RelaunchWorker) { calls.Add(1) }
+		f.sweep(t)
+		if got := calls.Load(); got != tc.want {
+			t.Errorf("session %q: calls=%d, want %d", tc.session, got, tc.want)
 		}
 	}
 }

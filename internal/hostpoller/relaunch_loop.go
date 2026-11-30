@@ -47,6 +47,9 @@ type RelaunchDependencies struct {
 	// TreeState reads a worktree's Git state for that stop's clean-tree proof;
 	// nil is GitTree.
 	TreeState func(ctx context.Context, dir string) (GitTreeState, error)
+	// stopAfterEnd is an internal observation seam for the sweep call-site;
+	// nil uses the production helper.
+	stopAfterEnd func(context.Context, *RelaunchDependencies, RelaunchSnapshot, RelaunchWorker)
 }
 
 func (p *Poller) EnableRelaunch(d RelaunchDependencies) error {
@@ -293,9 +296,15 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 			report.add(row.WorkerID, outcome, code)
 			continue
 		}
-		// cli#2980: a stop_on_end: always worker whose agent ended its own
-		// session. The row's run record remains NO_OPEN_SESSION.
-		ifSessionEnded(row, func() { p.sweepStopAfterEnd(ctx, d, initial, row) })
+		if row.SessionID == "" {
+			// cli#2980: a stop_on_end: always worker whose agent ended its own
+			// session. The row's run record remains NO_OPEN_SESSION.
+			stop := p.sweepStopAfterEnd
+			if d.stopAfterEnd != nil {
+				stop = d.stopAfterEnd
+			}
+			stop(ctx, d, initial, row)
+		}
 		runner, target, skip, ok := p.relaunchRunner(d, initial, row, journal, generation, nil)
 		if !ok {
 			report.add(row.WorkerID, "SKIPPED", skip)
@@ -303,14 +312,6 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 		}
 		result, _ := runner.Execute(ctx, target) // closed result/reason is emitted by Log
 		report.add(row.WorkerID, strings.ToUpper(result.Status), result.Reason)
-	}
-}
-
-// ifSessionEnded is the sweep call-site gate, separate from the helper's own
-// defensive guard so neither depends on the other.
-func ifSessionEnded(row RelaunchWorker, stop func()) {
-	if row.SessionID == "" {
-		stop()
 	}
 }
 
