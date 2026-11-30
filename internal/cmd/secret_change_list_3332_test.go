@@ -137,8 +137,8 @@ func TestChangeListRefusesANullRow3332(t *testing.T) {
 func TestChangeListTransportFailureIsNotAnEmptyList3332(t *testing.T) {
 	srv, _ := fake2738(t, only2738(502, "bad gateway"))
 	stdout, _, code := run2738(t, srv.URL, "change", "list", "--json")
-	if code == 0 || strings.TrimSpace(stdout) == "[]" {
-		t.Fatalf("a failed read must not look like an empty list: exit %d %q", code, stdout)
+	if code != exitcode.Unavailable || strings.TrimSpace(stdout) == "[]" {
+		t.Fatalf("a failed read must be exit 7 and never look like an empty list: exit %d %q", code, stdout)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestChangeListTransportFailureIsNotAnEmptyList3332(t *testing.T) {
 // with an escape sequence never reaches the terminal (SEC10 P3 at 45933cb7). --json keeps the
 // text as sent, where the JSON encoder already makes the control inert.
 func TestChangeListTextNeutralisesControlCharacters3332(t *testing.T) {
-	row := `{"id":"r\u001b[2Jz","state":"open","operation":"up\u001b]0;pwn\u0007date","createdAt":"t\u001b[1m","expiresAt":"e\u202e"}`
+	row := `{"id":"r\u001b[2Jz","state":"op\u001b[31men","operation":"up\u001b]0;pwn\u0007date","createdAt":"t\u001b[1m","expiresAt":"e\u202e"}`
 	srv, _ := fake2738(t, only2738(200, listBody3332(row)))
 	stdout, _, code := run2738(t, srv.URL, "change", "list")
 	if code != 0 {
@@ -157,7 +157,7 @@ func TestChangeListTextNeutralisesControlCharacters3332(t *testing.T) {
 			t.Errorf("text output carries %U:\n%q", bad, stdout)
 		}
 	}
-	if !strings.Contains(stdout, "open") {
+	if !strings.Contains(stdout, "[31men") {
 		t.Errorf("the row is still shown:\n%q", stdout)
 	}
 }
