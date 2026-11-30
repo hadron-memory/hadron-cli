@@ -47,7 +47,7 @@ set". The server requires two different rows for the same provider, model and
 tier.
 
 Each unit gets a correction record beside its original cost, which is never
-changed. A unit that was charged also gets one ledger adjustment of the
+changed. A unit that was charged also gets a ledger adjustment of any
 difference on the account that paid, unless that account was deleted. Usage
 recorded before price rows were recorded on units cannot be corrected.
 "hadron billing spend", "hadron usage events" and "hadron run" show the

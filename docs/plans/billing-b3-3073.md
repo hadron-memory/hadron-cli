@@ -49,4 +49,6 @@ note names both.
 `spend`, `usage events` and every `run` command that returns a run now select
 fields that exist only since hadron-server#5587. Against an older server they
 fail document validation (nothing executes). Release the CLI only after the
-server carrying #5587 is deployed.
+server carrying #5587 is deployed. The issue's plan names this skew for `spend`
+only; `usage events` and `run` take it too, through ruling 4. No second,
+older-server operation is kept: the command fails loudly instead.
