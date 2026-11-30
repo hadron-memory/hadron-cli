@@ -536,15 +536,15 @@ section between the markers.
 | `team grant create` |  |  | y | #1054 | e8b3e2d82ff0 |  | unread |  |
 | `team grant get` |  |  | y | #1054 | 52e8ca862e78 |  | unread |  |
 | `team grant list` | ls |  | y | #1054 | 70ddfc9df115 |  | unread |  |
-| `team grant request` |  |  | y | #1054 | e449859c472e |  | unread |  |
+| `team grant request` |  |  | y | #1054 | 249af887a6f8 |  | unread |  |
 | `team grant request-selection-signature` |  |  | y | #1054 | 4ca92c639882 |  | unread |  |
-| `team grant request-signature` |  |  | y | #1054 | ef8db04fc545 |  | unread |  |
+| `team grant request-signature` |  |  | y | #1054 | 706a15f6e433 |  | unread |  |
 | `team grant revoke` |  |  | y | #1054 | 4051117ddd8a |  | unread |  |
 | `team grant rm` |  |  | y | #1054 | 3252dd3edcc2 |  | unread |  |
-| `team grant signing-request` |  |  | n | #1054 | 3bd505f4675f |  | unread |  |
-| `team grant signing-request get` |  |  | y | #1054 | 40928695254a |  | unread |  |
+| `team grant signing-request` |  |  | n | #1054 | 37757aaff817 |  | unread |  |
+| `team grant signing-request get` |  |  | y | #1054 | 1a3deb0c3ac7 |  | unread |  |
 | `team grant signing-request get-selection` |  |  | y | #1054 | e2c82dfe8d03 |  | unread |  |
-| `team grant signing-request withdraw` |  |  | y | #1054 | bab869e18832 |  | unread |  |
+| `team grant signing-request withdraw` |  |  | y | #1054 | dce0c45ece21 |  | unread |  |
 | `team grant signing-request withdraw-selection` |  |  | y | #1054 | 4f29225ca5ae |  | unread |  |
 | `team grant withdraw` |  |  | y | #1054 | 2408463d9643 |  | unread |  |
 | `team health` |  |  | n | #1054 | d1b3825cdd4d | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |

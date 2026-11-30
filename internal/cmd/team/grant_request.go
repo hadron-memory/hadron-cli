@@ -41,8 +41,7 @@ refuses first); a stderr line says so. A binding on another server, or --app
 naming another App, is refused before anything is sent.
 
 A requested grant is pending and allows nothing until a person signs it on the
-ceremony page. This command never signs and never activates a grant. It prints
-no grant state label, only the facts and allows.
+ceremony page. This command never signs and never activates a grant.
 
 These commands exist only where signing is switched on. On a server without it
 the command says "does not offer" and exits 2.
