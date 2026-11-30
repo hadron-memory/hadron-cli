@@ -330,7 +330,7 @@ func TestAppListHolderCell3398RefusesARowWhoseKindCellIsNotAKind(t *testing.T) {
 	msg := refused3398(t, func(tb testing.TB) {
 		appListHolderCell3383(tb, out, "g1")
 	})
-	if !strings.Contains(msg, "g1  memory.read  grant scope") {
+	if !strings.Contains(msg, "g1    memory.read  grant scope") {
 		t.Fatalf("the refusal must name the offending row:\n%s", msg)
 	}
 	if !strings.Contains(msg, "memory.read") {
@@ -345,7 +345,7 @@ func TestAppListHolderCell3398RefusesARowWhoseKindCellIsNotAKind(t *testing.T) {
 	msg = refused3398(t, func(tb testing.TB) {
 		appListHolderCell3383(tb, sib, "g1")
 	})
-	if !strings.Contains(msg, "g2  memory.read  grant scope") {
+	if !strings.Contains(msg, "g2    memory.read  grant scope") {
 		t.Fatalf("the refusal must name the malformed sibling row:\n%s", msg)
 	}
 }
