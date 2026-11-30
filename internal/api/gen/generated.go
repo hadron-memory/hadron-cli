@@ -29295,8 +29295,6 @@ type AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory struct {
 	// went stale: this said "four-way" from 005-agent-subscription until
 	// #1232, long after `group` (023) and `private` made it six.
 	Class MemoryClass `json:"class"`
-	// 035-visibility-enum-cleanup: nullable — set only for knowledge/group.
-	Visibility *MemoryVisibility `json:"visibility"`
 }
 
 // GetId returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Id, and is useful for accessing the field via an interface.
@@ -29311,11 +29309,6 @@ func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetName() 
 // GetClass returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Class, and is useful for accessing the field via an interface.
 func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetClass() MemoryClass {
 	return v.Class
-}
-
-// GetVisibility returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Visibility, and is useful for accessing the field via an interface.
-func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetVisibility() *MemoryVisibility {
-	return v.Visibility
 }
 
 // AttachableMemoriesResponse is returned by AttachableMemories on success.
@@ -164422,7 +164415,6 @@ query AttachableMemories ($appRef: ID!, $limit: Int, $offset: Int, $query: Strin
 			urn
 			name
 			class
-			visibility
 		}
 	}
 }
