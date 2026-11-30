@@ -5047,6 +5047,28 @@ registered worktree, or no session named is never "absent".
   for an unexpected error, `END_FAILED`. The census detail goes to the local
   `agentless-end` event, not to the server. A leave-alone, paused, halted,
   resetting or retired worker, a long-lived one, and OBSERVE/OFF never end.
+STOP AFTER AN AGENT-ENDED SESSION (hadron-cli#2980; spec cor:agt:050:10, with
+Holger's ruling A of 2026-11-30 for an opt-in long-lived worker). `worker.end`
+stops a `stop_on_end: always` worker only while its session is still open; when
+the agent ends its own session no `worker.end` follows. The same periodic pass
+(typed `launch_via: orca`, APPLY only) then stops the agent this host launched
+for a `stop_on_end: always` worker whose row has no open session, only when ALL
+hold, each unknown counting as no: (1) cwd: the agent runs in the worker's one
+desired worktree, for the session this host recorded it serving, and the
+binding names no other worker or session (re-checked under the binding lock
+at the signal); (2) session ended: a fresh desired-state read about the worker
+shows no open session, the same worktree, and RUNNING/`LONG_LIVED` or
+STOPPED/`NO_OPEN_TASK` (any other reason: leave-alone, paused, team-paused,
+halted, resetting, retired, sweep off, a short-lived worker holding a task, is
+skipped); (3) task finished: a fresh host-key `agentTasksPage` read finds no task
+assigned to the worker PENDING or STARTED (one waiting on children is STARTED);
+(4) tree clean: the worktree is a Git tree with no uncommitted changes. The
+stop is SIGTERM to the group then SIGKILL, as `worker.end`'s. It is recorded
+only in the host's own log (event `session-ended-stop`; a not-stopped reason is
+`session-ended-stop-skipped`, once per worker, session and reason): no new
+platform record (the S10 line stays SKIPPED `NO_OPEN_SESSION`; cor:agt:070:03's
+operation set is unchanged). An agent this host did not launch, or launched
+before a restart (no recorded session), is never stopped this way.
 `hadron team host up` does not end anything (it runs under the manager's
 credential, and the proof and the host-key call are the poller's): it reports
 such a worker as skipped `AGENTLESS_SESSION` (action `session.end`) instead of

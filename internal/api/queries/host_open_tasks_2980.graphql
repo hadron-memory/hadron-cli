@@ -1,0 +1,15 @@
+# hadron-cli#2980: the "task finished" proof of the stop after an agent-ended
+# session. One fresh read: does any task assigned to the worker in this App
+# remain PENDING or STARTED (a started task waiting on its child tasks is
+# STARTED)? total answers it; one item is read so its state can be checked.
+# Host key, never the worker session: the App read gate admits the App's own
+# live key without a session binding (#1755).
+query HostWorkerOpenTasks($appRef: ID!, $worker: String!) {
+  agentTasksPage(appRef: $appRef, assignee: {worker: $worker}, status: [PENDING, STARTED], limit: 1) {
+    total
+    items {
+      id
+      status
+    }
+  }
+}

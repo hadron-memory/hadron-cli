@@ -440,6 +440,21 @@ asks the server to end the session of a worker whose desired state is
 STOPPED/NO_OPEN_TASK, after a fresh matching read. An error, an unproven
 census, an agent, a leave-alone, paused or long-lived worker never ends one.
 
+STOP AFTER AN AGENT-ENDED SESSION: when a stop_on_end: always worker's agent
+ends its own session, no worker.end follows, so the same periodic pass stops
+the agent this host launched for it (short-lived, or long-lived opting in).
+Every proof must hold, else nothing is stopped and the reason is logged once:
+the agent runs in the worker's one worktree for the session this host
+recorded and the binding names no other worker or session (checked again
+under the binding lock at the signal); a fresh desired-state read shows no
+open session and reads RUNNING/LONG_LIVED or STOPPED/NO_OPEN_TASK (any other
+reason never stops: leave-alone, paused, team-paused, halted, resetting,
+retired, sweep off, or a short-lived worker holding a task); a fresh read finds
+no task assigned to the worker pending or started; the worktree is a Git tree
+with no uncommitted changes. The stop is in this host's log only (event
+session-ended-stop). An agent this host did not launch, or launched before a
+restart, is never stopped this way.
+
 PERIODIC RECOVERY (Linux, typed launch_via: orca only) preserves an open
 session whose agent vanished. It requires APPLY and current RUNNING desired
 state, matching worker/session/App/server/worktree identity, two consecutive

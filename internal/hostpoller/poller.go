@@ -193,7 +193,10 @@ type Poller struct {
 	outageRetryAfter time.Time
 	outageDelay      time.Duration
 	relaunch         *RelaunchDependencies
-	relaunchMu       sync.Mutex
+	// stopAfterEndSkips is the last reason logged per worker for not stopping
+	// after an agent-ended session (cli#2980), so a standing one logs once.
+	stopAfterEndSkips map[string]string
+	relaunchMu        sync.Mutex
 	// relaunchCancel is guarded by mu. A fatal check-in cancels the owned
 	// recovery job before joining it, without cancelling unrelated operations.
 	relaunchCancel     context.CancelFunc

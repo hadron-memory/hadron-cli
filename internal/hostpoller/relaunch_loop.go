@@ -38,6 +38,15 @@ type RelaunchDependencies struct {
 	// on this host's census proof that no agent runs (cli#2201). Unset, the
 	// sweep never ends a session.
 	EndAgentless func(context.Context, AgentlessEnd) (AgentlessEndResult, error)
+	// OpenTasks answers, with a fresh read at the moment of asking, whether any
+	// task assigned to the worker is still pending or started (one waiting on
+	// its child tasks included). The stop after an agent-ended session
+	// (hadron-cli#2980) asks it; unset, the sweep never stops a process on
+	// that path. An error is unknown, never "no open task".
+	OpenTasks func(ctx context.Context, appID, workerID string) (bool, error)
+	// TreeState reads a worktree's Git state for that stop's clean-tree proof;
+	// nil is GitTree.
+	TreeState func(ctx context.Context, dir string) (GitTreeState, error)
 }
 
 func (p *Poller) EnableRelaunch(d RelaunchDependencies) error {
@@ -283,6 +292,12 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 			outcome, code := p.sweepAgentlessEnd(ctx, d, initial, row)
 			report.add(row.WorkerID, outcome, code)
 			continue
+		}
+		if row.SessionID == "" {
+			// cli#2980: a stop_on_end: always worker whose agent ended its own
+			// session. Local only: the row's run-record line below stays the
+			// NO_OPEN_SESSION skip relaunchRunner gives it.
+			p.sweepStopAfterEnd(ctx, d, initial, row)
 		}
 		runner, target, skip, ok := p.relaunchRunner(d, initial, row, journal, generation, nil)
 		if !ok {
