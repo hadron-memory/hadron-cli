@@ -94,6 +94,21 @@ func TestGrantRequestHelpStillSaysWhatTheRequestPrints3257(t *testing.T) {
 	}
 }
 
+func TestGrantRequestHelpHasNoConflictMarkers3257(t *testing.T) {
+	// F2, carry-2 review of PR #3412: CI, the inventory check and the content
+	// pins were all green while a committed ">>>>>>> origin/main" line rendered
+	// in --help — nothing automated looked for marker words. No help page may
+	// contain one.
+	for name, long := range grantRequestHelpPages(t) {
+		for i, line := range strings.Split(long, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "<<<<<<<") || strings.HasPrefix(trimmed, ">>>>>>>") || trimmed == "=======" {
+				t.Errorf("%s --help line %d is a conflict marker %q:\n%s", name, i+1, trimmed, long)
+			}
+		}
+	}
+}
+
 func TestGrantRequestHelpSharedConstRendersOnEveryPage3257(t *testing.T) {
 	// F3, review of PR #3412: the pins must show what every page that composes
 	// the const says, not only the request page. Each page's Long must contain
