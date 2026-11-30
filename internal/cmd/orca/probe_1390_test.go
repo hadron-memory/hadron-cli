@@ -101,6 +101,10 @@ func TestProbeInputContract1390(t *testing.T) {
 	if code, out := r.probe(t, "input", false, "Joshua"); code != 0 || strings.TrimSpace(out) != "Joshua draft: fix the flaky test" {
 		t.Fatalf("text mode %d %q", code, out)
 	}
+	// worker is the App's spelling of the name, not the argument's.
+	if code, out := r.probe(t, "input", true, "joshua"); code != 0 || decode(t, out)["worker"] != "Joshua" {
+		t.Fatalf("worker from the argument: %d %s", code, out)
+	}
 }
 
 func TestProbeLastTurnContract1390(t *testing.T) {
