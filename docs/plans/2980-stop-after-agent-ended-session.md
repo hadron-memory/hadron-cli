@@ -37,7 +37,7 @@ The worktree is reserved against a concurrent launch (`reserveWorktreeLaunch`) f
 
 ## Record
 The host's own event stream only: `session-ended-stop` (worker, session, the proof, what was stopped) and
-`session-ended-stop-skipped` (the reason, logged once per worker + session + reason). No platform record:
+`session-ended-stop-skipped` (the reason, logged when the worker's session + reason pair changes). No platform record:
 the S10 sweep line stays SKIPPED `NO_OPEN_SESSION`; no host-operation type is added.
 
 ## Follow-ups (hadron-cli#3449)

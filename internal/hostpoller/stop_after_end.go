@@ -76,7 +76,8 @@ func stopAfterEndReason(row RelaunchWorker) bool {
 // sweepStopAfterEnd runs the stop for one desired row with no open session.
 // It is quiet for a worker that is not a candidate (not always, or no live
 // agent of this host's launch); every candidate that is not stopped logs why,
-// once per distinct reason, so a standing state does not repeat each pass.
+// when its reason changes (see skipStopAfterEnd), so a standing state does not
+// repeat each pass.
 func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies, initial RelaunchSnapshot, row RelaunchWorker) {
 	if d.OpenTasks == nil || row.SessionID != "" {
 		return
@@ -210,8 +211,10 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 	p.mu.Unlock()
 }
 
-// skipStopAfterEnd logs why a candidate was not stopped, once per worker,
-// session and reason code.
+// skipStopAfterEnd logs why a candidate was not stopped, when the worker's
+// pair of session and reason code differs from the last one logged for it (one
+// slot per worker): a standing reason logs once, one that returns after another
+// logs again.
 func (p *Poller) skipStopAfterEnd(workerID, session, code, why string) {
 	// The key is the stable code, never the text: a reason that embeds an
 	// error would otherwise change, and log again, on every pass.

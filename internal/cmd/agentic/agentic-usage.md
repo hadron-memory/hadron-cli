@@ -5066,8 +5066,9 @@ assigned to the worker PENDING or STARTED (one waiting on children is STARTED);
 stop is SIGTERM to the group then SIGKILL, as `worker.end`'s. It is recorded
 only in the host's own log (event `session-ended-stop`, `reason`
 `SESSION_ENDED`; a not-stopped one is `session-ended-stop-skipped` with a stable
-`reason` code, once per worker, session and code, so its `detail` names the first
-cause only:
+`reason` code, logged when a worker's session-and-code pair changes (so a code
+that returns after another is logged again, and `detail` names the cause at that
+log only):
 a failed re-read is `FRESH_READ_FAILED` with the read's error, an answer about
 another App or host `FRESH_READ_MISMATCH`; cli#3449): no new
 platform record (the S10 line stays SKIPPED `NO_OPEN_SESSION`; cor:agt:070:03's
