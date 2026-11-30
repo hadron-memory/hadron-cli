@@ -182,7 +182,7 @@ revision of a compiled node that already exists. It never creates the node,
 never sets or moves a pointer (pointerSet is false whatever --no-set-pointer
 says) and never provisions an organisation grant (BOOT_PROMPT_GRANT_REQUIRED).
 A session that may not write that memory, or whose compile would create the
-node or change a pointer, is refused BOOT_PROMPT_COMPILE_NOT_PERMITTED.
+node, is refused BOOT_PROMPT_COMPILE_NOT_PERMITTED.
 --as-worker never falls back to you: without a usable binding for this server
 and App it refuses (exit 2) without sending a mutation. App/worker identity
 reads may be needed first. An unreadable target App is refused exactly like a
@@ -204,8 +204,8 @@ memory that holds the compiled node, as a new unapproved revision of a compiled
 node that already exists. It never creates the node, never sets or moves a
 pointer (pointerSet is false whatever --no-set-pointer says) and never
 provisions an organisation grant (BOOT_PROMPT_GRANT_REQUIRED). A session that
-may not write that memory, or whose compile would create the node or change a
-pointer, is refused BOOT_PROMPT_COMPILE_NOT_PERMITTED.
+may not write that memory, or whose compile would create the node, is refused
+BOOT_PROMPT_COMPILE_NOT_PERMITTED.
 --as-worker never falls back to you: without a usable binding for this server
 and App it refuses (exit 2) without sending a mutation. App/worker identity
 reads may be needed first. An unreadable target App is refused exactly like a

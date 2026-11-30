@@ -5896,10 +5896,10 @@ reads stay yours. A worker-session compile needs no grant (hadron-server#5453, c
 server compiles where that session may write the memory that holds the compiled
 node, as a new unapproved revision of a compiled node that already exists; it
 forces `pointerSet` false, never creates the node, never sets or moves a pointer
-(`app agent compile` also needs the App-Agent pointer to name the node already)
 and never provisions an organisation grant (`BOOT_PROMPT_GRANT_REQUIRED`); a
-session that may not write that memory, or whose compile would create the node
-or change a pointer, is refused `BOOT_PROMPT_COMPILE_NOT_PERMITTED`. For an
+session that may not write that memory, or whose compile would create the node,
+is refused `BOOT_PROMPT_COMPILE_NOT_PERMITTED` (`app agent compile` is also
+refused when the App-Agent pointer does not already name the node). For an
 APPROVAL (`node approve`, `team worker approve`) the server still admits a worker
 only under a signed `bootprompt.compile.approve` batch grant (cor:agt:040:18).
 The CLI sends no `setPointer` it did not send before and checks no grant. `--as-worker` never falls back to you. It refuses (exit 2)
