@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 	"github.com/spf13/cobra"
@@ -334,6 +335,100 @@ func TestProbeMultipleTerminals1390(t *testing.T) {
 		code, out := r.probe(t, name, true, "Joshua")
 		m := decode(t, out)
 		if code != 0 || m["reason"] != "multiple_terminals" || m["terminal"] != nil || m["worker"] != "Joshua" {
+			t.Fatalf("%s: exit %d: %v", name, code, m)
+		}
+	}
+}
+
+// Gino's P2 (blind, 4b46afaf): a name never resolves to the last match. A
+// worker id wins, then an exact name, then a case-folded one; two at one step
+// is ambiguous, exit 2, without the name.
+func TestProbeWorkerMatchOrder1390(t *testing.T) {
+	setup := func() *rig {
+		r := newRig(t)
+		r.reads.workers = []Worker{{ID: "w_j", Name: "Joshua"}, {ID: "w_a", Name: "Ada"}, {ID: "w_x", Name: "joshua"}, {ID: "w_n", Name: "w_a"}}
+		r.joshua(idleScreen)
+		r.orca.terms = append(r.orca.terms, term("term_a", "/w/ada", "claude"))
+		r.orca.screens["term_a"] = idleScreen
+		return r
+	}
+	r := setup()
+	if code, out := r.probe(t, "input", true, "Joshua"); code != 0 || decode(t, out)["worker"] != "Joshua" {
+		t.Fatalf("exact name: %d %s", code, out)
+	}
+	// "w_a" is Ada's id and another worker's name: the id wins.
+	if code, out := r.probe(t, "input", true, "w_a"); code != 0 || decode(t, out)["worker"] != "Ada" {
+		t.Fatalf("id first: %d %s", code, out)
+	}
+	code, out := r.probe(t, "input", false, "JOSHUA")
+	if code != exitcode.Usage || !strings.Contains(out, "more than one") || strings.Contains(out, "JOSHUA") {
+		t.Fatalf("ambiguous: %d %q", code, out)
+	}
+	if len(r.orca.commands) == 0 {
+		t.Fatal("Orca was not listed first")
+	}
+}
+
+// Gino's P2: endedAt's date is bounded by the terminal's last output, so a
+// terminal silent for two days does not read as finished today.
+func TestProbeLastTurnDateFromLastOutput1390(t *testing.T) {
+	r := newRig(t)
+	r.joshua(idleScreen) // "done 3:54 PM"
+	r.orca.terms[0]["lastOutputAt"] = clock.Add(-48 * time.Hour).Add(-30 * time.Minute).UnixMilli()
+	code, out := r.probe(t, "last-turn", true, "Joshua")
+	if m := decode(t, out); code != 0 || m["endedAt"] != "2026-10-27T15:54:00Z" || m["durationSeconds"] != float64(70) {
+		t.Fatalf("exit %d: %v", code, m)
+	}
+	// A last output in the future proves nothing: the read time bounds it.
+	r.orca.terms[0]["lastOutputAt"] = clock.Add(25 * time.Hour).UnixMilli()
+	if _, out := r.probe(t, "last-turn", true, "Joshua"); decode(t, out)["endedAt"] != "2026-10-29T15:54:00Z" {
+		t.Fatalf("future last output: %s", out)
+	}
+}
+
+// The terminal-level reasons reach every probe's receipt.
+func TestProbeTerminalReasons1390(t *testing.T) {
+	for name, c := range map[string]struct {
+		setup  func(*rig)
+		reason string
+	}{
+		"not connected": {func(r *rig) { r.joshua(idleScreen); r.orca.terms[0]["connected"] = false }, "no_agent"},
+		"no screen":     {func(r *rig) { r.joshua(idleScreen); r.orca.sources = map[string]string{"term_j": "screen-unavailable"} }, "no_screen"},
+		"bare shell":    {func(r *rig) { r.joshua([]string{"orca@host:~/w$"}); r.orca.terms[0]["agentIdentity"] = nil }, "bare_shell"},
+	} {
+		for probe := range probeCmds {
+			r := newRig(t)
+			c.setup(r)
+			code, out := r.probe(t, probe, true, "Joshua")
+			if m := decode(t, out); code != 0 || m["reason"] != c.reason {
+				t.Fatalf("%s %s: exit %d: %v", name, probe, code, m)
+			}
+		}
+	}
+}
+
+// Codex through the command: an empty composer and a draft.
+func TestProbeInputCodex1390(t *testing.T) {
+	r := newRig(t)
+	r.ada(codexScreen)
+	if code, out := r.probe(t, "input", true, "Ada"); code != 0 || decode(t, out)["input"] != "empty" {
+		t.Fatalf("empty: %d %s", code, out)
+	}
+	r = newRig(t)
+	r.ada([]string{"• Done.", "  Worked for 3s • 3:16 PM", "› run the tests", "  GPT-6.1 Terra medium · ~/w/ada", "  ? for shortcuts"})
+	if code, out := r.probe(t, "input", true, "Ada"); code != 0 || decode(t, out)["input"] != "draft" || decode(t, out)["text"] != "run the tests" {
+		t.Fatalf("draft: %d %s", code, out)
+	}
+}
+
+// model-family reads through a menu and a usage limit (only the strict probes
+// refuse them): the agent is known, the banner is not drawn.
+func TestProbeModelFamilyReadsThrough1390(t *testing.T) {
+	for name, screen := range map[string][]string{"menu": menuScreen, "usage limit": limitScreen} {
+		r := newRig(t)
+		r.joshua(screen)
+		code, out := r.probe(t, "model-family", true, "Joshua")
+		if m := decode(t, out); code != 0 || m["agent"] != "claude-code" || m["family"] != nil || m["reason"] != "not_shown" {
 			t.Fatalf("%s: exit %d: %v", name, code, m)
 		}
 	}

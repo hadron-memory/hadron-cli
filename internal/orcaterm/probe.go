@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ComposerText is the text typed into a recognized composer: Orca's draft
@@ -33,43 +34,29 @@ var turnDuration = regexp.MustCompile(`Worked for (?:(\d+)h ?)?(?:(\d+)m ?)?(?:(
 
 // LastTurnDuration is how long the newest finished turn on screen ran, in
 // seconds, or ok false when the screen shows no finished-turn stamp. It reads
-// the same line LastTurnAt reads (the lowest stamp of the family), so the two
-// describe one turn.
-func LastTurnDuration(sc *Screen, family string) (seconds int, ok bool) {
-	var stamp *regexp.Regexp
-	switch family {
-	case "claude":
-		stamp = claudeTurnStamp
-	case "codex":
-		stamp = codexTurnStamp
-	default:
+// exactly the line LastTurnAt reads (given the same now), so the two describe
+// one turn; a stamp line that draws no duration is ok false, never another
+// line's.
+func LastTurnDuration(sc *Screen, family string, now time.Time) (seconds int, ok bool) {
+	i, at := lastTurnStamp(sc, family, now)
+	if at == nil {
 		return 0, false
 	}
-	if !sc.usable() {
+	m := turnDuration.FindStringSubmatch(squash(sc.Tail[i]))
+	if m == nil || (m[1] == "" && m[2] == "" && m[3] == "") {
 		return 0, false
 	}
-	for i := len(sc.Tail) - 1; i >= 0; i-- {
-		line := squash(sc.Tail[i])
-		if !stamp.MatchString(line) {
-			continue
-		}
-		m := turnDuration.FindStringSubmatch(line)
-		if m == nil || (m[1] == "" && m[2] == "" && m[3] == "") {
-			return 0, false
-		}
-		total := 0
-		for i, unit := range []int{3600, 60, 1} {
-			if m[i+1] != "" {
-				n, err := strconv.Atoi(m[i+1])
-				if err != nil {
-					return 0, false
-				}
-				total += n * unit
+	total := 0
+	for k, unit := range []int{3600, 60, 1} {
+		if m[k+1] != "" {
+			n, err := strconv.Atoi(m[k+1])
+			if err != nil {
+				return 0, false
 			}
+			total += n * unit
 		}
-		return total, true
 	}
-	return 0, false
+	return total, true
 }
 
 // ContextMeasure names what a harness's context figure is a share of. The two
@@ -159,7 +146,9 @@ func ShownModel(sc *Screen, family string) (model string, ok bool) {
 	}
 	switch family {
 	case "claude":
-		for i := 0; i+1 < len(sc.Tail); i++ {
+		// The newest banner wins: a restart in the same terminal draws a
+		// second one below the first.
+		for i := len(sc.Tail) - 2; i >= 0; i-- {
 			if !claudeBannerTitle.MatchString(sc.Tail[i]) {
 				continue
 			}

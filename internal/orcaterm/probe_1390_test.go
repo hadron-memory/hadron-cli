@@ -1,6 +1,11 @@
 package orcaterm
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+var probeNow = time.Date(2026, 10, 29, 23, 30, 0, 0, time.UTC)
 
 // cli#1390: the screen readers behind the `hadron orca terminal` probes. Each
 // answers only what the screen draws; everything else is "not shown".
@@ -40,6 +45,7 @@ func TestShownModel1390(t *testing.T) {
 		"codex model menu draws no model": {[]string{"  Select Model and Effort", "› 1. GPT-6.1-Sol (current)  Latest workhorse model", "  enter select · esc back"}, "codex", "", false},
 		"claude start banner":             {claudeStart, "claude", "Sonnet 5.5", true},
 		"claude banner scrolled away":     {[]string{"⏺ Done.", probeRule, "❯ ", probeRule}, "claude", "", false},
+		"a restart: the newest banner":    {append(append([]string{}, claudeStart[:3]...), " ▐▛███▛█   Claude Code v2.1.303", "▝▜██████▀  glm-5.3 · API Usage Billing", probeRule, "❯ ", probeRule), "claude", "glm-5.3", true},
 		"claude reply quoting a banner":   {[]string{"⏺ the banner said Opus 5.5 · Claude Max", probeRule, "❯ ", probeRule}, "claude", "", false},
 		"unknown family":                  {claudeStart, "", "", false},
 		"a logo-like line with no title":  {[]string{"▝▜ Opus 5.5 · Claude Max", "▝▜ Opus 5.5 · Claude Max", probeRule, "❯ ", probeRule}, "claude", "", false},
@@ -108,11 +114,14 @@ func TestLastTurnDuration1390(t *testing.T) {
 		"codex seconds only":         {[]string{"  Worked for 1s • 11:18 PM"}, "codex", 1, true},
 		"the newest stamp wins":      {[]string{"  Worked for 9s • 11:18 PM", "› x", "  Worked for 3s • 11:19 PM"}, "codex", 3, true},
 		"no stamp":                   {[]string{"⏺ Done.", probeRule, "❯ ", probeRule}, "claude", 0, false},
-		"the other family's stamp":   {[]string{"✻ Worked for 1m 10s · done 3:54 PM"}, "codex", 0, false},
-		"unknown family":             {[]string{"✻ Worked for 1m 10s · done 3:54 PM"}, "", 0, false},
+		// The lower stamp draws no valid time, so LastTurnAt reads the upper
+		// one: the duration must come from that same line (Gino's P2).
+		"the line LastTurnAt reads": {[]string{"✻ Worked for 9s · done 3:50 PM", "✻ Worked for 3s · done 13:99 PM"}, "claude", 9, true},
+		"the other family's stamp":  {[]string{"✻ Worked for 1m 10s · done 3:54 PM"}, "codex", 0, false},
+		"unknown family":            {[]string{"✻ Worked for 1m 10s · done 3:54 PM"}, "", 0, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, ok := LastTurnDuration(probeScreen(c.lines...), c.family)
+			got, ok := LastTurnDuration(probeScreen(c.lines...), c.family, probeNow)
 			if got != c.want || ok != c.ok {
 				t.Fatalf("LastTurnDuration = %d, %v; want %d, %v", got, ok, c.want, c.ok)
 			}
