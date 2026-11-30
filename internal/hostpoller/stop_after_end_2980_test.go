@@ -112,14 +112,14 @@ func (f *stopAfterEnd2980) logged(kind string) []Event {
 
 // skippedFor asserts the not-stopped reason the host logged names the guard
 // that decided, so a guard backstopped by a later one is still pinned.
-func (f *stopAfterEnd2980) skippedFor(t *testing.T, want string) {
+func (f *stopAfterEnd2980) skippedFor(t *testing.T, code, detail string) {
 	t.Helper()
 	for _, e := range f.logged("session-ended-stop-skipped") {
-		if strings.Contains(e.Detail, want) {
+		if e.Reason == code && strings.Contains(e.Detail, detail) {
 			return
 		}
 	}
-	t.Errorf("no skip reason in the host log names %q: %+v", want, f.logged("session-ended-stop-skipped"))
+	t.Errorf("no skip event has reason %q and detail %q: %+v", code, detail, f.logged("session-ended-stop-skipped"))
 }
 
 func (f *stopAfterEnd2980) notStopped(t *testing.T, why string) {
@@ -216,17 +216,30 @@ func TestStopAfterAgentEndedSessionNeedsTheCwdProof2980(t *testing.T) {
 	f.p.mu.Unlock()
 	f.sweep(t)
 	f.notStopped(t, "the launched agent runs in another worktree than the worker's")
-	f.skippedFor(t, "could not be verified")
+	f.skippedFor(t, "WORKTREE_MISMATCH", "could not be verified")
 
-	for name, b := range map[string]delivery.Binding{
-		"another worker":  {WorkerID: "id-someone", SessionID: "x"},
-		"another session": {WorkerID: "id-iris", SessionID: "s2"},
-		"unreadable":      {Unusable: true},
+	missing := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	missing.p.mu.Lock()
+	delete(missing.p.agentTrees, "id-iris")
+	missing.p.mu.Unlock()
+	missing.sweep(t)
+	missing.notStopped(t, "the launched agent's worktree is not recorded")
+	missing.skippedFor(t, "WORKTREE_MISMATCH", "could not be verified")
+
+	for _, tc := range []struct {
+		name    string
+		binding delivery.Binding
+	}{
+		{"another worker", delivery.Binding{WorkerID: "id-someone", SessionID: "x"}},
+		{"another session", delivery.Binding{WorkerID: "id-iris", SessionID: "s2"}},
+		{"unreadable", delivery.Binding{Unusable: true}},
 	} {
-		g := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
-		g.p.bound = func(string) delivery.Binding { return b }
-		g.sweep(t)
-		g.notStopped(t, "binding of "+name)
+		t.Run(tc.name, func(t *testing.T) {
+			g := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+			g.p.bound = func(string) delivery.Binding { return tc.binding }
+			g.sweep(t)
+			g.notStopped(t, "binding of "+tc.name)
+		})
 	}
 }
 
@@ -239,7 +252,7 @@ func TestStopAfterAgentEndedSessionNeedsTheSessionProof2980(t *testing.T) {
 	f.p.mu.Unlock()
 	f.sweep(t)
 	f.notStopped(t, "the session the agent serves is not recorded (a launch that has not bound yet)")
-	f.skippedFor(t, "is not recorded")
+	f.skippedFor(t, "SESSION_NOT_RECORDED", "is not recorded")
 
 	g := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 	first := g.src.nth
@@ -257,7 +270,7 @@ func TestStopAfterAgentEndedSessionNeedsTheSessionProof2980(t *testing.T) {
 	h.src.failAt = 2
 	h.sweep(t)
 	h.notStopped(t, "the fresh read failed")
-	h.skippedFor(t, "could not be re-read")
+	h.skippedFor(t, "FRESH_READ_FAILED", "could not be re-read")
 
 	// A fresh read that no longer shows the worker on this host, or shows it
 	// with another worktree, voids the proof.
@@ -276,7 +289,7 @@ func TestStopAfterAgentEndedSessionNeedsTheSessionProof2980(t *testing.T) {
 		}
 		k.sweep(t)
 		k.notStopped(t, "fresh read: "+name)
-		k.skippedFor(t, "no longer shows the worker")
+		k.skippedFor(t, "FRESH_ROW_CHANGED", "no longer shows the worker")
 	}
 }
 
@@ -387,7 +400,7 @@ func TestStopAfterAgentEndedSessionFirstReadReasonDecides2980(t *testing.T) {
 	}
 	f.sweep(t)
 	f.notStopped(t, "the first read holds the worker")
-	f.skippedFor(t, "desired state is STOPPED (PAUSED)")
+	f.skippedFor(t, "DESIRED_HOLDS", "desired state is STOPPED (PAUSED)")
 }
 
 // cli#3445 BLIND F2: the stop acts on the configuration as it reads at the
@@ -404,7 +417,7 @@ func TestStopAfterAgentEndedSessionHonoursAConfigChangeBetweenReads2980(t *testi
 	}
 	f.sweep(t)
 	f.notStopped(t, "stop_on_end changed to never between the reads")
-	f.skippedFor(t, "is now never")
+	f.skippedFor(t, "FRESH_NOT_ALWAYS", "is now never")
 }
 
 // cli#3445 BLIND F5: the once-only log keys on the reason's code, not its
@@ -427,4 +440,34 @@ func TestStopAfterAgentEndedSessionDedupesOnTheCodeNotTheText2980(t *testing.T) 
 		t.Errorf("the skip event must carry its stable code: %+v", got[0])
 	}
 	f.notStopped(t, "the task read keeps failing")
+}
+
+// A row naming an open session must not enter the stop proof even if this
+// helper is called directly. The relaunch loop also guards the call.
+func TestStopAfterEndDoesNotInspectAnOpenSession3453(t *testing.T) {
+	row := longRow2980("still-open")
+	f := newStopAfterEnd2980(t, row, StopOnEndAlways)
+	initial := f.src.nth(0)
+	f.p.mu.Lock()
+	f.p.workerRefs[row.WorkerID] = "iris"
+	f.p.mu.Unlock()
+	if _, _, _, _, ok := f.p.relaunchTarget(initial, row); !ok {
+		t.Fatal("precondition: the row must otherwise resolve to a valid stop target")
+	}
+	f.p.sweepStopAfterEnd(context.Background(), f.p.relaunch, initial, row)
+	f.notStopped(t, "the row names an open session")
+	if f.src.workerReads != 0 || len(f.taskAsked) != 0 || len(f.treeAsked) != 0 || len(f.logged("session-ended-stop-skipped")) != 0 {
+		t.Fatalf("open session must not enter the stop proof: fresh=%d tasks=%v trees=%v events=%v", f.src.workerReads, f.taskAsked, f.treeAsked, f.events)
+	}
+}
+
+// The sweep's call-site guard and the helper's own guard together must leave
+// a row with an open session out of the session-ended stop path.
+func TestStopAfterEndSweepLeavesAnOpenSessionOut3453(t *testing.T) {
+	f := newStopAfterEnd2980(t, longRow2980("still-open"), StopOnEndAlways)
+	f.sweep(t)
+	f.notStopped(t, "the worker still has an open session")
+	if got := f.logged("session-ended-stop-skipped"); len(got) != 0 {
+		t.Fatalf("open session entered the stop path: %+v", got)
+	}
 }
