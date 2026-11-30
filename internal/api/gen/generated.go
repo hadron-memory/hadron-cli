@@ -51797,10 +51797,11 @@ var AllDesiredStateReason = []DesiredStateReason{
 type DetachMemoryFromAppResponse struct {
 	// #5185 — remove the link of a memory to an App; the memory is never changed. The person who attached it removes their own
 	// link (even after losing read); the memory's owner and the person who manages the App remove every link of that memory in
-	// that App. No link to remove is success. The memory is judged first. A caller who cannot read it gets MEMORY_NOT_FOUND
-	// (the same answer as an unknown memory) whatever the App, so the App side tells them nothing. A caller who can read it gets FORBIDDEN when they have no authority over the link, and the
-	// same FORBIDDEN for an unknown or deleted App. The links of a soft-deleted memory cannot be detached; they sit inert
-	// until it is restored. Person only, as 'attachMemoryToApp'.
+	// that App. No link to remove is success. The memory is judged first. A caller with authority over a link in a live App
+	// needs no read. A caller with no authority gets FORBIDDEN if they can read the memory, and MEMORY_NOT_FOUND (the same
+	// answer as an unknown memory) if they cannot. An unknown or deleted App is answered by read alone, for every caller:
+	// FORBIDDEN or that MEMORY_NOT_FOUND, so the App side tells a caller who cannot read the memory nothing. The links of a
+	// soft-deleted memory cannot be detached; they sit inert until it is restored. Person only, as 'attachMemoryToApp'.
 	DetachMemoryFromApp bool `json:"detachMemoryFromApp"`
 }
 
@@ -58848,9 +58849,11 @@ func (v *GetRegisterEntryResponse) GetRegisterEntry() *GetRegisterEntryRegisterE
 type GetResendSenderResendSender struct {
 	ResendSenderFields `json:"-"`
 	// #4865 — report only. Whether the domain of the from address is verified at Resend, read
-	// live through the hadrontool-resend capability tool each time this field is selected: never
-	// cached, so it is current as of this read, and it costs one tool call per sender. Core never
-	// calls Resend itself (hrn:node:hadronmemory.com:specs:cor:int:030:01).
+	// through the hadrontool-resend capability tool. #4886 bounds the cost: reads of one sender at
+	// the same time share one tool call, and an answer (a null too) is kept for 60 seconds, so it
+	// is current as of at most 60 seconds ago; the caller's own access is checked on every read,
+	// before any kept answer is served. Core never calls Resend itself
+	// (hrn:node:hadronmemory.com:specs:cor:int:030:01).
 	// true: Resend reports the domain verified.
 	// false: Resend reports it not verified, including when Resend has no record of the domain.
 	// null: the state could not be read. The caller is not a member of the sender's organization
@@ -77049,7 +77052,7 @@ var AllNodeContentValidationState = []NodeContentValidationState{
 	NodeContentValidationStateUnvalidated,
 }
 
-// Outgoing edge on a node, used in NodeInput.edges
+// Outgoing edge on a node, used in CreateNodeInput.edges and UpdateNodeInput.edges
 type NodeEdgeInput struct {
 	Description *string `json:"description"`
 	IsRunnable  *bool   `json:"isRunnable"`
@@ -101918,9 +101921,10 @@ func (v *SetAgentModelGroupSetAgentModelGroup) GetUpdatedAt() string { return v.
 
 type SetAiModelPriceInput struct {
 	// When the row takes effect: an ISO 8601 date or date-time (a date alone is midnight UTC, no offset is UTC). It
-	// must be at least 60 seconds from now, so every server applies the row from that instant and no row is ever dated
-	// in the past; an earlier time is BAD_USER_INPUT. Defaults to now plus 60 seconds. Appends a new row: price rows
-	// are never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	// must be at least 65 seconds from now (the 60-second price-row lead plus a 5-second margin for a clock difference
+	// with the database), so every server applies the row from that instant and no row is ever dated in the past; an
+	// earlier time is BAD_USER_INPUT. Defaults to now plus 65 seconds. Appends a new row: price rows are never changed
+	// or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
 	EffectiveAt            *string `json:"effectiveAt,omitempty"`
 	InputMicroCentsPerMTok string  `json:"inputMicroCentsPerMTok"`
 	// Per-tier debit markup in basis points (2500 = 25%); omit to fall
@@ -101956,7 +101960,7 @@ func (v *SetAiModelPriceInput) GetTier() *int { return v.Tier }
 
 // SetAiModelPriceResponse is returned by SetAiModelPrice on success.
 type SetAiModelPriceResponse struct {
-	// Append an effective-dated provider rate row (spec 046). PLATFORM ADMIN - org admins must never set the prices they are billed at. The row takes effect at least 60 seconds after it is written and is never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	// Append an effective-dated provider rate row (spec 046). PLATFORM ADMIN - org admins must never set the prices they are billed at. The row takes effect at least 65 seconds after it is written (the 60-second lead plus a 5-second margin) and is never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
 	SetAiModelPrice *SetAiModelPriceSetAiModelPrice `json:"setAiModelPrice"`
 }
 
@@ -129883,9 +129887,9 @@ type UpdateMemoryResponse struct {
 	// the flag, an `EncryptedVectorIndexNotAcknowledgedError` is thrown carrying
 	// the full four-point disclosure on `error.disclosure` (single source of
 	// truth in `FR_026_DISCLOSURE` — see `src/lib/entityRef/errors.ts`). The
-	// disclosure states that the vectors are stored unencrypted and, when the
-	// index includes content passages, that the verbatim chunk text is stored
-	// unencrypted too, and that revoking removes both. On a
+	// disclosure states that the vectors are stored unencrypted, that the passage
+	// text is not stored for an encrypted memory (#5094), and that revoking
+	// removes the stored vectors. On a
 	// non-encrypted memory the flag is a no-op.
 	UpdateMemory *UpdateMemoryUpdateMemory `json:"updateMemory"`
 }
@@ -132824,8 +132828,9 @@ type UpdateSecretDeleteAfterUseResponse struct {
 	// On a PROTECTED App secret a change is only staged: it answers the error
 	// SECRET_PROTECTED_NEEDS_PASSKEY with extensions requestId and ceremonyUrl instead
 	// of a Secret, and nothing changes until the requester completes the passkey
-	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the two
-	// caps are as for createSecret. One exception: protected: true on a secret
+	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the four
+	// open-staged-request caps are as for createSecret; its 500-secret limit judges only
+	// a create. One exception: protected: true on a secret
 	// that is already protected, with no value and with metadata omitted or
 	// identical to the stored metadata, asks for no change and answers the
 	// Secret unchanged, staging nothing, to a person who passes the staging
@@ -133010,8 +133015,9 @@ type UpdateSecretProtectedResponse struct {
 	// On a PROTECTED App secret a change is only staged: it answers the error
 	// SECRET_PROTECTED_NEEDS_PASSKEY with extensions requestId and ceremonyUrl instead
 	// of a Secret, and nothing changes until the requester completes the passkey
-	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the two
-	// caps are as for createSecret. One exception: protected: true on a secret
+	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the four
+	// open-staged-request caps are as for createSecret; its 500-secret limit judges only
+	// a create. One exception: protected: true on a secret
 	// that is already protected, with no value and with metadata omitted or
 	// identical to the stored metadata, asks for no change and answers the
 	// Secret unchanged, staging nothing, to a person who passes the staging
@@ -133178,8 +133184,9 @@ type UpdateSecretResponse struct {
 	// On a PROTECTED App secret a change is only staged: it answers the error
 	// SECRET_PROTECTED_NEEDS_PASSKEY with extensions requestId and ceremonyUrl instead
 	// of a Secret, and nothing changes until the requester completes the passkey
-	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the two
-	// caps are as for createSecret. One exception: protected: true on a secret
+	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the four
+	// open-staged-request caps are as for createSecret; its 500-secret limit judges only
+	// a create. One exception: protected: true on a secret
 	// that is already protected, with no value and with metadata omitted or
 	// identical to the stored metadata, asks for no change and answers the
 	// Secret unchanged, staging nothing, to a person who passes the staging
