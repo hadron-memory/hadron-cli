@@ -82,8 +82,11 @@ func TestRetiredToolSweepReportsTrackedFiles3381(t *testing.T) {
 	put(t, root, ".gitignore", "forced.txt\n")
 	put(t, root, "forced.txt", retiredTools[1])
 	put(t, root, "docs/plans/history.md", retiredTools[0])
+	// Build output is skipped only where nothing says what is tracked.
+	put(t, root, "bin/tracked.sh", retiredTools[0])
 	git(t, root, "add", "-f", ".")
 	wantHits(t, root,
+		filepath.FromSlash("bin/tracked.sh")+":1: "+retiredTools[0],
 		"forced.txt:1: "+retiredTools[1],
 		filepath.FromSlash("scripts/with space é.sh")+":2: "+retiredTools[0])
 }
@@ -91,10 +94,16 @@ func TestRetiredToolSweepReportsTrackedFiles3381(t *testing.T) {
 func TestRetiredToolSweepSkipsADeletedTrackedFile3381(t *testing.T) {
 	root := checkout(t)
 	put(t, root, "gone.txt", retiredTools[0])
-	git(t, root, "add", "-f", "gone.txt")
+	put(t, root, "dir/gone.txt", retiredTools[0])
+	git(t, root, "add", "-f", "gone.txt", "dir/gone.txt")
 	if err := os.Remove(filepath.Join(root, "gone.txt")); err != nil {
 		t.Fatal(err)
 	}
+	// A directory replaced by a file: its tracked children are gone too.
+	if err := os.RemoveAll(filepath.Join(root, "dir")); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "dir", "now a file\n")
 	wantHits(t, root)
 }
 
@@ -127,6 +136,20 @@ func TestRetiredToolSweepFailsRatherThanPassOnNothing3381(t *testing.T) {
 		root := t.TempDir()
 		put(t, root, ".git", "gitdir: "+filepath.Join(root, "missing")+"\n")
 		put(t, root, "notes.txt", "clean\n")
+		if hits, err := retiredToolHits(root); err == nil {
+			t.Errorf("no error, hits = %q", hits)
+		}
+	})
+	t.Run("tracked file the walk cannot reach", func(t *testing.T) {
+		root := checkout(t)
+		put(t, root, "dir/tracked.txt", "clean\n")
+		git(t, root, "add", "-f", "dir/tracked.txt")
+		if err := os.Rename(filepath.Join(root, "dir"), filepath.Join(root, "moved")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("moved", filepath.Join(root, "dir")); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
 		if hits, err := retiredToolHits(root); err == nil {
 			t.Errorf("no error, hits = %q", hits)
 		}
