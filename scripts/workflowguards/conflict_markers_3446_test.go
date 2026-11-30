@@ -148,6 +148,18 @@ func TestConflictMarkerGateFailsWhenItCannotJudge3446(t *testing.T) {
 	}
 }
 
+// A search that failed is not a search that found nothing.
+func TestConflictMarkerGateFailsWhenGitGrepFails3446(t *testing.T) {
+	dir := tree3446(t)
+	if err := os.WriteFile(filepath.Join(dir, ".git", "index"), []byte("not an index"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, code := check3446(t, dir)
+	if code != 2 || !strings.Contains(out, "git grep failed") {
+		t.Fatalf("a broken index: exit %d, want 2 saying git grep failed:\n%s", code, out)
+	}
+}
+
 // main is born green, and stays judged by `go test` as well as by the CI step.
 func TestConflictMarkerGateRepositoryIsClean3446(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
