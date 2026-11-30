@@ -13,7 +13,7 @@ import (
 // TestAgenticUsageDocumentsEveryCommand keeps the embedded agentic-usage.md — the
 // authoritative command contract — from drifting behind the command tree: every
 // leaf command must appear on its group's `hadron <group>` surface line, in the
-// part before the line's trailing `# …` comment (cli#3302; the
+// part before the line's first `#` (cli#3302, which tightened the match; the
 // exact class of gap that let `spec use` ship undocumented). Add a command,
 // document it here, or the build fails.
 //
@@ -337,4 +337,29 @@ func TestTeamSessionVocabularyIsQualified(t *testing.T) {
 		}
 	}
 	walk(find("team"))
+}
+
+// surfacePart is the rule cli#3302 added; pin it directly so the motivating
+// gap (a verb named only after the hash) cannot come back unnoticed even if
+// no embedded surface line happens to carry a comment.
+func TestSurfacePart3302(t *testing.T) {
+	for name, c := range map[string]struct{ line, want string }{
+		"no hash":                {"hadron access check <user> <resource>", "hadron access check <user> <resource>"},
+		"trailing comment":       {"hadron access check <user>   # who may check", "hadron access check <user>   "},
+		"verb only in a comment": {"hadron memory list   # share create", "hadron memory list   "},
+		"inline issue ref":       {"hadron memory list | get <id> (cli#1014: notes) | set <id>", "hadron memory list | get <id> (cli"},
+		"first hash wins":        {"hadron a b # one # two", "hadron a b "},
+	} {
+		if got := surfacePart(c.line); got != c.want {
+			t.Errorf("%s: surfacePart(%q) = %q, want %q", name, c.line, got, c.want)
+		}
+	}
+	// The motivating regression, end to end: a leaf named only in the comment
+	// is not on the surface part.
+	if !wordRE("chek").MatchString(surfacePart("hadron access chek <u>")) {
+		t.Error("the typo is on the surface part, so it matches itself")
+	}
+	if wordRE("check").MatchString(surfacePart("hadron access chek <u>   # who may check")) {
+		t.Error("a leaf named only in the trailing comment must not count as documented")
+	}
 }
