@@ -180,8 +180,6 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 		exit        int
 		// want is every envelope field but message, exactly.
 		want map[string]any
-		// optionalCode is a serverCode the envelope may carry or omit.
-		optionalCode string
 		// message is asserted when set. An internal fault's text is not the cause (cor:api:260:01), so it is not.
 		message string
 	}{
@@ -189,10 +187,30 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 			name:    "another refusal",
 			reply:   `{"errors":[{"message":"not allowed","extensions":{"code":"FORBIDDEN","memoryClass":"personal"}}],"data":null}`,
 			exit:    exitcode.Forbidden,
-			want:    map[string]any{"code": float64(exitcode.Forbidden)},
+			want:    map[string]any{"code": float64(exitcode.Forbidden), "serverCode": "FORBIDDEN"},
 			message: "not allowed",
-			// Today this envelope has no serverCode (a likely defect, not the contract); if one appears it is this.
-			optionalCode: "FORBIDDEN",
+		},
+		// cli#3400: the update path keeps the server's code on every refusal, as the create path does.
+		{
+			name:    "bad input",
+			reply:   `{"errors":[{"message":"urn is not valid","extensions":{"code":"BAD_USER_INPUT"}}],"data":null}`,
+			exit:    exitcode.Usage,
+			want:    map[string]any{"code": float64(exitcode.Usage), "serverCode": "BAD_USER_INPUT"},
+			message: "urn is not valid",
+		},
+		{
+			name:    "a conflict",
+			reply:   `{"errors":[{"message":"urn taken","extensions":{"code":"CONFLICT"}}],"data":null}`,
+			exit:    exitcode.Conflict,
+			want:    map[string]any{"code": float64(exitcode.Conflict), "serverCode": "CONFLICT"},
+			message: "urn taken",
+		},
+		{
+			name:    "a missing memory",
+			reply:   `{"errors":[{"message":"gone","extensions":{"code":"MEMORY_NOT_FOUND"}}],"data":null}`,
+			exit:    exitcode.NotFound,
+			want:    map[string]any{"code": float64(exitcode.NotFound), "serverCode": "MEMORY_NOT_FOUND"},
+			message: "gone",
 		},
 		{
 			name:  "an internal fault",
@@ -204,7 +222,7 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			code, seen, vars := runSlugFixedWith3242(t, tc.reply, "hrn:mem:acme.com:coach-ada-personal", "--slug", "other", "--json")
 			if code != tc.exit {
-				t.Errorf("exit %d, want %d", code, tc.exit)
+				t.Errorf("exit %d, want %d\n%s", code, tc.exit, seen)
 			}
 			if vars["urn"] != "other" {
 				t.Errorf("the failure must be the update's own: %v", vars)
@@ -215,16 +233,16 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 			if err := json.Unmarshal([]byte(strings.TrimSpace(seen)), &env); err != nil {
 				t.Fatalf("not one JSON envelope: %v\n%s", err, seen)
 			}
+			if env.Error == nil {
+				t.Fatalf("no error object in the envelope:\n%s", seen)
+			}
 			message, _ := env.Error["message"].(string)
 			if message == "" || (tc.message != "" && message != tc.message) {
-				t.Errorf("message %q, want %q", message, tc.message)
+				t.Errorf("message %q, want %q\n%s", message, tc.message, seen)
 			}
 			delete(env.Error, "message")
-			if tc.optionalCode != "" && env.Error["serverCode"] == tc.optionalCode {
-				delete(env.Error, "serverCode")
-			}
 			if !reflect.DeepEqual(env.Error, tc.want) {
-				t.Errorf("envelope %v, want %v", env.Error, tc.want)
+				t.Errorf("envelope %v, want %v\n%s", env.Error, tc.want, seen)
 			}
 			if strings.Contains(seen, "Nothing in this call was applied") || strings.Contains(seen, "APP_MEMORY_SLUG_FIXED") || strings.Contains(seen, `"memoryClass"`) {
 				t.Errorf("no slug-fixed note, code or class for another failure:\n%s", seen)
