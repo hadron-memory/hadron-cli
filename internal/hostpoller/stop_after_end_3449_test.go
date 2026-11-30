@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -105,8 +106,9 @@ func TestHostpollerNamesDesiredStateValuesOnce3449(t *testing.T) {
 func TestASlowStopAfterEndPassDoesNotDelayTheCheckIn3449(t *testing.T) {
 	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 	entered, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
 	f.p.relaunch.OpenTasks = func(context.Context, string, string) (bool, error) {
-		close(entered)
+		once.Do(func() { close(entered) })
 		<-release
 		return true, nil
 	}
@@ -122,12 +124,10 @@ func TestASlowStopAfterEndPassDoesNotDelayTheCheckIn3449(t *testing.T) {
 	}()
 	defer f.p.Wait()
 	defer close(release)
-	for what, ch := range map[string]<-chan struct{}{"the sweep to reach the task read": entered} {
-		select {
-		case <-ch:
-		case <-time.After(5 * time.Second):
-			t.Fatal("timed out waiting for " + what)
-		}
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sweep never reached the task read")
 	}
 	select {
 	case err := <-stepped:
@@ -322,6 +322,43 @@ func TestStopWorkerProcessConfirmsOnlyWhatItStopped3449(t *testing.T) {
 		said, got := p.stopWorkerProcess(context.Background(), Operation{WorkerID: "id-iris"}, "iris", w, "s1", nil)
 		if got != tc.want {
 			t.Errorf("%s: confirmed = %v, want %v (%s)", name, got, tc.want, said)
+		}
+	}
+}
+
+// Item 1: with two worktrees, one that was skipped or could not be looked at
+// leaves the stop unconfirmed, whatever was stopped in the other.
+func TestStopWorkerProcessAcrossWorktreesNeedsEveryOne3449(t *testing.T) {
+	for name, arrange := range map[string]func(p *Poller, host *fakeHost){
+		"second tree bound elsewhere": func(p *Poller, _ *fakeHost) {
+			other := p.config().WorktreePath("repo/iris2")
+			p.bound = func(dir string) delivery.Binding {
+				if dir == other {
+					return delivery.Binding{Unusable: true}
+				}
+				return delivery.Binding{}
+			}
+		},
+		"second tree unreadable": func(_ *Poller, host *fakeHost) {
+			calls := 0
+			host.betweenCheckAndStop = func() {
+				if calls++; calls == 2 {
+					host.stops, host.stopErr = nil, errors.New("no /proc")
+				}
+			}
+		},
+		"both stopped": func(*Poller, *fakeHost) {},
+	} {
+		p, _, host := testPoller(t)
+		w := p.startCfg.Workers["iris"]
+		w.Worktrees = []string{"repo/iris", "repo/iris2"}
+		p.startCfg.Workers["iris"] = w
+		host.stops = []AgentStop{{PID: 7, Stopped: true}}
+		p.bound = func(string) delivery.Binding { return delivery.Binding{} }
+		arrange(p, host)
+		said, got := p.stopWorkerProcess(context.Background(), Operation{WorkerID: "id-iris"}, "iris", w, "s1", nil)
+		if want := name == "both stopped"; got != want {
+			t.Errorf("%s: confirmed = %v, want %v (%s)", name, got, want, said)
 		}
 	}
 }
