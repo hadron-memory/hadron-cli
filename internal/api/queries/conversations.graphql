@@ -1,0 +1,26 @@
+# Read-only App conversations (cli#3326, a slice of #64): queries only, no
+# mutation. myChatsPage (not myChats) so the list carries total/hasMore
+# (cor:api:120:04). chatHistory's limit is a window over the NEWEST messages,
+# not a page size (cor:cht:050:01); beforeSeq is omitted unless given.
+query MyConversationsPage($agentRef: ID!, $limit: Int!, $offset: Int!) {
+  myChatsPage(agentRef: $agentRef, limit: $limit, offset: $offset) {
+    total
+    hasMore
+    items {
+      id loc title conversationName stageName
+      homeMemoryUrn homeMemoryClass createdBy
+      createdAt lastMessageAt messageCount
+    }
+  }
+}
+
+query ConversationHistory(
+  $chatId: String!
+  $limit: Int!
+  # @genqlient(omitempty: true)
+  $beforeSeq: Int
+) {
+  chatHistory(chatId: $chatId, limit: $limit, beforeSeq: $beforeSeq) {
+    seq role content createdAt
+  }
+}
