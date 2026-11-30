@@ -17,8 +17,9 @@ func NewCmdOrca(f *cmdutil.Factory) *cobra.Command {
 		Short: "Orca integration: read this host's Orca terminals",
 		Long: `Orca integration commands. Orca is the terminal app this team runs its workers
 in. These commands read its terminals, so they work only on the host that runs
-Orca and need the Orca CLI (` + "`orca`" + `) on PATH; off that host they exit 10. They
-never type into a terminal.
+Orca and need the Orca CLI (` + "`orca`" + `) on PATH; off that host they exit 10. One
+command types into a terminal: ` + "`hadron orca terminal context reset`" + ` types the
+agent's own clear command, and only at an idle, empty prompt. The others read.
 
 To check that Orca is reachable from this host, run
   hadron orca terminal status no-such-worker
@@ -38,8 +39,9 @@ func newCmdTerminal(f *cmdutil.Factory) *cobra.Command {
 		Use:   "terminal",
 		Short: "Inspect Orca terminals (needs Orca on this host)",
 		Long: `Orca is the terminal app this team runs its workers in. These commands inspect
-its terminals on this host. This group reads only: it types nothing into a
-terminal and acknowledges nothing.
+its terminals on this host. Nothing here acknowledges a wake. Every command
+reads the screen and types nothing, except context reset, which types the
+agent's own clear command (/clear, /new) and only at an idle, empty prompt.
 
   status        classify a worker's terminal as busy, idle, locked or dark, and
                 print the terminal-status@1 contract (--json for scripts)
@@ -47,6 +49,9 @@ terminal and acknowledges nothing.
   last-turn     whether a turn runs, and when the last one ended
                 (terminal-last-turn@1)
   context       how much context the agent says is left (terminal-context@1)
+  context reset type the agent's clear command at an idle, empty prompt,
+                clearing its conversation (terminal-context-reset@1; asks
+                first, --yes when not on a terminal)
   model-family  which agent and model family the screen shows
                 (terminal-model-family@1)
 

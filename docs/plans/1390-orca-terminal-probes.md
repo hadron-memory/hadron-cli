@@ -12,10 +12,10 @@ as versioned contracts under `hadron orca terminal` beside `status`
 | `model-family` | `terminal-model-family@1` | `worker-models` (screen part only) |
 | `context reset` | `terminal-context-reset@1` | typing a clear by hand (second PR) |
 
-The work ships in two PRs, split by probe as the dispatch allows: **PR 1** the
-four read probes (this document, as built), **PR 2** `context reset` and the
+The work ships in two PRs, split by probe as the dispatch allows: **PR 1**
+(hadron-cli#3461) the four read probes, **PR 2** `context reset` and the
 `hadron orca` group help line that ruling R7 drops (the group no longer
-promises it never types). PR 2 extends this document when it lands.
+promises it never types). Both are described here as built.
 
 ## Layers
 
@@ -79,6 +79,41 @@ than one agent terminal is ambiguous). The probes use both, so a probe and
 - **Spec reach: NO.** These are host-local reads whose contracts are the
   CLI's (`agentic-usage`), consumed on one host; no other repo implements or
   checks them, as with `terminal-status@1`.
+
+## Part 2: `context reset` (as built)
+
+`hadron orca terminal context reset <worker|terminal-id> [--yes]`, a
+subcommand of the `context` probe (`internal/cmd/orca/reset.go`), contract
+`terminal-context-reset@1` (`result` sent · refused · send_failed, `command`,
+`reason`). Ruling R7 (Holger, 2026-11-24): it stays in the orca group, and the
+group pages drop their "never types" promise; they now name this command as
+the one that types.
+
+- **What it types.** The agent's own clear command: `/clear` (Claude Code),
+  `/new` (Codex). No checkpoint is written; a worker resetting itself has
+  `team session reset-context`, which checkpoints and relaunches.
+- **When.** Only when the terminal is idle at an EMPTY prompt per `Classify`
+  (no turn, nothing typed, no menu, dialog, question or usage limit), with the
+  agent drawn by the screen itself (the probes' `unreadable(strict)` rule).
+  Anything else is `refused` with exit 5, and nothing is sent.
+- **Checked twice.** After the confirmation, a fresh `terminal list` must show
+  the same handle with the same worktree and the same Orca `incarnationId` (a
+  missing id cannot prove "the same process", so it refuses), and a fresh
+  screen read must still pass the same rule and show the same agent. Only then
+  does it send. This is the association `review:bind-terminal-evidence-to-target-process`
+  asks for: the screen read and the send name the same Orca terminal, and the
+  incarnation id ties it to one process across the two checks.
+- **Orca client.** Delivery's guard (`orcaterm.Guard`: list, read, wait,
+  send). Orca's send is the observed text+Enter send, retried only with Orca's
+  own request id on an ambiguous transport failure (never re-typed).
+- **Confirmation.** `cmdutil.Confirm`: asked on a terminal, otherwise `--yes`
+  is required (exit 2 before anything is typed).
+- **`sent` claims only the keystrokes.** Orca accepted the input; whether the
+  agent cleared is not checked (a clear starts no turn Orca can observe).
+- Mutants: 14 run, 11 killed; the 3 survivors are equivalent (the delivery
+  guard, as with the read probes; the clear-command lookup, since the screen
+  rule admits only claude and codex; a failed re-list, which also leaves the
+  handle unfound and refuses `terminal_changed`).
 
 ## Limits (stated, not hidden)
 

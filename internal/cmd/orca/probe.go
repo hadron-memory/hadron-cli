@@ -34,6 +34,7 @@ func errNoTarget() error {
 // probed is one terminal, read once, as every probe needs it.
 type probed struct {
 	worker   *string
+	t        orcaterm.Terminal
 	terminal string
 	sc       *orcaterm.Screen
 	obs      orcaterm.Observation
@@ -48,10 +49,9 @@ type probed struct {
 }
 
 // resolveProbe finds the one terminal arg names (a terminal id, or a worker
-// name or id of the App) and reads it. Orca is listed first, so off the host
-// every probe exits 10 before anything else is asked.
-func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) (probed, error) {
-	client := orcaterm.NewReadOnlyClient(env.Orca)
+// name or id of the App) and reads it through client. Orca is listed first, so
+// off the host every probe exits 10 before anything else is asked.
+func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, client *orcaterm.Client, arg string) (probed, error) {
 	terms, err := client.List(ctx)
 	if err != nil {
 		return probed{}, exitcode.Newf(exitcode.OrcaUnreachable, "Orca is not reachable on this host: `hadron orca` reads Orca terminals and needs the Orca CLI and app here")
@@ -110,9 +110,15 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) 
 		p.multiple = true
 		return p, nil
 	}
-	p.terminal, p.sc, p.obs = pick.t.Handle, pick.sc, pick.obs
-	shown, id := orcaterm.ScreenAgentFamily(pick.sc), pick.t.Identity()
-	p.shown = shown
+	p.read(pick.t, pick.sc, pick.obs)
+	return p, nil
+}
+
+// read records one terminal's screen and the family it shows.
+func (p *probed) read(t orcaterm.Terminal, sc *orcaterm.Screen, obs orcaterm.Observation) {
+	p.t, p.terminal, p.sc, p.obs = t, t.Handle, sc, obs
+	shown, id := orcaterm.ScreenAgentFamily(sc), t.Identity()
+	p.shown, p.family = shown, ""
 	switch {
 	case shown != "" && id != "" && shown != id:
 		// Two disagreeing signals: no family, so every probe answers unknown.
@@ -121,7 +127,6 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) 
 	default:
 		p.family = id
 	}
-	return p, nil
 }
 
 // unreadable is why the screen cannot answer at all, or nil when the family is
@@ -167,17 +172,19 @@ type probeSpec struct {
 	use, short, long, example string
 	build                     func(p probed) any
 	text                      func(dto any) string
+	subs                      []*cobra.Command
 }
 
 func newProbeCmd(f *cmdutil.Factory, env Env, s probeSpec) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:     s.use,
 		Short:   s.short,
 		Long:    s.long,
 		Example: s.example,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, err := resolveProbe(cmd.Context(), f, env, args[0])
+			// Read probes get a client that can only list and read.
+			p, err := resolveProbe(cmd.Context(), f, env, orcaterm.NewReadOnlyClient(env.Orca), args[0])
 			if err != nil {
 				return err
 			}
@@ -193,6 +200,8 @@ func newProbeCmd(f *cmdutil.Factory, env Env, s probeSpec) *cobra.Command {
 			})
 		},
 	}
+	cmd.AddCommand(s.subs...)
+	return cmd
 }
 
 // label is how a text line names the terminal: the worker, else the handle.
@@ -213,9 +222,8 @@ func unknownNote(r *tp.Reason) string {
 	return " (" + string(*r) + ")"
 }
 
-// probeCommon is the help every probe shares: how a name is found, what it
-// never does, the exits.
-const probeCommon = `
+// probeArgs is how every command here finds its terminal, and its exits.
+const probeArgs = `
 Orca is the terminal app this team runs its workers in. <worker|terminal-id>
 is an Orca terminal id, or the name or id of one of the App's active workers,
 whose terminal is the one in a worktree whose worker-session binding (written
@@ -225,7 +233,11 @@ sign-in; the App is --app, else the App context, else the one App the
 bindings on this host name (several: pass --app). A name that is no worker, a
 worker the App does not show, and a worker with no terminal on this host all
 exit 4 with the same message, which does not repeat the name.
+`
 
+// probeCommon is the help every read probe shares: how a name is found, what
+// it never does, the keys and the exits.
+const probeCommon = probeArgs + `
 It reads one screen and never types into a terminal: its Orca client can only
 list and read. Orca must be running on this host with its CLI on PATH;
 otherwise exit 10, before anything else is asked.
@@ -388,6 +400,7 @@ measure, reason, checkedAt.
 		example: `  hadron orca terminal context Jibril
   hadron orca terminal context term_80ae --json`,
 		build: func(p probed) any { return buildContext(p) },
+		subs:  []*cobra.Command{newCmdContextReset(f, env)},
 		text: func(dto any) string {
 			r := dto.(tp.ContextResult)
 			if r.PercentLeft == nil || r.Measure == nil {

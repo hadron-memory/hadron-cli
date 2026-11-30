@@ -873,11 +873,12 @@ section between the markers.
 <!-- group:1396 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `orca` |  |  | n | #1396 | eb20d82d9f90 | Cooper | pass | [assessment](https://github.com/hadron-memory/hadron-cli/issues/1396#issuecomment-6540945338) |
+| `orca` |  |  | n | #1396 | 0162b0bdb325 |  | unread |  |
 | `orca host` |  |  | n | #1396 | e77c3c207ec4 |  | unread |  |
 | `orca host plan` |  |  | n | #1396 | 262800770765 |  | unread |  |
-| `orca terminal` |  |  | n | #1396 | 0dea96f30837 |  | unread |  |
-| `orca terminal context` |  |  | y | #1396 | a4ba3631d6d6 |  | unread |  |
+| `orca terminal` |  |  | n | #1396 | 9f0590b640a8 |  | unread |  |
+| `orca terminal context` |  |  | y | #1396 | ec4c46faa074 |  | unread |  |
+| `orca terminal context reset` |  |  | y | #1396 | 3a4e2249c776 |  | unread |  |
 | `orca terminal input` |  |  | y | #1396 | 85f778f8b0c4 |  | unread |  |
 | `orca terminal last-turn` |  |  | y | #1396 | b186a30f6541 |  | unread |  |
 | `orca terminal model-family` |  |  | y | #1396 | bc7402bbe609 |  | unread |  |
