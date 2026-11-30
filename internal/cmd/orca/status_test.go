@@ -34,6 +34,14 @@ type fakeOrca struct {
 	screens  map[string][]string
 	sources  map[string]string // a read's `source`, "screen" unless named here (cli#2677)
 	commands []string
+	// cli#1390 (context reset): what a SECOND list or read answers, to change
+	// the terminal between the check and the send; and whether Orca accepts a
+	// send.
+	laterTerms   []map[string]any
+	laterScreens map[string][]string
+	sendRefused  bool
+	lists        int
+	reads        map[string]int
 }
 
 func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
@@ -43,10 +51,27 @@ func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
 	}
 	switch argv[0] + " " + argv[1] {
 	case "terminal list":
-		b, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"terminals": o.terms}})
+		o.lists++
+		terms := o.terms
+		if o.lists > 1 && o.laterTerms != nil {
+			terms = o.laterTerms
+		}
+		b, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"terminals": terms}})
 		return orcaterm.Result{Stdout: string(b)}
+	case "terminal send":
+		if o.sendRefused {
+			return orcaterm.Result{Code: 1, Stdout: `{"ok":false,"error":{"code":"terminal_busy"}}`}
+		}
+		return orcaterm.Result{Stdout: `{"ok":true,"result":{"send":{"accepted":true,"prompt":{"stages":["submitted"]}}}}`}
 	case "terminal read":
+		if o.reads == nil {
+			o.reads = map[string]int{}
+		}
+		o.reads[argv[3]]++
 		tail, ok := o.screens[argv[3]]
+		if later, has := o.laterScreens[argv[3]]; has && o.reads[argv[3]] > 1 {
+			tail, ok = later, true
+		}
 		if !ok {
 			return orcaterm.Result{Code: 1}
 		}
@@ -61,7 +86,7 @@ func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
 }
 
 func term(handle, worktree, family string) map[string]any {
-	m := map[string]any{"handle": handle, "worktreePath": worktree, "connected": true, "writable": true}
+	m := map[string]any{"handle": handle, "worktreePath": worktree, "connected": true, "writable": true, "incarnationId": "inc-" + handle}
 	if family != "" {
 		m["agentIdentity"] = family
 	}
