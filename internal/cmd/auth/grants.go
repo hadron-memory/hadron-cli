@@ -71,11 +71,11 @@ claims an empty list.
 Prints the server's timestamps, allows and the signature status as returned.
 allows is the server's true or false on the grant's own record: true only while
 it is signed, not revoked, its holder has not gone, its App is not deleted, it
-has started, it has not expired or been used up. It does not predict a use.
-Some actions, the secret actions among them, check again at each use, so a use
-can still be refused while allows is true. It does not invent a lifecycle label
-from those fields. No signature records, signer identities or manager-only end
-details are read.
+has started, and it has not expired or been used up, by its own limits or its
+action's. It does not predict a use. Some actions, the secret actions among
+them, check again at each use, so a use can still be refused while allows is
+true. The CLI does not invent a lifecycle label from those values. No signature
+records, signer identities or manager-only end details are read.
 --json returns {items:[],total:N,hasMore,nextOffset}; --limit 0 returns {total:N} only.
 The default page size is 20. The server caps pages at 200 rows, rather than
 refusing a larger request. --offset selects the start. Use nextOffset as
