@@ -40,7 +40,7 @@ func TestSecretChangeLimitSentencesSayWhereTheIDComesFrom3334(t *testing.T) {
 		reply := `{"errors":[{"message":"x","extensions":{"code":"` + code + `"}}],"data":null}`
 		seen, _ := renderedNoEcho3029(t, map[string]string{"CreateSecretProtected": reply},
 			"secret", "create", "--name", "k", "--scope", "app", "--owner", "hrn:app:acme.com:ops", "--kind", "generic", "--value-file", valueFile3280(t), "--protected")
-		if !strings.Contains(seen, "withdraw <request-id> (the id printed when it was staged)") {
+		if !strings.Contains(seen, "withdraw <request-id>, the id printed when it was staged") {
 			t.Errorf("%s must say where the id comes from:\n%s", code, seen)
 		}
 	}
