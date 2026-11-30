@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"encoding/json"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -37,6 +39,234 @@ func createAppHeld3322(t *testing.T, srvURL string) {
 	if !strings.Contains(out.String(), "holderKind: APP") {
 		t.Fatalf("create output lacks the APP holder:\n%s", out.String())
 	}
+}
+
+// cli#3383 item 1 (as rewritten by the gate): pin the --holder app CREATE WIRE,
+// not only the rendered output. The server accepts an App holder only when the
+// holder's id is the grant's own App, and CreateGrantInput.holderRef is String!,
+// so the request must carry holderKind APP with holderRef equal to the App's id
+// — the id passed straight through when --app already is one (no resolve
+// query), or the id teamAppID resolves from a ref that is not an id — plus
+// values and appRef as given. Red-first mutants, the evidence in the PR body:
+// the holder-kind flip to WORKER, and the dropped or blanked holder ref.
+func TestGrant3383CreateAppHolderSendsTheAppsIDAsGiven(t *testing.T) {
+	appID := "caaaaaaaaaaaaaaaaaaaaaaa1" // a cuid: c + 24 lowercase alphanumerics, what IsAppID admits
+	srv, calls := attnServer(t, map[string]string{
+		"TeamCreateGrant": `{"data":{"createGrant":` + appHeldGrant3322() + `}}`,
+	})
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", srv.URL, "team", "grant", "create", "--app", appID,
+		"--action", "memory.read", "--values", `{"memory":["m1"]}`, "--reason", "r", "--holder", "app"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	got := *calls
+	// Session is the worker-session header on the request: a person's create
+	// goes out unbound, so the empty value is itself part of the pin.
+	if len(got) != 1 || got[0].Op != "TeamCreateGrant" || got[0].Session != "" {
+		t.Fatalf("the id form must send exactly the unbound create: %+v", got)
+	}
+	in := createInputVars3383(t, got[0].RawVars)
+	if string(in["holderKind"]) != `"APP"` || string(in["holderRef"]) != `"`+appID+`"` {
+		t.Fatalf("holderKind must be APP with the App's own id as holderRef: %s", got[0].RawVars)
+	}
+	if string(in["appRef"]) != `"`+appID+`"` || string(in["action"]) != `"memory.read"` ||
+		string(in["reason"]) != `"r"` {
+		t.Fatalf("appRef, action and reason must be as given: %s", got[0].RawVars)
+	}
+	jsonEqual3383(t, in["values"], `{"memory":["m1"]}`)
+	if !strings.Contains(out.String(), "holderKind: APP") {
+		t.Fatalf("create output lacks the APP holder:\n%s", out.String())
+	}
+}
+
+// TestGrant3383CreateAppHolderResolvesARefToTheAppsID: the resolve form, for
+// every --app spelling that is NOT an id — a root:slug URN, and a c-shaped
+// string too short to be a cuid (the id-detection boundary: only the two PK
+// shapes pass through, everything else is read once). The id teamAppID returns
+// fills holderRef and nothing else; appRef keeps the ref as given.
+func TestGrant3383CreateAppHolderResolvesARefToTheAppsID(t *testing.T) {
+	for _, tc := range []struct{ name, ref string }{
+		{"root-slug URN", "acme.com:eng"},
+		{"c-shaped non-id", "capp1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, calls := attnServer(t, map[string]string{
+				"TeamAppIdentity": `{"data":{"app":{"id":"capp1","urn":"hrn:app:acme.com:eng","name":"Eng"}}}`,
+				"TeamCreateGrant": `{"data":{"createGrant":` + appHeldGrant3322() + `}}`,
+			})
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs([]string{"--server", srv.URL, "team", "grant", "create", "--app", tc.ref,
+				"--action", "memory.read", "--values", `{"memory":["m1"]}`, "--reason", "r", "--holder", "app"})
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			got := *calls
+			if len(got) != 2 || got[0].Op != "TeamAppIdentity" || got[1].Op != "TeamCreateGrant" {
+				t.Fatalf("a non-id --app must resolve the App first, then create: %+v", got)
+			}
+			var idVars map[string]json.RawMessage
+			if err := json.Unmarshal(got[0].RawVars, &idVars); err != nil || string(idVars["appRef"]) != `"`+tc.ref+`"` {
+				t.Fatalf("identity vars %s (%v)", got[0].RawVars, err)
+			}
+			in := createInputVars3383(t, got[1].RawVars)
+			if string(in["holderKind"]) != `"APP"` || string(in["holderRef"]) != `"capp1"` {
+				t.Fatalf("holderRef must be the id teamAppID resolved, not the ref: %s", got[1].RawVars)
+			}
+			if string(in["appRef"]) != `"`+tc.ref+`"` {
+				t.Fatalf("appRef must stay as given: %s", got[1].RawVars)
+			}
+			jsonEqual3383(t, in["values"], `{"memory":["m1"]}`)
+		})
+	}
+}
+
+// TestGrant3383CreateAppHolderSendsAnExplicitHolderIDAsGiven pins the current
+// behaviour at the other edge of the refusal: a NON-empty --holder-id with
+// --holder app is sent as given — no resolve, the ref is already set — for the
+// server to judge, exactly as --values is. The local refusal covers only the
+// empty value; widening it would be a production change outside this test-only
+// issue (the gate scoped the optional leg to the empty case).
+func TestGrant3383CreateAppHolderSendsAnExplicitHolderIDAsGiven(t *testing.T) {
+	srv, calls := attnServer(t, map[string]string{
+		"TeamCreateGrant": `{"data":{"createGrant":` + appHeldGrant3322() + `}}`,
+	})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", srv.URL, "team", "grant", "create", "--app", "acme.com:eng",
+		"--action", "memory.read", "--values", `{"memory":["m1"]}`, "--reason", "r", "--holder", "app", "--holder-id", "wkr9"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	got := *calls
+	if len(got) != 1 || got[0].Op != "TeamCreateGrant" {
+		t.Fatalf("an explicit holder id must be sent, not resolved: %+v", got)
+	}
+	in := createInputVars3383(t, got[0].RawVars)
+	if string(in["holderKind"]) != `"APP"` || string(in["holderRef"]) != `"wkr9"` {
+		t.Fatalf("the explicit holder id must reach the wire as given: %s", got[0].RawVars)
+	}
+	if string(in["appRef"]) != `"acme.com:eng"` {
+		t.Fatalf("appRef must stay as given: %s", got[0].RawVars)
+	}
+}
+
+// TestGrant3383CreateAppHolderRefusesAnEmptyHolderID: --holder app with an
+// explicitly empty --holder-id is a Usage refusal before anything is sent, for
+// both --app spellings (the flag is present but valueless; an absent flag is
+// the ordinary app-held form above).
+func TestGrant3383CreateAppHolderRefusesAnEmptyHolderID(t *testing.T) {
+	for _, tc := range []struct{ name, app string }{
+		{"root-slug URN", "acme.com:eng"},
+		{"id form", "caaaaaaaaaaaaaaaaaaaaaaa1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, calls := attnServer(t, nil)
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs([]string{"--server", srv.URL, "team", "grant", "create", "--app", tc.app,
+				"--action", "memory.read", "--values", `{"memory":["m1"]}`, "--reason", "r", "--holder", "app", "--holder-id", ""})
+			err := root.Execute()
+			if err == nil {
+				t.Fatal("an explicitly empty --holder-id must be refused")
+			}
+			if exitCodeFor(err) != exitcode.Usage {
+				t.Fatalf("exit %d err %v, want Usage", exitCodeFor(err), err)
+			}
+			if !strings.Contains(err.Error(), "--holder-id needs a value") {
+				t.Fatalf("refusal text: %v", err)
+			}
+			if len(*calls) != 0 {
+				t.Fatalf("the refusal must precede every request: %+v", *calls)
+			}
+		})
+	}
+}
+
+// createInputVars3383 decodes a create request's variables.input; it fails the
+// test itself on a request that is not what the pins describe.
+func createInputVars3383(t *testing.T, raw json.RawMessage) map[string]json.RawMessage {
+	t.Helper()
+	var vars map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &vars); err != nil {
+		t.Fatalf("request variables are not JSON: %s (%v)", raw, err)
+	}
+	var in map[string]json.RawMessage
+	if err := json.Unmarshal(vars["input"], &in); err != nil {
+		t.Fatalf("request input is not JSON: %s (%v)", vars["input"], err)
+	}
+	return in
+}
+
+// jsonEqual3383 fails the test unless the sent JSON value equals want as
+// parsed JSON — not raw bytes: serialization order and spacing are not the
+// contract, and the fatal carries both sides when they differ.
+func jsonEqual3383(t *testing.T, raw json.RawMessage, want string) {
+	t.Helper()
+	var a, b any
+	if err := json.Unmarshal(raw, &a); err != nil {
+		t.Fatalf("sent value is not JSON: %s (%v)", raw, err)
+	}
+	if err := json.Unmarshal([]byte(want), &b); err != nil {
+		t.Fatalf("wanted value is not JSON: %s (%v)", want, err)
+	}
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("values must be equal as parsed JSON:\n  sent:  %s\n  want:  %s", raw, want)
+	}
+}
+
+// tableCells3383 splits one rendered text-table line into its cells:
+// output.NewTable renders through tabwriter with padding 2, so cells are
+// separated by runs of two or more spaces and never by one.
+var tableCells3383 = regexp.MustCompile(` {2,}`)
+
+// appListHolderCell3383 returns the HOLDER KIND cell of the app-list text
+// table's row whose ID cell is id. Each line is split into cells by runs of
+// two or more spaces and the value is taken at the HOLDER KIND header's field
+// index — no byte-offset arithmetic, so multibyte content in an earlier cell
+// cannot shift the read (tabwriter aligns columns by rune count, not bytes).
+// A line counts as a row only when it splits into exactly the header's cell
+// count: a cell that is empty, or whose own content carries a run of two
+// spaces, drops or adds a field, and such a line is skipped rather than
+// misread — when it was the row being looked for, the fatal below names it.
+// The ID match is exact — no substring: g1 must not catch g10.
+func appListHolderCell3383(t *testing.T, out, id string) string {
+	t.Helper()
+	lines := strings.Split(out, "\n")
+	if len(lines) < 2 {
+		t.Fatalf("no table in output:\n%s", out)
+	}
+	heads := tableCells3383.Split(strings.TrimRight(lines[0], " "), -1)
+	kindAt := -1
+	for i, h := range heads {
+		if h == "HOLDER KIND" {
+			kindAt = i
+			break
+		}
+	}
+	if kindAt < 0 {
+		t.Fatalf("header lacks a HOLDER KIND column:\n%s", lines[0])
+	}
+	found, kind := false, ""
+	for _, line := range lines[1:] {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		cells := tableCells3383.Split(strings.TrimRight(line, " "), -1)
+		if len(cells) != len(heads) || cells[0] != id {
+			continue
+		}
+		if found {
+			t.Fatalf("two rows carry the id %q:\n%s", id, out)
+		}
+		found, kind = true, cells[kindAt]
+	}
+	if !found {
+		t.Fatalf("no row carries the id %q:\n%s", id, out)
+	}
+	return kind
 }
 
 // Item 1: the create help carries the organization-form example beside the
@@ -251,6 +481,12 @@ func TestAppKeyScope3322RevokeGrantReadSendsNoHostId(t *testing.T) {
 }
 
 // Item 4: app-list shows an APP-held grant's holder as APP, in text and --json.
+// The text leg (cli#3383 item 2) reads the HOLDER KIND CELL of g1's row, not a
+// substring: the old Contains(out, "APP") passed with a WORKER holder, because
+// the header's own APP column matched. appListHolderCell3383 takes the cell at
+// the HOLDER KIND header's field index, and the WORKER control below re-runs
+// the page with a WORKER-held grant (managerGrant1846 unchanged) to show the
+// leg discriminates the cell, not the header.
 func TestGrant3322AppListShowsAnAppHolderRow(t *testing.T) {
 	page := `{"data":{"appGrants":{"total":1,"items":[` + appHeldGrant3322() + `]}}}`
 	calls, out, _, err := runManage1846(t, map[string]string{"TeamAppGrants": page}, "team", "grant", "app-list", "acme.com:eng")
@@ -260,8 +496,16 @@ func TestGrant3322AppListShowsAnAppHolderRow(t *testing.T) {
 	if c := sent1846(t, calls); c.Vars["appRef"] != "acme.com:eng" {
 		t.Fatalf("vars %v", c.Vars)
 	}
-	if !strings.Contains(out, "APP") {
-		t.Fatalf("text lacks the APP holder kind:\n%s", out)
+	if got := appListHolderCell3383(t, out, "g1"); got != "APP" {
+		t.Fatalf("the g1 row's HOLDER KIND cell is %q, want APP:\n%s", got, out)
+	}
+	workerPage := `{"data":{"appGrants":{"total":1,"items":[` + managerGrant1846 + `]}}}`
+	_, wout, _, err := runManage1846(t, map[string]string{"TeamAppGrants": workerPage}, "team", "grant", "app-list", "acme.com:eng")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := appListHolderCell3383(t, wout, "g1"); got != "WORKER" {
+		t.Fatalf("the WORKER control row's HOLDER KIND cell is %q, want WORKER (the header's APP column must not satisfy the leg):\n%s", got, wout)
 	}
 	_, jout, _, err := runManage1846(t, map[string]string{"TeamAppGrants": page}, "team", "grant", "app-list", "acme.com:eng", "--json")
 	if err != nil {
