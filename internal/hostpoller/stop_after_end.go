@@ -42,8 +42,8 @@ import (
 // check-in never waits for and of which there is one at a time, so a slow pass
 // delays later relaunch work and not the host's registration (cor:agt:070:01).
 // Each step of a candidate is bounded by itself: the server reads by their
-// request timeout, the Git reads by stopAfterEndTreeBound, the stop by its
-// grace.
+// request timeout, the Git reads by stopAfterEndTreeBound (plus gitWaitDelay
+// for a process git left holding its output), the stop by its grace.
 //
 // Not covered: an agent this host did not launch, or launched before a
 // restart (its session is not recorded, so its end cannot be proven). That
@@ -62,7 +62,8 @@ const sessionEndedStopReason = "SESSION_ENDED"
 
 // stopAfterEndTreeBound bounds the clean-tree proof's Git reads: nothing else
 // would end one that hangs, and the pass behind it would hold every later
-// relaunch.
+// relaunch. The deadline kills git; gitWaitDelay then ends the wait for any
+// process git started that still holds the output.
 const stopAfterEndTreeBound = 30 * time.Second
 
 // stopAfterEndReason reports whether a desired row's reason lets the stop run:

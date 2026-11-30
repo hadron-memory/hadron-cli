@@ -676,7 +676,9 @@ func (p *Poller) workerEnd(ctx context.Context, op Operation) {
 //
 // confirmed is true only when this call stopped what it set out to stop: the
 // launched agent confirmed stopped, or every process the scan found, with no
-// worktree skipped.
+// worktree skipped. The sweep after an agent-ended session reads it, and it
+// always passes a launched agent; no production caller reads the scan path's
+// answer yet.
 func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string, w WorkerConfig, session string, agent Agent) (said string, confirmed bool) {
 	// One Config for the whole stop: a platform poll can swap it in between, and a tree's path must not turn ""
 	// between the check that allows the stop and the scan that signals (#3301 BLIND N2).

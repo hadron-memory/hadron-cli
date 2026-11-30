@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,7 +63,7 @@ func TestStopAfterEndLogsAStopOnlyOnItsOwnConfirmation3449(t *testing.T) {
 	if got := f.logged("session-ended-stop"); len(got) != 0 {
 		t.Fatalf("a declined stop was logged as a stop because the agent was forgotten meanwhile: %+v", got)
 	}
-	if e := f.onlySkip(t, "STOP_NOT_CONFIRMED"); !strings.Contains(e.Detail, "could not be confirmed stopped") {
+	if e := f.onlySkip(t, "STOP_NOT_CONFIRMED"); !strings.Contains(e.Detail, "could not be confirmed stopped") || !strings.Contains(e.Detail, "declined before a signal") {
 		t.Errorf("the skip must carry the stop's own words: %q", e.Detail)
 	}
 }
@@ -96,6 +97,7 @@ func TestHostpollerNamesDesiredStateValuesOnce3449(t *testing.T) {
 			return true
 		})
 	}
+	// A scan that found no sources would pass without looking at anything.
 	if read < 10 {
 		t.Fatalf("read only %d source files", read)
 	}
@@ -107,7 +109,15 @@ func TestASlowStopAfterEndPassDoesNotDelayTheCheckIn3449(t *testing.T) {
 	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
+	var reads atomic.Int32
+	srv := f.p.server.(*fakeServer)
+	registrations := func() int {
+		srv.mu.Lock()
+		defer srv.mu.Unlock()
+		return len(srv.regs)
+	}
 	f.p.relaunch.OpenTasks = func(context.Context, string, string) (bool, error) {
+		reads.Add(1)
 		once.Do(func() { close(entered) })
 		<-release
 		return true, nil
@@ -136,6 +146,13 @@ func TestASlowStopAfterEndPassDoesNotDelayTheCheckIn3449(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("three check-ins did not complete while the sweep pass was blocked")
+	}
+	// Each check-in reached the server, and the blocked pass stayed the only one.
+	if n := registrations(); n != 3 {
+		t.Errorf("registrations while the pass was blocked = %d, want 3", n)
+	}
+	if n := reads.Load(); n != 1 {
+		t.Errorf("task reads = %d, want 1: a later tick must not start a second pass", n)
 	}
 }
 
@@ -348,6 +365,16 @@ func TestStopWorkerProcessAcrossWorktreesNeedsEveryOne3449(t *testing.T) {
 			}
 		},
 		"both stopped": func(*Poller, *fakeHost) {},
+		"nothing in the first tree, stopped in the second": func(_ *Poller, host *fakeHost) {
+			calls := 0
+			found := host.stops
+			host.betweenCheckAndStop = func() {
+				host.stops = found
+				if calls++; calls == 1 {
+					host.stops = nil
+				}
+			}
+		},
 	} {
 		p, _, host := testPoller(t)
 		w := p.startCfg.Workers["iris"]
@@ -357,7 +384,7 @@ func TestStopWorkerProcessAcrossWorktreesNeedsEveryOne3449(t *testing.T) {
 		p.bound = func(string) delivery.Binding { return delivery.Binding{} }
 		arrange(p, host)
 		said, got := p.stopWorkerProcess(context.Background(), Operation{WorkerID: "id-iris"}, "iris", w, "s1", nil)
-		if want := name == "both stopped"; got != want {
+		if want := name == "both stopped" || name == "nothing in the first tree, stopped in the second"; got != want {
 			t.Errorf("%s: confirmed = %v, want %v (%s)", name, got, want, said)
 		}
 	}
