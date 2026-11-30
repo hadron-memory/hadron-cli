@@ -7,12 +7,12 @@ import (
 
 // cli#3259: `hadron auth grants` prints the server's `allows`, which judges the grant's own record only (hadron-server
 // grants/live.ts); the secret actions judge the issuer's authority again at each use (cor:acl:140:04 R4), so a grant
-// listed with allows yes can still be refused. The help says what allows covers and never that it predicts a use.
+// listed with allows true can still be refused. The help says what allows covers and never that it predicts a use.
 
 var authGrantsAllowsFacts3259 = []string{
-	"allows is the server's yes or no on the grant's own record",
+	"allows is the server's true or false on the grant's own record",
 	"signed, not revoked, its holder has not gone, its App is not deleted, it has started, it has not expired or been used up",
-	"Some actions, the secret actions among them, check again at each use, so a use can still be refused while allows is yes",
+	"Some actions, the secret actions among them, check again at each use, so a use can still be refused while allows is true",
 }
 
 // The sentence the issue names: read as "a use will succeed".
