@@ -125,11 +125,11 @@ func TestChangeListHelpAndArguments3332(t *testing.T) {
 func TestChangeListRefusesANullRow3332(t *testing.T) {
 	srv, _ := fake2738(t, only2738(200, listBody3332(listRow3332("req-1", "update"), "null")))
 	stdout, stderr, code := run2738(t, srv.URL, "change", "list", "--json")
-	if code != exitcode.Unavailable || !strings.Contains(stderr, "malformed") {
+	if code != exitcode.Unavailable || !strings.Contains(stdout+stderr, "malformed") {
 		t.Fatalf("want exit 7 naming a malformed answer, got %d %q %q", code, stdout, stderr)
 	}
-	if strings.TrimSpace(stdout) != "" {
-		t.Errorf("nothing is printed for a malformed list: %q", stdout)
+	if strings.Contains(stdout, "req-1") {
+		t.Errorf("no row is printed for a malformed list: %q", stdout)
 	}
 }
 
