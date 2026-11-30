@@ -77,6 +77,8 @@ On Windows, run the above from WSL or Git Bash, or use the native
 [`cosign.exe`](https://docs.sigstore.dev/system_config/installation/) with
 PowerShell's `Get-FileHash checksums.txt` for the checksum step.
 
+Suggested commands: suggested commands are POSIX shell syntax; on Windows run them from WSL or Git Bash.
+
 ### Go
 
 ```sh
