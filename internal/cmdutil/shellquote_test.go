@@ -1,7 +1,9 @@
 package cmdutil
 
 import (
+	"os"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -50,6 +52,25 @@ func TestShellQuotePinsOneWordDirectly_3024(t *testing.T) {
 	} {
 		if got := ShellQuote(tc.in); got != tc.want {
 			t.Errorf("ShellQuote(%q) = %q, want the one word %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// The platform posture for suggested commands is stated, not implied (cli#2822, branch (a)):
+// every place that carries quoting-adjacent text says the same sentence, so a reader on
+// Windows learns where to run what the CLI suggests. Pins the sentence in the README, the
+// ShellQuote doc comment and the slack plan doc.
+func TestSuggestedCommandsPosixAssumptionIsStated_2822(t *testing.T) {
+	sentence := strings.ToLower("suggested commands are POSIX shell syntax; on Windows run them from WSL or Git Bash")
+	for _, path := range []string{"../../README.md", "shellquote.go", "../../docs/plans/slack-connect-disconnect.md"} {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Collapse comment markers and line wraps so a wrapped sentence still matches.
+		text := strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(string(b), "\n//", "\n")), " "))
+		if !strings.Contains(text, sentence) {
+			t.Errorf("%s does not state %q", path, sentence)
 		}
 	}
 }

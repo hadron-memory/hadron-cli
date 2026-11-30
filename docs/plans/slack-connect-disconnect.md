@@ -30,9 +30,10 @@ calls `createSlackConnection(orgRef, appRef, botToken, appToken)` once.
   ends in the one command that cannot loop, `hadron slack disconnect <id>` (get and status refuse the same
   status). Every command suggested in a message is shell-quoted with `cmdutil.ShellQuote`, never Go-quoted
   (blind P2, Andi: `%q` leaves `$` and backticks live when pasted). `ShellQuote` emits POSIX single-quote
-  quoting: paste-safe in POSIX shells (the README's own Windows guidance points at WSL or Git Bash), but
-  not in cmd.exe, where single quotes are not quoting, and only partially in PowerShell (single quotes are
-  literal there, but the `'\''` escape idiom is POSIX-only) — the Windows decision is cli#2822. Suggested commands also use `--org=<value>`
+  quoting: paste-safe in POSIX shells, but not in cmd.exe, where single quotes are not quoting, and only
+  partially in PowerShell (single quotes are literal there, but the `'\''` escape idiom is POSIX-only). The
+  stated assumption (cli#2822, branch (a)): suggested commands are POSIX shell syntax; on Windows run them
+  from WSL or Git Bash. Suggested commands also use `--org=<value>`
   and put `--` before an id, because cobra reads a leading dash as a flag even when the word is quoted (blind
   P2, Dara); and a `--org` value that holds a token, or a control character, is never printed, quoted or not: it is
   checked on the ORIGINAL value (quoting splits an apostrophe-bearing token so exact redaction would miss it;
