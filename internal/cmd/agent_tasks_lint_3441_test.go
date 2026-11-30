@@ -13,8 +13,8 @@ import (
 // path it names is changed: the sanitised text layout, the blank-ref refusal and the --deep refusal's --json envelope.
 // The help pins check facts (the server floor, the exit 1 path, the trim, --deep=false), not sentences.
 
-// A finding whose every server string carries a newline, a CR, an ESC sequence or a BEL. The text layout must print
-// each as one line with none of those bytes; --json keeps the server's values unchanged.
+// A finding with hostile controls, including a deliberately invalid severity, exercises every text field.
+// Each must render on one line without controls; --json keeps the server values unchanged.
 const lint3441HostileJSON = `{"data":{"agentTaskLint":{"taskCount":1,"errorCount":0,"findings":[
  {"severity":"WARN\u009bing\u007f\u202eX","rule":"near\nduplicate","taskUrns":["hrn:node:acme.com:eng-system:tasks:a\rX","hrn:node:acme.com:eng-system:tasks:b\u001b[2J"],
   "quote":"first\nsecond\r\nthird \u001b[31mred\u001b[0m","message":"line one\nline two\r\u001b]0;title\u0007end"}]}}}`
@@ -22,7 +22,7 @@ const lint3441HostileJSON = `{"data":{"agentTaskLint":{"taskCount":1,"errorCount
 func TestAgentTasksLint3441TextLayoutIsSanitised(t *testing.T) {
 	out, _, err := runLint3263(t, lint3441HostileJSON)
 	if err != nil {
-		t.Fatalf("exit %d (%v), want 0 (a WARNING only)", exitCodeFor(err), err)
+		t.Fatalf("exit %d (%v), want 0 (no ERROR finding)", exitCodeFor(err), err)
 	}
 	// The counts line, then the head, the quote and the message: four lines, whatever the server's strings hold.
 	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
@@ -117,6 +117,15 @@ func TestAgentTasksLint3441PaddedRefIsTrimmedOnWire(t *testing.T) {
 	}
 }
 
+// An older server rejects the unknown field as schema validation (exit 2).
+func TestAgentTasksLint3441OlderServerValidationExit(t *testing.T) {
+	resp := `{"errors":[{"message":"Cannot query field \"agentTaskLint\" on type \"Query\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	out, _, err := runLint3263(t, resp)
+	if got := exitCodeFor(err); got != exitcode.Usage || out != "" {
+		t.Fatalf("old server: exit = %d (%v), stdout %q; want exit 2, no output", got, err, out)
+	}
+}
+
 // The --deep refusal in --json mode is the CLI's own usage error: the envelope's code is 2, its message names --deep,
 // and it carries no serverCode. That absence is how a script tells it from ROLE_TASK_LINT_TOO_LARGE, also exit 2.
 // --deep=false is refused the same way: the flag is refused in every form.
@@ -174,7 +183,7 @@ func TestAgentTasksLint3441AgenticUsageStatesFloorAndExit1(t *testing.T) {
 	if entry == "" {
 		t.Fatal("agentic-usage has no `hadron agent tasks lint` entry")
 	}
-	for _, want := range []string{"0.71.0 or later", "exit 1", "--deep=false"} {
+	for _, want := range []string{"0.71.0 or later", "exit 1", "--deep=false", "whitespace"} {
 		if !strings.Contains(entry, want) {
 			t.Errorf("the agentic-usage entry must state %q:\n%s", want, entry)
 		}
