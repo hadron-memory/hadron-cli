@@ -545,8 +545,13 @@ hadron auth grants [--limit N] [--offset N] [--json]   # cli#2021: one page of g
   0..2147483647. --limit 0 = {total} only. Otherwise JSON
   {items:[],total,hasMore,nextOffset}; items preserve
   id,appId,action,values,holderKind,holderId,startsAt,expiresAt,maxUses,useCount,reason,createdAt,activatedAt,revokedAt,allows,signatureStatus{state,integrityProblems}.
-  Raw facts only: no derived lifecycle label. hasMore/nextOffset are page metadata;
-  nextOffset null at end, never auto-fetch. Empty text is neutral because App keys, runs and
+  Raw facts only: no derived lifecycle label. allows is the server's true or false on the
+  grant's own record: true only while it is signed, not revoked, its holder has not gone,
+  its App is not deleted, it has started, and it has not expired or been used up, by its
+  own limits or its action's (cli#3259). It does not predict a use. Some actions, the
+  secret actions among them, check again at each use, so a use can still be refused while
+  allows is true. hasMore/nextOffset are page metadata; nextOffset null at end, never
+  auto-fetch. Empty text is neutral because App keys, runs and
   impersonation also receive empty pages; auth whoami inspects the current credential.
   Missing credential exit 3; server without myGrants validation exit 2; other failures map
   normally, never empty success. No signatures/signer identities/manager-only end details
