@@ -362,7 +362,7 @@ section between the markers.
 | `app action` |  |  | n | #1053 | 17ad7a4db49e | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app action record` |  |  | y | #1053 | 5c625b46077c | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `app agent` | agents |  | n | #1053 | 3af50fd2fcf9 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
-| `app agent add` | install |  | y | #1053 | 588ed88f721a |  | unread |  |
+| `app agent add` | install |  | y | #1053 | 8e0793518c6d |  | unread |  |
 | `app agent compile` |  |  | y | #1053 | 1d0434d78b7e |  | unread |  |
 | `app agent customize` |  |  | y | #1053 | a221584c9efb | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app agent list` | ls |  | y | #1053 | 5d615987e372 |  | unread |  |
@@ -535,8 +535,8 @@ section between the markers.
 | `team grant add` |  |  | y | #1054 | cb7210e017cc |  | unread |  |
 | `team grant app-list` |  |  | y | #1054 | 8c968f1a651f |  | unread |  |
 | `team grant create` |  |  | y | #1054 | 40a902bc65b5 |  | unread |  |
-| `team grant get` |  |  | y | #1054 | 12f53fcd2d7c |  | unread |  |
-| `team grant list` | ls |  | y | #1054 | 787d817f67d3 |  | unread |  |
+| `team grant get` |  |  | y | #1054 | 7f30fbce173c |  | unread |  |
+| `team grant list` | ls |  | y | #1054 | 5af2dbb4c7d9 |  | unread |  |
 | `team grant request` |  |  | y | #1054 | 0287605e77dc |  | unread |  |
 | `team grant request-selection-signature` |  |  | y | #1054 | 4ca92c639882 |  | unread |  |
 | `team grant request-signature` |  |  | y | #1054 | ef8db04fc545 |  | unread |  |
