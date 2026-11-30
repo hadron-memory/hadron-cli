@@ -5,10 +5,11 @@ import (
 	"testing"
 )
 
-// cli#3464: a --arg value reaches the model only as {{name}} template data in the flow node's text, and a
-// placeholder with no value renders empty on a model hop. The help of every --arg surface states both.
+// cli#3464: a --arg value reaches the model only as {{name}} template data in the flow node's text, and on a
+// model step a placeholder that gets no value renders empty. The help of schedule create, schedule preview and
+// run trigger states both (the other --arg surfaces are out of this issue's scope).
 func TestHelpArgPlaceholders3464(t *testing.T) {
-	const want = "reach the model only through {{name}} placeholders in the flow node's text (the entry node is the common case); a placeholder with no matching --arg renders empty, with no error"
+	const want = "reach the model only through {{name}} placeholders in the flow node's text (the entry node is the common case); on a model step, a placeholder that gets no value renders empty, with no error"
 	for _, args := range [][]string{
 		{"schedule", "create", "--help"},
 		{"schedule", "preview", "--help"},

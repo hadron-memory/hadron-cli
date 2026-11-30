@@ -440,11 +440,11 @@ section between the markers.
 | `run latest` |  |  | y | #1053 | f3fae5389764 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
 | `run list` | ls |  | y | #1053 | 41a1dde4e8f2 |  | unread |  |
 | `run served-prompt` |  |  | y | #1053 | 64d3b7b56365 |  | unread |  |
-| `run trigger` |  |  | y | #1053 | 642bac5e8e96 |  | unread |  |
+| `run trigger` |  |  | y | #1053 | 91a2e72098d3 |  | unread |  |
 | `schedule` |  |  | n | #1053 | e659cb6453d5 |  | unread |  |
-| `schedule create` |  |  | y | #1053 | 79b2d230adba |  | unread |  |
+| `schedule create` |  |  | y | #1053 | 3c2cab2c6b28 |  | unread |  |
 | `schedule list` | ls |  | y | #1053 | 639ef0a96792 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
-| `schedule preview` |  |  | y | #1053 | e9de0eabc607 |  | unread |  |
+| `schedule preview` |  |  | y | #1053 | 9d3713d9d07a |  | unread |  |
 | `schedule rm` | delete |  | y | #1053 | cf15a655d415 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
 | `schedule update` |  |  | y | #1053 | 1f13247df1bf | Charles | pass | [round 3](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-7000738848) |
 | `task` |  |  | n | #1053 | e5b97bd1b745 |  | unread |  |

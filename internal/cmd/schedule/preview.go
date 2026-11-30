@@ -72,10 +72,10 @@ or URN, defaulting to your App context; --entry is a fully-qualified node URN
 Give exactly one of --cron (five fields, evaluated in --tz, default UTC) or
 --run-at (an RFC3339 instant). --agent selects an installed Agent; left out, the
 server picks it. --as-self previews running on behalf of you (an App key
-cannot). --arg key=value repeats and takes JSON or a plain string; args reach the model only through {{name}}
-placeholders in the flow node's text (the entry node is the common case); a placeholder with no matching
---arg renders empty, with no error. Budgets must
-be positive whole numbers. --disabled previews a switched-off schedule.
+cannot). --arg key=value repeats and takes JSON or a plain string; args reach
+the model only through {{name}} placeholders in the flow node's text (the entry
+node is the common case); on a model step, a placeholder that gets no value
+renders empty, with no error. Budgets must be positive whole numbers. --disabled previews a switched-off schedule.
 
 On ADOPTABLE it prints, and exits 0: the hash and a summary of what the schedule
 reads, writes, cannot do, the tools and flows it uses, its timing and its limits.

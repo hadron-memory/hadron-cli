@@ -31,11 +31,11 @@ omitted means the App's attached memories. The server snapshots it per run.
 
 --as-self runs on behalf of you (reaches your personal memories; authenticated
 user only — a caller using an App key (hadron app key create) gets
-UNAUTHENTICATED). --arg sets static template
-args merged into each run (repeatable). Args reach the model only through {{name}} placeholders in the
-flow node's text (the entry node is the common case); a placeholder with no matching --arg renders empty,
-with no error. --ai-config selects a named AI config
-(see "hadron ai-config").
+UNAUTHENTICATED). --arg sets static template args merged into each run
+(repeatable). Args reach the model only through {{name}} placeholders in the
+flow node's text (the entry node is the common case); on a model step, a
+placeholder that gets no value renders empty, with no error. --ai-config
+selects a named AI config (see "hadron ai-config").
 
 --policy narrows what this schedule's runs may do: an allow-list such as
 {"allow":["run.execute","comm.outbound"]}, where each entry names an action
