@@ -17,9 +17,9 @@ import (
 // the verbs refuses a caller locally (acceptance 19): the tests run with no
 // worker binding and no org, and the server answers.
 
-const managerGrant1846 = `{"id":"g1","appId":"capp1","action":"node.read","values":["one"],"holderKind":"WORKER","holderId":"wkr1","issuerUserId":"u-issuer","requestedByUserId":"u-req","requestedByWorkerId":null,"requestedBySessionId":null,"startsAt":null,"expiresAt":"exp","maxUses":2,"useCount":1,"reason":"why","createdAt":"created","activatedAt":"act","revokedAt":"first-end","revokedByUserId":"u-rev","holderDepartedAt":"gone-at","allows":false,"state":"HOLDER_GONE","futureServerField":"must not leak"}`
+const managerGrant1846 = `{"id":"g1","appId":"capp1","action":"node.read","values":["one"],"holderKind":"WORKER","holderId":"wkr1","issuerUserId":"u-issuer","requestedByUserId":"u-req","requestedByWorkerId":null,"requestedBySessionId":null,"requestedByAgentId":null,"startsAt":null,"expiresAt":"exp","maxUses":2,"useCount":1,"reason":"why","createdAt":"created","activatedAt":"act","revokedAt":"first-end","revokedByUserId":"u-rev","holderDepartedAt":"gone-at","allows":false,"state":"HOLDER_GONE","futureServerField":"must not leak"}`
 
-var managerFields1846 = []string{"id", "appId", "action", "values", "holderKind", "holderId", "issuerUserId", "requestedByUserId", "requestedByWorkerId", "requestedBySessionId",
+var managerFields1846 = []string{"id", "appId", "action", "values", "holderKind", "holderId", "issuerUserId", "requestedByUserId", "requestedByWorkerId", "requestedBySessionId", "requestedByAgentId",
 	"startsAt", "expiresAt", "maxUses", "useCount", "reason", "createdAt", "activatedAt", "revokedAt", "revokedByUserId", "holderDepartedAt", "allows", "state"}
 
 func gqlRefusal1846(code string) string {

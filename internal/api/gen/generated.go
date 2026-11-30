@@ -62716,6 +62716,11 @@ var AllGrantHolderKind = []GrantHolderKind{
 // four, so the fields are pinned in one place. revokedByUserId and
 // holderDepartedAt come back only through the manager's read; every other read
 // answers null. state is the server's word, printed as sent and never derived.
+// requestedByAgentId (cli#3377, hadron-server#5526 / #4175) is the agent whose
+// grant request an install copied into the grant — its OWN requester kind,
+// never merged with requestedByUserId/WorkerId/SessionId, and null on every
+// person, worker, session or run request. Selecting it needs a server that
+// carries #5526.
 type GrantManagerFields struct {
 	Id    string `json:"id"`
 	AppId string `json:"appId"`
@@ -62730,12 +62735,14 @@ type GrantManagerFields struct {
 	RequestedByUserId    *string `json:"requestedByUserId"`
 	RequestedByWorkerId  *string `json:"requestedByWorkerId"`
 	RequestedBySessionId *string `json:"requestedBySessionId"`
-	StartsAt             *string `json:"startsAt"`
-	ExpiresAt            *string `json:"expiresAt"`
-	MaxUses              *int    `json:"maxUses"`
-	UseCount             int     `json:"useCount"`
-	Reason               string  `json:"reason"`
-	CreatedAt            string  `json:"createdAt"`
+	// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the agent whose grant request an install copied into this grant (the installed agent, or a base agent whose request passed down). Null on every grant a person, worker, session or run asked for. The person who triggered the install is the actor of the grant's CREATE event, never its requester.
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+	StartsAt           *string `json:"startsAt"`
+	ExpiresAt          *string `json:"expiresAt"`
+	MaxUses            *int    `json:"maxUses"`
+	UseCount           int     `json:"useCount"`
+	Reason             string  `json:"reason"`
+	CreatedAt          string  `json:"createdAt"`
 	// Null while the grant is pending (a pending grant allows nothing).
 	ActivatedAt *string `json:"activatedAt"`
 	RevokedAt   *string `json:"revokedAt"`
@@ -62778,6 +62785,9 @@ func (v *GrantManagerFields) GetRequestedByWorkerId() *string { return v.Request
 
 // GetRequestedBySessionId returns GrantManagerFields.RequestedBySessionId, and is useful for accessing the field via an interface.
 func (v *GrantManagerFields) GetRequestedBySessionId() *string { return v.RequestedBySessionId }
+
+// GetRequestedByAgentId returns GrantManagerFields.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *GrantManagerFields) GetRequestedByAgentId() *string { return v.RequestedByAgentId }
 
 // GetStartsAt returns GrantManagerFields.StartsAt, and is useful for accessing the field via an interface.
 func (v *GrantManagerFields) GetStartsAt() *string { return v.StartsAt }
@@ -66347,11 +66357,19 @@ var AllImportNodeStatus = []ImportNodeStatus{
 // AppAgent row so callers can read its audit fields without re-querying.
 type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload struct {
 	AppAgent *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgent `json:"appAgent"`
+	// What the install did with the Agent's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the new pending grants
+	// it wrote, the requests that already had a pending grant, and the requests it skipped. Empty when the Agent has no requests.
+	GrantRequests *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
 }
 
 // GetAppAgent returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload.AppAgent, and is useful for accessing the field via an interface.
 func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload) GetAppAgent() *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgent {
 	return v.AppAgent
+}
+
+// GetGrantRequests returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload) GetGrantRequests() *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
 }
 
 // InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgent includes the requested fields of the GraphQL type AppAgent.
@@ -66449,6 +66467,88 @@ func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgen
 	return v.Name
 }
 
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written        []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten        `json:"written"`
+	AlreadyPending []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+	Skipped        []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped        `json:"skipped"`
+}
+
+// GetWritten returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten {
+	return v.Written
+}
+
+// GetAlreadyPending returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten {
+	return v.AlreadyPending
+}
+
+// GetSkipped returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped {
+	return v.Skipped
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten includes the requested fields of the GraphQL type InstallGrantWritten.
+// The GraphQL type's documentation follows.
+//
+// A request node and the pending grant it produced (or found already pending).
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten struct {
+	GrantId       string `json:"grantId"`
+	RequestNodeId string `json:"requestNodeId"`
+}
+
+// GetGrantId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten.GrantId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten) GetGrantId() string {
+	return v.GrantId
+}
+
+// GetRequestNodeId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped includes the requested fields of the GraphQL type InstallGrantSkipped.
+// The GraphQL type's documentation follows.
+//
+// A request that got no grant, and why. The request node stays as it was.
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped struct {
+	Reason        InstallGrantSkipReason `json:"reason"`
+	RequestNodeId string                 `json:"requestNodeId"`
+}
+
+// GetReason returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped.Reason, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped) GetReason() InstallGrantSkipReason {
+	return v.Reason
+}
+
+// GetRequestNodeId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten includes the requested fields of the GraphQL type InstallGrantWritten.
+// The GraphQL type's documentation follows.
+//
+// A request node and the pending grant it produced (or found already pending).
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten struct {
+	GrantId       string `json:"grantId"`
+	RequestNodeId string `json:"requestNodeId"`
+}
+
+// GetGrantId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten.GrantId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten) GetGrantId() string {
+	return v.GrantId
+}
+
+// GetRequestNodeId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
 // InstallAgentIntoAppResponse is returned by InstallAgentIntoApp on success.
 type InstallAgentIntoAppResponse struct {
 	// Install an Agent into an App (023-app-shape US1). Creates an AppAgent
@@ -66485,6 +66585,33 @@ type InstallAgentIntoAppResponse struct {
 // GetInstallAgentIntoApp returns InstallAgentIntoAppResponse.InstallAgentIntoApp, and is useful for accessing the field via an interface.
 func (v *InstallAgentIntoAppResponse) GetInstallAgentIntoApp() *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload {
 	return v.InstallAgentIntoApp
+}
+
+// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): why an install wrote no grant for a request (Holger's rulings of 2026-11-22, item 5, and the builder's interim on unruled terms).
+type InstallGrantSkipReason string
+
+const (
+	// The action it names is not (or no longer) registered.
+	InstallGrantSkipReasonActionNotRegistered InstallGrantSkipReason = "ACTION_NOT_REGISTERED"
+	// The grant writer refused it for another reason (for example a holder the action does not admit).
+	InstallGrantSkipReasonNotAllowed InstallGrantSkipReason = "NOT_ALLOWED"
+	// Free text: the request names no action.
+	InstallGrantSkipReasonNoAction InstallGrantSkipReason = "NO_ACTION"
+	// It sits in an encrypted system memory, so its terms cannot be read.
+	InstallGrantSkipReasonRequestUnreadable InstallGrantSkipReason = "REQUEST_UNREADABLE"
+	// Its other terms cannot be written as a grant: a blank reason, an unreadable time, a count below one, or a start not before the expiry.
+	InstallGrantSkipReasonTermsInvalid InstallGrantSkipReason = "TERMS_INVALID"
+	// Its values do not fit the action's declared parameters (blank values included, until who fills them is ruled).
+	InstallGrantSkipReasonValuesInvalid InstallGrantSkipReason = "VALUES_INVALID"
+)
+
+var AllInstallGrantSkipReason = []InstallGrantSkipReason{
+	InstallGrantSkipReasonActionNotRegistered,
+	InstallGrantSkipReasonNotAllowed,
+	InstallGrantSkipReasonNoAction,
+	InstallGrantSkipReasonRequestUnreadable,
+	InstallGrantSkipReasonTermsInvalid,
+	InstallGrantSkipReasonValuesInvalid,
 }
 
 // InstallMemoryInstallMemory includes the requested fields of the GraphQL type Memory.
@@ -109117,6 +109244,11 @@ func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) GetRequestedBySessionId() *
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamAppGrantsAppGrantsGrantsPageItemsGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamAppGrantsAppGrantsGrantsPageItemsGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) GetStartsAt() *string {
 	return v.GrantManagerFields.StartsAt
@@ -109223,6 +109355,8 @@ type __premarshalTeamAppGrantsAppGrantsGrantsPageItemsGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -109269,6 +109403,7 @@ func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) __premarshalJSON() (*__prem
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -112569,6 +112704,11 @@ func (v *TeamCreateGrantCreateGrant) GetRequestedBySessionId() *string {
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamCreateGrantCreateGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamCreateGrantCreateGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamCreateGrantCreateGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamCreateGrantCreateGrant) GetStartsAt() *string { return v.GrantManagerFields.StartsAt }
 
@@ -112657,6 +112797,8 @@ type __premarshalTeamCreateGrantCreateGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -112703,6 +112845,7 @@ func (v *TeamCreateGrantCreateGrant) __premarshalJSON() (*__premarshalTeamCreate
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -113602,6 +113745,8 @@ type TeamGrantGrant struct {
 	Allows bool `json:"allows"`
 	// #4173: the lifecycle state (hrn:node:hadronmemory.com:specs:cor:acl:140:03), the same on every surface that returns the grant.
 	State GrantState `json:"state"`
+	// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the agent whose grant request an install copied into this grant (the installed agent, or a base agent whose request passed down). Null on every grant a person, worker, session or run asked for. The person who triggered the install is the actor of the grant's CREATE event, never its requester.
+	RequestedByAgentId *string `json:"requestedByAgentId"`
 }
 
 // GetId returns TeamGrantGrant.Id, and is useful for accessing the field via an interface.
@@ -113648,6 +113793,9 @@ func (v *TeamGrantGrant) GetAllows() bool { return v.Allows }
 
 // GetState returns TeamGrantGrant.State, and is useful for accessing the field via an interface.
 func (v *TeamGrantGrant) GetState() GrantState { return v.State }
+
+// GetRequestedByAgentId returns TeamGrantGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamGrantGrant) GetRequestedByAgentId() *string { return v.RequestedByAgentId }
 
 // TeamGrantResponse is returned by TeamGrant on success.
 type TeamGrantResponse struct {
@@ -114332,6 +114480,8 @@ type TeamGrantsGrantsGrantsPageItemsGrant struct {
 	Allows bool `json:"allows"`
 	// #4173: the lifecycle state (hrn:node:hadronmemory.com:specs:cor:acl:140:03), the same on every surface that returns the grant.
 	State GrantState `json:"state"`
+	// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the agent whose grant request an install copied into this grant (the installed agent, or a base agent whose request passed down). Null on every grant a person, worker, session or run asked for. The person who triggered the install is the actor of the grant's CREATE event, never its requester.
+	RequestedByAgentId *string `json:"requestedByAgentId"`
 }
 
 // GetId returns TeamGrantsGrantsGrantsPageItemsGrant.Id, and is useful for accessing the field via an interface.
@@ -114378,6 +114528,11 @@ func (v *TeamGrantsGrantsGrantsPageItemsGrant) GetAllows() bool { return v.Allow
 
 // GetState returns TeamGrantsGrantsGrantsPageItemsGrant.State, and is useful for accessing the field via an interface.
 func (v *TeamGrantsGrantsGrantsPageItemsGrant) GetState() GrantState { return v.State }
+
+// GetRequestedByAgentId returns TeamGrantsGrantsGrantsPageItemsGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamGrantsGrantsGrantsPageItemsGrant) GetRequestedByAgentId() *string {
+	return v.RequestedByAgentId
+}
 
 // TeamGrantsResponse is returned by TeamGrants on success.
 type TeamGrantsResponse struct {
@@ -117905,6 +118060,11 @@ func (v *TeamRevokeGrantInstructedRevokeGrant) GetRequestedBySessionId() *string
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamRevokeGrantInstructedRevokeGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamRevokeGrantInstructedRevokeGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamRevokeGrantInstructedRevokeGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamRevokeGrantInstructedRevokeGrant) GetStartsAt() *string {
 	return v.GrantManagerFields.StartsAt
@@ -118005,6 +118165,8 @@ type __premarshalTeamRevokeGrantInstructedRevokeGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -118051,6 +118213,7 @@ func (v *TeamRevokeGrantInstructedRevokeGrant) __premarshalJSON() (*__premarshal
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -118122,6 +118285,11 @@ func (v *TeamRevokeGrantRevokeGrant) GetRequestedByWorkerId() *string {
 // GetRequestedBySessionId returns TeamRevokeGrantRevokeGrant.RequestedBySessionId, and is useful for accessing the field via an interface.
 func (v *TeamRevokeGrantRevokeGrant) GetRequestedBySessionId() *string {
 	return v.GrantManagerFields.RequestedBySessionId
+}
+
+// GetRequestedByAgentId returns TeamRevokeGrantRevokeGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamRevokeGrantRevokeGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
 }
 
 // GetStartsAt returns TeamRevokeGrantRevokeGrant.StartsAt, and is useful for accessing the field via an interface.
@@ -118212,6 +118380,8 @@ type __premarshalTeamRevokeGrantRevokeGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -118258,6 +118428,7 @@ func (v *TeamRevokeGrantRevokeGrant) __premarshalJSON() (*__premarshalTeamRevoke
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -122342,6 +122513,11 @@ func (v *TeamWithdrawGrantWithdrawGrant) GetRequestedBySessionId() *string {
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamWithdrawGrantWithdrawGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamWithdrawGrantWithdrawGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamWithdrawGrantWithdrawGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamWithdrawGrantWithdrawGrant) GetStartsAt() *string { return v.GrantManagerFields.StartsAt }
 
@@ -122434,6 +122610,8 @@ type __premarshalTeamWithdrawGrantWithdrawGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -122480,6 +122658,7 @@ func (v *TeamWithdrawGrantWithdrawGrant) __premarshalJSON() (*__premarshalTeamWi
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -180310,6 +180489,20 @@ mutation InstallAgentIntoApp ($appRef: ID!, $agentRef: ID!, $trainingMode: Boole
 				name
 			}
 		}
+		grantRequests {
+			written {
+				grantId
+				requestNodeId
+			}
+			alreadyPending {
+				grantId
+				requestNodeId
+			}
+			skipped {
+				reason
+				requestNodeId
+			}
+		}
 	}
 }
 `
@@ -196091,6 +196284,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -197242,6 +197436,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -197957,11 +198152,17 @@ query TeamGrant ($ref: ID!) {
 		revokedAt
 		allows
 		state
+		requestedByAgentId
 	}
 }
 `
 
 // Worker-own grant read, scoped by the bound person-driven session.
+// requestedByAgentId (cli#3377, hadron-server#5526 / #4175): the agent whose
+// grant request an install copied into this grant — null on every person,
+// worker, session or run request. Display-only provenance, never merged with
+// the manager-side requestedBy* fields; selecting it needs a server that
+// carries #5526.
 func TeamGrant(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -198133,6 +198334,7 @@ query TeamGrants ($limit: Int!, $offset: Int!) {
 			revokedAt
 			allows
 			state
+			requestedByAgentId
 		}
 	}
 }
@@ -199214,6 +199416,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -199272,6 +199475,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -200575,6 +200779,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses

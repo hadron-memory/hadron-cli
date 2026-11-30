@@ -31,6 +31,9 @@ for example:
 
   hadron 0.29.0 (1234567, 2026-10-29)
 
+The numbers are those of your build, not these. A build made from source
+without the release stamp prints 'hadron dev (none, unknown)'.
+
 'hadron -v' and 'hadron --version' print the same line. --json adds the Go
 version, operating system and architecture. Needs no network or sign-in.
 
