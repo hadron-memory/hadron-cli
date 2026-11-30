@@ -40,6 +40,18 @@ The host's own event stream only: `session-ended-stop` (worker, session, the pro
 `session-ended-stop-skipped` (the reason, logged once per worker + session + reason). No platform record:
 the S10 sweep line stays SKIPPED `NO_OPEN_SESSION`; no host-operation type is added.
 
+## Follow-ups (hadron-cli#3449)
+- A stop is logged on `stopWorkerProcess`'s own confirmation, not on the agent having been forgotten.
+- **No pass deadline, candidates one at a time.** The pass runs in the relaunch job's goroutine; a check-in
+  never waits for it and only one such job exists, so a slow pass delays later relaunch work, not the host's
+  registration (cor:agt:070:01, the one constraint). Each step is bounded by itself; the clean-tree Git reads,
+  which had no bound, get 30s. While a candidate is judged its worktree stays reserved, so a launch for it is
+  refused until the decision is made. A Git helper process that keeps the output pipe open past the cancel is
+  not covered.
+- `session-ended-stop` carries `reason` `SESSION_ENDED`. A failed fresh read keeps its scrubbed cause
+  (`FRESH_READ_FAILED`); an answer about another App or host is `FRESH_READ_MISMATCH`.
+- The desired-state values are constants from the generated enums (`internal/hostpoller/desired_state.go`).
+
 ## Limits
 - An agent this host did not launch, or launched before a host restart, has no recorded session, so its end
   cannot be proven and it is never stopped this way (worker.end and a person still can).
