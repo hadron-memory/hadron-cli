@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -231,5 +232,122 @@ func TestUsageLimitCaptureBusyLineAboveBannerStaysBusy3090(t *testing.T) {
 	got := Classify(agent("claude"), sc, reset3090.Add(time.Hour))
 	if got.Status != ts.Busy || got.Prompt != ts.PromptEmpty {
 		t.Fatalf("got %s/%s/%q, want busy/empty", got.Status, got.Prompt, got.Reason)
+	}
+}
+
+// cli#3407 item 1: only the harness's own block, at column 0, is the newest output of a lifted limit. A reply that
+// quotes the whole block (a `>` or an indent in front of it) is not, so the screen above an empty composer is not
+// proof of a finished prompt, however far past the reset the clock is. Fails when the block's leading `^` is removed.
+func TestUsageLimitQuotedBlockAboveTheBoxDoesNotLiftTheLimit3407(t *testing.T) {
+	const block = "API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will reset at 2026-11-30 11:22:43][2026113009200993615946b3434f9e]"
+	for name, quoted := range map[string]string{
+		"a block quote":       "> ● " + block,
+		"a bullet and indent": "  - ● " + block,
+	} {
+		t.Run(name, func(t *testing.T) {
+			sc := capture3090(t, "wrap-after-date")
+			sc.Tail = slices.Insert(sc.Tail, len(sc.Tail)-4, quoted)
+			if !endsInLiftedLimit(capture3090(t, "wrap-after-date").Tail, reset3090.Add(time.Hour)) {
+				t.Fatal("control: the unmodified capture is a lifted limit")
+			}
+			if endsInLiftedLimit(sc.Tail, reset3090.Add(time.Hour)) {
+				t.Fatalf("a quoted block is not the harness's own output:\n%q", sc.Tail)
+			}
+			if got := Classify(agent("claude"), sc, reset3090.Add(time.Hour)); got.Status == ts.Idle {
+				t.Fatalf("idle under a quoted block: %+v", got)
+			}
+		})
+	}
+}
+
+// cli#3407 item 2, decided: KEEP the at-less match. usageLimit holds on the phrase plus a reset clause, on any line,
+// not only on the API error block, and the clause's "at" is optional: the hold is the fail-safe of cli#3090 (a
+// banner variant that drops the block's shape still reads as a standing limit while its reset is ahead). The cost is
+// accepted and pinned here: a line with the phrase and `reset [at] <date>` holds an agent until that date, and stops
+// holding once the date is past. Tightening it would let a reworded banner through to a limited agent.
+func TestUsageLimitPhraseWithAResetClauseHoldsOnAnyLine3407(t *testing.T) {
+	now := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	for name, line := range map[string]string{
+		"with at":    "● the usage limit reached message says it will reset at 2026-12-01 00:00:00 (UTC)",
+		"without at": "● the usage limit reached message says it will reset 2026-12-01 00:00:00 (UTC)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			limited, at, _ := usageLimit([]string{line}, now)
+			if !limited || at == nil || !at.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) {
+				t.Fatalf("limited %v reset %v, want held until 2026-12-01", limited, at)
+			}
+			if limited, _, _ := usageLimit([]string{line}, now.AddDate(0, 0, 2)); limited {
+				t.Fatal("a past reset must not hold")
+			}
+		})
+	}
+}
+
+// cli#3407 item 3: the family guard. The lifted-limit rewrite of Orca's "R" cursor cell is for Claude's composer
+// only: a Codex terminal showing the same screen keeps it held (the screen's own Claude chrome and Codex's identity
+// disagree, so it is held as unrecognized). Behaviour pin only: the `family == "claude"` guard in Classify is
+// redundant with endsInLiftedLimit's own Claude composer proof and with that disagreement hold, so no screen
+// reaches it and removing it changes nothing (an equivalent mutant, noted in the PR).
+func TestUsageLimitLiftedRewriteIsClaudeOnly3407(t *testing.T) {
+	screen := func() *Screen {
+		sc := capture3090(t, "wrap-after-date")
+		sc.Tail = sc.Tail[:len(sc.Tail)-1] // no footer: the screen names no family
+		return sc
+	}
+	now := reset3090.Add(time.Hour)
+	got := Classify(agent("codex"), screen(), now)
+	if got.Status == ts.Idle || got.Prompt == ts.PromptEmpty {
+		t.Fatalf("a Codex draft under a lifted banner read as an empty prompt: %+v", got)
+	}
+}
+
+// cli#3407 item 3: a banner whose code is not z.ai's names no zone, so its reset is the host's local time, and the
+// hold ends at that local instant, not at z.ai's UTC+8. Fails when the z.ai default is applied to every banner.
+func TestUsageLimitOtherCodeResetIsHostLocal3407(t *testing.T) {
+	banner := func(sc *Screen) {
+		for i, l := range sc.Tail {
+			sc.Tail[i] = strings.ReplaceAll(l, "[1308]", "[9999]")
+		}
+	}
+	host := time.FixedZone("host", -5*3600)
+	localReset := time.Date(2026, 11, 30, 11, 22, 43, 0, host) // 16:22:43 UTC
+	for name, c := range map[string]struct {
+		now      time.Time
+		limited  bool
+		wantIdle bool
+	}{
+		"a second before the local reset": {localReset.Add(-time.Second), true, false},
+		"a second after the local reset":  {localReset.Add(time.Second), false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sc := capture3090(t, "wrap-after-date")
+			banner(sc)
+			got := Classify(agent("claude"), sc, c.now.In(host))
+			if (got.Reason == ts.RateLimited) != c.limited || (got.Status == ts.Idle) != c.wantIdle {
+				t.Fatalf("got %s/%s/%q, want limited %v idle %v", got.Status, got.Prompt, got.Reason, c.limited, c.wantIdle)
+			}
+			if c.limited && (got.ResetAt == nil || !got.ResetAt.Equal(localReset) || !got.ResetAssumedLocal) {
+				t.Fatalf("resetAt %v assumedLocal %v, want %v assumed", got.ResetAt, got.ResetAssumedLocal, localReset)
+			}
+		})
+	}
+}
+
+// cli#3407 item 3: the z.ai reading is UTC+8 whatever the host clock's zone, on the past-reset path too. A host
+// zone ahead of or behind UTC must not move the instant the hold ends. Fails when the reset is read in the host zone.
+func TestUsageLimitCapturePastResetOnANonUTCHostClock3407(t *testing.T) {
+	for _, zone := range []*time.Location{time.FixedZone("west", -5*3600), time.FixedZone("east", 9*3600)} {
+		for _, name := range usageLimit3090Captures {
+			t.Run(name+"/"+zone.String(), func(t *testing.T) {
+				before := Classify(agent("claude"), capture3090(t, name), reset3090.Add(-time.Second).In(zone))
+				if before.Status != ts.Locked || before.Reason != ts.RateLimited {
+					t.Fatalf("a second before the reset: %s/%q, want locked/rate_limited", before.Status, before.Reason)
+				}
+				after := Classify(agent("claude"), capture3090(t, name), reset3090.Add(time.Second).In(zone))
+				if after.Status != ts.Idle || after.Prompt != ts.PromptEmpty || after.ResetAt != nil {
+					t.Fatalf("a second after the reset: %s/%s/%q, want idle/empty", after.Status, after.Prompt, after.Reason)
+				}
+			})
+		}
 	}
 }

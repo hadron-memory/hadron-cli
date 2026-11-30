@@ -28,18 +28,19 @@ var (
 )
 
 // changeSchemaNames are the fields a server without signing does not have.
-var changeSchemaNames = []string{"secretChangeRequest", "withdrawSecretChangeRequest"}
+var changeSchemaNames = []string{"secretChangeRequest", "secretChangeRequests", "withdrawSecretChangeRequest"}
 
 func newCmdChange(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "change <command>",
-		Short: "Check or withdraw a staged change to a protected secret",
+		Short: "List, check or withdraw your staged changes to a protected secret",
 		Long: `A change to a protected secret is staged until a person signs it with a passkey
-on a server page (see hadron secret protect). These commands read and withdraw
-your own request: only the person who opened it can, and anyone else's id
-answers "not found". They never show a value, and they never complete the
-ceremony.`,
+on a server page (see hadron secret protect). These commands list, read and
+withdraw your own requests: only the person who opened one can, and anyone
+else's id answers "not found". They never show a value, and they never
+complete the ceremony.`,
 	}
+	cmd.AddCommand(newCmdChangeList(f))
 	cmd.AddCommand(newCmdChangeGet(f))
 	cmd.AddCommand(newCmdChangeWithdraw(f))
 	return cmd
@@ -242,6 +243,62 @@ server that does not offer protected-secret changes.`,
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				_, err := fmt.Fprintf(w, "✓ withdrawn change request %s\n", output.SafeCell(id))
 				return err
+			})
+		},
+	}
+	return cmd
+}
+
+func newCmdChangeList(f *cmdutil.Factory) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Short:   "List your own open change requests",
+		Long: `List your own OPEN change requests, newest first, so a request whose id you
+lost after staging can be found and withdrawn. One row each: the request id, its
+state, the operation, and when it was created and expires. A request that has
+passed its expiry is not shown, even if the server has not recorded it yet, and
+neither is one that ended (completed, declined, expired, withdrawn or stale):
+read an ended request with hadron secret change get <request-id>, which still
+shows its state.
+
+The list shows only requests you opened. Nothing to list prints "no open change
+requests" (--json gives []) and exits 0, for every caller alike. It never shows
+a value, and it carries no signing link. Exit 2 is a server that does not offer
+protected-secret changes.`,
+		Example: `  hadron secret change list
+  hadron secret change list --json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := f.GraphQLClient()
+			if err != nil {
+				return err
+			}
+			resp, err := gen.SecretChangeRequests(cmd.Context(), client)
+			if err != nil {
+				return mapChangeRequestError(err)
+			}
+			items := []changeDTO{}
+			if resp != nil {
+				for _, r := range resp.SecretChangeRequests {
+					// The schema forbids a null row but the generated slice holds pointers:
+					// a broken answer is refused whole, never a shorter list.
+					if r == nil {
+						return exitcode.Newf(exitcode.Unavailable, "the server answered a malformed change-request list (a null row); nothing is shown")
+					}
+					items = append(items, changeDTO{ID: r.Id, State: r.State, Operation: r.Operation, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt})
+				}
+			}
+			return output.Write(f.IOStreams, f.JSON, items, func(w io.Writer) error {
+				if len(items) == 0 {
+					_, err := fmt.Fprintln(w, "no open change requests")
+					return err
+				}
+				t := output.NewTable(w, "REQUEST", "STATE", "OPERATION", "CREATED", "EXPIRES")
+				for _, d := range items {
+					t.Row(output.SafeCell(d.ID), output.SafeCell(d.State), output.SafeCell(d.Operation), output.SafeCell(d.CreatedAt), output.SafeCell(d.ExpiresAt))
+				}
+				return t.Flush()
 			})
 		},
 	}

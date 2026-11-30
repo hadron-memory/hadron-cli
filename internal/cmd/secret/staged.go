@@ -149,7 +149,7 @@ func withholdServerText(err error, what string) error {
 }
 
 // requesterLimitText is the server's own sentence for SECRET_CHANGE_REQUESTER_LIMIT followed by what to do. The id
-// is the one printed when the request was staged: no command lists a caller's open requests.
+// is the one printed when the request was staged; a caller who lost it finds it with `secret change list` (cli#3332).
 func requesterLimitText(server string) string {
 	server = strings.TrimSpace(server)
 	if server != "" && !strings.HasSuffix(server, ".") && !strings.HasSuffix(server, "!") && !strings.HasSuffix(server, "?") {

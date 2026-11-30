@@ -1582,6 +1582,7 @@ func newCmdAgentTasks(f *cmdutil.Factory) *cobra.Command {
 	}
 	cmd.AddCommand(newCmdAgentTasksList(f))
 	cmd.AddCommand(newCmdAgentTasksCreate(f))
+	cmd.AddCommand(newCmdAgentTasksLint(f))
 	return cmd
 }
 

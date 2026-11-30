@@ -53,7 +53,8 @@ value is unset. --json keeps the server values and nulls.
 list, get and request need a server released on or after 2026-11-17 (the state
 field; every other field request selects shipped by 2026-11-10, and list and get
 select only some of those); requestedByAgentId additionally needs a server
-released on or after 2026-11-29; an older server fails the read. list and get only
+released on or after 2026-11-30 (some servers released on 2026-11-29 also
+work); anything older fails the read. list and get only
 read; to ask for a grant see 'hadron team grant request'. Organization action
 grants are a different thing: see 'hadron grant' ('hadron grant list'); 'hadron
 auth grants' reads the grants held by you personally across Apps.`

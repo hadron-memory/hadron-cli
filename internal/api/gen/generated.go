@@ -10705,6 +10705,85 @@ func (v *AgentTaskIndexListResponse) GetAgentTaskList() []*AgentTaskIndexListAge
 	return v.AgentTaskList
 }
 
+// AgentTaskLintAgentTaskLintRoleTaskLintReport includes the requested fields of the GraphQL type RoleTaskLintReport.
+// The GraphQL type's documentation follows.
+//
+// #5170 - the role-task set linter's answer for one Agent.
+type AgentTaskLintAgentTaskLintRoleTaskLintReport struct {
+	TaskCount int `json:"taskCount"`
+	// How many findings have severity ERROR; a client exits non-zero when it is above zero.
+	ErrorCount int                                                                        `json:"errorCount"`
+	Findings   []*AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding `json:"findings"`
+}
+
+// GetTaskCount returns AgentTaskLintAgentTaskLintRoleTaskLintReport.TaskCount, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetTaskCount() int { return v.TaskCount }
+
+// GetErrorCount returns AgentTaskLintAgentTaskLintRoleTaskLintReport.ErrorCount, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetErrorCount() int { return v.ErrorCount }
+
+// GetFindings returns AgentTaskLintAgentTaskLintRoleTaskLintReport.Findings, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetFindings() []*AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding {
+	return v.Findings
+}
+
+// AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding includes the requested fields of the GraphQL type RoleTaskLintFinding.
+// The GraphQL type's documentation follows.
+//
+// #5170 - one finding of the role-task set linter. The rule ids are stable once shipped.
+type AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding struct {
+	Severity RoleTaskLintSeverity `json:"severity"`
+	// Stable rule id, e.g. same-trigger, near-duplicate, dead-link, orphan, export-name-collision.
+	Rule string `json:"rule"`
+	// The task URN(s) involved, sorted. A dead-link names only the task holding the link, never its target.
+	TaskUrns []string `json:"taskUrns"`
+	// The text or edge involved, as authored; null when there is none.
+	Quote *string `json:"quote"`
+	// One line saying what to do.
+	Message string `json:"message"`
+}
+
+// GetSeverity returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Severity, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetSeverity() RoleTaskLintSeverity {
+	return v.Severity
+}
+
+// GetRule returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Rule, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetRule() string {
+	return v.Rule
+}
+
+// GetTaskUrns returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.TaskUrns, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetTaskUrns() []string {
+	return v.TaskUrns
+}
+
+// GetQuote returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Quote, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetQuote() *string {
+	return v.Quote
+}
+
+// GetMessage returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Message, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetMessage() string {
+	return v.Message
+}
+
+// AgentTaskLintResponse is returned by AgentTaskLint on success.
+type AgentTaskLintResponse struct {
+	// #5170 - lint an Agent's role tasks as a set: the same tasks agentTaskList returns (hrn:node:hadronmemory.com:specs:cor:dmo:050:15),
+	// read through the same gate, so a task or link target the caller cannot read is never named: a link into an
+	// unreadable memory answers byte-identically to a link to a missing node (hrn:node:hadronmemory.com:specs:cor:api:140:03).
+	// Deterministic and model-free; it reports and never fixes. hadron_agent_task_lint returns the same answer.
+	// An unknown or unreadable Agent is AGENT_NOT_FOUND alike. An Agent with more than 1500 tasks is refused
+	// ROLE_TASK_LINT_TOO_LARGE (extensions limit and count), judged on the count before any task is read.
+	AgentTaskLint *AgentTaskLintAgentTaskLintRoleTaskLintReport `json:"agentTaskLint"`
+}
+
+// GetAgentTaskLint returns AgentTaskLintResponse.AgentTaskLint, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintResponse) GetAgentTaskLint() *AgentTaskLintAgentTaskLintRoleTaskLintReport {
+	return v.AgentTaskLint
+}
+
 // AgentTaskListAgentTasksPageAgentTaskPage includes the requested fields of the GraphQL type AgentTaskPage.
 // The GraphQL type's documentation follows.
 //
@@ -40281,11 +40360,18 @@ type CompileAgentBootPromptResponse struct {
 	// one, even when the text is unchanged), with its provenance and a derived 'compiled-from' edge to the source.
 	// Sets 'Agent.bootPromptRef' unless 'setPointer: false'. Never approves or signs ('approvalIssued' is always false).
 	//
-	// Whoever manages the Agent, as themselves: a request bound to a worker session, a non-manager, an App key, an
-	// impersonation, a run, and a target that does not exist are alike refused BOOT_PROMPT_COMPILE_NOT_PERMITTED. Only then: BOOT_PROMPT_TARGET_RETIRED, BOOT_PROMPT_NO_SOURCE, BOOT_PROMPT_SOURCE_INVALID, the
+	// Whoever manages the Agent, as themselves: a non-manager, an App key, an impersonation, a run, and a target that
+	// does not exist are alike refused BOOT_PROMPT_COMPILE_NOT_PERMITTED. Only then: BOOT_PROMPT_TARGET_RETIRED, BOOT_PROMPT_NO_SOURCE, BOOT_PROMPT_SOURCE_INVALID, the
 	// include refusals (BOOT_PROMPT_INCLUDE_*, _GRANT_REQUIRED, _COMPILE_LIMIT_EXCEEDED, with the tag's 'position'),
 	// and CONFLICT when the compile could not settle inside its 30-second budget (retry).
 	// A refusal changes nothing. No MCP twin.
+	//
+	// A request bound to a worker session (#5453) compiles where the session may write the memory that holds the compiled
+	// node, with no grant: a new unapproved revision of a compiled node that already exists. It never creates the compiled
+	// node, never sets or moves a pointer (setPointer is ignored, and compileAppAgentBootPrompt needs
+	// 'AppAgent.bootPromptRef' to name the node already) and never provisions an organisation grant
+	// (BOOT_PROMPT_GRANT_REQUIRED). A session that may not write that memory, and one whose compile would create the node
+	// or change a pointer, get the same BOOT_PROMPT_COMPILE_NOT_PERMITTED, decided before anything is assembled.
 	CompileAgentBootPrompt *CompileAgentBootPromptCompileAgentBootPromptCompiledBootPrompt `json:"compileAgentBootPrompt"`
 }
 
@@ -46413,9 +46499,11 @@ type CreateMemoryInAppResponse struct {
 	// Authorization is split by class: 'app'/'knowledge' are shared data and
 	// require the App's user-owner or owning-org OWNER/ADMIN. Personal/private
 	// require the caller's actual App membership (the caller becomes the owner),
-	// with no platform-admin membership bypass; they are not yet supported for
-	// a user-owned App. Only the signed-in member acting as themselves creates
-	// one: a run principal, worker session, App key or impersonation is refused.
+	// with no platform-admin membership bypass. In a user-owned App the person who
+	// owns it needs no membership row for their own memory, and each member holds
+	// their own (hrn:node:hadronmemory.com:specs:cor:dmo:060:20). Only the signed-in
+	// member acting as themselves creates one: a run principal, worker session,
+	// App key or impersonation is refused.
 	// The install is rechecked as live and licensed in the deciding transaction.
 	// Live name collisions of an app or knowledge memory are aliased to a free URN.
 	//
@@ -96078,6 +96166,21 @@ var AllRole = []Role{
 	RoleReader,
 }
 
+// #5170 - how serious a role-task lint finding is. Errors make the CLI exit non-zero; nothing is ever blocked.
+type RoleTaskLintSeverity string
+
+const (
+	RoleTaskLintSeverityError   RoleTaskLintSeverity = "ERROR"
+	RoleTaskLintSeverityInfo    RoleTaskLintSeverity = "INFO"
+	RoleTaskLintSeverityWarning RoleTaskLintSeverity = "WARNING"
+)
+
+var AllRoleTaskLintSeverity = []RoleTaskLintSeverity{
+	RoleTaskLintSeverityError,
+	RoleTaskLintSeverityInfo,
+	RoleTaskLintSeverityWarning,
+}
+
 // RotateAgentWebhookResponse is returned by RotateAgentWebhook on success.
 type RotateAgentWebhookResponse struct {
 	// New secret + token; the old URL dies immediately.
@@ -98273,6 +98376,61 @@ func (v *SecretChangeRequestSecretChangeRequest) GetCreatedAt() string { return 
 
 // GetExpiresAt returns SecretChangeRequestSecretChangeRequest.ExpiresAt, and is useful for accessing the field via an interface.
 func (v *SecretChangeRequestSecretChangeRequest) GetExpiresAt() string { return v.ExpiresAt }
+
+// SecretChangeRequestsResponse is returned by SecretChangeRequests on success.
+type SecretChangeRequestsResponse struct {
+	// Your own OPEN secret change requests, newest first (at most 100), so a request id lost after staging can be found and withdrawn.
+	// Requester-only, under the same gate as secretChangeRequest: a person acting as themselves; every other caller (a worker, an App key, an
+	// impersonated session) and every person with none get the same empty list, never an error. Open only: a withdrawn, completed, declined,
+	// stale or expired request (expiry judged on the server clock, even before the sweep) is not listed. Each row is what secretChangeRequest
+	// returns. Absent where signing is off. hrn:node:hadronmemory.com:specs:cor:sec:070:02
+	SecretChangeRequests []*SecretChangeRequestsSecretChangeRequestsSecretChangeRequest `json:"secretChangeRequests"`
+}
+
+// GetSecretChangeRequests returns SecretChangeRequestsResponse.SecretChangeRequests, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsResponse) GetSecretChangeRequests() []*SecretChangeRequestsSecretChangeRequestsSecretChangeRequest {
+	return v.SecretChangeRequests
+}
+
+// SecretChangeRequestsSecretChangeRequestsSecretChangeRequest includes the requested fields of the GraphQL type SecretChangeRequest.
+// The GraphQL type's documentation follows.
+//
+// Requester-only state, never the value or ciphertext. hrn:node:hadronmemory.com:specs:cor:sec:070:02
+type SecretChangeRequestsSecretChangeRequestsSecretChangeRequest struct {
+	// The change request id.
+	Id string `json:"id"`
+	// The effective state, with expiry judged on the server clock: open, completed, declined (the requester declined on the ceremony page), expired, withdrawn (the requester withdrew it) or stale (the secret changed first).
+	State string `json:"state"`
+	// The requested operation: STORE, DELETE, SET_PROTECTED, CLEAR_PROTECTED, SET_DELETE_AFTER_USE or CLEAR_DELETE_AFTER_USE. STORE is staged by createSecret and updateSecret (a create, a new value version, a metadata edit or a protection change); DELETE by deleteSecret; the protection pair by setSecretProtected; the deleteAfterUse pair by updateSecret(deleteAfterUse:) on a protected secret.
+	Operation string `json:"operation"`
+	// Creation time.
+	CreatedAt string `json:"createdAt"`
+	// Expiry time.
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// GetId returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.Id, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetId() string { return v.Id }
+
+// GetState returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.State, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetState() string {
+	return v.State
+}
+
+// GetOperation returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.Operation, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetOperation() string {
+	return v.Operation
+}
+
+// GetCreatedAt returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// GetExpiresAt returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.ExpiresAt, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetExpiresAt() string {
+	return v.ExpiresAt
+}
 
 // SecretEventsResponse is returned by SecretEvents on success.
 type SecretEventsResponse struct {
@@ -140062,6 +140220,14 @@ type __AgentTaskIndexListInput struct {
 // GetRef returns __AgentTaskIndexListInput.Ref, and is useful for accessing the field via an interface.
 func (v *__AgentTaskIndexListInput) GetRef() string { return v.Ref }
 
+// __AgentTaskLintInput is used internally by genqlient
+type __AgentTaskLintInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __AgentTaskLintInput.Ref, and is useful for accessing the field via an interface.
+func (v *__AgentTaskLintInput) GetRef() string { return v.Ref }
+
 // __AgentTaskListCreatorInput is used internally by genqlient
 type __AgentTaskListCreatorInput struct {
 	AppRef             string                    `json:"appRef"`
@@ -157824,6 +157990,50 @@ func AgentTaskIndexList(
 	}
 
 	data_ = &AgentTaskIndexListResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by AgentTaskLint.
+const AgentTaskLint_Operation = `
+query AgentTaskLint ($ref: ID!) {
+	agentTaskLint(ref: $ref) {
+		taskCount
+		errorCount
+		findings {
+			severity
+			rule
+			taskUrns
+			quote
+			message
+		}
+	}
+}
+`
+
+// cli#3263 (hadron-server#5170): the role-task set linter's default run for one Agent. Every field is the server's;
+// the CLI renders it as given and only derives its exit code from it.
+func AgentTaskLint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *AgentTaskLintResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTaskLint",
+		Query:  AgentTaskLint_Operation,
+		Variables: &__AgentTaskLintInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &AgentTaskLintResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -192102,6 +192312,43 @@ func SecretChangeRequest(
 	}
 
 	data_ = &SecretChangeRequestResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by SecretChangeRequests.
+const SecretChangeRequests_Operation = `
+query SecretChangeRequests {
+	secretChangeRequests {
+		id
+		state
+		operation
+		createdAt
+		expiresAt
+	}
+}
+`
+
+// The caller's own OPEN change requests, newest first (the server caps it at 100;
+// it is a plain list, not a page). Each row is what SecretChangeRequest returns:
+// no ceremony URL, never the staged value. Absent on a server without signing.
+func SecretChangeRequests(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *SecretChangeRequestsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SecretChangeRequests",
+		Query:  SecretChangeRequests_Operation,
+	}
+
+	data_ = &SecretChangeRequestsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
