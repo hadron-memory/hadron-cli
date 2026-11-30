@@ -319,18 +319,21 @@ func refused3398(t *testing.T, fn func(tb testing.TB)) (msg string) {
 }
 
 // F1 (3398): a line that splits to the header's cell count but whose HOLDER
-// KIND cell is neither APP nor WORKER was read at the wrong boundary — the
-// row below has an empty KIND cell (a dropped field) and a SCOPE cell whose
-// content carries a run of two spaces (an added field), so the two cancel in
-// the count and the scope text lands in the KIND slot. The helper must refuse
-// such a row loudly, naming it, instead of returning the misread.
+// KIND cell is neither APP nor WORKER was read at the wrong boundary. The
+// malformed rows below hold the underlying fields ID=g1/g2, KIND empty,
+// SCOPE "memory.read  grant scope" — the scope's own inner run of two spaces
+// — so the renderer emits one merged four-space run where the empty KIND
+// cell sits (its two paddings join around zero content width): the dropped
+// field and the content's added split cancel in the count, and the scope
+// text lands in the KIND slot. The helper must refuse such a row loudly,
+// naming it, instead of returning the misread.
 func TestAppListHolderCell3398RefusesARowWhoseKindCellIsNotAKind(t *testing.T) {
 	const out = "ID  HOLDER KIND  SCOPE\n" +
-		"g1  memory.read  grant scope\n"
+		"g1    memory.read  grant scope\n"
 	msg := refused3398(t, func(tb testing.TB) {
 		appListHolderCell3383(tb, out, "g1")
 	})
-	if !strings.Contains(msg, "g1  memory.read  grant scope") {
+	if !strings.Contains(msg, "g1    memory.read  grant scope") {
 		t.Fatalf("the refusal must name the offending row:\n%s", msg)
 	}
 	if !strings.Contains(msg, "memory.read") {
@@ -341,11 +344,11 @@ func TestAppListHolderCell3398RefusesARowWhoseKindCellIsNotAKind(t *testing.T) {
 	// target row itself is well formed.
 	const sib = "ID  HOLDER KIND  SCOPE\n" +
 		"g1  APP  memory.read\n" +
-		"g2  memory.read  grant scope\n"
+		"g2    memory.read  grant scope\n"
 	msg = refused3398(t, func(tb testing.TB) {
 		appListHolderCell3383(tb, sib, "g1")
 	})
-	if !strings.Contains(msg, "g2  memory.read  grant scope") {
+	if !strings.Contains(msg, "g2    memory.read  grant scope") {
 		t.Fatalf("the refusal must name the malformed sibling row:\n%s", msg)
 	}
 }
