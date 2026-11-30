@@ -62,7 +62,7 @@ says how to fetch the next page. --json prints {items, total}.
 
 Give the App as the argument (ID or URN); leave it out to use --app or the App set
 with "hadron app set-active". An unknown App, a deleted one and one you are not a
-member of are refused alike by the server (FORBIDDEN, exit 8, cor:api:140:03); an
+member of are refused alike by the server (FORBIDDEN, exit 8); an
 uninstalled App answers APP_UNINSTALLED. The server's own text is shown.`, attachableMaxLimit, attachableDefaultLimit),
 		Example: `  hadron app attachable-memories hrn:app:acme.com:eng-team
   hadron app attachable-memories hrn:app:acme.com:eng-team --query notes --json
