@@ -29,8 +29,8 @@ func TestAppAgentAddLongHelpSaysRefusedReportKeepsInstall(t *testing.T) {
 	}
 }
 
-// cli#3426: removal ends no grants, and the re-add writes none, while another
-// installed Agent imports the removed one: it is still installed in the App
+// cli#3426: removal ends no grants, and the re-add writes none, while the
+// removed Agent stays installed through another installed Agent's import
 // (cor:acl:140:03). The sentence about remove and re-install must say so.
 func TestAppAgentAddLongHelpExceptsAnImportedAgentFromRemoval3426(t *testing.T) {
 	f, _ := testFactory(t)
@@ -39,7 +39,10 @@ func TestAppAgentAddLongHelpExceptsAnImportedAgentFromRemoval3426(t *testing.T) 
 		t.Fatalf("find: %v", err)
 	}
 	long := strings.Join(strings.Fields(c.Long), " ")
-	want := "removing it ends its own grants in this App, unless another installed Agent imports it: then its grants stay and installing it again writes none."
+	// Only an organization-owned App derives that installation, and only while
+	// the organization may still use the imported Agent (hadron-server
+	// appInstallations.ts), so the exception must carry both conditions.
+	want := "removing it ends its own grants in this App, unless it stays installed here through another installed Agent's import, which happens only in an organization-owned App whose organization may still use it: then its grants stay and installing it again writes none."
 	if !strings.Contains(long, want) {
 		t.Errorf("long help must say %q:\n%s", want, long)
 	}
