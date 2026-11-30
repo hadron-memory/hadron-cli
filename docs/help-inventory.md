@@ -342,7 +342,7 @@ section between the markers.
 | `agent subscription revoke` |  |  | y | #1053 | 2872033bfe78 |  | unread |  |
 | `agent tasks` |  |  | n | #1053 | b6001f9c815b |  | unread |  |
 | `agent tasks create` |  |  | y | #1053 | 7f77d0df1dad |  | unread |  |
-| `agent tasks lint` |  |  | y | #1053 | fbc1ba419c38 |  | unread |  |
+| `agent tasks lint` |  |  | y | #1053 | f6e41908aba7 |  | unread |  |
 | `agent tasks list` | ls |  | y | #1053 | f89364be80f3 |  | unread |  |
 | `agent ticker-templates` | ticker-template |  | n | #1053 | 6fe99803bec1 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent ticker-templates create` |  |  | y | #1053 | 69974fa4d306 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
