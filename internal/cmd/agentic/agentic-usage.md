@@ -7623,13 +7623,15 @@ App scope is --app, configured context or worktree binding for these App control
 
 `hadron team external-tasks report` reports to the App whether
 tasks exist outside Hadron (cli#3039, server#4937). Pass exactly one flag; none or
-both is a usage refusal (exit 2) before any request. The report turns the App's lead
-cadence alarm on; `--none` is how an App opts in with nothing pending. The alarm does
-not exist until the first report, and the latest report counts however old it is: the
-CLI adds no schedule, retry or staleness handling (re-run it from your own script).
+both is a usage refusal (exit 2) before any request. The lead cadence alarm does not
+exist for the App until its first report; once the latest report says `--exist` it does.
+`--none` only stops NEW alarms (an open one stays open until its lead assigns). The latest
+report counts however old it is: the CLI adds no schedule, retry or staleness handling
+(re-run it from your own script).
 Only whoever manages the App may report (APP_MANAGER_REQUIRED, exit 8). One mutation,
-no retry. Text prints an `app:` line then `external tasks: exist|none (reported <time>)`.
-JSON: {appId,exist,reportedAt}; exist and reportedAt are null only if the server returns null.
+no retry. Text prints an `app:` line then `external tasks: exist|none (answer last changed <time>)`.
+JSON: {appId,exist,reportedAt}; reportedAt is when the latest report that changed the answer
+was made (null until then). A response with no report or no answer exits 1.
 
 `team worker held --user <id|handle|URN|email> [--include-retired] [--limit N]
 [--offset N]` reads across all readable Apps, oldest casting first. Default 20,

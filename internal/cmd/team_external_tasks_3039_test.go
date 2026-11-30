@@ -121,3 +121,41 @@ func TestTeamExternalTasksReport3039Help(t *testing.T) {
 		}
 	}
 }
+
+// Blind review P2: a null reportExternalTasks (or one with no recorded answer)
+// is a clean exit 1, not a panic and not a printed "success".
+func TestTeamExternalTasksReport3039NullAnswerIsRefused(t *testing.T) {
+	for name, body := range map[string]string{
+		"null report": `{"data":{"reportExternalTasks":null}}`,
+		"null exist":  `{"data":{"reportExternalTasks":{"appId":"app-1","exist":null,"reportedAt":null}}}`,
+	} {
+		r := taskResponses()
+		r["TeamExternalTasksReport"] = body
+		_, out, err := runTeamTask(t, r, "team", "external-tasks", "report", "--exist")
+		if exitCodeFor(err) != 1 {
+			t.Fatalf("%s: exit %d err %v", name, exitCodeFor(err), err)
+		}
+		if strings.Contains(out, "external tasks:") {
+			t.Fatalf("%s: printed %q", name, out)
+		}
+	}
+}
+
+// Blind review P1: the help states what the server says — --none only stops new
+// alarms — and never that a none report switches the alarm on.
+func TestTeamExternalTasksReport3039HelpMatchesServer(t *testing.T) {
+	_, out, err := runTeamTask(t, taskResponses(), "team", "external-tasks", "report", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"only stops NEW alarms", "once\nthe latest report says --exist"} {
+		if !strings.Contains(out, s) {
+			t.Fatalf("help missing %q:\n%s", s, out)
+		}
+	}
+	for _, bad := range []string{"opts in", "turns the lead cadence alarm on"} {
+		if strings.Contains(out, bad) {
+			t.Fatalf("help still says %q:\n%s", bad, out)
+		}
+	}
+}
