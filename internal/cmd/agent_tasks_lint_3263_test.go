@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -185,12 +186,13 @@ func TestAgentTasksLintRefusalsPassThrough(t *testing.T) {
 	}
 }
 
-// The size cap is the server's typed refusal too: passed through, never read as an all-clear.
+// The size cap is the server's typed refusal too: passed through on exit 2 (codeForExtension's _TOO_LARGE rule, as
+// documented), never read as an all-clear.
 func TestAgentTasksLintTooLargeIsNotAnAllClear(t *testing.T) {
 	msg := "This Agent has 1501 tasks; the linter reads at most 1500 at once."
 	out, _, err := runLint3263(t, `{"errors":[{"message":"`+msg+`","extensions":{"code":"ROLE_TASK_LINT_TOO_LARGE","limit":1500,"count":1501}}]}`)
-	if err == nil || exitCodeFor(err) == exitcode.OK || !strings.Contains(err.Error(), msg) {
-		t.Fatalf("ROLE_TASK_LINT_TOO_LARGE must fail with the server's message: %v", err)
+	if exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), msg) {
+		t.Fatalf("ROLE_TASK_LINT_TOO_LARGE must fail with the server's message on exit 2 (the _TOO_LARGE rule): exit %d, %v", exitCodeFor(err), err)
 	}
 	if out != "" {
 		t.Errorf("nothing may print on stdout: %q", out)
@@ -217,4 +219,34 @@ func keys3263(m map[string]json.RawMessage) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// An answer with no report (null or absent) is a failure, never a crash and never an all-clear exit 0.
+func TestAgentTasksLintMissingReportIsNotAnAllClear(t *testing.T) {
+	for _, resp := range []string{`{"data":{}}`, `{"data":{"agentTaskLint":null}}`} {
+		for _, mode := range [][]string{nil, {"--json"}} {
+			out, _, err := runLint3263(t, resp, mode...)
+			if exitCodeFor(err) != exitcode.Error || out != "" {
+				t.Errorf("%s %v: exit=%d (%v) out=%q, want exit 1 and nothing on stdout", resp, mode, exitCodeFor(err), err, out)
+			}
+		}
+	}
+}
+
+// A refusal keeps the server's code for the --json error envelope (serverCode): ROLE_TASK_LINT_TOO_LARGE and the --deep
+// refusal share exit 2, so the code is how a script tells them apart.
+func TestAgentTasksLintRefusalKeepsServerCode(t *testing.T) {
+	_, _, err := runLint3263(t, `{"errors":[{"message":"too many","extensions":{"code":"ROLE_TASK_LINT_TOO_LARGE","limit":1500,"count":1501}}]}`, "--json")
+	var coded interface{ ServerCode() string }
+	if !errors.As(err, &coded) || coded.ServerCode() != "ROLE_TASK_LINT_TOO_LARGE" {
+		t.Fatalf("the refusal must carry serverCode ROLE_TASK_LINT_TOO_LARGE: %v", err)
+	}
+}
+
+// The counts line is the server's taskCount and errorCount and the number of findings it sent.
+func TestAgentTasksLintCountsLine(t *testing.T) {
+	out, _, _ := runLint3263(t, lint3263WithErrorJSON)
+	if first := strings.SplitN(out, "\n", 2)[0]; first != "tasks: 7, findings: 2, errors: 1" {
+		t.Errorf("first line = %q", first)
+	}
 }
