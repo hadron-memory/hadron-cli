@@ -27,6 +27,9 @@ type eventDTO struct {
 	TokensIn       *int    `json:"tokensIn"`
 	TokensOut      *int    `json:"tokensOut"`
 	CostMicroCents *string `json:"costMicroCents"`
+	// CorrectedCostMicroCents is the newest cost correction, null when the
+	// event was never corrected (cli#3073).
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
 }
 
 // eventRow is the shape both usage-event operations' row types share (genqlient emits one type per operation).
@@ -42,6 +45,7 @@ type eventRow interface {
 	GetTokensIn() *int
 	GetTokensOut() *int
 	GetCostMicroCents() *string
+	GetCorrectedCostMicroCents() *string
 }
 
 // toEventDTOs maps a page's rows for either operation, refusing a null row (cli#1819: one mapping, not two copies).
@@ -55,7 +59,7 @@ func toEventDTOs[T any, P interface {
 			return nil, exitcode.Newf(exitcode.Error, "the server returned an invalid usage-event row")
 		}
 		r := P(e)
-		rows = append(rows, eventDTO{ID: r.GetId(), Type: r.GetType(), CreatedAt: r.GetCreatedAt(), MemoryID: r.GetMemoryId(), NodeLoc: r.GetNodeLoc(), Provider: r.GetProvider(), Model: r.GetModel(), KeyOwnerType: r.GetKeyOwnerType(), TokensIn: r.GetTokensIn(), TokensOut: r.GetTokensOut(), CostMicroCents: r.GetCostMicroCents()})
+		rows = append(rows, eventDTO{ID: r.GetId(), Type: r.GetType(), CreatedAt: r.GetCreatedAt(), MemoryID: r.GetMemoryId(), NodeLoc: r.GetNodeLoc(), Provider: r.GetProvider(), Model: r.GetModel(), KeyOwnerType: r.GetKeyOwnerType(), TokensIn: r.GetTokensIn(), TokensOut: r.GetTokensOut(), CostMicroCents: r.GetCostMicroCents(), CorrectedCostMicroCents: r.GetCorrectedCostMicroCents()})
 	}
 	return rows, nil
 }
@@ -82,8 +86,11 @@ memory and node it was for, the provider and model, tokens in and out, and what
 it cost.
 
 COST is in micro-cents: 100000000 micro-cents = 1 USD (so 5000000 is 5 cents).
+CORRECTED COST, in micro-cents too, is what a cost correction set for an event
+priced from a wrong rate; "—" means it was never corrected. COST stays the
+original figure.
 "unpriced" means the event has no price recorded; it does not mean free.
-"unknown" under TOKENS IN or TOKENS OUT means the count was not recorded; a "-"
+"unknown" under TOKENS IN or TOKENS OUT means the count was not recorded; a "—"
 under MEMORY ID, LOC, PROVIDER or MODEL means the event has none.
 
 What you see depends on what you name. With no --memory, --node or --loc you
@@ -123,8 +130,8 @@ CLI does not resolve a loc to a node; pass a PK or fully-qualified node URN. --t
 event type. Leave a flag out for no filter; an empty value is refused.
 
 --json prints an array of event objects (empty is []); costMicroCents is a
-string (an arbitrary-size integer, null when unpriced) and token counts are null
-when unknown. If the server returns a malformed row, the command fails before
+string (an arbitrary-size integer, null when unpriced), correctedCostMicroCents
+the same (null when never corrected) and token counts are null when unknown. If the server returns a malformed row, the command fails before
 printing any rows. Nothing is recorded and no model or provider is called.`,
 		Example: `  hadron usage events
   hadron usage events --memory hrn:mem:acme.com:notes --limit 100
@@ -234,13 +241,13 @@ printing any rows. Nothing is recorded and no model or provider is called.`,
 				fmt.Fprintln(f.IOStreams.ErrOut, "more: --offset", offset+len(rows))
 			}
 			return output.Write(f.IOStreams, f.JSON, rows, func(w io.Writer) error {
-				t := output.NewTable(w, "CREATED", "TYPE", "MEMORY ID", "LOC", "PROVIDER", "MODEL", "TOKENS IN", "TOKENS OUT", "COST (micro-cents)")
+				t := output.NewTable(w, "CREATED", "TYPE", "MEMORY ID", "LOC", "PROVIDER", "MODEL", "TOKENS IN", "TOKENS OUT", "COST (micro-cents)", "CORRECTED COST")
 				for _, e := range rows {
 					cost := "unpriced"
 					if e.CostMicroCents != nil {
 						cost = *e.CostMicroCents
 					}
-					t.Row(output.SafeCell(e.CreatedAt), output.SafeCell(e.Type), output.SafeCell(output.Dash(e.MemoryID)), output.SafeCell(output.Dash(e.NodeLoc)), output.SafeCell(output.Dash(e.Provider)), output.SafeCell(output.Dash(e.Model)), tokenLabel(e.TokensIn), tokenLabel(e.TokensOut), output.SafeCell(cost))
+					t.Row(output.SafeCell(e.CreatedAt), output.SafeCell(e.Type), output.SafeCell(output.Dash(e.MemoryID)), output.SafeCell(output.Dash(e.NodeLoc)), output.SafeCell(output.Dash(e.Provider)), output.SafeCell(output.Dash(e.Model)), tokenLabel(e.TokensIn), tokenLabel(e.TokensOut), output.SafeCell(cost), output.SafeCell(output.Dash(e.CorrectedCostMicroCents)))
 				}
 				return t.Flush()
 			})

@@ -23110,6 +23110,8 @@ type AiSpendAiSpendAiSpendSummaryRowsAiSpendRow struct {
 	TokensOut string `json:"tokensOut"`
 	// Sum of the cost of the priced units, in micro-cents. Units with no price are not in it; see unpricedEvents.
 	CostMicroCents string `json:"costMicroCents"`
+	// Over the units with a cost correction, the newest corrected cost minus the original cost, in micro-cents (negative when the units were overpriced); 0 when none was corrected. costMicroCents stays the original (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	CorrectionMicroCents string `json:"correctionMicroCents"`
 	// Units with no recorded price: shown as unpriced, never as a zero cost.
 	UnpricedEvents int `json:"unpricedEvents"`
 	// The absolute sum of the debits of the units, less what their cost corrections returned (and plus what they took), in micro-cents: what the account actually paid. A separate figure from cost.
@@ -23131,6 +23133,11 @@ func (v *AiSpendAiSpendAiSpendSummaryRowsAiSpendRow) GetTokensOut() string { ret
 // GetCostMicroCents returns AiSpendAiSpendAiSpendSummaryRowsAiSpendRow.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *AiSpendAiSpendAiSpendSummaryRowsAiSpendRow) GetCostMicroCents() string {
 	return v.CostMicroCents
+}
+
+// GetCorrectionMicroCents returns AiSpendAiSpendAiSpendSummaryRowsAiSpendRow.CorrectionMicroCents, and is useful for accessing the field via an interface.
+func (v *AiSpendAiSpendAiSpendSummaryRowsAiSpendRow) GetCorrectionMicroCents() string {
+	return v.CorrectionMicroCents
 }
 
 // GetUnpricedEvents returns AiSpendAiSpendAiSpendSummaryRowsAiSpendRow.UnpricedEvents, and is useful for accessing the field via an interface.
@@ -26560,6 +26567,11 @@ func (v *AppRunAppRun) GetBudgetTokensInitial() *int { return v.AppRunFields.Bud
 // GetCostMicroCents returns AppRunAppRun.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *AppRunAppRun) GetCostMicroCents() *string { return v.AppRunFields.CostMicroCents }
 
+// GetCorrectedCostMicroCents returns AppRunAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *AppRunAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns AppRunAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *AppRunAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -26651,6 +26663,8 @@ type __premarshalAppRunAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -26699,6 +26713,7 @@ func (v *AppRunAppRun) __premarshalJSON() (*__premarshalAppRunAppRun, error) {
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -26746,10 +26761,14 @@ type AppRunFields struct {
 	// Priced LLM cost of this run in micro-cents (1e-8 USD), as a string (#2439):
 	// the sum of its usage events' cost. Events with no known price add nothing.
 	// NULL means UNKNOWN (a run minted before the counter existed), not zero.
-	CostMicroCents *string          `json:"costMicroCents"`
-	TimeoutMs      *int             `json:"timeoutMs"`
-	Policy         *json.RawMessage `json:"policy"`
-	EventData      *json.RawMessage `json:"eventData"`
+	CostMicroCents *string `json:"costMicroCents"`
+	// The run's cost after cost corrections, in micro-cents as a string: its recorded cost plus, for each of its units that was
+	// corrected, the newest corrected cost minus the original. Null when the run's cost is unknown or none of its units was
+	// corrected (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). costMicroCents stays the original.
+	CorrectedCostMicroCents *string          `json:"correctedCostMicroCents"`
+	TimeoutMs               *int             `json:"timeoutMs"`
+	Policy                  *json.RawMessage `json:"policy"`
+	EventData               *json.RawMessage `json:"eventData"`
 	// The run envelope (plan-multi-node D-MN-1): fields extracted by flow nodes as the walker advances. eventData stays the immutable trigger payload; on key collision the envelope wins.
 	Data    *json.RawMessage `json:"data"`
 	Failure *json.RawMessage `json:"failure"`
@@ -26817,6 +26836,9 @@ func (v *AppRunFields) GetBudgetTokensInitial() *int { return v.BudgetTokensInit
 
 // GetCostMicroCents returns AppRunFields.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *AppRunFields) GetCostMicroCents() *string { return v.CostMicroCents }
+
+// GetCorrectedCostMicroCents returns AppRunFields.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *AppRunFields) GetCorrectedCostMicroCents() *string { return v.CorrectedCostMicroCents }
 
 // GetTimeoutMs returns AppRunFields.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *AppRunFields) GetTimeoutMs() *int { return v.TimeoutMs }
@@ -27061,6 +27083,11 @@ func (v *AppRunsAppRunsAppRunsPageItemsAppRun) GetCostMicroCents() *string {
 	return v.AppRunFields.CostMicroCents
 }
 
+// GetCorrectedCostMicroCents returns AppRunsAppRunsAppRunsPageItemsAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *AppRunsAppRunsAppRunsPageItemsAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns AppRunsAppRunsAppRunsPageItemsAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *AppRunsAppRunsAppRunsPageItemsAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -27162,6 +27189,8 @@ type __premarshalAppRunsAppRunsAppRunsPageItemsAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -27210,6 +27239,7 @@ func (v *AppRunsAppRunsAppRunsPageItemsAppRun) __premarshalJSON() (*__premarshal
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -32962,6 +32992,11 @@ func (v *CancelAppRunCancelAppRun) GetBudgetTokensInitial() *int {
 // GetCostMicroCents returns CancelAppRunCancelAppRun.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *CancelAppRunCancelAppRun) GetCostMicroCents() *string { return v.AppRunFields.CostMicroCents }
 
+// GetCorrectedCostMicroCents returns CancelAppRunCancelAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *CancelAppRunCancelAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns CancelAppRunCancelAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *CancelAppRunCancelAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -33053,6 +33088,8 @@ type __premarshalCancelAppRunCancelAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -33101,6 +33138,7 @@ func (v *CancelAppRunCancelAppRun) __premarshalJSON() (*__premarshalCancelAppRun
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -41590,6 +41628,59 @@ const (
 var AllCorpusState = []CorpusState{
 	CorpusStateDraft,
 	CorpusStateMinted,
+}
+
+// CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult includes the requested fields of the GraphQL type CorrectUsageCostsResult.
+type CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult struct {
+	// Units corrected by this call.
+	Corrected int `json:"corrected"`
+	// Units still priced from the wrong row after it: call again until this is 0.
+	Remaining int `json:"remaining"`
+}
+
+// GetCorrected returns CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult.Corrected, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult) GetCorrected() int {
+	return v.Corrected
+}
+
+// GetRemaining returns CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult.Remaining, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult) GetRemaining() int {
+	return v.Remaining
+}
+
+// Correct the units a wrong price row priced (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). Both rows must be for the same provider, model and tier and must differ.
+type CorrectUsageCostsInput struct {
+	// The row whose prices the units should have had.
+	CorrectedPriceRowId string `json:"correctedPriceRowId"`
+	// The most units this call corrects, 1 to 1000 (default 1000).
+	Limit *int `json:"limit,omitempty"`
+	// Why. Kept for good and shown to no one but operators: it must hold no personal data. At most 500 characters.
+	Reason string `json:"reason"`
+	// The price row the units were priced from.
+	WrongPriceRowId string `json:"wrongPriceRowId"`
+}
+
+// GetCorrectedPriceRowId returns CorrectUsageCostsInput.CorrectedPriceRowId, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetCorrectedPriceRowId() string { return v.CorrectedPriceRowId }
+
+// GetLimit returns CorrectUsageCostsInput.Limit, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetLimit() *int { return v.Limit }
+
+// GetReason returns CorrectUsageCostsInput.Reason, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetReason() string { return v.Reason }
+
+// GetWrongPriceRowId returns CorrectUsageCostsInput.WrongPriceRowId, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetWrongPriceRowId() string { return v.WrongPriceRowId }
+
+// CorrectUsageCostsResponse is returned by CorrectUsageCosts on success.
+type CorrectUsageCostsResponse struct {
+	// Correct, in bounded batches, the units priced from a wrong price row (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). Platform admin only: this is a pricing act, not a payment, so the billing role is not admitted. Each unit gets a correction record (its own costMicroCents is never changed) and, where it was charged, one ledger adjustment of the difference on the account that paid, naming the correction; a charged unit whose account was deleted gets the correction and no adjustment. Units recorded before price rows were recorded on units cannot be corrected. The reason is kept for good and must hold no personal data. Call again until remaining is 0.
+	CorrectUsageCosts *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult `json:"correctUsageCosts"`
+}
+
+// GetCorrectUsageCosts returns CorrectUsageCostsResponse.CorrectUsageCosts, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsResponse) GetCorrectUsageCosts() *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult {
+	return v.CorrectUsageCosts
 }
 
 // CreateAgentCreateAgent includes the requested fields of the GraphQL type Agent.
@@ -68467,6 +68558,11 @@ func (v *LatestAppRunLatestAppRun) GetBudgetTokensInitial() *int {
 // GetCostMicroCents returns LatestAppRunLatestAppRun.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *LatestAppRunLatestAppRun) GetCostMicroCents() *string { return v.AppRunFields.CostMicroCents }
 
+// GetCorrectedCostMicroCents returns LatestAppRunLatestAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *LatestAppRunLatestAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns LatestAppRunLatestAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *LatestAppRunLatestAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -68558,6 +68654,8 @@ type __premarshalLatestAppRunLatestAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -68606,6 +68704,7 @@ func (v *LatestAppRunLatestAppRun) __premarshalJSON() (*__premarshalLatestAppRun
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -124964,6 +125063,11 @@ func (v *TriggerAppRunTriggerAppRun) GetCostMicroCents() *string {
 	return v.AppRunFields.CostMicroCents
 }
 
+// GetCorrectedCostMicroCents returns TriggerAppRunTriggerAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *TriggerAppRunTriggerAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns TriggerAppRunTriggerAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *TriggerAppRunTriggerAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -125055,6 +125159,8 @@ type __premarshalTriggerAppRunTriggerAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -125103,6 +125209,7 @@ func (v *TriggerAppRunTriggerAppRun) __premarshalJSON() (*__premarshalTriggerApp
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -135435,6 +135542,10 @@ type UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent struct 
 	// Provider cost snapshot in micro-cents (1e-8 USD), as a base-10
 	// integer string. Null when the (provider, model) pair is unpriced.
 	CostMicroCents *string `json:"costMicroCents"`
+	// The newest cost correction of this unit in micro-cents, as a base-10 integer string; null when the unit was never
+	// corrected (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). costMicroCents stays the original: the two are shown side
+	// by side and never merged.
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
 }
 
 // GetId returns UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent.Id, and is useful for accessing the field via an interface.
@@ -135490,6 +135601,11 @@ func (v *UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent) Ge
 // GetCostMicroCents returns UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent) GetCostMicroCents() *string {
 	return v.CostMicroCents
+}
+
+// GetCorrectedCostMicroCents returns UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent) GetCorrectedCostMicroCents() *string {
+	return v.CorrectedCostMicroCents
 }
 
 // UsageEventsPageResponse is returned by UsageEventsPage on success.
@@ -135550,6 +135666,10 @@ type UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent struct {
 	// Provider cost snapshot in micro-cents (1e-8 USD), as a base-10
 	// integer string. Null when the (provider, model) pair is unpriced.
 	CostMicroCents *string `json:"costMicroCents"`
+	// The newest cost correction of this unit in micro-cents, as a base-10 integer string; null when the unit was never
+	// corrected (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). costMicroCents stays the original: the two are shown side
+	// by side and never merged.
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
 }
 
 // GetId returns UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent.Id, and is useful for accessing the field via an interface.
@@ -135601,6 +135721,11 @@ func (v *UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent) GetTokensO
 // GetCostMicroCents returns UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent) GetCostMicroCents() *string {
 	return v.CostMicroCents
+}
+
+// GetCorrectedCostMicroCents returns UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent) GetCorrectedCostMicroCents() *string {
+	return v.CorrectedCostMicroCents
 }
 
 // UserApiKeyFields includes the GraphQL fields of UserApiKey requested by the fragment UserApiKeyFields.
@@ -143070,6 +143195,14 @@ func (v *__ConversationHistoryInput) GetLimit() int { return v.Limit }
 
 // GetBeforeSeq returns __ConversationHistoryInput.BeforeSeq, and is useful for accessing the field via an interface.
 func (v *__ConversationHistoryInput) GetBeforeSeq() *int { return v.BeforeSeq }
+
+// __CorrectUsageCostsInput is used internally by genqlient
+type __CorrectUsageCostsInput struct {
+	Input *CorrectUsageCostsInput `json:"input,omitempty"`
+}
+
+// GetInput returns __CorrectUsageCostsInput.Input, and is useful for accessing the field via an interface.
+func (v *__CorrectUsageCostsInput) GetInput() *CorrectUsageCostsInput { return v.Input }
 
 // __CreateAgentInput is used internally by genqlient
 type __CreateAgentInput struct {
@@ -162478,6 +162611,7 @@ query AiSpend ($orgRef: String, $userRef: ID, $from: String!, $to: String!, $gro
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctionMicroCents
 			unpricedEvents
 			chargedMicroCents
 		}
@@ -164135,6 +164269,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -164207,6 +164342,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -166483,6 +166619,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -169359,6 +169496,44 @@ func ConversationHistory(
 	}
 
 	data_ = &ConversationHistoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by CorrectUsageCosts.
+const CorrectUsageCosts_Operation = `
+mutation CorrectUsageCosts ($input: CorrectUsageCostsInput!) {
+	correctUsageCosts(input: $input) {
+		corrected
+		remaining
+	}
+}
+`
+
+// Correct the units a wrong price row priced (cli#3073, hadron-server#5024).
+// Platform admin only. One bounded batch per call: the caller repeats it until
+// remaining is 0. limit is omitted for the server's default.
+func CorrectUsageCosts(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	input *CorrectUsageCostsInput,
+) (data_ *CorrectUsageCostsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CorrectUsageCosts",
+		Query:  CorrectUsageCosts_Operation,
+		Variables: &__CorrectUsageCostsInput{
+			Input: input,
+		},
+	}
+
+	data_ = &CorrectUsageCostsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -181558,6 +181733,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -201929,6 +202105,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -206569,6 +206746,7 @@ query UsageEventsPage ($memoryId: ID, $loc: String, $nodeId: ID, $eventType: Str
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctedCostMicroCents
 		}
 	}
 }
@@ -206633,6 +206811,7 @@ query UsageEventsPageByAppKey ($appKey: ID!, $memoryId: ID, $loc: String, $nodeI
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctedCostMicroCents
 		}
 	}
 }

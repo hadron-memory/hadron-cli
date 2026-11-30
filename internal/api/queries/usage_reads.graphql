@@ -22,7 +22,7 @@ query UsageEventsPage(
     hasMore
     items {
       id type createdAt memoryId nodeLoc provider model keyOwnerType
-      tokensIn tokensOut costMicroCents
+      tokensIn tokensOut costMicroCents correctedCostMicroCents
     }
   }
 }
@@ -54,7 +54,7 @@ query UsageEventsPageByAppKey(
     hasMore
     items {
       id type createdAt memoryId nodeLoc provider model keyOwnerType
-      tokensIn tokensOut costMicroCents
+      tokensIn tokensOut costMicroCents correctedCostMicroCents
     }
   }
 }
