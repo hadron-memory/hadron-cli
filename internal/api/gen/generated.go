@@ -113532,6 +113532,50 @@ type TeamDueWakesResponse struct {
 // GetDueWakes returns TeamDueWakesResponse.DueWakes, and is useful for accessing the field via an interface.
 func (v *TeamDueWakesResponse) GetDueWakes() *TeamDueWakesDueWakesDueWakePage { return v.DueWakes }
 
+// TeamExternalTasksReportReportExternalTasksExternalTasksReport includes the requested fields of the GraphQL type ExternalTasksReport.
+// The GraphQL type's documentation follows.
+//
+// #4937 — whether work exists outside Hadron for an App, as its manager last reported it (hrn:node:hadronmemory.com:specs:cor:agt:050:31).
+type TeamExternalTasksReportReportExternalTasksExternalTasksReport struct {
+	AppId string `json:"appId"`
+	// True: external tasks exist. False: none. Null: the App has never reported, so its lead cadence alarm does not exist.
+	Exist *bool `json:"exist"`
+	// When the latest report that changed the answer was made (database clock); null until the first report.
+	ReportedAt *string `json:"reportedAt"`
+}
+
+// GetAppId returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.AppId, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetAppId() string {
+	return v.AppId
+}
+
+// GetExist returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.Exist, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetExist() *bool {
+	return v.Exist
+}
+
+// GetReportedAt returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.ReportedAt, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetReportedAt() *string {
+	return v.ReportedAt
+}
+
+// TeamExternalTasksReportResponse is returned by TeamExternalTasksReport on success.
+type TeamExternalTasksReportResponse struct {
+	// #4937 — report whether work exists OUTSIDE Hadron for the App (GitHub issues and the like; hrn:node:hadronmemory.com:specs:cor:agt:050:31).
+	// Until an App's first report the lead cadence alarm does not exist for it; once the latest report says true it does. Whoever manages
+	// the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller
+	// who cannot see the App gets the missing App's answer. There is no staleness rule: the latest report counts however old it is. A report
+	// of false only stops NEW alarms; an open episode stays open until its lead assigns. Reporting the stored answer again changes nothing.
+	// Refusals: BAD_USER_INPUT (before any other check), APP_NOT_FOUND, APP_MANAGER_REQUIRED, SESSION_NOT_BOUND, APP_UNINSTALLED.
+	// #3323: the App-manager arm also admits the manager's held worker on an instruction, recorded as one app.manager-act event, ids only.
+	ReportExternalTasks *TeamExternalTasksReportReportExternalTasksExternalTasksReport `json:"reportExternalTasks"`
+}
+
+// GetReportExternalTasks returns TeamExternalTasksReportResponse.ReportExternalTasks, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportResponse) GetReportExternalTasks() *TeamExternalTasksReportReportExternalTasksExternalTasksReport {
+	return v.ReportExternalTasks
+}
+
 // TeamGrantGrant includes the requested fields of the GraphQL type Grant.
 // The GraphQL type's documentation follows.
 //
@@ -150646,6 +150690,18 @@ func (v *__TeamDueWakesPreviewInstructedInput) GetAccepts() []WakeKind { return 
 func (v *__TeamDueWakesPreviewInstructedInput) GetInstruction() *ActInstructionInput {
 	return v.Instruction
 }
+
+// __TeamExternalTasksReportInput is used internally by genqlient
+type __TeamExternalTasksReportInput struct {
+	AppRef string `json:"appRef"`
+	Exist  bool   `json:"exist"`
+}
+
+// GetAppRef returns __TeamExternalTasksReportInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__TeamExternalTasksReportInput) GetAppRef() string { return v.AppRef }
+
+// GetExist returns __TeamExternalTasksReportInput.Exist, and is useful for accessing the field via an interface.
+func (v *__TeamExternalTasksReportInput) GetExist() bool { return v.Exist }
 
 // __TeamGrantInput is used internally by genqlient
 type __TeamGrantInput struct {
@@ -197830,6 +197886,47 @@ func TeamDueWakesPreviewInstructed(
 	}
 
 	data_ = &TeamDueWakesPreviewInstructedResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by TeamExternalTasksReport.
+const TeamExternalTasksReport_Operation = `
+mutation TeamExternalTasksReport ($appRef: ID!, $exist: Boolean!) {
+	reportExternalTasks(appRef: $appRef, exist: $exist) {
+		appId
+		exist
+		reportedAt
+	}
+}
+`
+
+// cli#3039 (server hadron-server#4937): report to the App whether work exists
+// outside Hadron. The instruction argument is deliberately not selected: the
+// command is a thin client and the report carries no holder's claim.
+func TeamExternalTasksReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	exist bool,
+) (data_ *TeamExternalTasksReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TeamExternalTasksReport",
+		Query:  TeamExternalTasksReport_Operation,
+		Variables: &__TeamExternalTasksReportInput{
+			AppRef: appRef,
+			Exist:  exist,
+		},
+	}
+
+	data_ = &TeamExternalTasksReportResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
