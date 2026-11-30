@@ -118,3 +118,26 @@ func TestChangeListHelpAndArguments3332(t *testing.T) {
 		}
 	}
 }
+
+// The schema forbids a null row, but the generated slice holds pointers: a server that breaks
+// the contract must be a loud refusal, not a nil dereference and not a silently shorter list
+// (blind P2-2 at 45933cb7).
+func TestChangeListRefusesANullRow3332(t *testing.T) {
+	srv, _ := fake2738(t, only2738(200, listBody3332(listRow3332("req-1", "update"), "null")))
+	stdout, stderr, code := run2738(t, srv.URL, "change", "list", "--json")
+	if code != exitcode.Unavailable || !strings.Contains(stderr, "malformed") {
+		t.Fatalf("want exit 7 naming a malformed answer, got %d %q %q", code, stdout, stderr)
+	}
+	if strings.TrimSpace(stdout) != "" {
+		t.Errorf("nothing is printed for a malformed list: %q", stdout)
+	}
+}
+
+// A transport failure is the sibling mapping: a 502 is unavailable, never an empty list.
+func TestChangeListTransportFailureIsNotAnEmptyList3332(t *testing.T) {
+	srv, _ := fake2738(t, only2738(502, "bad gateway"))
+	stdout, _, code := run2738(t, srv.URL, "change", "list", "--json")
+	if code == 0 || strings.TrimSpace(stdout) == "[]" {
+		t.Fatalf("a failed read must not look like an empty list: exit %d %q", code, stdout)
+	}
+}
