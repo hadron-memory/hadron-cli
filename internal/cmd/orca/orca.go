@@ -25,6 +25,11 @@ To check that Orca is reachable from this host, run
 Exit 10 means Orca is not reachable; exit 4 means Orca answered. A usage
 error (exit 2 or 3) says nothing about Orca.
 
+To check every active worker's terminal at once, run
+  hadron orca terminal status --all
+It reads every active worker's terminal, so use the single-name check above
+when you only need to know whether Orca answers.
+
 Start with ` + "`hadron orca terminal status --help`" + ` for terminal observations.
 For a read-only roster inspection, use ` + "`hadron orca host plan --help`" + `.
 The planner reads no screens or wakes and never executes its proposed actions.`,
