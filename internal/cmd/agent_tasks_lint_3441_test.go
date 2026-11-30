@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // A finding whose every server string carries a newline, a CR, an ESC sequence or a BEL. The text layout must print
 // each as one line with none of those bytes; --json keeps the server's values unchanged.
 const lint3441HostileJSON = `{"data":{"agentTaskLint":{"taskCount":1,"errorCount":0,"findings":[
- {"severity":"WARNING","rule":"near\nduplicate","taskUrns":["hrn:node:acme.com:eng-system:tasks:a\rX","hrn:node:acme.com:eng-system:tasks:b\u001b[2J"],
+ {"severity":"WARN\u009bing\u007f\u202eX","rule":"near\nduplicate","taskUrns":["hrn:node:acme.com:eng-system:tasks:a\rX","hrn:node:acme.com:eng-system:tasks:b\u001b[2J"],
   "quote":"first\nsecond\r\nthird \u001b[31mred\u001b[0m","message":"line one\nline two\r\u001b]0;title\u0007end"}]}}}`
 
 func TestAgentTasksLint3441TextLayoutIsSanitised(t *testing.T) {
@@ -28,14 +29,20 @@ func TestAgentTasksLint3441TextLayoutIsSanitised(t *testing.T) {
 	if len(lines) != 4 {
 		t.Fatalf("one finding must print as head + quote + message after the counts line (4 lines), got %d:\n%q", len(lines), out)
 	}
-	for _, bad := range []string{"\r", "\x1b", "\x07"} {
+	for _, bad := range []string{"\r", "\x1b", "\x07", "\u009b", "\x7f", "\u202e"} {
 		if strings.Contains(out, bad) {
 			t.Errorf("the text output carries %q, a byte the server sent and the CLI must neutralise:\n%q", bad, out)
 		}
 	}
-	for i, want := range []string{"near", "duplicate", "tasks:a", "tasks:b", "first", "third", "red", "line one", "line two", "end"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("visible word %d (%q) must survive neutralisation:\n%q", i, want, out)
+	for line, words := range map[int][]string{
+		1: {"WARN", "ing", "X", "near", "duplicate", "tasks:a", "tasks:b"},
+		2: {"first", "second", "third", "red"},
+		3: {"line one", "line two", "end"},
+	} {
+		for _, want := range words {
+			if !strings.Contains(lines[line], want) {
+				t.Errorf("line %d must retain %q: %q", line, want, lines[line])
+			}
 		}
 	}
 	if !strings.HasPrefix(lines[2], "  ") || !strings.HasPrefix(lines[3], "  ") {
@@ -58,7 +65,7 @@ func TestAgentTasksLint3441JSONKeepsServerStrings(t *testing.T) {
 	}
 	fd := got.Findings[0]
 	if fd.Rule != "near\nduplicate" || fd.Quote == nil || *fd.Quote != "first\nsecond\r\nthird \x1b[31mred\x1b[0m" ||
-		fd.Message != "line one\nline two\r\x1b]0;title\x07end" || fd.TaskUrns[0] != "hrn:node:acme.com:eng-system:tasks:a\rX" {
+		fd.Message != "line one\nline two\r\x1b]0;title\x07end" || !reflect.DeepEqual(fd.TaskUrns, []string{"hrn:node:acme.com:eng-system:tasks:a\rX", "hrn:node:acme.com:eng-system:tasks:b\x1b[2J"}) {
 		t.Errorf("--json must carry the server's strings unchanged: %+v", fd)
 	}
 }
@@ -84,6 +91,9 @@ func TestAgentTasksLint3441BlankRefRefusedWithoutRequest(t *testing.T) {
 			if got := exitCodeFor(err); got != exitcode.Usage {
 				t.Errorf("ref %q %v: exit = %d (%v), want %d", ref, mode, got, err, exitcode.Usage)
 			}
+			if err == nil || !strings.Contains(err.Error(), "agent reference is empty") {
+				t.Errorf("ref %q %v: wrong refusal: %v", ref, mode, err)
+			}
 			if len(captured) != 0 {
 				t.Errorf("ref %q %v: sent %v; a blank ref must send nothing", ref, mode, keys3263(captured))
 			}
@@ -91,6 +101,19 @@ func TestAgentTasksLint3441BlankRefRefusedWithoutRequest(t *testing.T) {
 				t.Errorf("ref %q %v: stdout %q, want nothing", ref, mode, out.String())
 			}
 		}
+	}
+}
+
+func TestAgentTasksLint3441PaddedRefIsTrimmedOnWire(t *testing.T) {
+	gql, captured := captureGraphQL(t, map[string]string{"AgentTaskLint": lint3263CleanJSON})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"agent", "tasks", "lint", "  " + lint3263Agent + "\t", "--server", gql.URL})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(captured["AgentTaskLint"]); got != `{"ref":"`+lint3263Agent+`"}` {
+		t.Errorf("variables = %s; want trimmed agent ref", got)
 	}
 }
 
@@ -126,7 +149,7 @@ func TestAgentTasksLint3441HelpStatesFloorExitsTrimAndDeep(t *testing.T) {
 		t.Fatal(err)
 	}
 	help := strings.Join(strings.Fields(out.String()), " ")
-	for _, want := range []string{"0.71.0 or later", "exit 1", "exit 4", "exit 5", "spaces", "--deep=false"} {
+	for _, want := range []string{"0.71.0 or later", "exit 0", "exit 1", "exit 2", "exit 4", "exit 5", "whitespace", "--deep=false"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("agent tasks lint --help must state %q:\n%s", want, out.String())
 		}
