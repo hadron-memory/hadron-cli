@@ -876,7 +876,11 @@ section between the markers.
 | `orca` |  |  | n | #1396 | eb20d82d9f90 | Cooper | pass | [assessment](https://github.com/hadron-memory/hadron-cli/issues/1396#issuecomment-6540945338) |
 | `orca host` |  |  | n | #1396 | e77c3c207ec4 |  | unread |  |
 | `orca host plan` |  |  | n | #1396 | 262800770765 |  | unread |  |
-| `orca terminal` |  |  | n | #1396 | 10be515f1d47 | Cooper | pass | [assessment](https://github.com/hadron-memory/hadron-cli/issues/1396#issuecomment-6540945338) |
+| `orca terminal` |  |  | n | #1396 | 0dea96f30837 |  | unread |  |
+| `orca terminal context` |  |  | y | #1396 | a4ba3631d6d6 |  | unread |  |
+| `orca terminal input` |  |  | y | #1396 | 85f778f8b0c4 |  | unread |  |
+| `orca terminal last-turn` |  |  | y | #1396 | b186a30f6541 |  | unread |  |
+| `orca terminal model-family` |  |  | y | #1396 | bc7402bbe609 |  | unread |  |
 | `orca terminal status` |  |  | y | #1396 | a9878bb7fee8 |  | unread |  |
 | `slack` |  |  | y | #1396 | baba7964884b | Cooper | pass | [reassessment](https://github.com/hadron-memory/hadron-cli/issues/1399#issuecomment-7056901601) |
 | `slack connect` |  |  | y | #1396 | 38c56732986c |  | unread |  |
