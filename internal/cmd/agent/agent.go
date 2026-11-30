@@ -71,6 +71,9 @@ type agentDTO struct {
 	// ContextCap (#2162) is present only when the server reported it: a write
 	// that sent a cap flag. A number, or null when the Agent has no cap.
 	ContextCap json.RawMessage `json:"contextCap,omitempty"`
+	// DefaultChatHome (#3335) is present only when the server reported it: a write
+	// that sent a default-chat-home flag. A string, or null when the Agent has none.
+	DefaultChatHome json.RawMessage `json:"defaultChatHome,omitempty"`
 }
 
 type registerDefaultsDTO struct {
@@ -913,6 +916,8 @@ func newCmdUpdate(f *cmdutil.Factory) *cobra.Command {
 	var tasksIndex, processesIndex string
 	var updateContextCap int
 	var noContextCap bool
+	var defaultChatHome string
+	var clearDefaultChatHome, homeWritten bool
 	var surfaces, memberRoles []string
 	cmd := &cobra.Command{
 		Use:   "update <ref>",
@@ -971,10 +976,23 @@ starts with; --clear-register-defaults returns the defaults to the platform's.
 Pass at most one of them; left out, the defaults are unchanged. Both together,
 or --clear-register-defaults=false, are refused before anything is sent.
 
-Server compatibility: --lifecycle and --context-cap need a newer server than the
-other flags. Against an older server the write is refused as a schema mismatch
-(exit 2) and every other agent command is unaffected.`,
+Default home for new chats:
+  --default-chat-home APP_SHARED|PERSONAL|PRIVATE sets the default home for new
+  chats: the home a chat takes when it names neither a memory nor a scope.
+  APP_SHARED is the App's shared memory; PERSONAL and PRIVATE are the caller's own
+  personal-class and private-class memory in the App. There is no GROUP value: a
+  group chat names its host memory when it starts. --clear-default-chat-home
+  removes the default; omitted keeps the current one; not both. Whoever manages
+  the Agent may set it; the server refuses anyone else. It is a separate request:
+  sent first, so an older server's refusal leaves every other field unchanged, and
+  a refusal of the other fields leaves the home already set.
+
+Server compatibility: --lifecycle, --context-cap and --default-chat-home need a
+newer server than the other flags. Against an older server the write is refused
+as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 		Example: `  hadron agent update hrn:agent:acme.com:support-bot --name "Support Bot v2" --visibility PUBLIC
+  hadron agent update agt_123 --default-chat-home PERSONAL
+  hadron agent update agt_123 --clear-default-chat-home
   hadron agent update agt_123 --description "…"
   hadron agent update agt_123 --reset-context-after-task
   hadron agent update agt_123 --listed-on-marketplace
@@ -995,7 +1013,8 @@ other flags. Against an older server the write is refused as a schema mismatch
 				!changed("lifecycle") && !changed("persona-role") && !changed("uses-tasks") && !changed("reset-context-after-task") &&
 				!changed("tasks-index") && !changed("processes-index") && !changed("member-roles") &&
 				!changed("listed-on-marketplace") && !changed("register-mention-only") && !changed("clear-register-defaults") &&
-				!changed("context-cap") && !changed("no-context-cap") {
+				!changed("context-cap") && !changed("no-context-cap") &&
+				!changed("default-chat-home") && !changed("clear-default-chat-home") {
 				return exitcode.Newf(exitcode.Usage, "nothing to update — pass at least one field flag")
 			}
 			registerArg, err := registerDefaultsArg(cmd, registerMentionOnly, clearRegisterDefaults)
@@ -1003,6 +1022,10 @@ other flags. Against an older server the write is refused as a schema mismatch
 				return err
 			}
 			capArg, err := contextCapArg(cmd, updateContextCap, true)
+			if err != nil {
+				return err
+			}
+			homeArg, err := chatHomeArg(cmd, defaultChatHome)
 			if err != nil {
 				return err
 			}
@@ -1036,7 +1059,21 @@ other flags. Against an older server the write is refused as a schema mismatch
 			}
 			var updated *gen.AgentFields
 			var lifecycleValue *string
-			var capValue json.RawMessage
+			var capValue, homeValue json.RawMessage
+			// The default chat home is its own request, sent before the rest so a
+			// server that predates the field refuses before anything else is written.
+			if homeArg != nil {
+				resp, err := gen.SetAgentDefaultChatHome(cmd.Context(), client, args[0], homeArg)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp.UpdateAgent == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no agent")
+				}
+				updated = &resp.UpdateAgent.AgentFields
+				homeValue = chatHomeRaw(resp.UpdateAgent.DefaultChatHome)
+				homeWritten = true
+			}
 			if changed("name") || changed("description") || changed("type") || changed("visibility") ||
 				changed("system-memory") || changed("surface") || changed("urn") ||
 				changed("lifecycle") || changed("persona-role") || changed("uses-tasks") || changed("reset-context-after-task") || changed("member-roles") ||
@@ -1115,8 +1152,19 @@ other flags. Against an older server the write is refused as a schema mismatch
 			dto := agentDTOFromFields(*fields)
 			dto.Lifecycle = lifecycleValue
 			dto.ContextCap = capValue
+			dto.DefaultChatHome = homeValue
 			return emitAgent(f, dto, "✓ updated")
 		},
+	}
+	// The home is its own request, sent first: when a later request fails, say the
+	// home was already set, so a failed command is not read as "nothing changed".
+	runUpdate := cmd.RunE
+	cmd.RunE = func(c *cobra.Command, args []string) error {
+		err := runUpdate(c, args)
+		if err != nil && homeWritten {
+			fmt.Fprintln(f.IOStreams.ErrOut, "note: the default chat home was already set before this failure; the remaining changes may not have been applied")
+		}
+		return err
 	}
 	cmd.Flags().StringVar(&lifecycle, "lifecycle", "", "worker process lifecycle: LONG_LIVED or SHORT_LIVED (omitted keeps the current value; needs a newer server)")
 	cmd.Flags().StringVar(&name, "name", "", "agent name")
@@ -1133,6 +1181,8 @@ other flags. Against an older server the write is refused as a schema mismatch
 	cmd.Flags().BoolVar(&usesTasks, "uses-tasks", false, "Whether workers from this Agent use assigned tasks; false keeps them expected to check the team channel without a task (omitted preserves)")
 	cmd.Flags().BoolVar(&resetContextAfterTask, "reset-context-after-task", false, "Record that this Agent's workers should get a fresh context after each task (default false; =false clears it; omitted keeps the current value). Recorded only: it takes effect where the workers' host supports it")
 	cmd.Flags().IntVar(&updateContextCap, "context-cap", 0, contextCapFlagUsage+" (omitted keeps the current cap)")
+	cmd.Flags().StringVar(&defaultChatHome, "default-chat-home", "", "default home for new chats: APP_SHARED, PERSONAL or PRIVATE (omitted keeps the current default; needs a newer server). Not with --clear-default-chat-home")
+	cmd.Flags().BoolVar(&clearDefaultChatHome, "clear-default-chat-home", false, "remove the Agent's default home for new chats (omitted keeps the current default). Not with --default-chat-home")
 	cmd.Flags().BoolVar(&noContextCap, "no-context-cap", false, "remove the Agent's context cap (no cap; omitted keeps the current cap). Not with --context-cap")
 	cmd.Flags().BoolVar(&listedOnMarketplace, "listed-on-marketplace", false, "list the Agent in the marketplace catalogue (=false unlists it; omitted keeps the current value). Catalogue discovery only: it does not change visibility or who can reach the Agent")
 	cmd.Flags().BoolVar(&registerMentionOnly, "register-mention-only", false, "set the Agent's register default mentionOnly to this value (=false sets false; omitted keeps the current defaults). Not with --clear-register-defaults")
@@ -1228,7 +1278,10 @@ func emitAgent(f *cmdutil.Factory, dto agentDTO, verb string) error {
 		if err := writeLifecycleLine(w, dto.Lifecycle); err != nil {
 			return err
 		}
-		return writeContextCapLine(w, dto.ContextCap)
+		if err := writeContextCapLine(w, dto.ContextCap); err != nil {
+			return err
+		}
+		return writeDefaultChatHomeLine(w, dto.DefaultChatHome)
 	})
 }
 
@@ -1906,4 +1959,60 @@ func listPages(lim, off *int, fetch func(limit, offset *int) ([]*agentRow, int, 
 		return rows, err
 	}
 	return api.CollectAll(func(l, o int) ([]*agentRow, int, error) { return fetch(&l, &o) })
+}
+
+// chatHomeArg turns --default-chat-home / --clear-default-chat-home into the
+// three-state wire value (#3335): nil when neither was passed (the variable is
+// omitted: preserved), the enum value for --default-chat-home, an explicit null
+// for --clear-default-chat-home. The value set is exactly the server's ChatHome
+// enum; there is no GROUP, and an empty value is not a way to clear. The server
+// stays the judge: this only gives a clean usage error before any request.
+func chatHomeArg(cmd *cobra.Command, raw string) (*gqltypes.ChatHomeInput, error) {
+	setFlag := cmd.Flags().Changed("default-chat-home")
+	clearFlag := cmd.Flags().Changed("clear-default-chat-home")
+	if setFlag && clearFlag {
+		return nil, exitcode.Newf(exitcode.Usage, "--default-chat-home and --clear-default-chat-home cannot be combined: set a default home or remove it, never both")
+	}
+	if clearFlag {
+		if v, _ := cmd.Flags().GetBool("clear-default-chat-home"); !v {
+			return nil, exitcode.Newf(exitcode.Usage, "--clear-default-chat-home=false is not a choice: pass --clear-default-chat-home to remove the default, or leave the flag out to keep it")
+		}
+		return &gqltypes.ChatHomeInput{Clear: true}, nil
+	}
+	if setFlag {
+		switch raw {
+		case "APP_SHARED", "PERSONAL", "PRIVATE":
+			return &gqltypes.ChatHomeInput{Value: raw}, nil
+		}
+		return nil, exitcode.Newf(exitcode.Usage, "--default-chat-home must be APP_SHARED, PERSONAL or PRIVATE (to remove the default, pass --clear-default-chat-home)")
+	}
+	return nil, nil
+}
+
+// chatHomeRaw is the default home the server returned, as the --json value: a
+// string, or null when the Agent has none.
+func chatHomeRaw(h *gen.ChatHome) json.RawMessage {
+	if h == nil {
+		return json.RawMessage("null")
+	}
+	b, _ := json.Marshal(string(*h))
+	return b
+}
+
+// writeDefaultChatHomeLine confirms the default home the SERVER returned for a
+// write that sent a default-chat-home flag; any other write prints nothing.
+func writeDefaultChatHomeLine(w io.Writer, raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	label := "none"
+	if string(raw) != "null" {
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return fmt.Errorf("the server returned a default chat home that is not a string: %s", output.SafeCell(string(raw)))
+		}
+		label = output.SafeCell(s)
+	}
+	_, err := fmt.Fprintf(w, "  default chat home: %s\n", label)
+	return err
 }
