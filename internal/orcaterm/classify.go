@@ -151,6 +151,13 @@ var (
 // stamp carries no date, so it is the most recent such time of day that is not
 // in the future of now, in now's zone.
 func LastTurnAt(sc *Screen, family string, now time.Time) *time.Time {
+	_, at := lastTurnStamp(sc, family, now)
+	return at
+}
+
+// lastTurnStamp is LastTurnAt with the index of the tail line it read, -1
+// when none: LastTurnDuration reads that same line (cli#1390).
+func lastTurnStamp(sc *Screen, family string, now time.Time) (int, *time.Time) {
 	var re *regexp.Regexp
 	switch family {
 	case "claude":
@@ -158,10 +165,10 @@ func LastTurnAt(sc *Screen, family string, now time.Time) *time.Time {
 	case "codex":
 		re = codexTurnStamp
 	default:
-		return nil
+		return -1, nil
 	}
 	if !sc.usable() {
-		return nil
+		return -1, nil
 	}
 	for i := len(sc.Tail) - 1; i >= 0; i-- {
 		m := re.FindStringSubmatch(squash(sc.Tail[i]))
@@ -186,9 +193,9 @@ func LastTurnAt(sc *Screen, family string, now time.Time) *time.Time {
 		if at.After(now) {
 			at = at.AddDate(0, 0, -1)
 		}
-		return &at
+		return i, &at
 	}
-	return nil
+	return -1, nil
 }
 
 // A usage-limit line, as a harness draws it: "429 Usage limit reached for 5
