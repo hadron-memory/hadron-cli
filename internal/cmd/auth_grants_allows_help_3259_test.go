@@ -11,23 +11,24 @@ import (
 // use (cor:acl:140:04 R4), so a grant listed with allows true can still be refused. The help says what allows covers and
 // never that it predicts a use.
 //
-// The gloss runs from glossStart to the end of glossEnd's sentence. Inside it, each pin is one short fact (one condition
-// of the server's definition, or the "can still be refused" point), so a rewording of the prose does not fail the test,
-// while dropping a condition does; scoping the pins to the gloss keeps a short one ("signed") from matching elsewhere.
+// The gloss runs from allowsGlossStart to the end of the first allowsGlossEnd after it. Inside it, each pin is one short
+// phrase (one condition of the server's definition, with its "not", or the "can still be refused" point), so a rewording
+// of the prose does not fail the test, while dropping a condition or its negation does; scoping the pins to the gloss
+// keeps a short one ("is signed") from matching elsewhere.
 const (
-	glossStart = "allows is the server's true or false on the grant's own record"
-	glossEnd   = "can still be refused while allows is true"
+	allowsGlossStart = "allows is the server's true or false on the grant's own record"
+	allowsGlossEnd   = "can still be refused while allows is true"
 )
 
 var allowsGlossFacts = []string{
-	"signed",
+	"is signed",
 	"not revoked",
 	"holder has not gone",
 	"App is not deleted",
-	"started",
-	"expired",
-	"used up",
-	"its action's",
+	"has started",
+	"has not expired",
+	"been used up",
+	"by its own limits or its action's",
 	"does not predict a use",
 	"secret actions",
 	"check again at each use",
@@ -36,19 +37,22 @@ var allowsGlossFacts = []string{
 // The sentence the issue names: read as "a use will succeed".
 const allowsHelpStale = "allows its action right now"
 
-func normalizeSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+func allowsFlatSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func assertAllowsGloss(t *testing.T, where, text string) {
 	t.Helper()
 	if strings.Contains(text, allowsHelpStale) {
 		t.Errorf("%s still says %q", where, allowsHelpStale)
 	}
-	i := strings.Index(text, glossStart)
-	j := strings.Index(text, glossEnd)
-	if i < 0 || j < i {
-		t.Fatalf("%s lacks the allows gloss (%q ... %q): start %d, end %d", where, glossStart, glossEnd, i, j)
+	i := strings.Index(text, allowsGlossStart)
+	if i < 0 {
+		t.Fatalf("%s lacks the start of the allows gloss %q", where, allowsGlossStart)
 	}
-	gloss := text[i : j+len(glossEnd)]
+	j := strings.Index(text[i:], allowsGlossEnd)
+	if j < 0 {
+		t.Fatalf("%s: no %q after the start of the allows gloss", where, allowsGlossEnd)
+	}
+	gloss := text[i : i+j+len(allowsGlossEnd)]
 	for _, s := range allowsGlossFacts {
 		if !strings.Contains(gloss, s) {
 			t.Errorf("%s: the allows gloss lacks %q: %q", where, s, gloss)
@@ -65,11 +69,13 @@ func TestAuthGrantsHelpSaysWhatAllowsCovers(t *testing.T) {
 	if c.Name() != "grants" {
 		t.Fatalf("find auth grants: got command %q", c.Name())
 	}
-	assertAllowsGloss(t, "auth grants help", normalizeSpace(c.Long))
+	assertAllowsGloss(t, "auth grants help", allowsFlatSpace(c.Long))
 }
 
-// The agentic-usage entry for auth grants carries the same gloss, inside its own entry: the slice ends at the next line
-// that starts a command entry, whatever command that is, so the text is never borrowed from a neighbour.
+// The agentic-usage entry for auth grants carries the same gloss, inside its own entry. In agentic-usage.md an entry is
+// a column-0 line and the indented lines under it; anything else at column 0 (the next entry, a "#" note, the code
+// fence) starts something else. So the entry ends at the first non-blank line that is not indented, and its text is
+// never borrowed from a neighbour, whatever comes next.
 func TestAuthGrantsAgenticUsageSaysWhatAllowsCovers(t *testing.T) {
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -77,17 +83,21 @@ func TestAuthGrantsAgenticUsageSaysWhatAllowsCovers(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	doc := out.String()
-	start := strings.Index(doc, "\nhadron auth grants [--limit N]")
+	lines := strings.Split(out.String(), "\n")
+	start := -1
+	for k, l := range lines {
+		if strings.HasPrefix(l, "hadron auth grants [--limit N]") {
+			start = k
+			break
+		}
+	}
 	if start < 0 {
 		t.Fatalf("auth grants entry not found")
 	}
-	entry := doc[start+1:]
-	// The entry ends where the next line starts another entry or closes the code block.
-	for _, next := range []string{"\nhadron ", "\n```"} {
-		if k := strings.Index(entry, next); k >= 0 {
-			entry = entry[:k]
-		}
+	end := start + 1
+	for end < len(lines) && (lines[end] == "" || strings.HasPrefix(lines[end], " ")) {
+		end++
 	}
-	assertAllowsGloss(t, "agentic-usage auth grants entry", normalizeSpace(entry))
+	entry := strings.Join(lines[start:end], "\n")
+	assertAllowsGloss(t, "agentic-usage auth grants entry", allowsFlatSpace(entry))
 }
