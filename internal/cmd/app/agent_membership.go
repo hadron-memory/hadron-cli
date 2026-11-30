@@ -65,7 +65,8 @@ nothing until a person signs the grant it produced), requests that already had
 a pending grant, and requests skipped with the server's reason (a skipped
 request stays as it was, readable in the Agent's memory). --json is the
 installed row plus a grantRequests object with written, alreadyPending and
-skipped arrays. Reading the report needs a server released on or after 2026-11-29.`,
+skipped arrays. Reading the report needs a server released on or after
+2026-11-29; an older server fails the whole install call, not only the report.`,
 		Example: `  hadron app agent add hrn:app:acme.com:eng-team hrn:agent:acme.com:iris
   hadron app agent add acme.com:eng-team hrn:agent:acme.com:iris --training-mode`,
 		Args: cobra.ExactArgs(2),
@@ -93,10 +94,13 @@ skipped arrays. Reading the report needs a server released on or after 2026-11-2
 			// cli#3377: the install's grant-requests result is part of the
 			// answer, not an optional extra — a request allows nothing until
 			// signed, so an installer must see what happened to each one.
-			report, err := cmdutil.InstallGrantRequestsFrom(resp.InstallAgentIntoApp.GrantRequests)
-			if err != nil {
-				return err
-			}
+			// A refused report (absent report, unknown skip reason) does NOT
+			// undo the install, which has already committed: the installed row
+			// is emitted first and the error names the report, exactly as
+			// `agent create --install-into` does — never a bare exit 1 that
+			// reads as a failed install (the review of c1d15b0b, Jerry P2 /
+			// Juniper F1).
+			report, rerr := cmdutil.InstallGrantRequestsFrom(resp.InstallAgentIntoApp.GrantRequests)
 			dto := appAgentDTO{Status: "installed", InstalledAt: row.CreatedAt, GrantRequests: report}
 			if row.Agent != nil {
 				dto.AgentID, dto.AgentURN, dto.AgentName = row.Agent.Id, row.Agent.Urn, row.Agent.Name
@@ -105,13 +109,19 @@ skipped arrays. Reading the report needs a server released on or after 2026-11-2
 			if row.App != nil {
 				dto.AppID, dto.AppURN = row.App.Id, row.App.Urn
 			}
-			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
+			if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				_, err := fmt.Fprintf(w, "✓ installed %s (%s) into %s\n", dto.AgentName, dto.AgentURN, dto.AppURN)
 				if err != nil {
 					return err
 				}
+				if report == nil {
+					return nil
+				}
 				return cmdutil.WriteInstallGrantRequests(w, report)
-			})
+			}); err != nil {
+				return err
+			}
+			return rerr
 		},
 	}
 	cmd.Flags().BoolVar(&trainingMode, "training-mode", false, "set the App's training flag (per-APP: affects every installed Agent)")

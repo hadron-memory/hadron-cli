@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
 // cli#3377: `agent create --install-into` runs the same installAgentIntoApp
@@ -36,7 +38,9 @@ func TestAgentCreateInstallIntoReportsGrantRequests(t *testing.T) {
 	got := runAgentCreateInstallInto3377(t, installGrantReportResp3377, false)
 	for _, want := range []string{
 		"grant requests: 1 written, 1 already pending, 1 skipped",
-		"grnt1", "TERMS_INVALID", "pending",
+		// The count line already contains "already pending", so the phrase,
+		// not the bare word, pins the FIT wording (the review of c1d15b0b).
+		"grnt1", "TERMS_INVALID", "written (pending",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q:\n%s", want, got)
@@ -68,5 +72,59 @@ func TestAgentCreateInstallIntoGrantRequestsJSON(t *testing.T) {
 	r := dto.Install.GrantRequests
 	if r.Written == nil || r.AlreadyPending == nil || r.Skipped == nil {
 		t.Errorf("empty buckets must be [], not null: %s", out)
+	}
+}
+
+// A refused report must not undo or obscure a finished create+install (the
+// review of c1d15b0b, Jerry P2-3 and QA F1): the agent exists and is installed,
+// so both lines print first and the error is about the report only — never a
+// create-to-retry instruction (that would make a second agent).
+func TestAgentCreateInstallIntoRefusedReportKeepsCreatedAndInstalled(t *testing.T) {
+	missing := `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `}}}}`
+	unknown := `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `},
+		"grantRequests":{"written":[],"alreadyPending":[],"skipped":[{"reason":"SOMETHING_NEW","requestNodeId":"nodX"}]}}}}`
+	for _, tc := range []struct {
+		name string
+		resp string
+		want string
+	}{
+		{"absent report", missing, "grant-requests report"},
+		{"unknown skip reason", unknown, "SOMETHING_NEW"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gql, _ := captureGraphQL(t, map[string]string{
+				"CreateAgent":         `{"data":{"createAgent":` + agentJSON + `}}`,
+				"InstallAgentIntoApp": tc.resp,
+			})
+			f, out := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs([]string{"agent", "create", "--org", "acme.com", "--name", "Support Bot",
+				"--install-into", "hrn:app:acme.com:eng-team", "--server", gql.URL})
+			err := root.Execute()
+			if err == nil {
+				t.Fatal("a refused report must still fail the command")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("the error must name the report problem (%q): %v", tc.want, err)
+			}
+			if code := exitCodeFor(err); code != exitcode.Error {
+				t.Errorf("exit code = %d, want Error", code)
+			}
+			got := out.String()
+			for _, line := range []string{
+				"✓ created agent ",
+				"✓ installed into hrn:app:acme.com:eng-team",
+			} {
+				if !strings.Contains(got, line) {
+					t.Errorf("missing %q (a refused report must not hide a finished create+install):\n%s", line, got)
+				}
+			}
+			if strings.Contains(got, "grant requests:") {
+				t.Errorf("a refused report must not render buckets: %s", got)
+			}
+			if strings.Contains(err.Error(), "agent create") {
+				t.Errorf("the error must not invite a create-to-retry: %v", err)
+			}
+		})
 	}
 }

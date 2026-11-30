@@ -96,9 +96,33 @@ type managerGrantPage struct {
 }
 
 func managerGrantFrom(g *gen.GrantManagerFields) managerGrantDTO {
-	return managerGrantDTO{g.Id, g.AppId, g.Action, g.Values, string(g.HolderKind), g.HolderId, g.IssuerUserId, g.RequestedByUserId, g.RequestedByWorkerId,
-		g.RequestedBySessionId, g.RequestedByAgentId, g.StartsAt, g.ExpiresAt, g.MaxUses, g.UseCount, g.Reason, g.CreatedAt, g.ActivatedAt, g.RevokedAt, g.RevokedByUserId,
-		g.HolderDepartedAt, g.Allows, string(g.State)}
+	// Keyed, not positional: the requestedBy* run is five *string fields side
+	// by side (the review of c1d15b0b, Jerry P3) — a swap would compile silently.
+	return managerGrantDTO{
+		ID:                   g.Id,
+		AppID:                g.AppId,
+		Action:               g.Action,
+		Values:               g.Values,
+		HolderKind:           string(g.HolderKind),
+		HolderID:             g.HolderId,
+		IssuerUserID:         g.IssuerUserId,
+		RequestedByUserID:    g.RequestedByUserId,
+		RequestedByWorkerID:  g.RequestedByWorkerId,
+		RequestedBySessionID: g.RequestedBySessionId,
+		RequestedByAgentID:   g.RequestedByAgentId,
+		StartsAt:             g.StartsAt,
+		ExpiresAt:            g.ExpiresAt,
+		MaxUses:              g.MaxUses,
+		UseCount:             g.UseCount,
+		Reason:               g.Reason,
+		CreatedAt:            g.CreatedAt,
+		ActivatedAt:          g.ActivatedAt,
+		RevokedAt:            g.RevokedAt,
+		RevokedByUserID:      g.RevokedByUserId,
+		HolderDepartedAt:     g.HolderDepartedAt,
+		Allows:               g.Allows,
+		State:                string(g.State),
+	}
 }
 
 // cells are the printable values in managerGrantNames order.

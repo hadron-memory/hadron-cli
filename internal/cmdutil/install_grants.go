@@ -6,6 +6,7 @@ import (
 
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
 // cli#3377 (hadron-server#5526, issue #4175, cor:acl:140:01): what an install
@@ -113,19 +114,19 @@ func WriteInstallGrantRequests(w io.Writer, r *InstallGrantRequestsDTO) error {
 	}
 	for _, x := range r.Written {
 		if _, err := fmt.Fprintf(w, "  written (pending, allows nothing until a person signs it): grant %s from request node %s\n",
-			x.GrantID, x.RequestNodeID); err != nil {
+			output.SanitizeLine(x.GrantID), output.SanitizeLine(x.RequestNodeID)); err != nil {
 			return err
 		}
 	}
 	for _, x := range r.AlreadyPending {
 		if _, err := fmt.Fprintf(w, "  already pending: grant %s from request node %s\n",
-			x.GrantID, x.RequestNodeID); err != nil {
+			output.SanitizeLine(x.GrantID), output.SanitizeLine(x.RequestNodeID)); err != nil {
 			return err
 		}
 	}
 	for _, x := range r.Skipped {
 		if _, err := fmt.Fprintf(w, "  skipped: %s — %s (request node %s stays as it was)\n",
-			x.Reason, installGrantSkipGlosses[x.Reason], x.RequestNodeID); err != nil {
+			output.SanitizeLine(x.Reason), output.SanitizeLine(installGrantSkipGlosses[x.Reason]), output.SanitizeLine(x.RequestNodeID)); err != nil {
 			return err
 		}
 	}

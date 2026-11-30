@@ -41,7 +41,7 @@ JSON object), holderKind and holderId (who holds it), startsAt and expiresAt
 (the window it allows in), maxUses and useCount, reason, createdAt, activatedAt
 (empty until a person signs it), revokedAt, allows, state and
 requestedByAgentId (the agent whose grant request an install copied into this
-grant — its own requester kind, never merged with requestedBy.userId, and a dash
+grant — its own requester kind, never merged with requestedByUserId, and a dash
 whenever a person, worker, session or run asked). A pending
 (unsigned) grant allows nothing. state is the server's own word, printed as sent
 (PENDING, ACTIVE, SPENT, EXPIRED, REVOKED, WITHDRAWN or HOLDER_GONE), never
@@ -53,7 +53,7 @@ value is unset. --json keeps the server values and nulls.
 list, get and request need a server released on or after 2026-11-17 (the state
 field; every other field request selects shipped by 2026-11-10, and list and get
 select only some of those); requestedByAgentId additionally needs a server
-released on or after 2026-11-29; an older server refuses the read. list and get only
+released on or after 2026-11-29; an older server fails the read. list and get only
 read; to ask for a grant see 'hadron team grant request'. Organization action
 grants are a different thing: see 'hadron grant' ('hadron grant list'); 'hadron
 auth grants' reads the grants held by you personally across Apps.`
@@ -270,7 +270,26 @@ type workerGrantFields interface {
 }
 
 func workerGrantFrom(g workerGrantFields) workerGrantDTO {
-	return workerGrantDTO{g.GetId(), g.GetAction(), g.GetValues(), string(g.GetHolderKind()), g.GetHolderId(), g.GetStartsAt(), g.GetExpiresAt(), g.GetMaxUses(), g.GetUseCount(), g.GetReason(), g.GetCreatedAt(), g.GetActivatedAt(), g.GetRevokedAt(), g.GetAllows(), string(g.GetState()), g.GetRequestedByAgentId()}
+	// Keyed, not positional: sixteen fields, five of them *string side by side
+	// (the review of c1d15b0b, Jerry P3) — a swap would compile silently.
+	return workerGrantDTO{
+		ID:                 g.GetId(),
+		Action:             g.GetAction(),
+		Values:             g.GetValues(),
+		HolderKind:         string(g.GetHolderKind()),
+		HolderID:           g.GetHolderId(),
+		StartsAt:           g.GetStartsAt(),
+		ExpiresAt:          g.GetExpiresAt(),
+		MaxUses:            g.GetMaxUses(),
+		UseCount:           g.GetUseCount(),
+		Reason:             g.GetReason(),
+		CreatedAt:          g.GetCreatedAt(),
+		ActivatedAt:        g.GetActivatedAt(),
+		RevokedAt:          g.GetRevokedAt(),
+		Allows:             g.GetAllows(),
+		State:              string(g.GetState()),
+		RequestedByAgentID: g.GetRequestedByAgentId(),
+	}
 }
 func (g workerGrantDTO) cells() []string {
 	value := "null"

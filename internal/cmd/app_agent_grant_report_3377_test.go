@@ -57,8 +57,10 @@ func TestAppAgentAddReportsGrantRequests(t *testing.T) {
 		}
 	}
 	// FIT (cor:acl:140:07): a written grant is a PENDING grant, never a
-	// granted capability — the output must say so next to the bucket.
-	if !strings.Contains(got, "pending") {
+	// granted capability — the output must say so next to the bucket. The
+	// count line already contains "already pending", so the phrase, not the
+	// bare word, is what pins it (the review of c1d15b0b, Jerry P3).
+	if !strings.Contains(got, "written (pending") {
 		t.Errorf("written grants must render as pending, never as granted capabilities:\n%s", got)
 	}
 	// FIT: a skipped request is not consumed — it stays readable where it
@@ -166,7 +168,7 @@ func TestAppAgentAddMissingGrantReportIsAContractBreak(t *testing.T) {
 	gql, _ := captureGraphQL(t, map[string]string{
 		"InstallAgentIntoApp": `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `}}}}`,
 	})
-	f, _ := testFactory(t)
+	f, out := testFactory(t)
 	root := NewRootCmd(f)
 	root.SetArgs([]string{"app", "agent", "add", "hrn:app:acme.com:eng-team", "hrn:agent:acme.com:iris", "--server", gql.URL})
 	err := root.Execute()
@@ -182,6 +184,43 @@ func TestAppAgentAddMissingGrantReportIsAContractBreak(t *testing.T) {
 	if code := exitCodeFor(err); code != exitcode.Error {
 		t.Errorf("exit code = %d, want Error", code)
 	}
+	// The install has already committed, so a refused report must not hide it
+	// behind a bare exit 1 (the review of c1d15b0b, Jerry P2 / Juniper F1):
+	// the installed row is emitted first, then the error names the report.
+	if !strings.Contains(out.String(), "✓ installed Iris (hrn:agent:acme.com:iris) into hrn:app:acme.com:eng-team") {
+		t.Errorf("a refused report must still print the installed row, got:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "grant requests:") {
+		t.Errorf("a refused report must not render buckets: %s", out.String())
+	}
+}
+
+// The same refusal in --json: the DTO keeps status installed (the install is
+// not undone) and grantRequests is null — the additive key stays present.
+func TestAppAgentAddMissingGrantReportJSONKeepsInstalled(t *testing.T) {
+	gql, _ := captureGraphQL(t, map[string]string{
+		"InstallAgentIntoApp": `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `}}}}`,
+	})
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"app", "agent", "add", "hrn:app:acme.com:eng-team", "hrn:agent:acme.com:iris", "--server", gql.URL, "--json"})
+	err := root.Execute()
+	if err == nil {
+		t.Fatal("an absent report must be refused even in --json")
+	}
+	var dto struct {
+		Status        string `json:"status"`
+		GrantRequests any    `json:"grantRequests"`
+	}
+	if jerr := json.Unmarshal([]byte(out.String()), &dto); jerr != nil {
+		t.Fatalf("--json output must stay a single object: %v\n%s", jerr, out.String())
+	}
+	if dto.Status != "installed" {
+		t.Errorf("status = %q, want installed (a refused report does not undo the install)", dto.Status)
+	}
+	if dto.GrantRequests != nil {
+		t.Errorf("grantRequests = %v, want null on a refused report", dto.GrantRequests)
+	}
 }
 
 // An unmapped skip reason fails loudly with the visible value — a blank or
@@ -190,7 +229,7 @@ func TestAppAgentAddUnknownSkipReasonFailsLoudly(t *testing.T) {
 	resp := `{"data":{"installAgentIntoApp":{"appAgent":{` + appAgentRow3377 + `},
 		"grantRequests":{"written":[],"alreadyPending":[],"skipped":[{"reason":"SOMETHING_NEW","requestNodeId":"nodX"}]}}}}`
 	gql, _ := captureGraphQL(t, map[string]string{"InstallAgentIntoApp": resp})
-	f, _ := testFactory(t)
+	f, out := testFactory(t)
 	root := NewRootCmd(f)
 	root.SetArgs([]string{"app", "agent", "add", "hrn:app:acme.com:eng-team", "hrn:agent:acme.com:iris", "--server", gql.URL})
 	err := root.Execute()
@@ -199,5 +238,12 @@ func TestAppAgentAddUnknownSkipReasonFailsLoudly(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "SOMETHING_NEW") {
 		t.Errorf("the refusal must show the unmapped value: %v", err)
+	}
+	// The install committed before the report was read: its row prints first.
+	if !strings.Contains(out.String(), "✓ installed Iris (hrn:agent:acme.com:iris) into hrn:app:acme.com:eng-team") {
+		t.Errorf("a refused report must still print the installed row, got:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "grant requests:") {
+		t.Errorf("a refused report must not render buckets: %s", out.String())
 	}
 }
