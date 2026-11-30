@@ -69,5 +69,6 @@ func wirePlatformOrca(p *hostpoller.Poller, cfg *hostpoller.Config, srv *hostSer
 		Ready:        managedDaemonProbe(cfg),
 		Notice:       srv.ReportRelaunch,
 		EndAgentless: srv.EndAgentless,
+		OpenTasks:    srv.OpenTasks,
 	})
 }
