@@ -5252,7 +5252,7 @@ the wire, never an empty string); omitted preserves it; both together, any other
 before any request. It is its own request (`SetAgentDefaultChatHome`), sent BEFORE the
 other fields, so an older server refuses it (exit 2) with nothing else written; the receipt prints
 `default chat home: X` or `none` (JSON `defaultChatHome`, a string or null, present only on
-such a write). The server refuses a caller who does not manage the Agent.
+such a write). The server refuses a caller who does not manage the Agent. When the home write succeeded and a later request of the same command fails, the command exits with that later error and prints a stderr note that the default chat home was already set.
 
 `agent create|update --context-cap <tokens>` (cli#2162, hadron-server#4258) sets the
 Agent's context cap, a whole number from 1: a long-lived worker whose context

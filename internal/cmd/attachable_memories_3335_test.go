@@ -341,3 +341,50 @@ func TestAgentUpdate3335FailuresOfEitherRequest(t *testing.T) {
 		t.Fatalf("partial failure must be named:\n%s", stderr)
 	}
 }
+
+// Each of these guards a behaviour a mutant could silently remove.
+func TestAttachableMemories3335OffsetQueryAndWalkGuards(t *testing.T) {
+	srv, calls := attachableServer(t, 30)
+	if _, _, err := runAttachable(t, srv.URL, "app", "attachable-memories", "hrn:app:acme.com:eng-team", "--offset", "5", "--limit", "3"); err != nil {
+		t.Fatal(err)
+	}
+	if string((*calls)[0].Vars["offset"]) != "5" {
+		t.Fatalf("--offset must reach the wire: %v", (*calls)[0].Vars)
+	}
+	*calls = nil
+	if _, _, err := runAttachable(t, srv.URL, "app", "attachable-memories", "hrn:app:acme.com:eng-team", "--all", "--query", "m"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range *calls {
+		if string(c.Vars["query"]) != `"m"` {
+			t.Fatalf("--query must be sent on every page of --all: %v", c.Vars)
+		}
+	}
+}
+
+func TestAttachableMemories3335AllEndsWhenTheTotalOverstatesAndNullItemsAreRefused(t *testing.T) {
+	// total says 10 but the server serves only 4 rows: the walk must end, not loop.
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if hits > 5 {
+			http.Error(w, "looping", http.StatusInternalServerError)
+			return
+		}
+		if hits == 1 {
+			_, _ = w.Write([]byte(`{"data":{"attachableMemories":{"total":10,"items":[{"id":"a","urn":"hrn:mem:acme.com:a","name":"a","class":"standard"},{"id":"b","urn":"hrn:mem:acme.com:b","name":"b","class":"standard"},{"id":"c","urn":"hrn:mem:acme.com:c","name":"c","class":"standard"},{"id":"d","urn":"hrn:mem:acme.com:d","name":"d","class":"standard"}]}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"attachableMemories":{"total":10,"items":[]}}}`))
+	}))
+	defer srv.Close()
+	out, _, err := runAttachable(t, srv.URL, "app", "attachable-memories", "hrn:app:acme.com:eng-team", "--all", "--json")
+	if err != nil || hits != 2 || strings.Count(out, `"id"`) != 4 {
+		t.Fatalf("hits=%d err=%v\n%s", hits, err, out)
+	}
+	nul := fakeGraphQL(t, map[string]string{"AttachableMemories": `{"data":{"attachableMemories":{"total":1,"items":null}}}`})
+	defer nul.Close()
+	if _, _, err := runAttachable(t, nul.URL, "app", "attachable-memories", "hrn:app:acme.com:eng-team"); exitCodeFor(err) != exitcode.Error {
+		t.Fatalf("null items must be refused: %v", err)
+	}
+}

@@ -18,7 +18,7 @@ import (
 // usage error; the server stays the judge of the paging.
 const (
 	attachableDefaultLimit = 20
-	attachableMaxLimit     = 200
+	attachableMaxLimit     = api.PageLimit
 )
 
 // attachableMemoryDTO is one row of `app attachable-memories --json`.
@@ -128,20 +128,18 @@ uninstalled App answers APP_UNINSTALLED. The server's own text is shown.`, attac
 
 			page := attachableMemoriesDTO{Items: []attachableMemoryDTO{}}
 			if all {
-				// Walk offsets to the end: the server caps a page at attachableMaxLimit
-				// and the whole list is the contract here (no drop, no duplicate). An
-				// empty page before the total is reached ends the walk rather than loop.
-				for {
-					rows, total, err := fetch(attachableMaxLimit, len(page.Items))
-					if err != nil {
-						return err
-					}
-					page.Items = append(page.Items, rows...)
-					page.Total = total
-					if len(rows) == 0 || len(page.Items) >= total {
-						break
-					}
+				// api.CollectAll walks offsets to the end at the server's cap (no drop,
+				// no duplicate on a list that does not change during the walk).
+				var lastTotal int
+				rows, err := api.CollectAll(func(pageLimit, pageOffset int) ([]attachableMemoryDTO, int, error) {
+					r, total, err := fetch(pageLimit, pageOffset)
+					lastTotal = total
+					return r, total, err
+				})
+				if err != nil {
+					return err
 				}
+				page.Items, page.Total = rows, lastTotal
 			} else {
 				rows, total, err := fetch(limit, offset)
 				if err != nil {
