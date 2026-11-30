@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -181,6 +182,7 @@ func TestTickerListSurvivesAnInsertBetweenPages(t *testing.T) {
 	for i := 0; i < 250; i++ {
 		rows = append(rows, mk(i+1))
 	}
+	var mu sync.Mutex
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -203,15 +205,23 @@ func TestTickerListSurvivesAnInsertBetweenPages(t *testing.T) {
 		if body.Variables.Offset != nil {
 			off = *body.Variables.Offset
 		}
+		// cli#3420: the insert is applied under the mutex before the response
+		// is released, so the next request can never race past it — the old
+		// write-then-mutate order let a flushed page outrun the churn.
+		mu.Lock()
 		end := min(off+200, len(rows))
 		page := []string{}
 		if off < len(rows) {
 			page = rows[off:end]
 		}
-		_, _ = fmt.Fprintf(w, `{"data":{"tickersPage":{"total":%d,"hasMore":%v,"items":[%s]}}}`, len(rows), end < len(rows), strings.Join(page, ","))
-		if calls++; calls == 1 {
+		resp := fmt.Sprintf(`{"data":{"tickersPage":{"total":%d,"hasMore":%v,"items":[%s]}}}`, len(rows), end < len(rows), strings.Join(page, ","))
+		first := calls == 0
+		calls++
+		if first {
 			rows = append([]string{mk(0)}, rows...)
 		}
+		mu.Unlock()
+		_, _ = w.Write([]byte(resp))
 	}))
 	t.Cleanup(srv.Close)
 	f, out := testFactory(t)
@@ -245,6 +255,7 @@ func TestTickerListFailsClosedWhenRestartsRunOut(t *testing.T) {
 		rows = append(rows, mk(i+1))
 	}
 	next := 0
+	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			OperationName string `json:"operationName"`
@@ -266,15 +277,21 @@ func TestTickerListFailsClosedWhenRestartsRunOut(t *testing.T) {
 		if body.Variables.Offset != nil {
 			off = *body.Variables.Offset
 		}
+		// Every page read is followed by a fresh insert at the top. cli#3420:
+		// the insert (and the shared rows/next it touches) is applied under
+		// the mutex before the response is released — a flushed page used to
+		// let the client's next request race past the churn it must observe.
+		mu.Lock()
 		end := min(off+200, len(rows))
 		page := []string{}
 		if off < len(rows) {
 			page = rows[off:end]
 		}
-		_, _ = fmt.Fprintf(w, `{"data":{"tickersPage":{"total":%d,"hasMore":%v,"items":[%s]}}}`, len(rows), end < len(rows), strings.Join(page, ","))
-		// Every page read is followed by a fresh insert at the top.
+		resp := fmt.Sprintf(`{"data":{"tickersPage":{"total":%d,"hasMore":%v,"items":[%s]}}}`, len(rows), end < len(rows), strings.Join(page, ","))
 		next++
 		rows = append([]string{mk(1000 + next)}, rows...)
+		mu.Unlock()
+		_, _ = w.Write([]byte(resp))
 	}))
 	t.Cleanup(srv.Close)
 	f, out := testFactory(t)
