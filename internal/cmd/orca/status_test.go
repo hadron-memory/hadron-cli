@@ -40,8 +40,14 @@ type fakeOrca struct {
 	laterTerms   []map[string]any
 	laterScreens map[string][]string
 	sendRefused  bool
-	lists        int
-	reads        map[string]int
+	// laterListDown and laterReadDown fail the second list or read;
+	// sendUnconfirmed answers every send ok:false with a retry id, as an
+	// ambiguous transport failure does.
+	laterListDown   bool
+	laterReadDown   bool
+	sendUnconfirmed bool
+	lists           int
+	reads           map[string]int
 }
 
 func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
@@ -52,6 +58,9 @@ func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
 	switch argv[0] + " " + argv[1] {
 	case "terminal list":
 		o.lists++
+		if o.lists > 1 && o.laterListDown {
+			return orcaterm.Result{Code: 1, Stderr: "orca stopped"}
+		}
 		terms := o.terms
 		if o.lists > 1 && o.laterTerms != nil {
 			terms = o.laterTerms
@@ -59,6 +68,9 @@ func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
 		b, _ := json.Marshal(map[string]any{"ok": true, "result": map[string]any{"terminals": terms}})
 		return orcaterm.Result{Stdout: string(b)}
 	case "terminal send":
+		if o.sendUnconfirmed {
+			return orcaterm.Result{Code: 1, Stdout: `{"ok":false,"error":{"code":"timeout","data":{"requestId":"req-1"}}}`}
+		}
 		if o.sendRefused {
 			return orcaterm.Result{Code: 1, Stdout: `{"ok":false,"error":{"code":"terminal_busy"}}`}
 		}
@@ -68,6 +80,9 @@ func (o *fakeOrca) run(_ context.Context, argv []string) orcaterm.Result {
 			o.reads = map[string]int{}
 		}
 		o.reads[argv[3]]++
+		if o.laterReadDown && o.reads[argv[3]] > 1 {
+			return orcaterm.Result{Code: 1}
+		}
 		tail, ok := o.screens[argv[3]]
 		if later, has := o.laterScreens[argv[3]]; has && o.reads[argv[3]] > 1 {
 			tail, ok = later, true

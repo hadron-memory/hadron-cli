@@ -110,10 +110,19 @@ the one that types.
   is required (exit 2 before anything is typed).
 - **`sent` claims only the keystrokes.** Orca accepted the input; whether the
   agent cleared is not checked (a clear starts no turn Orca can observe).
-- Mutants: 14 run, 11 killed; the 3 survivors are equivalent (the delivery
+- **`send_failed` claims nothing either way** (Gino's blind P2 at `2c1d4dd5`).
+  The send is Orca's observed send, retried once with its request id after an
+  ambiguous failure, and `Receipt` cannot tell "never typed" from "typed, not
+  confirmed". So the receipt and the exit message say the keys may or may not
+  have landed and to read the terminal before trying again; they never say
+  nothing was typed.
+- **Orca not answering at the second check** exits 10 with nothing typed and
+  no receipt, as at the first; it is not reported as `terminal_changed`.
+- Mutants: 14 run, 12 killed; the 2 survivors are equivalent (the delivery
   guard, as with the read probes; the clear-command lookup, since the screen
-  rule admits only claude and codex; a failed re-list, which also leaves the
-  handle unfound and refuses `terminal_changed`).
+  rule admits only claude and codex). A failed re-list survived at `2c1d4dd5`
+  because it refused `terminal_changed` like a missing handle; it now exits 10,
+  and `TestResetSecondCheckOrcaFailures1390` kills the old behaviour.
 
 ## Limits (stated, not hidden)
 
@@ -125,6 +134,10 @@ the one that types.
   once the banner has scrolled away (`worker-models` reads transcripts).
 - A draft's text is printed as the screen shows it (it may be what a person
   typed); text mode passes it through `output.SafeCell`.
+- `context reset` leaves one window open: a draft typed by hand between the
+  second screen read and the send would be submitted with the clear command
+  in front of it. Orca's send has no idle-prompt check of its own, so the
+  window is as short as the CLI can make it, not closed.
 
 ## Tests
 

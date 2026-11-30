@@ -2,10 +2,14 @@ package orca
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+	"github.com/hadron-memory/hadron-cli/internal/output"
+	tp "github.com/hadron-memory/hadron-cli/internal/terminalprobe"
 )
 
 // cli#1390: `hadron orca terminal context reset`, the one command in the
@@ -205,14 +209,101 @@ func TestContextResetIsASubcommand1390(t *testing.T) {
 	r := newRig(t)
 	r.joshua(idleScreen)
 	cmd := newCmdContext(r.f, r.env)
-	cmd.SetArgs([]string{"reset", "Joshua"})
 	cmd.SetOut(r.out)
 	cmd.SetErr(r.out)
-	// Without --yes off a terminal: the reset's own refusal, proof it ran.
-	if code := exitcode.FromError(cmd.ExecuteContext(context.Background())); code != exitcode.Usage {
+	// With --yes it types the clear command: the reset ran, not the probe
+	// with "reset" taken as a worker name.
+	cmd.SetArgs([]string{"reset", "Joshua", "--yes"})
+	if code := exitcode.FromError(cmd.ExecuteContext(context.Background())); code != 0 {
 		t.Fatalf("context reset: exit %d", code)
+	}
+	if s := r.sends(); len(s) != 1 || !strings.Contains(s[0], "--text /clear --enter") {
+		t.Fatalf("context reset sends %q", s)
 	}
 	if code, out := r.probe(t, "context", true, "Joshua"); code != 0 || decode(t, out)["contract"] != "terminal-context@1" {
 		t.Fatalf("context probe: exit %d %s", code, out)
+	}
+}
+
+// A send Orca does not confirm, even after the one retry with its request id,
+// is send_failed, and says the keys may have landed: it never claims nothing
+// was typed. The retry re-issues the same request, never types again.
+func TestResetUnconfirmedSendSaysItMayHaveLanded1390(t *testing.T) {
+	r := newRig(t)
+	r.joshua(idleScreen)
+	r.orca.sendUnconfirmed = true
+	code, out := r.reset(t, false, "Joshua", "--yes")
+	if code != exitcode.Error || !strings.Contains(out, "may or may not have been typed") || strings.Contains(out, "nothing else was typed") {
+		t.Fatalf("exit %d %q", code, out)
+	}
+	s := r.sends()
+	if len(s) != 2 || strings.Contains(s[0], "--retry-request") || !strings.HasSuffix(s[1], "--retry-request req-1") ||
+		strings.TrimSuffix(s[1], " --retry-request req-1") != s[0] {
+		t.Fatalf("sends %q", s)
+	}
+}
+
+// Orca not answering at the second check is exit 10 with nothing typed, not
+// a terminal that changed; a second read that fails refuses.
+func TestResetSecondCheckOrcaFailures1390(t *testing.T) {
+	r := newRig(t)
+	r.joshua(idleScreen)
+	r.orca.laterListDown = true
+	if code, out := r.reset(t, false, "Joshua", "--yes"); code != exitcode.OrcaUnreachable || !strings.Contains(out, "nothing was typed") {
+		t.Fatalf("second list down: exit %d %q", code, out)
+	}
+	if s := r.sends(); len(s) != 0 {
+		t.Fatalf("typed: %q", s)
+	}
+	r = newRig(t)
+	r.joshua(idleScreen)
+	r.orca.laterReadDown = true
+	code, out := r.reset(t, true, "Joshua", "--yes")
+	if m := decode(t, out); code != exitcode.Conflict || m["result"] != "refused" || m["reason"] == nil {
+		t.Fatalf("second read down: exit %d %v", code, m)
+	}
+	if s := r.sends(); len(s) != 0 {
+		t.Fatalf("typed: %q", s)
+	}
+}
+
+// checkedAt is the last screen read, on a refusal by the second check too.
+func TestResetCheckedAtIsTheLastRead1390(t *testing.T) {
+	r := newRig(t)
+	r.joshua(idleScreen)
+	r.orca.laterScreens = map[string][]string{"term_j": busyScreen}
+	calls := 0
+	r.env.Now = func() time.Time { calls++; return clock.Add(time.Duration(calls-1) * 7 * time.Second) }
+	_, out := r.reset(t, true, "Joshua", "--yes")
+	if m := decode(t, out); m["reason"] != "busy" || m["checkedAt"] == clock.Format(time.RFC3339) {
+		t.Fatalf("checkedAt from the first read: %v", m)
+	}
+}
+
+// A declined confirmation types nothing: exit 6.
+func TestResetDeclinedTypesNothing1390(t *testing.T) {
+	r := newRig(t)
+	r.joshua(idleScreen)
+	io, _, _ := output.TestTTY("n\n")
+	io.Out = output.Tracked(r.out)
+	r.f.IOStreams = io
+	if code, _ := r.reset(t, false, "Joshua"); code != exitcode.Cancelled {
+		t.Fatalf("exit %d", code)
+	}
+	if s := r.sends(); len(s) != 0 {
+		t.Fatalf("typed after no: %q", s)
+	}
+}
+
+// The help names exactly the reasons a reset refuses with.
+func TestResetHelpNamesEveryRefusal1390(t *testing.T) {
+	long := newCmdContextReset(newRig(t).f, Env{}).Long
+	for _, r := range tp.ResetReasons {
+		if !strings.Contains(long, string(r)) {
+			t.Errorf("help misses %s", r)
+		}
+	}
+	if !slices.Contains(tp.ResetReasons, tp.TerminalChanged) {
+		t.Error("terminal_changed is a reset reason")
 	}
 }

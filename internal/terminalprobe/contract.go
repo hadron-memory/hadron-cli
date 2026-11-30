@@ -23,7 +23,7 @@ const (
 	ContextResetContract = "terminal-context-reset@1"
 )
 
-// Reason is why a probe answered unknown. It is null whenever the probe
+// Reason is why a probe answered unknown, or why a context reset refused. It is null whenever the probe
 // answered.
 type Reason string
 

@@ -240,7 +240,7 @@ func label(worker, terminal *string) string {
 	return output.SafeCell(*terminal)
 }
 
-func unknownNote(r *tp.Reason) string {
+func reasonNote(r *tp.Reason) string {
 	if r == nil {
 		return ""
 	}
@@ -302,7 +302,7 @@ the screen shows it, and text mode makes it safe for a terminal.
 		build: func(p probed) any { return buildInput(p) },
 		text: func(dto any) string {
 			r := dto.(tp.InputResult)
-			line := label(r.Worker, r.Terminal) + " " + string(r.Input) + unknownNote(r.Reason)
+			line := label(r.Worker, r.Terminal) + " " + string(r.Input) + reasonNote(r.Reason)
 			if r.Text != nil {
 				line += ": " + output.SafeCell(*r.Text)
 			}
@@ -359,8 +359,9 @@ went on after the turn (a background shell), and, when Orca reports no last
 output, by one day per full day the terminal has been idle.
 
 durationSeconds is how long the turn ran, read from the same line; it is null
-when that line draws no duration. Both are null unless the turn is finished. With --json the keys are: contract, worker, terminal, turn,
-endedAt, durationSeconds, reason, checkedAt.
+when that line draws no duration. Both are null unless the turn is finished.
+With --json the keys are: contract, worker, terminal, turn, endedAt,
+durationSeconds, reason, checkedAt.
 
   {"contract":"terminal-last-turn@1","worker":"Joshua","terminal":"term_50a6","turn":"finished","endedAt":"2026-10-29T15:54:00Z","durationSeconds":70,"reason":null,"checkedAt":"2026-10-29T16:31:40Z"}
 ` + probeCommon,
@@ -369,7 +370,7 @@ endedAt, durationSeconds, reason, checkedAt.
 		build: func(p probed) any { return buildLastTurn(p) },
 		text: func(dto any) string {
 			r := dto.(tp.LastTurnResult)
-			line := label(r.Worker, r.Terminal) + " " + string(r.Turn) + unknownNote(r.Reason)
+			line := label(r.Worker, r.Terminal) + " " + string(r.Turn) + reasonNote(r.Reason)
 			if r.EndedAt != nil {
 				line += ", ended " + r.EndedAt.UTC().Format(time.RFC3339)
 			}
@@ -439,7 +440,7 @@ measure, reason, checkedAt.
 		text: func(dto any) string {
 			r := dto.(tp.ContextResult)
 			if r.PercentLeft == nil || r.Measure == nil {
-				return label(r.Worker, r.Terminal) + " unknown" + unknownNote(r.Reason)
+				return label(r.Worker, r.Terminal) + " unknown" + reasonNote(r.Reason)
 			}
 			return fmt.Sprintf("%s %d%% left (%s)", label(r.Worker, r.Terminal), *r.PercentLeft, *r.Measure)
 		},
@@ -497,7 +498,7 @@ worker, terminal, agent, family, model, reason, checkedAt.
 			if r.Family != nil {
 				line += " " + *r.Family
 			} else {
-				line += " unknown" + unknownNote(r.Reason)
+				line += " unknown" + reasonNote(r.Reason)
 			}
 			if r.Model != nil {
 				line += ": " + output.SafeCell(*r.Model)

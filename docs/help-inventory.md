@@ -772,7 +772,7 @@ section between the markers.
 <!-- group:1056 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `(root)` |  |  | n | #1056 | 195ebdb75ec3 |  | unread |  |
+| `(root)` |  |  | n | #1056 | d920894da4f2 |  | unread |  |
 | `agentic-usage` |  |  | y | #1056 | a77cfb7385c1 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `api` |  |  | y | #1056 | 8caf974b6904 | Cedric | pass | [re-read at the #3338 head](https://github.com/hadron-memory/hadron-cli/pull/3338#issuecomment-7252496824) |
 | `completion` |  | generated | n | #1056 | 532ef0768ca4 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
@@ -879,9 +879,9 @@ section between the markers.
 | `orca host plan` |  |  | n | #1396 | 262800770765 |  | unread |  |
 | `orca terminal` |  |  | n | #1396 | 9f0590b640a8 |  | unread |  |
 | `orca terminal context` |  |  | y | #1396 | 7ac4ab609ffe |  | unread |  |
-| `orca terminal context reset` |  |  | y | #1396 | 66e59831d4a6 |  | unread |  |
+| `orca terminal context reset` |  |  | y | #1396 | 2a6bc2ebbb8b |  | unread |  |
 | `orca terminal input` |  |  | y | #1396 | 8ccc1bd060cc |  | unread |  |
-| `orca terminal last-turn` |  |  | y | #1396 | ccd209be4e82 |  | unread |  |
+| `orca terminal last-turn` |  |  | y | #1396 | de8c470745b3 |  | unread |  |
 | `orca terminal model-family` |  |  | y | #1396 | 76fb8ca4420a |  | unread |  |
 | `orca terminal status` |  |  | y | #1396 | ad8d66f7983b |  | unread |  |
 | `slack` |  |  | y | #1396 | baba7964884b | Cooper | pass | [reassessment](https://github.com/hadron-memory/hadron-cli/issues/1399#issuecomment-7056901601) |

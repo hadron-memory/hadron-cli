@@ -14,7 +14,7 @@ import (
 func NewCmdOrca(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "orca",
-		Short: "Orca integration: read this host's Orca terminals",
+		Short: "Orca integration: read this host's Orca terminals, and reset an agent's context",
 		Long: `Orca integration commands. Orca is the terminal app this team runs its workers
 in. These commands read its terminals, so they work only on the host that runs
 Orca and need the Orca CLI (` + "`orca`" + `) on PATH; off that host they exit 10. One
