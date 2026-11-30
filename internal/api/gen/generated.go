@@ -35854,6 +35854,19 @@ type ChatMessagesResponse struct {
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
 	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
+	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
 	// (total 0, no existence disclosure). Combined with filter.isRunnable: true
@@ -37881,7 +37894,7 @@ type ClearOwnerLimitsClearOwnerLimitsOwnerLimitUsage struct {
 	Key string `json:"key"`
 	// The limit in force, a base-10 integer string: the owner's own limit, else the deployment default for that kind of owner. Null means unlimited.
 	Limit *string `json:"limit"`
-	// How much the owner holds now, a base-10 integer string, counted when asked for. A total only. For nodes (hadron-server issue 5434): the nodes a person writes in their personal memory made under an Agent count for that person, not for the Agent's organization.
+	// How much the owner holds now, a base-10 integer string, counted when asked for. A total only. For nodes, the nodes a person writes in their personal or private memory made under an Agent count for that person, not for the Agent's organization.
 	Used string `json:"used"`
 }
 
@@ -40169,11 +40182,18 @@ type CompileAgentBootPromptResponse struct {
 	// one, even when the text is unchanged), with its provenance and a derived 'compiled-from' edge to the source.
 	// Sets 'Agent.bootPromptRef' unless 'setPointer: false'. Never approves or signs ('approvalIssued' is always false).
 	//
-	// Whoever manages the Agent, as themselves: a request bound to a worker session, a non-manager, an App key, an
-	// impersonation, a run, and a target that does not exist are alike refused BOOT_PROMPT_COMPILE_NOT_PERMITTED. Only then: BOOT_PROMPT_TARGET_RETIRED, BOOT_PROMPT_NO_SOURCE, BOOT_PROMPT_SOURCE_INVALID, the
+	// Whoever manages the Agent, as themselves: a non-manager, an App key, an impersonation, a run, and a target that
+	// does not exist are alike refused BOOT_PROMPT_COMPILE_NOT_PERMITTED. Only then: BOOT_PROMPT_TARGET_RETIRED, BOOT_PROMPT_NO_SOURCE, BOOT_PROMPT_SOURCE_INVALID, the
 	// include refusals (BOOT_PROMPT_INCLUDE_*, _GRANT_REQUIRED, _COMPILE_LIMIT_EXCEEDED, with the tag's 'position'),
 	// and CONFLICT when the compile could not settle inside its 30-second budget (retry).
 	// A refusal changes nothing. No MCP twin.
+	//
+	// A request bound to a worker session (#5453) compiles where the session may write the memory that holds the compiled
+	// node, with no grant: a new unapproved revision of a compiled node that already exists. It never creates the compiled
+	// node, never sets or moves a pointer (setPointer is ignored, and compileAppAgentBootPrompt needs
+	// 'AppAgent.bootPromptRef' to name the node already) and never provisions an organisation grant
+	// (BOOT_PROMPT_GRANT_REQUIRED). A session that may not write that memory, and one whose compile would create the node
+	// or change a pointer, get the same BOOT_PROMPT_COMPILE_NOT_PERMITTED, decided before anything is assembled.
 	CompileAgentBootPrompt *CompileAgentBootPromptCompileAgentBootPromptCompiledBootPrompt `json:"compileAgentBootPrompt"`
 }
 
@@ -46238,9 +46258,11 @@ type CreateMemoryInAppResponse struct {
 	// Authorization is split by class: 'app'/'knowledge' are shared data and
 	// require the App's user-owner or owning-org OWNER/ADMIN. Personal/private
 	// require the caller's actual App membership (the caller becomes the owner),
-	// with no platform-admin membership bypass; they are not yet supported for
-	// a user-owned App. Only the signed-in member acting as themselves creates
-	// one: a run principal, worker session, App key or impersonation is refused.
+	// with no platform-admin membership bypass. In a user-owned App the person who
+	// owns it needs no membership row for their own memory, and each member holds
+	// their own (hrn:node:hadronmemory.com:specs:cor:dmo:060:20). Only the signed-in
+	// member acting as themselves creates one: a run principal, worker session,
+	// App key or impersonation is refused.
 	// The install is rechecked as live and licensed in the deciding transaction.
 	// Live name collisions of an app or knowledge memory are aliased to a free URN.
 	//
@@ -55700,6 +55722,19 @@ type FindNodesResponse struct {
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
 	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
+	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
 	// (total 0, no existence disclosure). Combined with filter.isRunnable: true
@@ -55964,6 +55999,19 @@ type FindNodesWithCommentSummaryResponse struct {
 	// mode: regex fails loudly on bad syntax. `filter` is the structured, AND-combined filter context
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
+	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
 	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
@@ -81422,7 +81470,7 @@ type OwnerLimitsOwnerLimitsOwnerLimitUsage struct {
 	Key string `json:"key"`
 	// The limit in force, a base-10 integer string: the owner's own limit, else the deployment default for that kind of owner. Null means unlimited.
 	Limit *string `json:"limit"`
-	// How much the owner holds now, a base-10 integer string, counted when asked for. A total only. For nodes (hadron-server issue 5434): the nodes a person writes in their personal memory made under an Agent count for that person, not for the Agent's organization.
+	// How much the owner holds now, a base-10 integer string, counted when asked for. A total only. For nodes, the nodes a person writes in their personal or private memory made under an Agent count for that person, not for the Agent's organization.
 	Used string `json:"used"`
 }
 
@@ -97248,6 +97296,19 @@ type SearchNodesResponse struct {
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
 	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
+	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
 	// (total 0, no existence disclosure). Combined with filter.isRunnable: true
@@ -102301,7 +102362,7 @@ type SetOwnerLimitsSetOwnerLimitsOwnerLimitUsage struct {
 	Key string `json:"key"`
 	// The limit in force, a base-10 integer string: the owner's own limit, else the deployment default for that kind of owner. Null means unlimited.
 	Limit *string `json:"limit"`
-	// How much the owner holds now, a base-10 integer string, counted when asked for. A total only. For nodes (hadron-server issue 5434): the nodes a person writes in their personal memory made under an Agent count for that person, not for the Agent's organization.
+	// How much the owner holds now, a base-10 integer string, counted when asked for. A total only. For nodes, the nodes a person writes in their personal or private memory made under an Agent count for that person, not for the Agent's organization.
 	Used string `json:"used"`
 }
 
@@ -105929,6 +105990,19 @@ type SpecPlaceholderScanResponse struct {
 	// mode: regex fails loudly on bad syntax. `filter` is the structured, AND-combined filter context
 	// (SYSTEM memory class excluded by default; explicit wins). Returns a
 	// scored-hit envelope. Access-scoped identically to the per-kind node queries.
+	//
+	// #5169: in every mode but regex, a query that names an identifier finds the
+	// node it names ahead of nodes that only mention it. A node URN
+	// (hrn:node:<root>:<memory>:<loc>) searches its loc within its memory; a
+	// memory URN followed by text (hrn:mem:<root>:<memory> <text>) searches the
+	// text within that memory; one colon-joined token with no spaces (a loc,
+	// such as dev:preflight) searches as written. The memory is a narrowing
+	// filter (hrn:node:hadronmemory.com:specs:cor:api:090:02): it is intersected
+	// with filter.memoryRefs and with your access, and a memory that does not
+	// exist answers the same empty result as one you cannot read. These queries
+	// rank with an identifier weight order (name, alias, loc and tags above
+	// content; hrn:node:hadronmemory.com:specs:cor:rag:010:02): a weight, not a
+	// guarantee.
 	//
 	// orgRef (optional) narrows the accessible scope to a single organization the
 	// caller is a member of; a non-member orgRef returns an empty envelope
