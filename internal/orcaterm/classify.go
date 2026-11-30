@@ -97,14 +97,7 @@ func Classify(t Terminal, sc *Screen, now time.Time) Observation {
 	// composer is the cursor cell of Claude Code's placeholder. Judged here and
 	// not in ReadComposer or IdleProof: it needs the clock, and delivery, which
 	// has none there, must not type into a limit that still stands.
-	if family == "claude" && endsInLiftedLimit(sc.Tail, now) {
-		if state == ComposerDraft && sc.Draft == resendCursorCell {
-			state = ComposerEmpty
-		}
-		if live != Busy {
-			live = Idle
-		}
-	}
+	state, live = liftedLimitReading(sc, family, now, state, live)
 	switch state {
 	case ComposerQuestion:
 		obs.Prompt, obs.Reason, obs.Status = ts.PromptMenu, ts.MenuOrQuestion, ts.Locked
@@ -357,4 +350,58 @@ func endsInLiftedLimit(tail []string, now time.Time) bool {
 	}
 	at, _, ok := resetTime(s, m, now)
 	return ok && !at.After(now)
+}
+
+// liftedLimitReading applies the cli#3090 reading to a composer state and an
+// idle proof already taken: under a lifted limit the placeholder's cursor cell
+// is no draft, and the failed turn is over.
+func liftedLimitReading(sc *Screen, family string, now time.Time, state Composer, live Liveness) (Composer, Liveness) {
+	if family != "claude" || !endsInLiftedLimit(sc.Tail, now) {
+		return state, live
+	}
+	if state == ComposerDraft && sc.Draft == resendCursorCell {
+		state = ComposerEmpty
+	}
+	if live != Busy {
+		live = Idle
+	}
+	return state, live
+}
+
+// ReadComposerAt is ReadComposer with the clock (cli#3406): the reading
+// Classify gives a lifted usage limit, for the callers that type into the
+// terminal. Before the reset, or under any other draft, it is ReadComposer.
+func ReadComposerAt(sc *Screen, family string, now time.Time, ownPrefixes ...string) (Composer, string) {
+	state, leftover := ReadComposer(sc, family, ownPrefixes...)
+	if sc.usable() {
+		state, _ = liftedLimitReading(sc, family, now, state, Unknown)
+	}
+	if state == ComposerEmpty {
+		leftover = ""
+	}
+	return state, leftover
+}
+
+// IdleProofAt is IdleProof with the clock (cli#3406): under a lifted limit a
+// proof that is not Busy reads Idle, as Classify reads it.
+func IdleProofAt(sc *Screen, family string, now time.Time) (Liveness, string) {
+	live, reason := IdleProof(sc.Tail, family)
+	if sc.usable() {
+		if _, l := liftedLimitReading(sc, family, now, ComposerUnknown, live); l != live {
+			return l, ""
+		}
+	}
+	return live, reason
+}
+
+// LiftedPlaceholderDraft reports whether draft is only the cursor cell of
+// Claude Code's placeholder under a lifted usage limit, so it is not text a
+// person typed (cli#3406).
+func LiftedPlaceholderDraft(tail []string, draft, family string, now time.Time) bool {
+	sc := &Screen{Source: SourceScreen, Tail: tail, Draft: draft}
+	if !sc.usable() || draft != resendCursorCell {
+		return false
+	}
+	state, _ := liftedLimitReading(sc, family, now, ComposerDraft, Unknown)
+	return state == ComposerEmpty
 }
