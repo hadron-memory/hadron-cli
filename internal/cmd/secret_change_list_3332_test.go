@@ -141,3 +141,23 @@ func TestChangeListTransportFailureIsNotAnEmptyList3332(t *testing.T) {
 		t.Fatalf("a failed read must not look like an empty list: exit %d %q", code, stdout)
 	}
 }
+
+// The list's cells go through the same terminal-safe cell as the single read: a server string
+// with an escape sequence never reaches the terminal (SEC10 P3 at 45933cb7). --json keeps the
+// text as sent, where the JSON encoder already makes the control inert.
+func TestChangeListTextNeutralisesControlCharacters3332(t *testing.T) {
+	row := `{"id":"r\u001b[2Jz","state":"open","operation":"up\u001b]0;pwn\u0007date","createdAt":"t\u001b[1m","expiresAt":"e\u202e"}`
+	srv, _ := fake2738(t, only2738(200, listBody3332(row)))
+	stdout, _, code := run2738(t, srv.URL, "change", "list")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	for _, bad := range []rune{0x1b, 0x07, 0x202e} {
+		if strings.ContainsRune(stdout, bad) {
+			t.Errorf("text output carries %U:\n%q", bad, stdout)
+		}
+	}
+	if !strings.Contains(stdout, "open") {
+		t.Errorf("the row is still shown:\n%q", stdout)
+	}
+}
