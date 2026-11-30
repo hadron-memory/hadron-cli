@@ -371,3 +371,60 @@ func TestStopAfterAgentEndedSessionStopsOnce2980(t *testing.T) {
 		t.Fatalf("stop logged %d times, want 1", n)
 	}
 }
+
+// cli#3445 QA: the first read's reason check stands on its own. A first read
+// that holds the worker (PAUSED) is skipped even when the fresh read would
+// let the stop run, so the fresh check is not its only guard.
+func TestStopAfterAgentEndedSessionFirstReadReasonDecides2980(t *testing.T) {
+	f := newStopAfterEnd2980(t, RelaunchWorker{WorkerID: "id-iris", Family: "claude", Desired: "STOPPED", Reason: "PAUSED", Worktrees: []string{"repo/iris"}}, StopOnEndAlways)
+	first := f.src.nth
+	f.src.nth = func(read int) RelaunchSnapshot {
+		s := first(read)
+		if read > 1 {
+			s.Workers = []RelaunchWorker{longRow2980("")}
+		}
+		return s
+	}
+	f.sweep(t)
+	f.notStopped(t, "the first read holds the worker")
+	f.skippedFor(t, "desired state is STOPPED (PAUSED)")
+}
+
+// cli#3445 BLIND F2: the stop acts on the configuration as it reads at the
+// fresh read. An entry reloaded to stop_on_end: never between the reads stops
+// nothing.
+func TestStopAfterAgentEndedSessionHonoursAConfigChangeBetweenReads2980(t *testing.T) {
+	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	first := f.src.nth
+	f.src.nth = func(read int) RelaunchSnapshot {
+		if read > 1 {
+			withStop(f.p, StopOnEndNever)
+		}
+		return first(read)
+	}
+	f.sweep(t)
+	f.notStopped(t, "stop_on_end changed to never between the reads")
+	f.skippedFor(t, "is now never")
+}
+
+// cli#3445 BLIND F5: the once-only log keys on the reason's code, not its
+// text, so a reason that embeds a changing error still logs once.
+func TestStopAfterAgentEndedSessionDedupesOnTheCodeNotTheText2980(t *testing.T) {
+	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	n := 0
+	f.p.relaunch.OpenTasks = func(context.Context, string, string) (bool, error) {
+		n++
+		return false, errors.New("timeout after " + strings.Repeat("x", n))
+	}
+	f.sweep(t)
+	f.sweep(t)
+	f.sweep(t)
+	got := f.logged("session-ended-stop-skipped")
+	if n != 3 || len(got) != 1 {
+		t.Fatalf("reads=%d logged=%d, want 3 reads and one log line for one standing reason", n, len(got))
+	}
+	if got[0].Reason != "TASKS_UNREADABLE" {
+		t.Errorf("the skip event must carry its stable code: %+v", got[0])
+	}
+	f.notStopped(t, "the task read keeps failing")
+}

@@ -447,8 +447,9 @@ Every proof must hold, else nothing is stopped and the reason is logged once:
 the agent runs in the worker's one worktree for the session this host
 recorded and the binding names no other worker or session (checked again
 under the binding lock at the signal); a fresh desired-state read shows no
-open session and reads RUNNING/LONG_LIVED or STOPPED/NO_OPEN_TASK (leave-alone,
-paused, halted, resetting, retired or sweep off never stop); a fresh read finds
+open session and reads RUNNING/LONG_LIVED or STOPPED/NO_OPEN_TASK (any other
+reason never stops: leave-alone, paused, team-paused, halted, resetting,
+retired, sweep off, or a short-lived worker holding a task); a fresh read finds
 no task assigned to the worker pending or started; the worktree is a Git tree
 with no uncommitted changes. The stop is in this host's log only (event
 session-ended-stop). An agent this host did not launch, or launched before a

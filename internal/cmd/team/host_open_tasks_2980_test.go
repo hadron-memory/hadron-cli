@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
@@ -60,7 +61,7 @@ func TestOpenTasksAsksForThisWorkersPendingAndStartedTasks2980(t *testing.T) {
 	}
 	q, _ := vars["__query"].(string)
 	for _, want := range []string{"agentTasksPage(", "assignee: {worker:$worker}", "status: [PENDING,STARTED]", "limit: 1", "total"} {
-		if !contains2980(q, want) {
+		if !strings.Contains(q, want) {
 			t.Errorf("the query must carry %q:\n%s", want, q)
 		}
 	}
@@ -77,31 +78,35 @@ func TestOpenTasksSeesAnOpenTask2980(t *testing.T) {
 }
 
 func TestOpenTasksUnknownIsNeverNoOpenTask2980(t *testing.T) {
+	// Each malformed answer is valid in every way but one, and the error names
+	// the branch that refused it (cli#3445 BLIND F1: a wrong-key body only ever
+	// reached the null-page branch).
 	for name, tc := range map[string]struct {
 		status int
 		body   string
+		want   string
 	}{
-		"refused":      {200, `{"errors":[{"message":"no","extensions":{"code":"APP_NOT_FOUND"}}],"data":null}`},
-		"server error": {500, `{"errors":[{"message":"boom"}]}`},
-		"finished row": {200, `{"data":{"agentTasks":[{"id":"t1","status":"FINISHED"}]}}`},
-		"null list":    {200, `{"data":{"agentTasks":null}}`},
+		"refused":        {200, `{"errors":[{"message":"no","extensions":{"code":"APP_NOT_FOUND"}}],"data":null}`, "no"},
+		"server error":   {500, `{"errors":[{"message":"boom"}]}`, ""},
+		"null page":      {200, `{"data":{"agentTasksPage":null}}`, "no page"},
+		"count, no item": {200, `{"data":{"agentTasksPage":{"total":1,"items":[]}}}`, "disagree"},
+		"item, no count": {200, `{"data":{"agentTasksPage":{"total":0,"items":[{"id":"t1","status":"PENDING"}]}}}`, "disagree"},
+		"negative count": {200, `{"data":{"agentTasksPage":{"total":-1,"items":[]}}}`, "disagree"},
+		"finished item":  {200, `{"data":{"agentTasksPage":{"total":1,"items":[{"id":"t1","status":"FINISHED"}]}}}`, "not pending or started"},
+		"cancelled item": {200, `{"data":{"agentTasksPage":{"total":1,"items":[{"id":"t1","status":"CANCELLED"}]}}}`, "not pending or started"},
 	} {
 		s := openTasksServer(t, tc.status, tc.body, nil)
-		if open, err := s.OpenTasks(context.Background(), "app-id", "w-1"); err == nil {
+		open, err := s.OpenTasks(context.Background(), "app-id", "w-1")
+		if err == nil {
 			t.Errorf("%s: open=%v with no error; an unknown answer must stop nothing", name, open)
+			continue
+		}
+		if tc.want != "" && !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: refused by the wrong branch: %v (want %q)", name, err, tc.want)
 		}
 	}
 	s := openTasksServer(t, 200, `{"data":{"agentTasksPage":{"total":0,"items":[]}}}`, nil)
 	if _, err := s.OpenTasks(context.Background(), "", "w-1"); err == nil {
 		t.Error("an empty App must be refused before any request")
 	}
-}
-
-func contains2980(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }

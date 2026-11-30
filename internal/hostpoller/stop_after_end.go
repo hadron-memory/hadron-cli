@@ -79,22 +79,22 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 		return
 	default:
 	}
-	skip := func(why string) { p.skipStopAfterEnd(row.WorkerID, session, why) }
+	skip := func(code, why string) { p.skipStopAfterEnd(row.WorkerID, session, code, why) }
 	if session == "" {
-		skip("the session the launched agent serves is not recorded (it has not bound, or this host restarted), so its end cannot be proven")
+		skip("SESSION_NOT_RECORDED", "the session the launched agent serves is not recorded (it has not bound, or this host restarted), so its end cannot be proven")
 		return
 	}
 	if !stopAfterEndReason(row) {
-		skip(fmt.Sprintf("the worker's desired state is %s (%s), which the stop leaves alone", orNone(row.Desired), row.Reason))
+		skip("DESIRED_HOLDS", fmt.Sprintf("the worker's desired state is %s (%s), which the stop leaves alone", orNone(row.Desired), row.Reason))
 		return
 	}
 	if !hasTree || tree != token {
-		skip(fmt.Sprintf("the launched agent's worktree is not the worker's worktree %s, so the process could not be verified", token))
+		skip("WORKTREE_MISMATCH", fmt.Sprintf("the launched agent's worktree is not the worker's worktree %s, so the process could not be verified", token))
 		return
 	}
 	release, err := p.reserveWorktreeLaunch(token)
 	if err != nil {
-		skip("a launch holds the worktree: " + err.Error())
+		skip("LAUNCH_HOLDS_WORKTREE", "a launch holds the worktree: "+err.Error())
 		return
 	}
 	defer release()
@@ -102,7 +102,7 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 	// candidate, with no open session, resolving to the same worktree.
 	fresh, err := d.Source.RelaunchWorker(ctx, initial.HostID, row.WorkerID)
 	if err != nil || fresh.AppID != initial.AppID || fresh.HostID != initial.HostID {
-		skip("the worker's desired state could not be re-read, so its session's end is not proven")
+		skip("FRESH_READ_FAILED", "the worker's desired state could not be re-read, so its session's end is not proven")
 		return
 	}
 	same := false
@@ -111,29 +111,36 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 			continue
 		}
 		if fw.SessionID != "" {
-			skip("a fresh read shows the worker has an open session")
+			skip("SESSION_OPEN", "a fresh read shows the worker has an open session")
 			return
 		}
 		if !stopAfterEndReason(fw) {
-			skip(fmt.Sprintf("a fresh read shows the worker's desired state as %s (%s), which the stop leaves alone", orNone(fw.Desired), fw.Reason))
+			skip("FRESH_DESIRED_HOLDS", fmt.Sprintf("a fresh read shows the worker's desired state as %s (%s), which the stop leaves alone", orNone(fw.Desired), fw.Reason))
 			return
 		}
-		next, _, _, _, valid := p.relaunchTarget(fresh, fw)
+		next, nextRef, nextW, _, valid := p.relaunchTarget(fresh, fw)
 		same = valid && next.Worktree == target.Worktree
+		// The stop acts on the configuration as it reads now (a reload may
+		// have changed the entry between the two reads): still always.
+		ref, w = nextRef, nextW
 	}
 	if !same {
-		skip("a fresh read no longer shows the worker with the same worktree on this host")
+		skip("FRESH_ROW_CHANGED", "a fresh read no longer shows the worker with the same worktree on this host")
+		return
+	}
+	if w.StopOnEnd != StopOnEndAlways {
+		skip("FRESH_NOT_ALWAYS", fmt.Sprintf("a fresh read shows the stop_on_end of the worker's entry is now %s", orNone(w.StopOnEnd)))
 		return
 	}
 	// Task finished: a fresh read at the moment of the stop, about every task
 	// assigned to the worker, not the one that just ended.
 	open, err := d.OpenTasks(ctx, initial.AppID, row.WorkerID)
 	if err != nil {
-		skip("the worker's open tasks could not be read: " + err.Error())
+		skip("TASKS_UNREADABLE", "the worker's open tasks could not be read: "+err.Error())
 		return
 	}
 	if open {
-		skip("a task assigned to the worker is still pending or started")
+		skip("TASK_OPEN", "a task assigned to the worker is still pending or started")
 		return
 	}
 	// Tree clean.
@@ -143,19 +150,19 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 	}
 	dir := p.config().WorktreePath(token)
 	if dir == "" {
-		skip(fmt.Sprintf("worktree %s did not resolve to a directory on this host at this poll", token))
+		skip("WORKTREE_UNRESOLVED", fmt.Sprintf("worktree %s did not resolve to a directory on this host at this poll", token))
 		return
 	}
 	st, err := treeState(ctx, dir)
 	switch {
 	case err != nil:
-		skip(fmt.Sprintf("the Git state of worktree %s could not be read: %v", token, err))
+		skip("TREE_UNREADABLE", fmt.Sprintf("the Git state of worktree %s could not be read: %v", token, err))
 		return
 	case !st.InGit:
-		skip(fmt.Sprintf("worktree %s is not a Git tree, so it cannot be proven clean", token))
+		skip("TREE_NOT_GIT", fmt.Sprintf("worktree %s is not a Git tree, so it cannot be proven clean", token))
 		return
 	case st.Dirty:
-		skip(fmt.Sprintf("worktree %s has uncommitted changes", token))
+		skip("TREE_DIRTY", fmt.Sprintf("worktree %s has uncommitted changes", token))
 		return
 	}
 	op := Operation{Type: sessionEndedStopType, WorkerID: row.WorkerID}
@@ -167,7 +174,7 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 	stopped := p.agents[row.WorkerID] == nil
 	p.mu.Unlock()
 	if !stopped {
-		skip("the stop was declined or not confirmed: " + said)
+		skip("STOP_NOT_CONFIRMED", "the stop was declined or not confirmed: "+said)
 		return
 	}
 	if p.emit != nil {
@@ -180,9 +187,11 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 }
 
 // skipStopAfterEnd logs why a candidate was not stopped, once per worker,
-// session and reason.
-func (p *Poller) skipStopAfterEnd(workerID, session, why string) {
-	key := session + "\x00" + why
+// session and reason code.
+func (p *Poller) skipStopAfterEnd(workerID, session, code, why string) {
+	// The key is the stable code, never the text: a reason that embeds an
+	// error would otherwise change, and log again, on every pass.
+	key := session + "\x00" + code
 	p.mu.Lock()
 	if p.stopAfterEndSkips == nil {
 		p.stopAfterEndSkips = map[string]string{}
@@ -194,7 +203,7 @@ func (p *Poller) skipStopAfterEnd(workerID, session, why string) {
 	p.stopAfterEndSkips[workerID] = key
 	p.mu.Unlock()
 	if p.emit != nil {
-		p.emit(Event{Time: p.now().UTC(), Kind: "session-ended-stop-skipped", Type: sessionEndedStopType, WorkerID: workerID, SessionID: session, Detail: why})
+		p.emit(Event{Time: p.now().UTC(), Kind: "session-ended-stop-skipped", Type: sessionEndedStopType, WorkerID: workerID, SessionID: session, Reason: code, Detail: why})
 	}
 }
 
