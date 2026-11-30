@@ -1,0 +1,159 @@
+package cmd
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+)
+
+// cli#3441: follow-ups from the #3440 review of `hadron agent tasks lint` (cli#3263). Each pin here fails when the
+// path it names is changed: the sanitised text layout, the blank-ref refusal and the --deep refusal's --json envelope.
+// The help pins check facts (the server floor, the exit 1 path, the trim, --deep=false), not sentences.
+
+// A finding whose every server string carries a newline, a CR, an ESC sequence or a BEL. The text layout must print
+// each as one line with none of those bytes; --json keeps the server's values unchanged.
+const lint3441HostileJSON = `{"data":{"agentTaskLint":{"taskCount":1,"errorCount":0,"findings":[
+ {"severity":"WARNING","rule":"near\nduplicate","taskUrns":["hrn:node:acme.com:eng-system:tasks:a\rX","hrn:node:acme.com:eng-system:tasks:b\u001b[2J"],
+  "quote":"first\nsecond\r\nthird \u001b[31mred\u001b[0m","message":"line one\nline two\r\u001b]0;title\u0007end"}]}}}`
+
+func TestAgentTasksLint3441TextLayoutIsSanitised(t *testing.T) {
+	out, _, err := runLint3263(t, lint3441HostileJSON)
+	if err != nil {
+		t.Fatalf("exit %d (%v), want 0 (a WARNING only)", exitCodeFor(err), err)
+	}
+	// The counts line, then the head, the quote and the message: four lines, whatever the server's strings hold.
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("one finding must print as head + quote + message after the counts line (4 lines), got %d:\n%q", len(lines), out)
+	}
+	for _, bad := range []string{"\r", "\x1b", "\x07"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("the text output carries %q, a byte the server sent and the CLI must neutralise:\n%q", bad, out)
+		}
+	}
+	for i, want := range []string{"near", "duplicate", "tasks:a", "tasks:b", "first", "third", "red", "line one", "line two", "end"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("visible word %d (%q) must survive neutralisation:\n%q", i, want, out)
+		}
+	}
+	if !strings.HasPrefix(lines[2], "  ") || !strings.HasPrefix(lines[3], "  ") {
+		t.Errorf("the quote and message stay on their indented lines:\n%q", out)
+	}
+}
+
+// --json is the server's report: the hostile strings arrive unchanged (escaped by JSON, never neutralised).
+func TestAgentTasksLint3441JSONKeepsServerStrings(t *testing.T) {
+	out, _, err := runLint3263(t, lint3441HostileJSON, "--json")
+	if err != nil {
+		t.Fatalf("exit %d (%v)", exitCodeFor(err), err)
+	}
+	var got taskLintReport3441
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("--json is not JSON: %v\n%s", err, out)
+	}
+	if len(got.Findings) != 1 {
+		t.Fatalf("findings = %d, want 1:\n%s", len(got.Findings), out)
+	}
+	fd := got.Findings[0]
+	if fd.Rule != "near\nduplicate" || fd.Quote == nil || *fd.Quote != "first\nsecond\r\nthird \x1b[31mred\x1b[0m" ||
+		fd.Message != "line one\nline two\r\x1b]0;title\x07end" || fd.TaskUrns[0] != "hrn:node:acme.com:eng-system:tasks:a\rX" {
+		t.Errorf("--json must carry the server's strings unchanged: %+v", fd)
+	}
+}
+
+type taskLintReport3441 struct {
+	Findings []struct {
+		Rule     string   `json:"rule"`
+		TaskUrns []string `json:"taskUrns"`
+		Quote    *string  `json:"quote"`
+		Message  string   `json:"message"`
+	} `json:"findings"`
+}
+
+// An empty or whitespace-only agent reference is a usage error (exit 2) and nothing is sent, in text and --json.
+func TestAgentTasksLint3441BlankRefRefusedWithoutRequest(t *testing.T) {
+	for _, ref := range []string{"", "   ", "\t\n"} {
+		for _, mode := range [][]string{nil, {"--json"}} {
+			gql, captured := captureGraphQL(t, map[string]string{"AgentTaskLint": lint3263CleanJSON})
+			f, out := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs(append([]string{"agent", "tasks", "lint", ref, "--server", gql.URL}, mode...))
+			err := root.Execute()
+			if got := exitCodeFor(err); got != exitcode.Usage {
+				t.Errorf("ref %q %v: exit = %d (%v), want %d", ref, mode, got, err, exitcode.Usage)
+			}
+			if len(captured) != 0 {
+				t.Errorf("ref %q %v: sent %v; a blank ref must send nothing", ref, mode, keys3263(captured))
+			}
+			if out.String() != "" {
+				t.Errorf("ref %q %v: stdout %q, want nothing", ref, mode, out.String())
+			}
+		}
+	}
+}
+
+// The --deep refusal in --json mode is the CLI's own usage error: the envelope's code is 2, its message names --deep,
+// and it carries no serverCode. That absence is how a script tells it from ROLE_TASK_LINT_TOO_LARGE, also exit 2.
+// --deep=false is refused the same way: the flag is refused in every form.
+func TestAgentTasksLint3441DeepRefusalJSONEnvelope(t *testing.T) {
+	for _, flag := range []string{"--deep", "--deep=true", "--deep=false"} {
+		out, captured, err := runLint3263(t, lint3263CleanJSON, flag, "--json")
+		if len(captured) != 0 || out != "" {
+			t.Fatalf("%s: sent %v, stdout %q; the refusal sends and prints nothing", flag, keys3263(captured), out)
+		}
+		env := envelope2846(t, err)
+		if code, _ := env["code"].(float64); int(code) != exitcode.Usage {
+			t.Errorf("%s: envelope code = %v, want %d: %v", flag, env["code"], exitcode.Usage, env)
+		}
+		if msg, _ := env["message"].(string); !strings.Contains(msg, "--deep") || !strings.Contains(msg, "nothing was sent") {
+			t.Errorf("%s: envelope message must name --deep and say nothing was sent: %v", flag, env)
+		}
+		if _, has := env["serverCode"]; has {
+			t.Errorf("%s: the CLI's own refusal must carry no serverCode (only a server refusal does): %v", flag, env)
+		}
+	}
+}
+
+// The help states the facts a caller needs: the server floor, every exit code including 1, the trim of the ref and
+// that --deep=false is refused too. Fragments, not sentences, so the wording can move.
+func TestAgentTasksLint3441HelpStatesFloorExitsTrimAndDeep(t *testing.T) {
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"agent", "tasks", "lint", "--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	help := strings.Join(strings.Fields(out.String()), " ")
+	for _, want := range []string{"0.71.0 or later", "exit 1", "exit 4", "exit 5", "spaces", "--deep=false"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("agent tasks lint --help must state %q:\n%s", want, out.String())
+		}
+	}
+}
+
+// The agentic-usage entry states the same floor and the exit 1 path.
+func TestAgentTasksLint3441AgenticUsageStatesFloorAndExit1(t *testing.T) {
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"agentic-usage"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var entry string
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(line, "hadron agent tasks lint ") {
+			entry = line
+			break
+		}
+	}
+	if entry == "" {
+		t.Fatal("agentic-usage has no `hadron agent tasks lint` entry")
+	}
+	for _, want := range []string{"0.71.0 or later", "exit 1", "--deep=false"} {
+		if !strings.Contains(entry, want) {
+			t.Errorf("the agentic-usage entry must state %q:\n%s", want, entry)
+		}
+	}
+}

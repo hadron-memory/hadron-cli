@@ -111,8 +111,16 @@ func TestAgentTasksLintJSONEmptyFindingsIsArray(t *testing.T) {
 // Acceptance 3: two runs over one answer print byte-identical output (no clock, ordering or randomness of the CLI's).
 func TestAgentTasksLintIsDeterministic(t *testing.T) {
 	for _, mode := range [][]string{nil, {"--json"}} {
-		a, _, _ := runLint3263(t, lint3263WithErrorJSON, mode...)
-		b, _, _ := runLint3263(t, lint3263WithErrorJSON, mode...)
+		a, _, errA := runLint3263(t, lint3263WithErrorJSON, mode...)
+		b, _, errB := runLint3263(t, lint3263WithErrorJSON, mode...)
+		// cli#3441: both runs must exit as the report says (5, an ERROR finding) and print the report, so two
+		// identical failures (or two empty outputs) never pass as determinism.
+		if exitCodeFor(errA) != exitcode.Conflict || exitCodeFor(errB) != exitcode.Conflict {
+			t.Errorf("%v: exits = %d, %d (%v, %v), want %d for both", mode, exitCodeFor(errA), exitCodeFor(errB), errA, errB, exitcode.Conflict)
+		}
+		if !strings.Contains(a, "dead-link") || !strings.Contains(a, "near-duplicate") {
+			t.Errorf("%v: the output lacks the report's findings:\n%s", mode, a)
+		}
 		if a == "" || a != b {
 			t.Errorf("%v: two runs differ or are empty:\n%s\n---\n%s", mode, a, b)
 		}
@@ -127,8 +135,16 @@ func TestAgentTasksLintDeadLinkNeverEnriched(t *testing.T) {
 	}
 	const unreadable, missing = "hrn:node:acme.com:secret:tasks:x", "hrn:node:acme.com:eng-system:tasks:y"
 	for _, mode := range [][]string{nil, {"--json"}} {
-		a, capA, _ := runLint3263(t, finding(unreadable), mode...)
-		b, _, _ := runLint3263(t, finding(missing), mode...)
+		a, capA, errA := runLint3263(t, finding(unreadable), mode...)
+		b, _, errB := runLint3263(t, finding(missing), mode...)
+		// cli#3441: both are an ERROR run (exit 5) that prints the finding; an empty output would pass the
+		// comparison and the gloss check below vacuously.
+		if exitCodeFor(errA) != exitcode.Conflict || exitCodeFor(errB) != exitcode.Conflict {
+			t.Errorf("%v: exits = %d, %d (%v, %v), want %d for both", mode, exitCodeFor(errA), exitCodeFor(errB), errA, errB, exitcode.Conflict)
+		}
+		if !strings.Contains(a, unreadable) || !strings.Contains(b, missing) || !strings.Contains(a, "dead-link") {
+			t.Errorf("%v: each output must print its finding:\n%s\n---\n%s", mode, a, b)
+		}
 		if strings.ReplaceAll(a, unreadable, missing) != b {
 			t.Errorf("%v: the two dead links render differently beyond their quoted target:\n%s\n---\n%s", mode, a, b)
 		}
