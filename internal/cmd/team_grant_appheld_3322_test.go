@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -232,7 +233,7 @@ var tableCells3383 = regexp.MustCompile(` {2,}`)
 // spaces, drops or adds a field, and such a line is skipped rather than
 // misread — when it was the row being looked for, the fatal below names it.
 // The ID match is exact — no substring: g1 must not catch g10.
-func appListHolderCell3383(t *testing.T, out, id string) string {
+func appListHolderCell3383(t testing.TB, out, id string) string {
 	t.Helper()
 	lines := strings.Split(out, "\n")
 	if len(lines) < 2 {
@@ -267,6 +268,86 @@ func appListHolderCell3383(t *testing.T, out, id string) string {
 		t.Fatalf("no row carries the id %q:\n%s", id, out)
 	}
 	return kind
+}
+
+// stopTest3398 is the panic failNowRecorder3398 raises where a real testing.T
+// would exit the goroutine through FailNow, which a stub cannot do.
+type stopTest3398 struct{ msg string }
+
+// failNowRecorder3398 stands in for a *testing.T where a helper's loud
+// refusal must be pinned without ending the test: the first Fatalf raises
+// stopTest3398 carrying its message. Only Helper and Fatalf are safe to call
+// on it.
+type failNowRecorder3398 struct{ testing.TB }
+
+func (r *failNowRecorder3398) Helper() {}
+func (r *failNowRecorder3398) Fatalf(format string, args ...any) {
+	panic(stopTest3398{msg: fmt.Sprintf(format, args...)})
+}
+
+// refused3398 runs fn against a fresh recorder and returns the message of the
+// first Fatalf it raised; it fails the test when fn returned without
+// refusing. Anything fn re-panics with that is not a stopTest3398 propagates.
+func refused3398(t *testing.T, fn func(tb testing.TB)) (msg string) {
+	t.Helper()
+	defer func() {
+		if rec := recover(); rec != nil {
+			stop, ok := rec.(stopTest3398)
+			if !ok {
+				panic(rec)
+			}
+			msg = stop.msg
+		}
+	}()
+	fn(&failNowRecorder3398{TB: t})
+	t.Fatalf("the helper returned normally instead of refusing")
+	return ""
+}
+
+// F1 (3398): a line that splits to the header's cell count but whose HOLDER
+// KIND cell is neither APP nor WORKER was read at the wrong boundary — the
+// row below has an empty KIND cell (a dropped field) and a SCOPE cell whose
+// content carries a run of two spaces (an added field), so the two cancel in
+// the count and the scope text lands in the KIND slot. The helper must refuse
+// such a row loudly, naming it, instead of returning the misread.
+func TestAppListHolderCell3398RefusesARowWhoseKindCellIsNotAKind(t *testing.T) {
+	const out = "ID  HOLDER KIND  SCOPE\n" +
+		"g1  memory.read  grant scope\n"
+	msg := refused3398(t, func(tb testing.TB) {
+		appListHolderCell3383(tb, out, "g1")
+	})
+	if !strings.Contains(msg, "g1  memory.read  grant scope") {
+		t.Fatalf("the refusal must name the offending row:\n%s", msg)
+	}
+	if !strings.Contains(msg, "memory.read") {
+		t.Fatalf("the refusal must name the misread kind cell:\n%s", msg)
+	}
+	// The refusal covers every count-passing line, not only the row being
+	// looked for: a malformed sibling row must refuse the read even when the
+	// target row itself is well formed.
+	const sib = "ID  HOLDER KIND  SCOPE\n" +
+		"g1  APP  memory.read\n" +
+		"g2  memory.read  grant scope\n"
+	msg = refused3398(t, func(tb testing.TB) {
+		appListHolderCell3383(tb, sib, "g1")
+	})
+	if !strings.Contains(msg, "g2  memory.read  grant scope") {
+		t.Fatalf("the refusal must name the malformed sibling row:\n%s", msg)
+	}
+}
+
+// Control for F1: well-formed rows keep resolving, so the refusal pins the
+// malformed shape, not the table.
+func TestAppListHolderCell3398StillReadsWellFormedRows(t *testing.T) {
+	const out = "ID  HOLDER KIND  SCOPE\n" +
+		"g1  APP  memory.read\n" +
+		"g2  WORKER  grant:read\n"
+	if got := appListHolderCell3383(t, out, "g1"); got != "APP" {
+		t.Fatalf("the g1 row's HOLDER KIND cell is %q, want APP:\n%s", got, out)
+	}
+	if got := appListHolderCell3383(t, out, "g2"); got != "WORKER" {
+		t.Fatalf("the g2 row's HOLDER KIND cell is %q, want WORKER:\n%s", got, out)
+	}
 }
 
 // Item 1: the create help carries the organization-form example beside the
