@@ -7,18 +7,21 @@ The pointer is set by default; --no-set-pointer leaves it unchanged.
 
 Acts as you by default: sign in as a manager of the target Agent or App, and
 no worker-session header is sent. With --as-worker it sends this worktree's
-bound worker session instead: the server then admits only a new revision of an
-existing compiled node that a signed bootprompt.compile.approve grant names (to
-any worker in the App, not only the bound one), never sets a pointer
-(pointerSet is false whatever --no-set-pointer says) and never creates a node.
+bound worker session instead, and needs no grant: the server compiles where that
+session may write the memory that holds the compiled node, as a new unapproved
+revision of a compiled node that already exists. It never creates the node,
+never sets or moves a pointer (pointerSet is false whatever --no-set-pointer
+says) and never provisions an organisation grant (BOOT_PROMPT_GRANT_REQUIRED).
+A session that may not write that memory, or whose compile would create the
+node, is refused BOOT_PROMPT_COMPILE_NOT_PERMITTED.
 --as-worker never falls back to you: without a usable binding for this server
 and App it refuses (exit 2) without sending a mutation. App/worker identity
 reads may be needed first. An unreadable target App is refused exactly like a
 missing App; credential and transport errors keep their normal exits. The CLI
-does not check the grant; the server's refusals print with their codes (exit 8).
-The grant does not cover signing: where an organisation has switched on
-signing of compiled boot prompts (its own setting, not the passkey switch),
-a person still signs each compiled prompt.
+checks none of this; the server's refusals print with their codes (exit 8).
+Compile does not sign: where an organisation has switched on signing of
+compiled boot prompts (its own setting, not the passkey switch), a person still
+signs each compiled prompt.
 A worker is an id or a fully-qualified worker URN, resolved independently of
 ambient scope when acting as yourself, or a name in the selected App (--app,
 the configured App context or a binding for this server). A missing, corrupt or
@@ -99,7 +102,7 @@ Examples:
 Flags:
       --all              with no worker: compile every live worker, not only those whose sources changed
       --apply            with no worker: compile (without it the batch is a dry run)
-      --as-worker        send this worktree's bound worker session with the compile/approve mutations, so the server judges a signed bootprompt.compile.approve grant (default: act as you, no session header)
+      --as-worker        send this worktree's bound worker session with the compile mutation: it writes a new unapproved revision of an existing compiled node where the session may write that node's memory, with no grant (default: act as you, no session header)
   -h, --help             help for compile
       --no-set-pointer   compile without changing the boot-prompt pointer
       --only strings     with no worker: compile only these workers (comma-separated names, ids or URNs)

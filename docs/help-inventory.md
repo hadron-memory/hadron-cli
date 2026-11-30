@@ -302,7 +302,7 @@ section between the markers.
 | `agent ai-config clear` |  |  | y | #1053 | e22ae16c71f6 |  | unread |  |
 | `agent boot-prompt` |  |  | y | #1053 | 10650306ed8f | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent clone` |  |  | n | #1053 | ebd5caccad52 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
-| `agent compile` |  |  | y | #1053 | 8a3d148c1a1c | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
+| `agent compile` |  |  | y | #1053 | 77b2b25ffdcd |  | unread |  |
 | `agent create` |  |  | y | #1053 | aab8d7022d65 |  | unread |  |
 | `agent get` |  |  | y | #1053 | 166c9cefd1fd | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `agent import` |  |  | n | #1053 | 87d29f4f959b |  | unread |  |
@@ -363,7 +363,7 @@ section between the markers.
 | `app action record` |  |  | y | #1053 | 5c625b46077c | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `app agent` | agents |  | n | #1053 | 3af50fd2fcf9 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app agent add` | install |  | y | #1053 | 8e0793518c6d |  | unread |  |
-| `app agent compile` |  |  | y | #1053 | 860e2d33f686 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
+| `app agent compile` |  |  | y | #1053 | 18dae5fe5cee |  | unread |  |
 | `app agent customize` |  |  | y | #1053 | a221584c9efb | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app agent list` | ls |  | y | #1053 | 5d615987e372 |  | unread |  |
 | `app agent remove` | rm, uninstall |  | y | #1053 | 8c777b5d09ad | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
@@ -689,7 +689,7 @@ section between the markers.
 | `team worker approve` |  |  | y | #1054 | b374cb0a8142 |  | unread |  |
 | `team worker cast` |  |  | y | #1054 | 36d2b591c8c0 |  | unread |  |
 | `team worker change-agent` |  |  | y | #1054 | 39a1b59930dc |  | unread |  |
-| `team worker compile` |  |  | y | #1054 | 6588a641761c |  | unread |  |
+| `team worker compile` |  |  | y | #1054 | a5272c7ca28d |  | unread |  |
 | `team worker find-filtered` |  |  | y | #1054 | bf492824353c |  | unread |  |
 | `team worker get` |  |  | y | #1054 | d24e2adbf74d |  | unread |  |
 | `team worker held` |  |  | y | #1054 | 0473a1c6a70e |  | unread |  |
