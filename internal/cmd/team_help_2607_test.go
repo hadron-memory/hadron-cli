@@ -3,6 +3,7 @@ package cmd
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -111,19 +112,20 @@ func TestTeamGrantRegisterHelpUsesHadronPrefix2607(t *testing.T) {
 	}
 }
 
+// bareTeamRef2607 matches a bare team grant / team register reference: an
+// opening quote, then "team <family>" ending at a word boundary. The quote
+// directly before "team" is what excludes the "hadron"-prefixed forms, and the
+// boundary stops "team grants" while accepting a following space, comma or
+// closing quote (cli#2821).
+var bareTeamRef2607 = regexp.MustCompile(`'team (?:grant|register)\b`)
+
 // bareTeamCommandRefs2607 returns the bare (no "hadron" prefix) team grant and
 // team register references in a help page's prose, whitespace-normalized so a
-// line wrap cannot split one. A reference ends in a space, or in the closing
-// quote when the command name is the whole quoted text (cli#2752).
+// line wrap cannot split one. Each reference is reported once, however it is
+// opened or closed (cli#2752, cli#2821).
 func bareTeamCommandRefs2607(long string) []string {
 	prose := strings.Join(strings.Fields(long), " ")
-	found := []string{}
-	for _, bare := range []string{"'team grant ", "('team grant", "'team grant'", "'team register ", "('team register", "'team register'"} {
-		if strings.Contains(prose, bare) {
-			found = append(found, bare)
-		}
-	}
-	return found
+	return append([]string{}, bareTeamRef2607.FindAllString(prose, -1)...)
 }
 
 // cli#2752: the pin's patterns catch a bare reference however it is closed,
@@ -132,22 +134,34 @@ func bareTeamCommandRefs2607(long string) []string {
 func TestBareTeamCommandRefs2752(t *testing.T) {
 	for _, tc := range []struct {
 		prose string
-		bare  bool
+		want  int // bare references reported
 	}{
-		{"run 'team grant' now", true},
-		{"run 'team register' now", true},
-		{"see ('team grant') first", true},
-		{"see ('team register') first", true},
-		{"run 'team\n  grant' now", true},
-		{"run 'team grant add --action a' now", true},
-		{"run 'team register pick' now", true},
-		{"run 'hadron team grant' now", false},
-		{"run 'hadron team register' now", false},
-		{"run 'hadron team grant add --action a' now", false},
-		{"see ('hadron team register pick') first", false},
+		{"run 'team grant' now", 1},
+		{"run 'team register' now", 1},
+		{"see ('team grant') first", 1},
+		{"see ('team register') first", 1},
+		{"run 'team\n  grant' now", 1},
+		{"run 'team grant add --action a' now", 1},
+		{"run 'team register pick' now", 1},
+		{"run 'hadron team grant' now", 0},
+		{"run 'hadron team register' now", 0},
+		{"run 'hadron team grant add --action a' now", 0},
+		{"see ('hadron team register pick') first", 0},
+		// cli#2821 F1: one reference is reported once, however it is closed.
+		{"see ('team grant') first", 1},
+		// cli#2821 F2: a comma before the closing quote is still bare.
+		{"run 'team grant, then wait' now", 1},
+		{"run 'team register, then wait' now", 1},
+		// cli#2821 F2: longer words are not the command.
+		{"see ('team grants') first", 0},
+		{"see ('team granting') first", 0},
+		{"see ('team registered') first", 0},
+		// cli#2821 F4: several references are each reported once.
+		{"run 'team grant' then ('team register') and 'team grant add'", 3},
+		{"run 'team grant' and 'hadron team grant' and 'team grants'", 1},
 	} {
-		if got := len(bareTeamCommandRefs2607(tc.prose)) > 0; got != tc.bare {
-			t.Errorf("%q: bare reference found = %v, want %v", tc.prose, got, tc.bare)
+		if got := len(bareTeamCommandRefs2607(tc.prose)); got != tc.want {
+			t.Errorf("%q: bare references = %d, want %d", tc.prose, got, tc.want)
 		}
 	}
 }
