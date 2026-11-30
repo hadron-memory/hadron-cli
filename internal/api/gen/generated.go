@@ -10705,6 +10705,85 @@ func (v *AgentTaskIndexListResponse) GetAgentTaskList() []*AgentTaskIndexListAge
 	return v.AgentTaskList
 }
 
+// AgentTaskLintAgentTaskLintRoleTaskLintReport includes the requested fields of the GraphQL type RoleTaskLintReport.
+// The GraphQL type's documentation follows.
+//
+// #5170 - the role-task set linter's answer for one Agent.
+type AgentTaskLintAgentTaskLintRoleTaskLintReport struct {
+	TaskCount int `json:"taskCount"`
+	// How many findings have severity ERROR; a client exits non-zero when it is above zero.
+	ErrorCount int                                                                        `json:"errorCount"`
+	Findings   []*AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding `json:"findings"`
+}
+
+// GetTaskCount returns AgentTaskLintAgentTaskLintRoleTaskLintReport.TaskCount, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetTaskCount() int { return v.TaskCount }
+
+// GetErrorCount returns AgentTaskLintAgentTaskLintRoleTaskLintReport.ErrorCount, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetErrorCount() int { return v.ErrorCount }
+
+// GetFindings returns AgentTaskLintAgentTaskLintRoleTaskLintReport.Findings, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetFindings() []*AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding {
+	return v.Findings
+}
+
+// AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding includes the requested fields of the GraphQL type RoleTaskLintFinding.
+// The GraphQL type's documentation follows.
+//
+// #5170 - one finding of the role-task set linter. The rule ids are stable once shipped.
+type AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding struct {
+	Severity RoleTaskLintSeverity `json:"severity"`
+	// Stable rule id, e.g. same-trigger, near-duplicate, dead-link, orphan, export-name-collision.
+	Rule string `json:"rule"`
+	// The task URN(s) involved, sorted. A dead-link names only the task holding the link, never its target.
+	TaskUrns []string `json:"taskUrns"`
+	// The text or edge involved, as authored; null when there is none.
+	Quote *string `json:"quote"`
+	// One line saying what to do.
+	Message string `json:"message"`
+}
+
+// GetSeverity returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Severity, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetSeverity() RoleTaskLintSeverity {
+	return v.Severity
+}
+
+// GetRule returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Rule, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetRule() string {
+	return v.Rule
+}
+
+// GetTaskUrns returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.TaskUrns, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetTaskUrns() []string {
+	return v.TaskUrns
+}
+
+// GetQuote returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Quote, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetQuote() *string {
+	return v.Quote
+}
+
+// GetMessage returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Message, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetMessage() string {
+	return v.Message
+}
+
+// AgentTaskLintResponse is returned by AgentTaskLint on success.
+type AgentTaskLintResponse struct {
+	// #5170 - lint an Agent's role tasks as a set: the same tasks agentTaskList returns (hrn:node:hadronmemory.com:specs:cor:dmo:050:15),
+	// read through the same gate, so a task or link target the caller cannot read is never named: a link into an
+	// unreadable memory answers byte-identically to a link to a missing node (hrn:node:hadronmemory.com:specs:cor:api:140:03).
+	// Deterministic and model-free; it reports and never fixes. hadron_agent_task_lint returns the same answer.
+	// An unknown or unreadable Agent is AGENT_NOT_FOUND alike. An Agent with more than 1500 tasks is refused
+	// ROLE_TASK_LINT_TOO_LARGE (extensions limit and count), judged on the count before any task is read.
+	AgentTaskLint *AgentTaskLintAgentTaskLintRoleTaskLintReport `json:"agentTaskLint"`
+}
+
+// GetAgentTaskLint returns AgentTaskLintResponse.AgentTaskLint, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintResponse) GetAgentTaskLint() *AgentTaskLintAgentTaskLintRoleTaskLintReport {
+	return v.AgentTaskLint
+}
+
 // AgentTaskListAgentTasksPageAgentTaskPage includes the requested fields of the GraphQL type AgentTaskPage.
 // The GraphQL type's documentation follows.
 //
@@ -96087,6 +96166,21 @@ var AllRole = []Role{
 	RoleReader,
 }
 
+// #5170 - how serious a role-task lint finding is. Errors make the CLI exit non-zero; nothing is ever blocked.
+type RoleTaskLintSeverity string
+
+const (
+	RoleTaskLintSeverityError   RoleTaskLintSeverity = "ERROR"
+	RoleTaskLintSeverityInfo    RoleTaskLintSeverity = "INFO"
+	RoleTaskLintSeverityWarning RoleTaskLintSeverity = "WARNING"
+)
+
+var AllRoleTaskLintSeverity = []RoleTaskLintSeverity{
+	RoleTaskLintSeverityError,
+	RoleTaskLintSeverityInfo,
+	RoleTaskLintSeverityWarning,
+}
+
 // RotateAgentWebhookResponse is returned by RotateAgentWebhook on success.
 type RotateAgentWebhookResponse struct {
 	// New secret + token; the old URL dies immediately.
@@ -140126,6 +140220,14 @@ type __AgentTaskIndexListInput struct {
 // GetRef returns __AgentTaskIndexListInput.Ref, and is useful for accessing the field via an interface.
 func (v *__AgentTaskIndexListInput) GetRef() string { return v.Ref }
 
+// __AgentTaskLintInput is used internally by genqlient
+type __AgentTaskLintInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __AgentTaskLintInput.Ref, and is useful for accessing the field via an interface.
+func (v *__AgentTaskLintInput) GetRef() string { return v.Ref }
+
 // __AgentTaskListCreatorInput is used internally by genqlient
 type __AgentTaskListCreatorInput struct {
 	AppRef             string                    `json:"appRef"`
@@ -157888,6 +157990,50 @@ func AgentTaskIndexList(
 	}
 
 	data_ = &AgentTaskIndexListResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by AgentTaskLint.
+const AgentTaskLint_Operation = `
+query AgentTaskLint ($ref: ID!) {
+	agentTaskLint(ref: $ref) {
+		taskCount
+		errorCount
+		findings {
+			severity
+			rule
+			taskUrns
+			quote
+			message
+		}
+	}
+}
+`
+
+// cli#3263 (hadron-server#5170): the role-task set linter's default run for one Agent. Every field is the server's;
+// the CLI renders it as given and only derives its exit code from it.
+func AgentTaskLint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *AgentTaskLintResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTaskLint",
+		Query:  AgentTaskLint_Operation,
+		Variables: &__AgentTaskLintInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &AgentTaskLintResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
