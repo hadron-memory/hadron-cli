@@ -573,3 +573,19 @@ mutation RepairAgentSystemMemory($agentRef: ID!) {
     ...AgentFields
   }
 }
+
+# cli#3263 (hadron-server#5170): the role-task set linter's default run for one Agent. Every field is the server's;
+# the CLI renders it as given and only derives its exit code from it.
+query AgentTaskLint($ref: ID!) {
+  agentTaskLint(ref: $ref) {
+    taskCount
+    errorCount
+    findings {
+      severity
+      rule
+      taskUrns
+      quote
+      message
+    }
+  }
+}
