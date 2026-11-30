@@ -1,0 +1,22 @@
+{
+ "ok": true,
+ "result": {
+  "terminal": {
+   "source": "screen",
+   "draft": "R",
+   "tail": [
+    "✻ Brewed for 1m 55s · done 1:15 AM",
+    "❯ [hadron task] child finished: #3392 LOCAL carry at d293c3d6 (AT0.11506.1.7, 01a22a03ea80)",
+    "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will reset at 2026-11-30",
+    "  11:22:43][2026113009200993615946b3434f9e]",
+    "❯ continue",
+    "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will reset at 2026-11-30",
+    "  11:22:43][20261130093654e029e725e5ce4e06]",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⏵⏵ bypass permissions on (shift+tab to cycle)"
+   ]
+  }
+ }
+}
