@@ -68,7 +68,8 @@ a pending grant, and requests skipped with the server's reason (a skipped
 request stays as it was, readable in the Agent's memory). --json is the
 installed row plus a grantRequests object with written, alreadyPending and
 skipped arrays. Reading the report needs a server released on or after
-2026-11-29; an older server fails the whole install call, not only the report.
+2026-11-30 (some servers released on 2026-11-29 also work); a server without it
+fails the whole install call, not only the report.
 
 If the CLI refuses the report (it is absent, or names a skip reason this CLI
 does not know), the install has already committed: the Agent is installed, the
