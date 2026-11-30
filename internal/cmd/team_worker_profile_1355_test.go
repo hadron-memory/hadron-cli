@@ -71,6 +71,8 @@ func runWorkerGet(t *testing.T, worker, names string, args ...string) (string, *
 			return `{"data":{"worker":` + worker + `}}`
 		case "GetWorkerProfile":
 			return names
+		case "GetWorkerAgentURN":
+			return `{"data":{"worker":{"agent":null}}}`
 		case "TeamAppIdentity":
 			return teamAppIdentityJSON
 		}

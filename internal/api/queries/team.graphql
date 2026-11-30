@@ -413,7 +413,12 @@ query GetWorkerProfile($ref: ID!) {
     appName
     ownerName
     appUrn
+    agent { urn }
   }
+}
+
+query GetWorkerAgentURN($ref: ID!) {
+  worker(ref: $ref) { agent { urn } }
 }
 
 # #790 / server#1029: the handoff is deliberately a separate operation from

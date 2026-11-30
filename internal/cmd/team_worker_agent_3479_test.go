@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 )
 
 func TestWorkerGetAgentURN3479(t *testing.T) {
@@ -16,15 +18,16 @@ func TestWorkerGetAgentURN3479(t *testing.T) {
 		{"withheld", `null`, nil, "agent: agt1\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			worker := strings.Replace(profileWorkerJSON, `"agentId":"agt1"`, `"agentId":"agt1","agent":`+tc.agent, 1)
-			out, _, err := runWorkerGet(t, worker, profileNames, profileHexID)
+			names := strings.Replace(profileNames, `"appName":`, `"agent":`+tc.agent+`,"appName":`, 1)
+			worker := profileWorkerJSON
+			out, _, err := runWorkerGet(t, worker, names, profileHexID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !strings.Contains(out, tc.line) {
 				t.Errorf("agent line missing %q in %s", tc.line, out)
 			}
-			out, _, err = runWorkerGet(t, worker, profileNames, profileHexID, "--json")
+			out, _, err = runWorkerGet(t, worker, names, profileHexID, "--json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -39,5 +42,39 @@ func TestWorkerGetAgentURN3479(t *testing.T) {
 				t.Errorf("agentId = %v", got["agentId"])
 			}
 		})
+	}
+}
+
+// Both the ordinary profile read and its old-server fallback must request the
+// gated server field, not compose an agent reference from worker data.
+func TestWorkerGetAgentURNSelections3479(t *testing.T) {
+	for _, query := range []string{gen.GetWorkerProfile_Operation, gen.GetWorkerAgentURN_Operation} {
+		if !strings.Contains(query, "agent {\n\t\t\turn\n") {
+			t.Errorf("agent.urn missing from operation: %s", query)
+		}
+	}
+}
+
+func TestWorkerGetAgentURNOldProfileServer3479(t *testing.T) {
+	teamGitDir(t)
+	gql, _ := captureGraphQLFunc(t, func(op string) string {
+		switch op {
+		case "GetWorker":
+			return `{"data":{"worker":` + profileWorkerJSON + `}}`
+		case "GetWorkerProfile":
+			return oldServerNames
+		case "GetWorkerAgentURN":
+			return `{"data":{"worker":{"agent":{"urn":"hrn:agent:acme.com:engineer"}}}}`
+		}
+		return ""
+	})
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"team", "worker", "get", profileHexID, "--server", gql.URL})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "agent: agt1 (hrn:agent:acme.com:engineer)") {
+		t.Fatalf("missing agent URN: %s", out.String())
 	}
 }
