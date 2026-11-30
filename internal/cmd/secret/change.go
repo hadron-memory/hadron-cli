@@ -281,6 +281,11 @@ protected-secret changes.`,
 			items := []changeDTO{}
 			if resp != nil {
 				for _, r := range resp.SecretChangeRequests {
+					// The schema forbids a null row but the generated slice holds pointers:
+					// a broken answer is refused whole, never a shorter list.
+					if r == nil {
+						return exitcode.Newf(exitcode.Unavailable, "the server answered a malformed change-request list (a null row); nothing is shown")
+					}
 					items = append(items, changeDTO{ID: r.Id, State: r.State, Operation: r.Operation, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt})
 				}
 			}
