@@ -171,8 +171,9 @@ null when the screen shows no parsable reset time). One worker with --json print
 locked (rate_limited, until 08:45Z)"; when the screen's time carries no UTC
 offset it is read as the host's local time and the line adds ", read as the
 host's local time". One banner states its zone nowhere but is known: z.ai's
-code [1308], whose time is read as UTC+8. The detail (the ticker and due time behind a dark, or why
-a read was refused) is text mode only and never part of the JSON.
+code [1308], whose time is read as UTC+8. The detail (the ticker and due time
+behind a dark, or why a read was refused) is text mode only and never part of
+the JSON.
 
 Terms used above:
   ticker: a named wake schedule with a cadence, owned by the App and
