@@ -181,7 +181,10 @@ manage every named memory to sign it, so memories of different managers need one
 grant per manager), or {"memory":"<org-id>"} is the App's own organization,
 every organization memory (an organization ADMIN or OWNER signs). memory.write
 also takes "prefix" (one loc, only when exactly one memory is named, or "*" for
-the whole of the named memories) and never the organization form. 'hadron team grant actions' and
+the whole of the named memories) and never the organization form. The organization
+form reaches the App's userless runs only, never a key: a key reads through a
+memory.read grant only when it names memories, and only while that key holds the
+grant:read scope ('hadron app key scope grant'). 'hadron team grant actions' and
 'hadron team grant action memory.read' print the parameters. --action is an action name from 'hadron team grant actions'.
 --values is the JSON object of that action's parameters (or @file); whether it
 fits is the server's to judge. --reason is shown to the person who signs.
@@ -199,7 +202,8 @@ request-signature <grant-id>', then give the URL to the person who signs.
 Needs a server with grant signing switched on. Without it the command says it
 does not offer grant requests and grant signing, and exits 2.`,
 		Example: `  hadron team grant create --app acme.com:eng --action node.read --values '{"node":["<node-id>"]}' --reason 'read the plan' --holder worker --holder-id <worker-id>
-  hadron team grant create --app acme.com:eng --action memory.read --values '{"memory":["<memory-id>"]}' --reason 'read the handbook' --holder app`,
+  hadron team grant create --app acme.com:eng --action memory.read --values '{"memory":["<memory-id>"]}' --reason 'read the handbook' --holder app
+  hadron team grant create --app acme.com:eng --action memory.read --values '{"memory":"<org-id>"}' --reason 'read every organization memory' --holder app`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			fl := cmd.Flags()
