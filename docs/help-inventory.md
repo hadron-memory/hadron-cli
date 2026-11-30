@@ -261,9 +261,10 @@ section between the markers.
 | `policy set` |  |  | y | #1052 | 906a91fc14b5 | Charles | pass | [re-read](https://github.com/hadron-memory/hadron-cli/issues/2566#issuecomment-7003187025) |
 | `profile` | me |  | y | #1052 | b85ae5fa148f | Cameron | pass | [Cameron f740a50](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1052:cameron-fixhead-f740a50) |
 | `profile set` |  |  | y | #1052 | 8819ddfa5cc6 | Cameron | pass | [Cameron f740a50](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1052:cameron-fixhead-f740a50): P3 retained: ordinary taken-handle recovery could be clearer; legacy-handle server2868 separate |
-| `secret` | secrets |  | y | #1052 | 3ae87bc66e23 |  | unread |  |
-| `secret change` |  |  | n | #1052 | 6fe01b661e84 |  | unread |  |
+| `secret` | secrets |  | y | #1052 | 0cad569d155c |  | unread |  |
+| `secret change` |  |  | n | #1052 | ce80877aa0c4 |  | unread |  |
 | `secret change get` |  |  | y | #1052 | 8b86ef8c679d |  | unread |  |
+| `secret change list` | ls |  | y | #1052 | 6a1be8010fe4 |  | unread |  |
 | `secret change withdraw` |  |  | y | #1052 | ef6db9541a93 |  | unread |  |
 | `secret client` |  |  | n | #1052 | 79a8437f4a50 |  | unread |  |
 | `secret client issue` |  |  | y | #1052 | 10be1d5b4534 |  | unread |  |
