@@ -109,7 +109,7 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 		return
 	}
 	if !hasTree {
-		skip("WORKTREE_MISMATCH", "the launched agent's worktree is not recorded, so the process could not be verified")
+		skip("WORKTREE_MISMATCH", fmt.Sprintf("the launched agent's worktree for %s is not recorded, so the process could not be verified", token))
 		return
 	}
 	if tree != token {
