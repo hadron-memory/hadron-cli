@@ -636,7 +636,8 @@ func (p *Poller) workerEnd(ctx context.Context, op Operation) {
 		}
 	}
 	if stop && !absent {
-		reason += "; " + p.stopWorkerProcess(ctx, op, ref, w, session, agent)
+		said, _ := p.stopWorkerProcess(ctx, op, ref, w, session, agent)
+		reason += "; " + said
 	}
 	got, err := p.report(ctx, op, Failed, "", reason)
 	if err != nil {
@@ -672,7 +673,11 @@ func (p *Poller) workerEnd(ctx context.Context, op Operation) {
 // is left alone. No binding at all is the worker having ended its session,
 // which clears it: the tree is then the worker's by this host's own
 // configuration, where a worktree belongs to one worker.
-func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string, w WorkerConfig, session string, agent Agent) string {
+//
+// confirmed is true only when this call stopped what it set out to stop: the
+// launched agent confirmed stopped, or every process the scan found, with no
+// worktree skipped.
+func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string, w WorkerConfig, session string, agent Agent) (said string, confirmed bool) {
 	// One Config for the whole stop: a platform poll can swap it in between, and a tree's path must not turn ""
 	// between the check that allows the stop and the scan that signals (#3301 BLIND N2).
 	c := p.config()
@@ -700,7 +705,6 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 		return true, ""
 	}
 	if agent != nil {
-		said := ""
 		// The launched agent runs in the tree it was started in. Without that
 		// identity nothing can be checked, so nothing is stopped; with it, the
 		// session its start bound must be the one being ended (both must be
@@ -711,7 +715,7 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 		if !ok {
 			why := "the launched agent's worktree is not recorded, so it could not be identified and was not touched"
 			p.log("stop-skipped", op.ID, op.Type, "", why)
-			return why
+			return why, false
 		}
 		p.mu.Lock()
 		launched := p.agentSessions[op.WorkerID]
@@ -719,7 +723,7 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 		if session == "" {
 			why := "this end names no session, so the launched agent could not be identified and was not touched"
 			p.log("stop-skipped", op.ID, op.Type, "", why)
-			return why
+			return why, false
 		}
 		// identified answers whether the launched agent is the one serving the
 		// session being ended: by the session its start (or its reset
@@ -741,11 +745,11 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 		}
 		if ok, why := identified(); !ok {
 			p.log("stop-skipped", op.ID, op.Type, "", why)
-			return why
+			return why, false
 		}
 		if ok, why := allowed(t); !ok {
 			p.log("stop-skipped", op.ID, op.Type, "", why)
-			return why
+			return why, false
 		}
 		tw, ok := agent.(interface {
 			TerminateWith(Authorize) (bool, string)
@@ -755,7 +759,7 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 			// stopped at all: no silent fall back to an unguarded Terminate.
 			why := "the launched agent cannot be stopped under the session-binding lock, so it was not touched"
 			p.log("stop-skipped", op.ID, op.Type, "", why)
-			return why
+			return why, false
 		}
 		// Authorize before each signal, holding the binding lock through it,
 		// and never across the grace between SIGTERM and SIGKILL.
@@ -779,7 +783,7 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 		} else {
 			p.log("stop-unconfirmed", op.ID, op.Type, "", said)
 		}
-		return said
+		return said, stopped
 	}
 	trees := p.state.worktreesFor(ref, w.Worktrees)
 	if t, ok := p.agentWorktree(op.WorkerID); ok {
@@ -788,9 +792,10 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 	if len(trees) == 0 {
 		said := "no worktree is registered for this worker on this host, so no process could be identified and none was touched"
 		p.log("stop-skipped", op.ID, op.Type, "", said)
-		return said
+		return said, false
 	}
 	parts := []string{}
+	found, unstopped := 0, 0
 	say := func(kind, text string) {
 		p.log(kind, op.ID, op.Type, "", text)
 		parts = append(parts, text)
@@ -798,11 +803,13 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 	for _, t := range trees {
 		if ok, why := allowed(t); !ok {
 			say("stop-skipped", why)
+			unstopped++
 			continue
 		}
 		stops, err := p.host.StopAgents(ctx, c.WorktreePath(t), p.authorizeStop(t, func() bool { ok, _ := allowed(t); return ok }, op))
 		if err != nil {
 			say("stop-skipped", fmt.Sprintf("this host could not look for agent processes in worktree %s, so none was touched: %v", t, err))
+			unstopped++
 			continue
 		}
 		if len(stops) == 0 {
@@ -811,13 +818,15 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 		}
 		for _, s := range stops {
 			kind := "stopped"
+			found++
 			if !s.Stopped {
 				kind = "stop-unconfirmed"
+				unstopped++
 			}
 			say(kind, fmt.Sprintf("in worktree %s: %s", t, s.Detail))
 		}
 	}
-	return strings.Join(parts, "; ")
+	return strings.Join(parts, "; "), found > 0 && unstopped == 0
 }
 
 // trackAgent remembers a launched agent and the worktree it runs in, in

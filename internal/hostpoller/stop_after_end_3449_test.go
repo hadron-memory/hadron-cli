@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hadron-memory/hadron-cli/internal/delivery"
 )
 
 // hadron-cli#3449: the follow-ups to the stop after an agent-ended session
@@ -294,5 +296,32 @@ func TestStopAfterEndSuccessEventCarriesAReason3449(t *testing.T) {
 	got := f.logged("session-ended-stop")
 	if len(got) != 1 || got[0].Reason != "SESSION_ENDED" {
 		t.Fatalf("stop events = %+v, want one with Reason SESSION_ENDED", got)
+	}
+}
+
+// Item 1: the scan path's answer is as explicit. Confirmed means a process was
+// found and every one found was stopped, in every tree looked at.
+func TestStopWorkerProcessConfirmsOnlyWhatItStopped3449(t *testing.T) {
+	for name, tc := range map[string]struct {
+		stops   []AgentStop
+		binding delivery.Binding
+		want    bool
+	}{
+		"all stopped":   {stops: []AgentStop{{PID: 7, Stopped: true}, {PID: 8, Stopped: true}}, want: true},
+		"one unstopped": {stops: []AgentStop{{PID: 7, Stopped: true}, {PID: 8}}},
+		"none found":    {},
+		"tree not ours": {stops: []AgentStop{{PID: 7, Stopped: true}}, binding: delivery.Binding{WorkerID: "id-someone", SessionID: "x"}},
+	} {
+		p, _, host := testPoller(t)
+		host.stops = tc.stops
+		p.bound = func(string) delivery.Binding { return tc.binding }
+		w, ok := p.config().Worker("iris")
+		if !ok {
+			t.Fatal("no iris")
+		}
+		said, got := p.stopWorkerProcess(context.Background(), Operation{WorkerID: "id-iris"}, "iris", w, "s1", nil)
+		if got != tc.want {
+			t.Errorf("%s: confirmed = %v, want %v (%s)", name, got, tc.want, said)
+		}
 	}
 }

@@ -407,7 +407,7 @@ func TestAStopUsesOneConfigForItsPath3301(t *testing.T) {
 	}
 	w, _ := fx.p.config().Worker("w-iris")
 	op := Operation{ID: "e1", Type: OpWorkerEnd, WorkerID: "id-w-iris", Args: map[string]any{"sessionId": "sess1"}}
-	_ = fx.p.stopWorkerProcess(context.Background(), op, "w-iris", w, "sess1", nil)
+	_, _ = fx.p.stopWorkerProcess(context.Background(), op, "w-iris", w, "sess1", nil)
 	fx.host.mu.Lock()
 	stopped := append([]string{}, fx.host.stopped...)
 	fx.host.mu.Unlock()

@@ -230,7 +230,7 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 		if report != nil {
 			eligible := false
 			for _, row := range initial.Workers {
-				if row.Desired == "RUNNING" && (row.Reason == "LONG_LIVED" || row.Reason == "HOLDS_TASK") {
+				if row.Desired == desiredRunning && (row.Reason == reasonLongLived || row.Reason == reasonHoldsTask) {
 					eligible = true
 				}
 			}
@@ -251,7 +251,7 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 						outcome = "FAILED"
 					}
 					for _, row := range initial.Workers {
-						if row.Desired == "RUNNING" && (row.Reason == "LONG_LIVED" || row.Reason == "HOLDS_TASK") {
+						if row.Desired == desiredRunning && (row.Reason == reasonLongLived || row.Reason == reasonHoldsTask) {
 							report.add(row.WorkerID, outcome, "ORCA_DOWN")
 						} else {
 							report.add(row.WorkerID, "SKIPPED", row.Reason)

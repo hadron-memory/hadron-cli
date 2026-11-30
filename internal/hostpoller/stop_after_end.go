@@ -3,6 +3,7 @@ package hostpoller
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
 // hadron-cli#2980: the stop after an agent-ended session.
@@ -36,6 +37,14 @@ import (
 // and cor:agt:070:03's set of those is closed. The sweep's run record keeps
 // the row's NO_OPEN_SESSION skip.
 //
+// The pass has no overall deadline and stops its candidates one at a time
+// (hadron-cli#3449). It runs in the relaunch job's own goroutine, which the
+// check-in never waits for and of which there is one at a time, so a slow pass
+// delays later relaunch work and not the host's registration (cor:agt:070:01).
+// Each step of a candidate is bounded by itself: the server reads by their
+// request timeout, the Git reads by stopAfterEndTreeBound, the stop by its
+// grace.
+//
 // Not covered: an agent this host did not launch, or launched before a
 // restart (its session is not recorded, so its end cannot be proven). That
 // is left to worker.end and to a person.
@@ -47,11 +56,20 @@ const sessionEndedStopKind = "session-ended-stop"
 // column. It is not a platform operation type.
 const sessionEndedStopType = "session.ended"
 
+// sessionEndedStopReason is the reason code of the stop's own event, beside the
+// skip events' codes, so the family filters on one field.
+const sessionEndedStopReason = "SESSION_ENDED"
+
+// stopAfterEndTreeBound bounds the clean-tree proof's Git reads: nothing else
+// would end one that hangs, and the pass behind it would hold every later
+// relaunch.
+const stopAfterEndTreeBound = 30 * time.Second
+
 // stopAfterEndReason reports whether a desired row's reason lets the stop run:
 // a long-lived worker the platform wants running, or a short-lived one with no
 // open task. Every holding reason (and a null desired state) does not.
 func stopAfterEndReason(row RelaunchWorker) bool {
-	return (row.Desired == "RUNNING" && row.Reason == "LONG_LIVED") || (row.Desired == "STOPPED" && row.Reason == "NO_OPEN_TASK")
+	return (row.Desired == desiredRunning && row.Reason == reasonLongLived) || (row.Desired == desiredStopped && row.Reason == reasonNoOpenTask)
 }
 
 // sweepStopAfterEnd runs the stop for one desired row with no open session.
@@ -101,8 +119,12 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 	// Session ended: a fresh read about this one worker, still the same
 	// candidate, with no open session, resolving to the same worktree.
 	fresh, err := d.Source.RelaunchWorker(ctx, initial.HostID, row.WorkerID)
-	if err != nil || fresh.AppID != initial.AppID || fresh.HostID != initial.HostID {
-		skip("FRESH_READ_FAILED", "the worker's desired state could not be re-read, so its session's end is not proven")
+	if err != nil {
+		skip("FRESH_READ_FAILED", "the worker's desired state could not be re-read, so its session's end is not proven: "+p.relaunchCause(err.Error()))
+		return
+	}
+	if fresh.AppID != initial.AppID || fresh.HostID != initial.HostID {
+		skip("FRESH_READ_MISMATCH", "the re-read of the worker's desired state answered for another App or host, so its session's end is not proven")
 		return
 	}
 	same := false
@@ -121,7 +143,8 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 		next, nextRef, nextW, _, valid := p.relaunchTarget(fresh, fw)
 		same = valid && next.Worktree == target.Worktree
 		// The stop acts on the configuration as it reads now (a reload may
-		// have changed the entry between the two reads): still always.
+		// have changed the entry between the two reads): the fresh entry must
+		// still be `always`.
 		ref, w = nextRef, nextW
 	}
 	if !same {
@@ -153,7 +176,9 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 		skip("WORKTREE_UNRESOLVED", fmt.Sprintf("worktree %s did not resolve to a directory on this host at this poll", token))
 		return
 	}
-	st, err := treeState(ctx, dir)
+	treeCtx, cancel := context.WithTimeout(ctx, stopAfterEndTreeBound)
+	st, err := treeState(treeCtx, dir)
+	cancel()
 	switch {
 	case err != nil:
 		skip("TREE_UNREADABLE", fmt.Sprintf("the Git state of worktree %s could not be read: %v", token, err))
@@ -166,19 +191,17 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 		return
 	}
 	op := Operation{Type: sessionEndedStopType, WorkerID: row.WorkerID}
-	said := p.stopWorkerProcess(ctx, op, ref, w, session, agent)
-	// stopWorkerProcess forgets the agent only on a confirmed stop; any other
-	// answer (a binding that moved under the lock, a stop not confirmed) is
-	// logged as not stopped, with its own words.
-	p.mu.Lock()
-	stopped := p.agents[row.WorkerID] == nil
-	p.mu.Unlock()
+	said, stopped := p.stopWorkerProcess(ctx, op, ref, w, session, agent)
+	// Only the stop's own confirmation counts: an agent can be forgotten by
+	// something else while this stop is declined. Any other answer (a binding
+	// that moved under the lock, a stop not confirmed) is logged as not
+	// stopped, with its own words.
 	if !stopped {
 		skip("STOP_NOT_CONFIRMED", "the stop was declined or not confirmed: "+said)
 		return
 	}
 	if p.emit != nil {
-		p.emit(Event{Time: p.now().UTC(), Kind: sessionEndedStopKind, Type: sessionEndedStopType, WorkerID: row.WorkerID, SessionID: session,
+		p.emit(Event{Time: p.now().UTC(), Kind: sessionEndedStopKind, Type: sessionEndedStopType, WorkerID: row.WorkerID, SessionID: session, Reason: sessionEndedStopReason,
 			Detail: fmt.Sprintf("session %s ended with no open session left, no task pending or started, worktree %s clean: %s", session, token, said)})
 	}
 	p.mu.Lock()
