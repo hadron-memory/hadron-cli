@@ -168,7 +168,6 @@ count; leave them out to let the server apply its defaults.
 Prints the pending grant in its sixteen fields (see 'hadron team grant get').
 It needs a server released on or after 2026-11-30; some servers released on
 2026-11-29 also work.
->>>>>>> origin/main
 Next step: 'hadron team grant request-signature <id>', then give the URL to a
 person.
 
