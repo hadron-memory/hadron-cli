@@ -180,6 +180,8 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 		exit        int
 		// want is every envelope field but message, exactly.
 		want map[string]any
+		// optionalCode is a serverCode the envelope may carry or omit.
+		optionalCode string
 		// message is asserted when set. An internal fault's text is not the cause (cor:api:260:01), so it is not.
 		message string
 	}{
@@ -189,6 +191,8 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 			exit:    exitcode.Forbidden,
 			want:    map[string]any{"code": float64(exitcode.Forbidden)},
 			message: "not allowed",
+			// Today this envelope has no serverCode (a likely defect, not the contract); if one appears it is this.
+			optionalCode: "FORBIDDEN",
 		},
 		{
 			name:  "an internal fault",
@@ -216,6 +220,9 @@ func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
 				t.Errorf("message %q, want %q", message, tc.message)
 			}
 			delete(env.Error, "message")
+			if tc.optionalCode != "" && env.Error["serverCode"] == tc.optionalCode {
+				delete(env.Error, "serverCode")
+			}
 			if !reflect.DeepEqual(env.Error, tc.want) {
 				t.Errorf("envelope %v, want %v", env.Error, tc.want)
 			}
