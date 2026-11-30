@@ -1245,7 +1245,14 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   hadron-server#5183): the server derives the slug and the display name from the App
   and your handle (`<app>-<handle>-<class>`, a numeric tail on a collision), ignores a
   name, and allows one memory of each class per App for you; the command prints the
-  derived URN and name (`--json` carries them). `--name` is still sent when given, so an
+  derived URN and name (`--json` carries them). It works in a user-owned App (one with no
+  organization) too, for its owner and each member (cli#3187, hadron-server#5186): the
+  owner needs no membership row and each member creates their own; the memory is the
+  caller's own: the App's owner cannot read a member's private memory, and reads a
+  personal one only if you share it with them (`memory share`).
+  An older server refuses it in a user-owned App: a member with BAD_USER_INPUT (exit 2),
+  an owner with no membership row with FORBIDDEN (exit 8).
+  `--name` is still sent when given, so an
   older server uses it, and `--class app` with `--agent` still requires it (exit 2, nothing
   sent). A second create of the same class exits 5 (`APP_USER_MEMORY_ALREADY_EXISTS`),
   and a create whose derived name kept colliding (`MEMORY_URN_CONFLICT`, no URN

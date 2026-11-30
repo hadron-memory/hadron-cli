@@ -80,7 +80,15 @@ func TestMemorySetHelpStatesUserOwnedAppUserMemories3187(t *testing.T) {
 			"user-owned App (one with no organization)",
 			"its owner and each member",
 			"the App's owner cannot read",
+			// Only a personal memory can be shared; a private one never
+			// (cor:dmo:060:20, memory share's class table).
+			"a personal one only if you share it",
 			"memory share",
+			// An older server refuses the two callers differently: a member
+			// with BAD_USER_INPUT, an owner with no membership row at the
+			// membership gate (FORBIDDEN).
+			"exit 2",
+			"exit 8",
 		} {
 			if !strings.Contains(para, want) {
 				t.Errorf("%v missing %q in:\n%s", args, want, para)
