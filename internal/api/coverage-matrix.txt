@@ -27,7 +27,7 @@
 # reached list query's filter input. A gap here is not a claim of full parity: while any line
 # says gap, the CLI does not cover the platform.
 
-[Query] 256: 226 command, 6 gap, 24 excluded
+[Query] 256: 227 command, 5 gap, 24 excluded
 accountUsageAccounts  command team usage accounts
 accountUsageProjection  command team usage project
 action  command team grant action
@@ -235,7 +235,7 @@ scopeExplain  command scope explain
 scopes  command scope list
 secret  command secret get
 secretChangeRequest  command secret change get
-secretChangeRequests  gap #3332
+secretChangeRequests  command secret change list
 secretEvents  command secret events
 secrets  command secret list
 selectedSkillFilePlan  command skill export

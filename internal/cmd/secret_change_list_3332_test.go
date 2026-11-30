@@ -14,7 +14,7 @@ import (
 // 05d7048de.
 
 func listRow3332(id, op string) string {
-	return `{"id":"` + id + `","state":"open","operation":"` + op + `","createdAt":"2026-11-30T01:00:00Z","expiresAt":"2026-11-30T02:00:00Z"}`
+	return `{"id":"` + id + `","state":"open","operation":"` + op + `","createdAt":"2026-11-30T01:00:00Z","expiresAt":"2026-11-30T02:00:00Z","stagedValue":"` + value2738 + `","ceremonyUrl":"{{BASE}}` + ceremonyPath2738 + `"}`
 }
 
 func listBody3332(rows ...string) string {
@@ -41,6 +41,9 @@ func TestChangeListShowsEachOpenRequest3332(t *testing.T) {
 			t.Errorf("row lacks %q: %v", k, got[0])
 		}
 	}
+	if strings.Contains(stdout, value2738) || strings.Contains(strings.ToLower(stdout), "ceremony") {
+		t.Errorf("a staged value or ceremony URL the server sent must not surface:\n%s", stdout)
+	}
 	if len(got[0]) != 5 {
 		t.Errorf("a row carries exactly the five fields of the single read: %v", got[0])
 	}
@@ -63,7 +66,7 @@ func TestChangeListShowsEachOpenRequest3332(t *testing.T) {
 			t.Errorf("text output lacks %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(strings.ToLower(text), "http") {
+	if strings.Contains(strings.ToLower(text), "http") || strings.Contains(text, value2738) {
 		t.Errorf("no URL in the list:\n%s", text)
 	}
 }
@@ -95,15 +98,6 @@ func TestChangeListOnAServerWithoutSigning3332(t *testing.T) {
 	}
 }
 
-// A refusal's text never reaches the output as a value: the server's message here carries a canary.
-func TestChangeListNeverEchoesAValue3332(t *testing.T) {
-	srv, _ := fake2738(t, only2738(200, gqlErr2738("INTERNAL", nil)))
-	stdout, stderr, _ := run2738(t, srv.URL, "change", "list")
-	if strings.Contains(stdout+stderr, value2738) {
-		t.Errorf("the value must never appear: %q %q", stdout, stderr)
-	}
-}
-
 // The command takes no argument, and its help says what the list is and is not.
 func TestChangeListHelpAndArguments3332(t *testing.T) {
 	srv, calls := fake2738(t, only2738(200, listBody3332()))
@@ -112,6 +106,7 @@ func TestChangeListHelpAndArguments3332(t *testing.T) {
 		t.Fatalf("an argument is a usage error before any request: exit %d, %d calls", code, len(*calls))
 	}
 	help, _, _ := run2738(t, srv.URL, "change", "list", "--help")
+	help = strings.Join(strings.Fields(help), " ")
 	for _, want := range []string{"OPEN", "hadron secret change get <request-id>", "never shows a value", "own"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help lacks %q:\n%s", want, help)

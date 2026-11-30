@@ -98154,6 +98154,61 @@ func (v *SecretChangeRequestSecretChangeRequest) GetCreatedAt() string { return 
 // GetExpiresAt returns SecretChangeRequestSecretChangeRequest.ExpiresAt, and is useful for accessing the field via an interface.
 func (v *SecretChangeRequestSecretChangeRequest) GetExpiresAt() string { return v.ExpiresAt }
 
+// SecretChangeRequestsResponse is returned by SecretChangeRequests on success.
+type SecretChangeRequestsResponse struct {
+	// Your own OPEN secret change requests, newest first (at most 100), so a request id lost after staging can be found and withdrawn.
+	// Requester-only, under the same gate as secretChangeRequest: a person acting as themselves; every other caller (a worker, an App key, an
+	// impersonated session) and every person with none get the same empty list, never an error. Open only: a withdrawn, completed, declined,
+	// stale or expired request (expiry judged on the server clock, even before the sweep) is not listed. Each row is what secretChangeRequest
+	// returns. Absent where signing is off. hrn:node:hadronmemory.com:specs:cor:sec:070:02
+	SecretChangeRequests []*SecretChangeRequestsSecretChangeRequestsSecretChangeRequest `json:"secretChangeRequests"`
+}
+
+// GetSecretChangeRequests returns SecretChangeRequestsResponse.SecretChangeRequests, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsResponse) GetSecretChangeRequests() []*SecretChangeRequestsSecretChangeRequestsSecretChangeRequest {
+	return v.SecretChangeRequests
+}
+
+// SecretChangeRequestsSecretChangeRequestsSecretChangeRequest includes the requested fields of the GraphQL type SecretChangeRequest.
+// The GraphQL type's documentation follows.
+//
+// Requester-only state, never the value or ciphertext. hrn:node:hadronmemory.com:specs:cor:sec:070:02
+type SecretChangeRequestsSecretChangeRequestsSecretChangeRequest struct {
+	// The change request id.
+	Id string `json:"id"`
+	// The effective state, with expiry judged on the server clock: open, completed, declined (the requester declined on the ceremony page), expired, withdrawn (the requester withdrew it) or stale (the secret changed first).
+	State string `json:"state"`
+	// The requested operation: STORE, DELETE, SET_PROTECTED, CLEAR_PROTECTED, SET_DELETE_AFTER_USE or CLEAR_DELETE_AFTER_USE. STORE is staged by createSecret and updateSecret (a create, a new value version, a metadata edit or a protection change); DELETE by deleteSecret; the protection pair by setSecretProtected; the deleteAfterUse pair by updateSecret(deleteAfterUse:) on a protected secret.
+	Operation string `json:"operation"`
+	// Creation time.
+	CreatedAt string `json:"createdAt"`
+	// Expiry time.
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// GetId returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.Id, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetId() string { return v.Id }
+
+// GetState returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.State, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetState() string {
+	return v.State
+}
+
+// GetOperation returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.Operation, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetOperation() string {
+	return v.Operation
+}
+
+// GetCreatedAt returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// GetExpiresAt returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.ExpiresAt, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetExpiresAt() string {
+	return v.ExpiresAt
+}
+
 // SecretEventsResponse is returned by SecretEvents on success.
 type SecretEventsResponse struct {
 	// The audit events of ONE App secret, newest first, for any member of the App (hrn:node:hadronmemory.com:specs:cor:sec:010:05).
@@ -191860,6 +191915,43 @@ func SecretChangeRequest(
 	}
 
 	data_ = &SecretChangeRequestResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by SecretChangeRequests.
+const SecretChangeRequests_Operation = `
+query SecretChangeRequests {
+	secretChangeRequests {
+		id
+		state
+		operation
+		createdAt
+		expiresAt
+	}
+}
+`
+
+// The caller's own OPEN change requests, newest first (the server caps it at 100;
+// it is a plain list, not a page). Each row is what SecretChangeRequest returns:
+// no ceremony URL, never the staged value. Absent on a server without signing.
+func SecretChangeRequests(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *SecretChangeRequestsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SecretChangeRequests",
+		Query:  SecretChangeRequests_Operation,
+	}
+
+	data_ = &SecretChangeRequestsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
