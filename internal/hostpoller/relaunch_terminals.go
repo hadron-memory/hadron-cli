@@ -86,7 +86,7 @@ func (p *Poller) afterRelaunchCleanup(ctx context.Context, d *RelaunchDependenci
 	current := false
 	if err == nil && snap.SweepMode == "APPLY" {
 		for _, row := range snap.Workers {
-			if row.WorkerID != target.WorkerID || row.Desired != "RUNNING" || (row.Reason != "LONG_LIVED" && row.Reason != "HOLDS_TASK") {
+			if row.WorkerID != target.WorkerID || row.Desired != desiredRunning || (row.Reason != reasonLongLived && row.Reason != reasonHoldsTask) {
 				continue
 			}
 			t, _, _, _, valid := p.relaunchTarget(snap, row)

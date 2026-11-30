@@ -5100,8 +5100,13 @@ skipped); (3) task finished: a fresh host-key `agentTasksPage` read finds no tas
 assigned to the worker PENDING or STARTED (one waiting on children is STARTED);
 (4) tree clean: the worktree is a Git tree with no uncommitted changes. The
 stop is SIGTERM to the group then SIGKILL, as `worker.end`'s. It is recorded
-only in the host's own log (event `session-ended-stop`; a not-stopped reason is
-`session-ended-stop-skipped`, once per worker, session and reason): no new
+only in the host's own log (event `session-ended-stop`, `reason`
+`SESSION_ENDED`; a not-stopped one is `session-ended-stop-skipped` with a stable
+`reason` code, logged when a worker's session-and-code pair changes (so a code
+that returns after another is logged again, and `detail` names the cause at that
+log only):
+a failed re-read is `FRESH_READ_FAILED` with the read's error, an answer about
+another App or host `FRESH_READ_MISMATCH`; cli#3449): no new
 platform record (the S10 line stays SKIPPED `NO_OPEN_SESSION`; cor:agt:070:03's
 operation set is unchanged). An agent this host did not launch, or launched
 before a restart (no recorded session), is never stopped this way.

@@ -443,7 +443,7 @@ census, an agent, a leave-alone, paused or long-lived worker never ends one.
 STOP AFTER AN AGENT-ENDED SESSION: when a stop_on_end: always worker's agent
 ends its own session, no worker.end follows, so the same periodic pass stops
 the agent this host launched for it (short-lived, or long-lived opting in).
-Every proof must hold, else nothing is stopped and the reason is logged once:
+Every proof must hold, else nothing is stopped; the reason is logged when it changes:
 the agent runs in the worker's one worktree for the session this host
 recorded and the binding names no other worker or session (checked again
 under the binding lock at the signal); a fresh desired-state read shows no
