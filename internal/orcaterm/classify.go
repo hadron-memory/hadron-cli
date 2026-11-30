@@ -30,8 +30,9 @@ type Observation struct {
 	Family     string
 	LastTurnAt *time.Time
 	// ResetAt is the reset time of a rate_limited screen in UTC (cli#2676), nil
-	// when the screen shows none. ResetAssumedLocal: it carried no UTC offset,
-	// so it was read as now's (the host's) local time.
+	// when the screen shows none. ResetAssumedLocal: it carried no UTC offset
+	// and no banner with a known zone, so it was read as now's (the host's)
+	// local time.
 	ResetAt           *time.Time
 	ResetAssumedLocal bool
 	// Detail is LOCAL only: for locked/unrecognized it names the screen line
@@ -91,6 +92,19 @@ func Classify(t Terminal, sc *Screen, now time.Time) Observation {
 	obs := held(family)
 	state, _ := ReadComposer(sc, family)
 	live, _ := IdleProof(sc.Tail, family)
+	// A usage limit that has lifted, with nothing under its banner (cli#3090):
+	// the failed turn is over, and the "draft" Orca reports over the bare
+	// composer is the cursor cell of Claude Code's placeholder. Judged here and
+	// not in ReadComposer or IdleProof: it needs the clock, and delivery, which
+	// has none there, must not type into a limit that still stands.
+	if family == "claude" && endsInLiftedLimit(sc.Tail, now) {
+		if state == ComposerDraft && sc.Draft == resendCursorCell {
+			state = ComposerEmpty
+		}
+		if live != Busy {
+			live = Idle
+		}
+	}
 	switch state {
 	case ComposerQuestion:
 		obs.Prompt, obs.Reason, obs.Status = ts.PromptMenu, ts.MenuOrQuestion, ts.Locked
@@ -185,68 +199,99 @@ func LastTurnAt(sc *Screen, family string, now time.Time) *time.Time {
 }
 
 // A usage-limit line, as a harness draws it: "429 Usage limit reached for 5
-// hour ... reset 2026-11-20 16:45:32 (UTC+8)". Only the LAST usageLimitWindow
-// non-blank lines count, so a limit line that has scrolled away above a live
-// composer does not hold an agent that has resumed.
+// hour ... reset 2026-11-20 16:45:32 (UTC+8)", or Claude Code's API error block
+// for z.ai (cli#3090), which wraps over indented lines at the terminal's width:
+// "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour.
+// Your limit will reset at 2026-11-30 11:22:43][<request id>]". Only a banner
+// reaching into the LAST usageLimitWindow non-blank lines counts, so one that
+// has scrolled away above a live composer does not hold an agent that has
+// resumed.
 const usageLimitWindow = 8
+
+// resendCursorCell is what Orca reports as the draft of an empty composer that
+// shows Claude Code's "Resend your message to try again" placeholder (2.1.332):
+// it drops the dim text and keeps the first letter, which the cursor draws
+// undimmed. A person who typed exactly this letter reads the same, which is why
+// it counts only under a lifted limit's banner (cli#3090).
+const resendCursorCell = "R"
 
 var (
 	// The phrase alone is not the banner: a transcript that merely says "usage
 	// limit reached" must not hold an idle agent. A line counts when the phrase
 	// carries the banner's "429" prefix or its reset clause (the line captured
-	// in the cli#2676 report has both), so a variant without one still reads.
+	// in the cli#2676 report has both), so a variant without one still reads,
+	// or when it is the harness's own API error block.
 	usageLimitPhrase = regexp.MustCompile(`(?i)usage limit reached`)
 	usageLimitLine   = regexp.MustCompile(`(?i)\b429 usage limit reached`)
-	// The reset time: "reset YYYY-MM-DD HH:MM:SS", then an optional "(UTC+8)",
-	// "(UTC-5)" or "(UTC+5:30)".
-	usageLimitReset = regexp.MustCompile(`(?i)\breset (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?: \(UTC(?:([+-])(\d{1,2})(?::?(\d{2}))?)?\))?`)
+	// The block starts in column 0; a reply that quotes it does not.
+	apiError429Head = regexp.MustCompile(`^● API Error: Request rejected \(429\)`)
+	// The whole captured block, to its closing request id: anything else joined
+	// onto it fails the match.
+	apiErrorLimitBlock = regexp.MustCompile(`^● API Error: Request rejected \(429\) · \[\d+\]\[Usage limit reached [^\]]*\]\[[0-9A-Za-z ]+\]$`)
+	// The reset time: "reset [at] YYYY-MM-DD HH:MM:SS", then an optional
+	// "(UTC+8)", "(UTC-5)" or "(UTC+5:30)".
+	usageLimitReset = regexp.MustCompile(`(?i)\breset (?:at )?(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?: \(UTC(?:([+-])(\d{1,2})(?::?(\d{2}))?)?\))?`)
+	// z.ai's code 1308 banner prints its own clock, UTC+8, and names no zone.
+	zaiLimit = regexp.MustCompile(`\[1308\]\[Usage limit reached`)
+	zaiZone  = time.FixedZone("UTC+8", 8*3600)
 )
+
+// screenLine is one logical line of a tail: an API error block joined with its
+// wrapped lines, or any other line as it stands. [first, last] are its indexes
+// in the tail.
+type screenLine struct {
+	text        string
+	first, last int
+	apiError429 bool
+}
+
+// logicalLines joins each 429 API error block with the indented, non-blank
+// lines directly under it and squashes every line, dropping blank ones.
+func logicalLines(tail []string) []screenLine {
+	var out []screenLine
+	for i := 0; i < len(tail); i++ {
+		l := screenLine{text: squash(tail[i]), first: i, last: i, apiError429: apiError429Head.MatchString(tail[i])}
+		if l.text == "" {
+			continue
+		}
+		for l.apiError429 && i+1 < len(tail) && strings.HasPrefix(tail[i+1], "  ") && squash(tail[i+1]) != "" {
+			i++
+			l.text, l.last = l.text+" "+squash(tail[i]), i
+		}
+		out = append(out, l)
+	}
+	return out
+}
 
 // usageLimit reports whether the screen shows a usage-limit line and, when it
 // also shows a parsable reset time, that time in UTC. A time with no offset is
-// read in now's location (the host's local time) and assumedLocal says so; one
-// that does not parse (an impossible date, an offset beyond +-14h) gives nil:
-// never guessed.
+// read as UTC+8 on a z.ai banner and otherwise in now's location (the host's
+// local time), which assumedLocal says; one that does not parse (an impossible
+// date, an offset beyond +-14h) gives nil: never guessed.
 func usageLimit(tail []string, now time.Time) (limited bool, resetAt *time.Time, assumedLocal bool) {
-	seen := 0
-	for i := len(tail) - 1; i >= 0 && seen < usageLimitWindow; i-- {
-		s := squash(tail[i])
-		if s == "" {
-			continue
+	// windowStart is the index of the usageLimitWindow-th non-blank line from
+	// the bottom.
+	windowStart, seen := len(tail), 0
+	for windowStart > 0 && seen < usageLimitWindow {
+		windowStart--
+		if squash(tail[windowStart]) != "" {
+			seen++
 		}
-		seen++
+	}
+	lines := logicalLines(tail)
+	for i := len(lines) - 1; i >= 0 && lines[i].last >= windowStart; i-- {
+		s := lines[i].text
 		m := usageLimitReset.FindStringSubmatch(s)
-		if !usageLimitPhrase.MatchString(s) || (!usageLimitLine.MatchString(s) && m == nil) {
+		if !usageLimitPhrase.MatchString(s) || (!usageLimitLine.MatchString(s) && !lines[i].apiError429 && m == nil) {
 			continue
 		}
 		if m == nil {
 			return true, nil, false
 		}
-		n := make([]int, 7)
-		for j := 1; j <= 6; j++ {
-			n[j], _ = strconv.Atoi(m[j])
-		}
-		loc, assumed := now.Location(), true
-		if m[7] != "" {
-			oh, _ := strconv.Atoi(m[8])
-			om, _ := strconv.Atoi(m[9])
-			if oh > 14 || om > 59 {
-				return true, nil, false
-			}
-			secs := oh*3600 + om*60
-			if m[7] == "-" {
-				secs = -secs
-			}
-			loc, assumed = time.FixedZone("", secs), false
-		} else if strings.Contains(strings.ToUpper(m[0]), "(UTC") {
-			loc, assumed = time.UTC, false
-		}
-		at := time.Date(n[1], time.Month(n[2]), n[3], n[4], n[5], n[6], 0, loc)
-		// time.Date normalises an impossible field (month 13, hour 99): reject it.
-		if at.Year() != n[1] || int(at.Month()) != n[2] || at.Day() != n[3] || at.Hour() != n[4] || at.Minute() != n[5] || at.Second() != n[6] {
+		u, assumed, ok := resetTime(s, m, now)
+		if !ok {
 			return true, nil, false
 		}
-		u := at.UTC()
 		// A reset already past means the limit is lifted: a banner left in the
 		// scrollback must not hold the agent's new turn.
 		if !u.After(now) {
@@ -255,4 +300,61 @@ func usageLimit(tail []string, now time.Time) (limited bool, resetAt *time.Time,
 		return true, &u, assumed
 	}
 	return false, nil, false
+}
+
+// resetTime is usageLimitReset's match m in line s as a UTC time; ok is false
+// for an impossible date or an offset beyond +-14h.
+func resetTime(s string, m []string, now time.Time) (at time.Time, assumedLocal, ok bool) {
+	n := make([]int, 7)
+	for j := 1; j <= 6; j++ {
+		n[j], _ = strconv.Atoi(m[j])
+	}
+	loc, assumed := now.Location(), true
+	if m[7] != "" {
+		oh, _ := strconv.Atoi(m[8])
+		om, _ := strconv.Atoi(m[9])
+		if oh > 14 || om > 59 {
+			return time.Time{}, false, false
+		}
+		secs := oh*3600 + om*60
+		if m[7] == "-" {
+			secs = -secs
+		}
+		loc, assumed = time.FixedZone("", secs), false
+	} else if strings.Contains(strings.ToUpper(m[0]), "(UTC") {
+		loc, assumed = time.UTC, false
+	} else if zaiLimit.MatchString(s) {
+		loc, assumed = zaiZone, false
+	}
+	t := time.Date(n[1], time.Month(n[2]), n[3], n[4], n[5], n[6], 0, loc)
+	// time.Date normalises an impossible field (month 13, hour 99): reject it.
+	if t.Year() != n[1] || int(t.Month()) != n[2] || t.Day() != n[3] || t.Hour() != n[4] || t.Minute() != n[5] || t.Second() != n[6] {
+		return time.Time{}, false, false
+	}
+	return t.UTC(), assumed, true
+}
+
+// endsInLiftedLimit is true when a Claude screen proves an empty composer box
+// and the newest thing above it is the whole usage-limit error block, with a
+// reset time that is not in the future.
+func endsInLiftedLimit(tail []string, now time.Time) bool {
+	if !PromptLineIsEmpty(tail, "claude") {
+		return false
+	}
+	// PromptLineIsEmpty proved two rules: the box opens at the second to last.
+	rules := ruleIndexes(tail)
+	above := logicalLines(tail[:rules[len(rules)-2]])
+	if len(above) == 0 {
+		return false
+	}
+	s := above[len(above)-1].text
+	if !apiErrorLimitBlock.MatchString(s) {
+		return false
+	}
+	m := usageLimitReset.FindStringSubmatch(s)
+	if m == nil {
+		return false
+	}
+	at, _, ok := resetTime(s, m, now)
+	return ok && !at.After(now)
 }
