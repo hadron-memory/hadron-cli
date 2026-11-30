@@ -229,10 +229,17 @@ var tableCells3383 = regexp.MustCompile(` {2,}`)
 // index — no byte-offset arithmetic, so multibyte content in an earlier cell
 // cannot shift the read (tabwriter aligns columns by rune count, not bytes).
 // A line counts as a row only when it splits into exactly the header's cell
-// count: a cell that is empty, or whose own content carries a run of two
-// spaces, drops or adds a field, and such a line is skipped rather than
-// misread — when it was the row being looked for, the fatal below names it.
-// The ID match is exact — no substring: g1 must not catch g10.
+// count; every other line is skipped. That filter alone can be fooled: a line
+// with one dropped field (an empty cell renders zero-width, merging its two
+// paddings) and one cell whose content carries its own run of two spaces
+// cancels out in the count and is read at the wrong boundary — so a line
+// that does split to the header's count is further held to the table's own
+// shape: its HOLDER KIND cell must be APP or WORKER, and any other value is
+// refused loudly with the offending line named (3398 F1: fail loudly rather
+// than skip — a silent skip would hide a malformed fixture while the misread
+// travels). When the row being looked for never matched, the fatal prints
+// the whole output, skipped lines included (3398 F2: it never named just the
+// one row). The ID match is exact — no substring: g1 must not catch g10.
 func appListHolderCell3383(t testing.TB, out, id string) string {
 	t.Helper()
 	lines := strings.Split(out, "\n")
@@ -256,7 +263,14 @@ func appListHolderCell3383(t testing.TB, out, id string) string {
 			continue
 		}
 		cells := tableCells3383.Split(strings.TrimRight(line, " "), -1)
-		if len(cells) != len(heads) || cells[0] != id {
+		if len(cells) != len(heads) {
+			continue
+		}
+		if k := cells[kindAt]; k != "APP" && k != "WORKER" {
+			t.Fatalf("a row's HOLDER KIND cell is neither APP nor WORKER (got %q) — the row was read at the wrong boundary; offending line %q:\n%s",
+				k, line, out)
+		}
+		if cells[0] != id {
 			continue
 		}
 		if found {
