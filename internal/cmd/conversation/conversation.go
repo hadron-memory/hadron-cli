@@ -44,7 +44,7 @@ same team Channels. A conversation here is addressed by an Agent (to list) or
 a conversation id (to read), never by a Channel or a node URN.
 
 Who may read a conversation is decided by the memory it lives in, not by the
-conversation: "ls" lists the conversations you can see for the Agent, and
+conversation: "list" lists the conversations you can see for the Agent, and
 "history" answers for any conversation id the server lets you read. A refusal
 is the server's, shown as it came.
 
