@@ -36,11 +36,14 @@ warning.
 If you stop reading the memory, or the App is uninstalled, the attachment stays:
 it is listed as inactive to whoever may read the memory, it can still be
 detached, and it counts again when the reason ends. Only a person can attach,
-and only to an App you are a member of. A user-owned App (one with no
-organization) takes the same memories: there is no organization to match, so
-your own personal or private memory (made with memory set --owner-me) can be
-attached like any other memory you can read. Attaching the same memory again
-changes nothing. To remove an attachment, use memory detach.
+and only to an App you are a member of; anyone else is refused as Forbidden
+(exit 8). This holds for an App's own user too: the owner of a user-owned App
+needs no membership row to create their own memory there, but does need one to
+attach a memory (installing the App normally gives them one). A user-owned App
+(one with no organization) takes the same memories: there is no organization to
+match, so your own personal or private memory (made with memory set --owner-me)
+can be attached like any other memory you can read. Attaching the same memory
+again changes nothing. To remove an attachment, use memory detach.
 
 Memory and App references accept an ID or a URN, with or without the hrn:
 prefix. --agent is ignored by current servers, which attach the memory to the
