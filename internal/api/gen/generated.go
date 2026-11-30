@@ -29258,6 +29258,87 @@ func (v *AttachMemoryToAppResponse) GetAttachMemoryToApp() *AttachMemoryToAppAtt
 	return v.AttachMemoryToApp
 }
 
+// AttachableMemoriesAttachableMemoriesMemoriesPage includes the requested fields of the GraphQL type MemoriesPage.
+type AttachableMemoriesAttachableMemoriesMemoriesPage struct {
+	Total int                                                            `json:"total"`
+	Items []*AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory `json:"items"`
+}
+
+// GetTotal returns AttachableMemoriesAttachableMemoriesMemoriesPage.Total, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPage) GetTotal() int { return v.Total }
+
+// GetItems returns AttachableMemoriesAttachableMemoriesMemoriesPage.Items, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPage) GetItems() []*AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory {
+	return v.Items
+}
+
+// AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory includes the requested fields of the GraphQL type Memory.
+// The GraphQL type's documentation follows.
+//
+// A Hadron memory (git repo + branch settings).
+type AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory struct {
+	Id string `json:"id"`
+	// The memory's URN, grammar v2 (cor:urn:010:01): hrn:mem:<root>:<slug...>,
+	// emitted by safeCanonicalUrn/emitEntityUrnV2 from the stored urn — so a v1
+	// double-colon chain, a legacy single-colon row and an already-v2 row all read
+	// back identically here. <slug...> is one atom for a migrated memory but still
+	// several for a compound pre-Stage-3 per-user one (<root>:<agent>:app-user:<id>).
+	//
+	// The STORED column is the bare form (<root>:<slug>, no scheme prefix — the
+	// chk_memory_urn_not_prefixed guardrail rejects writing a rendered one); this
+	// field is the rendered view of it. When emission throws, the stored value is
+	// served raw and logged, so a bare, unprefixed value is a possible read.
+	Urn  string `json:"urn"`
+	Name string `json:"name"`
+	// Which memory typology this row belongs to. See MemoryClass for the
+	// members — deliberately not restated here, because the count is what
+	// went stale: this said "four-way" from 005-agent-subscription until
+	// #1232, long after `group` (023) and `private` made it six.
+	Class MemoryClass `json:"class"`
+}
+
+// GetId returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Id, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetId() string { return v.Id }
+
+// GetUrn returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Urn, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetUrn() string { return v.Urn }
+
+// GetName returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Name, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetName() string { return v.Name }
+
+// GetClass returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Class, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetClass() MemoryClass {
+	return v.Class
+}
+
+// AttachableMemoriesResponse is returned by AttachableMemories on success.
+type AttachableMemoriesResponse struct {
+	// #5393: the attachable-memory picker's search, one page of the memories the caller could
+	// attach to this App with attachMemoryToApp (hrn:node:hadronmemory.com:specs:cor:dmo:060:22).
+	//
+	// Who may call: the callers attachMemoryToApp admits, refused the same way. No signed-in user:
+	// UNAUTHENTICATED. An App key, worker session, impersonation or run: FORBIDDEN. An unknown or
+	// deleted App, or a caller who is not a member of it: the same FORBIDDEN. A member of an
+	// uninstalled App: APP_UNINSTALLED. A call past the caller checks takes one
+	// FAN_OUT_READS rate admission before it reads anything.
+	//
+	// Candidates: the memories the caller reads in their own right (the same judgment attach applies,
+	// so never a memory reached only through an App), except deleted ones, class system, class app,
+	// and any memory already linked to this App by anyone, including a link that is inactive.
+	//
+	// query: case-insensitive "contains" on the name or the URN (a leading hrn:mem: is ignored for
+	// the URN); omitted, empty or blank applies no text filter.
+	//
+	// Paging per hrn:node:hadronmemory.com:specs:cor:api:120:02: name ascending, id tiebreak;
+	// limit default 20, cap 200; limit: 0 returns only the total. Accepts the App's ID or URN.
+	AttachableMemories *AttachableMemoriesAttachableMemoriesMemoriesPage `json:"attachableMemories"`
+}
+
+// GetAttachableMemories returns AttachableMemoriesResponse.AttachableMemories, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesResponse) GetAttachableMemories() *AttachableMemoriesAttachableMemoriesMemoriesPage {
+	return v.AttachableMemories
+}
+
 // AuthContextAuthContext includes the requested fields of the GraphQL type AuthContext.
 // The GraphQL type's documentation follows.
 //
@@ -35783,6 +35864,24 @@ func (v *ChatEffectiveToolChoiceResponse) GetChatEffectiveToolChoice() *ChatTool
 	return v.ChatEffectiveToolChoice
 }
 
+// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01, D-2026-11-26-008): where a chat goes when its starter names no home memory. There is no GROUP value: a group home needs a named memory, so it is chosen only through startChat(memoryRef:).
+type ChatHome string
+
+const (
+	// The App's shared memory, found or created as a shared chat's is.
+	ChatHomeAppShared ChatHome = "APP_SHARED"
+	// The caller's own personal memory in the App (one per class, hrn:node:hadronmemory.com:specs:cor:dmo:060:20).
+	ChatHomePersonal ChatHome = "PERSONAL"
+	// The caller's own private memory in the App (one per class, hrn:node:hadronmemory.com:specs:cor:dmo:060:20).
+	ChatHomePrivate ChatHome = "PRIVATE"
+)
+
+var AllChatHome = []ChatHome{
+	ChatHomeAppShared,
+	ChatHomePersonal,
+	ChatHomePrivate,
+}
+
 // ChatMessagesFindNodesFindNodesResult includes the requested fields of the GraphQL type FindNodesResult.
 // The GraphQL type's documentation follows.
 //
@@ -41329,6 +41428,69 @@ const (
 var AllContentValidator = []ContentValidator{
 	ContentValidatorAgent,
 	ContentValidatorPlatform,
+}
+
+// ConversationHistoryChatHistoryChatMessage includes the requested fields of the GraphQL type ChatMessage.
+// The GraphQL type's documentation follows.
+//
+// One chat message in history, as returned by chatHistory.
+type ConversationHistoryChatHistoryChatMessage struct {
+	Seq       *int   `json:"seq"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// GetSeq returns ConversationHistoryChatHistoryChatMessage.Seq, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetSeq() *int { return v.Seq }
+
+// GetRole returns ConversationHistoryChatHistoryChatMessage.Role, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetRole() string { return v.Role }
+
+// GetContent returns ConversationHistoryChatHistoryChatMessage.Content, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetContent() string { return v.Content }
+
+// GetCreatedAt returns ConversationHistoryChatHistoryChatMessage.CreatedAt, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetCreatedAt() string { return v.CreatedAt }
+
+// ConversationHistoryResponse is returned by ConversationHistory on success.
+type ConversationHistoryResponse struct {
+	// Message history for a saved chat. Returns plain role/content pairs
+	// suitable for feeding back into an LLM.
+	//
+	// limit bounds the transcript to its MOST RECENT messages (default 20),
+	// and they are returned oldest-first. Stated because it was not: the window
+	// used to be taken from the other end, so a chat longer than the limit
+	// returned its opening forever (#1111), and a client author had no written
+	// contract to check that against. Contract: cor:cht:050:01.
+	//
+	// beforeSeq (#1116) pages BACKWARD: only messages with seq strictly LESS
+	// than it are considered, and the window then returns the newest "limit"
+	// of those -- the page immediately preceding the cursor, still oldest-first.
+	// It is the mirror of teamChatMessages' sinceSeq: pass the OLDEST seq you
+	// hold, as you would pass the newest to page forward. Omit it for the tail.
+	//
+	// There is no total -- the field returns the page and nothing else. A
+	// page SHORTER than the limit is a truthful end-of-data under that cursor,
+	// and only here: this resolver applies every filter inside the query and
+	// never drops a row after the database take, so the take IS the page. Do
+	// not carry the same-looking inference to reads that overfetch and
+	// post-filter; there a short page can still mean rows were removed.
+	// Two boundaries worth knowing before you build on it:
+	// - A message with NO seq is older than every numbered one
+	// (cor:cht:050:02), so every cursor includes such messages. They are
+	// reachable, but they cannot themselves BE a cursor -- a legacy chat
+	// holding more counterless messages than one page cannot be paged
+	// through them. Only pre-#919 transcripts are affected.
+	// - seq is unique going forward but NOT on pre-#919 rows. Where two
+	// legacy messages share a seq, a cursor at that value excludes both,
+	// so paging can skip the sibling. See #992 for the underlying gap.
+	ChatHistory []*ConversationHistoryChatHistoryChatMessage `json:"chatHistory"`
+}
+
+// GetChatHistory returns ConversationHistoryResponse.ChatHistory, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryResponse) GetChatHistory() []*ConversationHistoryChatHistoryChatMessage {
+	return v.ChatHistory
 }
 
 // #1447 — a spec corpus's state, derived from its nodes since #1591: DRAFT while no live node is minted, MINTED once any is.
@@ -74684,6 +74846,119 @@ type MyAppResponse struct {
 // GetMyApp returns MyAppResponse.MyApp, and is useful for accessing the field via an interface.
 func (v *MyAppResponse) GetMyApp() *MyAppMyApp { return v.MyApp }
 
+// MyConversationsPageMyChatsPageChatPage includes the requested fields of the GraphQL type ChatPage.
+// The GraphQL type's documentation follows.
+//
+// #2212 A3 — one page of the caller's chats with an Agent, counted over the same chats.
+type MyConversationsPageMyChatsPageChatPage struct {
+	Total   int                                                `json:"total"`
+	HasMore bool                                               `json:"hasMore"`
+	Items   []*MyConversationsPageMyChatsPageChatPageItemsChat `json:"items"`
+}
+
+// GetTotal returns MyConversationsPageMyChatsPageChatPage.Total, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetTotal() int { return v.Total }
+
+// GetHasMore returns MyConversationsPageMyChatsPageChatPage.HasMore, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetHasMore() bool { return v.HasMore }
+
+// GetItems returns MyConversationsPageMyChatsPageChatPage.Items, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetItems() []*MyConversationsPageMyChatsPageChatPageItemsChat {
+	return v.Items
+}
+
+// MyConversationsPageMyChatsPageChatPageItemsChat includes the requested fields of the GraphQL type Chat.
+// The GraphQL type's documentation follows.
+//
+// A saved chat in one of the chat-scope tiers.
+//
+// Per spec 017, scope is set at chat creation and immutable
+// thereafter. private chats live in the author's personal-class
+// memory; shared chats live in the App's app-class memory and are
+// readable by every AppMember of that App.
+type MyConversationsPageMyChatsPageChatPageItemsChat struct {
+	Id               string  `json:"id"`
+	Loc              string  `json:"loc"`
+	Title            string  `json:"title"`
+	ConversationName *string `json:"conversationName"`
+	StageName        *string `json:"stageName"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01): the URN of the memory this chat lives in, in the same form Memory.urn returns (hrn:mem:...).
+	HomeMemoryUrn string `json:"homeMemoryUrn"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01, R2: every surface shows the host memory's own kind plus its URN): the class of the memory this chat lives in. scope is kept for installed clients and is a label derived from this class.
+	HomeMemoryClass MemoryClass `json:"homeMemoryClass"`
+	// The chat's author (chat-root node's createdBy). Null for legacy
+	// chats predating createdBy persistence. Surfaces who started a
+	// shared chat so the portal can distinguish own vs other-member
+	// shared chats in the list.
+	CreatedBy     *string `json:"createdBy"`
+	CreatedAt     string  `json:"createdAt"`
+	LastMessageAt *string `json:"lastMessageAt"`
+	MessageCount  int     `json:"messageCount"`
+}
+
+// GetId returns MyConversationsPageMyChatsPageChatPageItemsChat.Id, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetId() string { return v.Id }
+
+// GetLoc returns MyConversationsPageMyChatsPageChatPageItemsChat.Loc, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetLoc() string { return v.Loc }
+
+// GetTitle returns MyConversationsPageMyChatsPageChatPageItemsChat.Title, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetTitle() string { return v.Title }
+
+// GetConversationName returns MyConversationsPageMyChatsPageChatPageItemsChat.ConversationName, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetConversationName() *string {
+	return v.ConversationName
+}
+
+// GetStageName returns MyConversationsPageMyChatsPageChatPageItemsChat.StageName, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetStageName() *string { return v.StageName }
+
+// GetHomeMemoryUrn returns MyConversationsPageMyChatsPageChatPageItemsChat.HomeMemoryUrn, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetHomeMemoryUrn() string {
+	return v.HomeMemoryUrn
+}
+
+// GetHomeMemoryClass returns MyConversationsPageMyChatsPageChatPageItemsChat.HomeMemoryClass, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetHomeMemoryClass() MemoryClass {
+	return v.HomeMemoryClass
+}
+
+// GetCreatedBy returns MyConversationsPageMyChatsPageChatPageItemsChat.CreatedBy, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetCreatedBy() *string { return v.CreatedBy }
+
+// GetCreatedAt returns MyConversationsPageMyChatsPageChatPageItemsChat.CreatedAt, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetCreatedAt() string { return v.CreatedAt }
+
+// GetLastMessageAt returns MyConversationsPageMyChatsPageChatPageItemsChat.LastMessageAt, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetLastMessageAt() *string {
+	return v.LastMessageAt
+}
+
+// GetMessageCount returns MyConversationsPageMyChatsPageChatPageItemsChat.MessageCount, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetMessageCount() int {
+	return v.MessageCount
+}
+
+// MyConversationsPageResponse is returned by MyConversationsPage on success.
+type MyConversationsPageResponse struct {
+	// #2212 A3 (hrn:node:hadronmemory.com:specs:cor:api:120:04): myChats as a page. Same gate and refusals as
+	// myChats (unauthenticated and impersonated callers are refused; an unknown Agent and a caller with no
+	// readable memory get the empty page), and the same chats: the caller's own for the Agent plus the shared
+	// chats of Apps the caller is a member of. total counts exactly those chats and hasMore says whether rows
+	// remain past this page. Newest first by last update, then by id, so the order is stable across pages while
+	// the chats do not change; a chat updated between requests can move pages.
+	// Default page 20, limit: 0 is count-only, a negative limit is 0, a limit over 200 is served as 200, a
+	// negative offset is 0.
+	//
+	// Accepts the Agent's ID or URN.
+	MyChatsPage *MyConversationsPageMyChatsPageChatPage `json:"myChatsPage"`
+}
+
+// GetMyChatsPage returns MyConversationsPageResponse.MyChatsPage, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageResponse) GetMyChatsPage() *MyConversationsPageMyChatsPageChatPage {
+	return v.MyChatsPage
+}
+
 // MyGrantsMyGrantsGrantsPage includes the requested fields of the GraphQL type GrantsPage.
 type MyGrantsMyGrantsGrantsPage struct {
 	Total int                                     `json:"total"`
@@ -100774,6 +101049,256 @@ func (v *SetAgentBootPromptSetAgentBootPromptAgent) __premarshalJSON() (*__prema
 	return &retval, nil
 }
 
+// SetAgentDefaultChatHomeResponse is returned by SetAgentDefaultChatHome on success.
+type SetAgentDefaultChatHomeResponse struct {
+	// Update an Agent.
+	//
+	// urn renames the slug (org-owned agents only). personaRole is normalized
+	// (explicit null or blank clears, omitted preserves). Worker castings
+	// referencing this agent are unaffected —
+	// the named identity lives on the Worker.
+	//
+	// Accepts the entity's ID or URN.
+	UpdateAgent *SetAgentDefaultChatHomeUpdateAgent `json:"updateAgent"`
+}
+
+// GetUpdateAgent returns SetAgentDefaultChatHomeResponse.UpdateAgent, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeResponse) GetUpdateAgent() *SetAgentDefaultChatHomeUpdateAgent {
+	return v.UpdateAgent
+}
+
+// SetAgentDefaultChatHomeUpdateAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type SetAgentDefaultChatHomeUpdateAgent struct {
+	AgentFields `json:"-"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01): the home a chat takes when startChat names neither memoryRef nor scope. Null (the default) keeps the behaviour from before this field existed. Set by whoever manages the Agent (hrn:node:hadronmemory.com:specs:cor:dmo:050:13), like usesTasks.
+	DefaultChatHome *ChatHome `json:"defaultChatHome"`
+}
+
+// GetDefaultChatHome returns SetAgentDefaultChatHomeUpdateAgent.DefaultChatHome, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetDefaultChatHome() *ChatHome { return v.DefaultChatHome }
+
+// GetId returns SetAgentDefaultChatHomeUpdateAgent.Id, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetId() string { return v.AgentFields.Id }
+
+// GetUrn returns SetAgentDefaultChatHomeUpdateAgent.Urn, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetUrn() string { return v.AgentFields.Urn }
+
+// GetName returns SetAgentDefaultChatHomeUpdateAgent.Name, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetName() string { return v.AgentFields.Name }
+
+// GetDescription returns SetAgentDefaultChatHomeUpdateAgent.Description, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetDescription() *string {
+	return v.AgentFields.Description
+}
+
+// GetType returns SetAgentDefaultChatHomeUpdateAgent.Type, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetType() AgentType { return v.AgentFields.Type }
+
+// GetVisibility returns SetAgentDefaultChatHomeUpdateAgent.Visibility, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetVisibility() AgentVisibility {
+	return v.AgentFields.Visibility
+}
+
+// GetOrganizationId returns SetAgentDefaultChatHomeUpdateAgent.OrganizationId, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetOrganizationId() *string {
+	return v.AgentFields.OrganizationId
+}
+
+// GetSurfaces returns SetAgentDefaultChatHomeUpdateAgent.Surfaces, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetSurfaces() []string { return v.AgentFields.Surfaces }
+
+// GetSystemMemoryId returns SetAgentDefaultChatHomeUpdateAgent.SystemMemoryId, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetSystemMemoryId() *string {
+	return v.AgentFields.SystemMemoryId
+}
+
+// GetTasksIndexRef returns SetAgentDefaultChatHomeUpdateAgent.TasksIndexRef, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetTasksIndexRef() *string {
+	return v.AgentFields.TasksIndexRef
+}
+
+// GetProcessesIndexRef returns SetAgentDefaultChatHomeUpdateAgent.ProcessesIndexRef, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetProcessesIndexRef() *string {
+	return v.AgentFields.ProcessesIndexRef
+}
+
+// GetExtendsAgentId returns SetAgentDefaultChatHomeUpdateAgent.ExtendsAgentId, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetExtendsAgentId() *string {
+	return v.AgentFields.ExtendsAgentId
+}
+
+// GetBootPromptRef returns SetAgentDefaultChatHomeUpdateAgent.BootPromptRef, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetBootPromptRef() *string {
+	return v.AgentFields.BootPromptRef
+}
+
+// GetBootPromptTargetDeleted returns SetAgentDefaultChatHomeUpdateAgent.BootPromptTargetDeleted, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetBootPromptTargetDeleted() *bool {
+	return v.AgentFields.BootPromptTargetDeleted
+}
+
+// GetAiProvider returns SetAgentDefaultChatHomeUpdateAgent.AiProvider, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetAiProvider() *string { return v.AgentFields.AiProvider }
+
+// GetAiModel returns SetAgentDefaultChatHomeUpdateAgent.AiModel, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetAiModel() *string { return v.AgentFields.AiModel }
+
+// GetHasAiApiKey returns SetAgentDefaultChatHomeUpdateAgent.HasAiApiKey, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetHasAiApiKey() bool { return v.AgentFields.HasAiApiKey }
+
+// GetPersonaRole returns SetAgentDefaultChatHomeUpdateAgent.PersonaRole, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetPersonaRole() *string {
+	return v.AgentFields.PersonaRole
+}
+
+// GetUsesTasks returns SetAgentDefaultChatHomeUpdateAgent.UsesTasks, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetUsesTasks() bool { return v.AgentFields.UsesTasks }
+
+// GetResetContextAfterTask returns SetAgentDefaultChatHomeUpdateAgent.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetResetContextAfterTask() bool {
+	return v.AgentFields.ResetContextAfterTask
+}
+
+// GetListedOnMarketplace returns SetAgentDefaultChatHomeUpdateAgent.ListedOnMarketplace, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetListedOnMarketplace() bool {
+	return v.AgentFields.ListedOnMarketplace
+}
+
+// GetRegisterDefaults returns SetAgentDefaultChatHomeUpdateAgent.RegisterDefaults, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetRegisterDefaults() *AgentFieldsRegisterDefaults {
+	return v.AgentFields.RegisterDefaults
+}
+
+// GetInstallationPolicy returns SetAgentDefaultChatHomeUpdateAgent.InstallationPolicy, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetInstallationPolicy() *AgentFieldsInstallationPolicy {
+	return v.AgentFields.InstallationPolicy
+}
+
+// GetCreatedAt returns SetAgentDefaultChatHomeUpdateAgent.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetCreatedAt() string { return v.AgentFields.CreatedAt }
+
+func (v *SetAgentDefaultChatHomeUpdateAgent) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*SetAgentDefaultChatHomeUpdateAgent
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.SetAgentDefaultChatHomeUpdateAgent = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalSetAgentDefaultChatHomeUpdateAgent struct {
+	DefaultChatHome *ChatHome `json:"defaultChatHome"`
+
+	Id string `json:"id"`
+
+	Urn string `json:"urn"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	Type AgentType `json:"type"`
+
+	Visibility AgentVisibility `json:"visibility"`
+
+	OrganizationId *string `json:"organizationId"`
+
+	Surfaces []string `json:"surfaces"`
+
+	SystemMemoryId *string `json:"systemMemoryId"`
+
+	TasksIndexRef *string `json:"tasksIndexRef"`
+
+	ProcessesIndexRef *string `json:"processesIndexRef"`
+
+	ExtendsAgentId *string `json:"extendsAgentId"`
+
+	BootPromptRef *string `json:"bootPromptRef"`
+
+	BootPromptTargetDeleted *bool `json:"bootPromptTargetDeleted"`
+
+	AiProvider *string `json:"aiProvider"`
+
+	AiModel *string `json:"aiModel"`
+
+	HasAiApiKey bool `json:"hasAiApiKey"`
+
+	PersonaRole *string `json:"personaRole"`
+
+	UsesTasks bool `json:"usesTasks"`
+
+	ResetContextAfterTask bool `json:"resetContextAfterTask"`
+
+	ListedOnMarketplace bool `json:"listedOnMarketplace"`
+
+	RegisterDefaults *AgentFieldsRegisterDefaults `json:"registerDefaults"`
+
+	InstallationPolicy *AgentFieldsInstallationPolicy `json:"installationPolicy"`
+
+	CreatedAt string `json:"createdAt"`
+}
+
+func (v *SetAgentDefaultChatHomeUpdateAgent) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *SetAgentDefaultChatHomeUpdateAgent) __premarshalJSON() (*__premarshalSetAgentDefaultChatHomeUpdateAgent, error) {
+	var retval __premarshalSetAgentDefaultChatHomeUpdateAgent
+
+	retval.DefaultChatHome = v.DefaultChatHome
+	retval.Id = v.AgentFields.Id
+	retval.Urn = v.AgentFields.Urn
+	retval.Name = v.AgentFields.Name
+	retval.Description = v.AgentFields.Description
+	retval.Type = v.AgentFields.Type
+	retval.Visibility = v.AgentFields.Visibility
+	retval.OrganizationId = v.AgentFields.OrganizationId
+	retval.Surfaces = v.AgentFields.Surfaces
+	retval.SystemMemoryId = v.AgentFields.SystemMemoryId
+	retval.TasksIndexRef = v.AgentFields.TasksIndexRef
+	retval.ProcessesIndexRef = v.AgentFields.ProcessesIndexRef
+	retval.ExtendsAgentId = v.AgentFields.ExtendsAgentId
+	retval.BootPromptRef = v.AgentFields.BootPromptRef
+	retval.BootPromptTargetDeleted = v.AgentFields.BootPromptTargetDeleted
+	retval.AiProvider = v.AgentFields.AiProvider
+	retval.AiModel = v.AgentFields.AiModel
+	retval.HasAiApiKey = v.AgentFields.HasAiApiKey
+	retval.PersonaRole = v.AgentFields.PersonaRole
+	retval.UsesTasks = v.AgentFields.UsesTasks
+	retval.ResetContextAfterTask = v.AgentFields.ResetContextAfterTask
+	retval.ListedOnMarketplace = v.AgentFields.ListedOnMarketplace
+	retval.RegisterDefaults = v.AgentFields.RegisterDefaults
+	retval.InstallationPolicy = v.AgentFields.InstallationPolicy
+	retval.CreatedAt = v.AgentFields.CreatedAt
+	return &retval, nil
+}
+
 // SetAgentIndexRefsResponse is returned by SetAgentIndexRefs on success.
 type SetAgentIndexRefsResponse struct {
 	// #1892 (hrn:node:hadronmemory.com:specs:cor:dmo:050:15, hrn:node:hadronmemory.com:specs:cor:dmo:050:16) - set or clear
@@ -113149,6 +113674,50 @@ type TeamDueWakesResponse struct {
 
 // GetDueWakes returns TeamDueWakesResponse.DueWakes, and is useful for accessing the field via an interface.
 func (v *TeamDueWakesResponse) GetDueWakes() *TeamDueWakesDueWakesDueWakePage { return v.DueWakes }
+
+// TeamExternalTasksReportReportExternalTasksExternalTasksReport includes the requested fields of the GraphQL type ExternalTasksReport.
+// The GraphQL type's documentation follows.
+//
+// #4937 — whether work exists outside Hadron for an App, as its manager last reported it (hrn:node:hadronmemory.com:specs:cor:agt:050:31).
+type TeamExternalTasksReportReportExternalTasksExternalTasksReport struct {
+	AppId string `json:"appId"`
+	// True: external tasks exist. False: none. Null: the App has never reported, so its lead cadence alarm does not exist.
+	Exist *bool `json:"exist"`
+	// When the latest report that changed the answer was made (database clock); null until the first report.
+	ReportedAt *string `json:"reportedAt"`
+}
+
+// GetAppId returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.AppId, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetAppId() string {
+	return v.AppId
+}
+
+// GetExist returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.Exist, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetExist() *bool {
+	return v.Exist
+}
+
+// GetReportedAt returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.ReportedAt, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetReportedAt() *string {
+	return v.ReportedAt
+}
+
+// TeamExternalTasksReportResponse is returned by TeamExternalTasksReport on success.
+type TeamExternalTasksReportResponse struct {
+	// #4937 — report whether work exists OUTSIDE Hadron for the App (GitHub issues and the like; hrn:node:hadronmemory.com:specs:cor:agt:050:31).
+	// Until an App's first report the lead cadence alarm does not exist for it; once the latest report says true it does. Whoever manages
+	// the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller
+	// who cannot see the App gets the missing App's answer. There is no staleness rule: the latest report counts however old it is. A report
+	// of false only stops NEW alarms; an open episode stays open until its lead assigns. Reporting the stored answer again changes nothing.
+	// Refusals: BAD_USER_INPUT (before any other check), APP_NOT_FOUND, APP_MANAGER_REQUIRED, SESSION_NOT_BOUND, APP_UNINSTALLED.
+	// #3323: the App-manager arm also admits the manager's held worker on an instruction, recorded as one app.manager-act event, ids only.
+	ReportExternalTasks *TeamExternalTasksReportReportExternalTasksExternalTasksReport `json:"reportExternalTasks"`
+}
+
+// GetReportExternalTasks returns TeamExternalTasksReportResponse.ReportExternalTasks, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportResponse) GetReportExternalTasks() *TeamExternalTasksReportReportExternalTasksExternalTasksReport {
+	return v.ReportExternalTasks
+}
 
 // TeamGrantGrant includes the requested fields of the GraphQL type Grant.
 // The GraphQL type's documentation follows.
@@ -140931,6 +141500,26 @@ func (v *__AttachMemoryToAppInput) GetAppRef() string { return v.AppRef }
 // GetAgentRef returns __AttachMemoryToAppInput.AgentRef, and is useful for accessing the field via an interface.
 func (v *__AttachMemoryToAppInput) GetAgentRef() *string { return v.AgentRef }
 
+// __AttachableMemoriesInput is used internally by genqlient
+type __AttachableMemoriesInput struct {
+	AppRef string  `json:"appRef"`
+	Limit  *int    `json:"limit"`
+	Offset *int    `json:"offset,omitempty"`
+	Query  *string `json:"query,omitempty"`
+}
+
+// GetAppRef returns __AttachableMemoriesInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetAppRef() string { return v.AppRef }
+
+// GetLimit returns __AttachableMemoriesInput.Limit, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetLimit() *int { return v.Limit }
+
+// GetOffset returns __AttachableMemoriesInput.Offset, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetOffset() *int { return v.Offset }
+
+// GetQuery returns __AttachableMemoriesInput.Query, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetQuery() *string { return v.Query }
+
 // __AutomationApprovalDepthInput is used internally by genqlient
 type __AutomationApprovalDepthInput struct {
 	TriggerKind AutomationTriggerKind `json:"triggerKind"`
@@ -142218,6 +142807,22 @@ type __ContentValidationNodeInput struct {
 
 // GetRef returns __ContentValidationNodeInput.Ref, and is useful for accessing the field via an interface.
 func (v *__ContentValidationNodeInput) GetRef() string { return v.Ref }
+
+// __ConversationHistoryInput is used internally by genqlient
+type __ConversationHistoryInput struct {
+	ChatId    string `json:"chatId"`
+	Limit     int    `json:"limit"`
+	BeforeSeq *int   `json:"beforeSeq,omitempty"`
+}
+
+// GetChatId returns __ConversationHistoryInput.ChatId, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetChatId() string { return v.ChatId }
+
+// GetLimit returns __ConversationHistoryInput.Limit, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetLimit() int { return v.Limit }
+
+// GetBeforeSeq returns __ConversationHistoryInput.BeforeSeq, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetBeforeSeq() *int { return v.BeforeSeq }
 
 // __CreateAgentInput is used internally by genqlient
 type __CreateAgentInput struct {
@@ -146551,6 +147156,22 @@ func (v *__MyAgentSubscriptionsPageInput) GetLimit() *int { return v.Limit }
 // GetOffset returns __MyAgentSubscriptionsPageInput.Offset, and is useful for accessing the field via an interface.
 func (v *__MyAgentSubscriptionsPageInput) GetOffset() *int { return v.Offset }
 
+// __MyConversationsPageInput is used internally by genqlient
+type __MyConversationsPageInput struct {
+	AgentRef string `json:"agentRef"`
+	Limit    int    `json:"limit"`
+	Offset   int    `json:"offset"`
+}
+
+// GetAgentRef returns __MyConversationsPageInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetAgentRef() string { return v.AgentRef }
+
+// GetLimit returns __MyConversationsPageInput.Limit, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetLimit() int { return v.Limit }
+
+// GetOffset returns __MyConversationsPageInput.Offset, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetOffset() int { return v.Offset }
+
 // __MyGrantsInput is used internally by genqlient
 type __MyGrantsInput struct {
 	Limit  int `json:"limit"`
@@ -148745,6 +149366,20 @@ func (v *__SetAgentBootPromptInput) GetAgentRef() string { return v.AgentRef }
 // GetNodeRef returns __SetAgentBootPromptInput.NodeRef, and is useful for accessing the field via an interface.
 func (v *__SetAgentBootPromptInput) GetNodeRef() *string { return v.NodeRef }
 
+// __SetAgentDefaultChatHomeInput is used internally by genqlient
+type __SetAgentDefaultChatHomeInput struct {
+	Ref             string                  `json:"ref"`
+	DefaultChatHome *gqltypes.ChatHomeInput `json:"defaultChatHome,omitempty"`
+}
+
+// GetRef returns __SetAgentDefaultChatHomeInput.Ref, and is useful for accessing the field via an interface.
+func (v *__SetAgentDefaultChatHomeInput) GetRef() string { return v.Ref }
+
+// GetDefaultChatHome returns __SetAgentDefaultChatHomeInput.DefaultChatHome, and is useful for accessing the field via an interface.
+func (v *__SetAgentDefaultChatHomeInput) GetDefaultChatHome() *gqltypes.ChatHomeInput {
+	return v.DefaultChatHome
+}
+
 // __SetAgentIndexRefsInput is used internally by genqlient
 type __SetAgentIndexRefsInput struct {
 	Ref               string  `json:"ref"`
@@ -150234,6 +150869,18 @@ func (v *__TeamDueWakesPreviewInstructedInput) GetAccepts() []WakeKind { return 
 func (v *__TeamDueWakesPreviewInstructedInput) GetInstruction() *ActInstructionInput {
 	return v.Instruction
 }
+
+// __TeamExternalTasksReportInput is used internally by genqlient
+type __TeamExternalTasksReportInput struct {
+	AppRef string `json:"appRef"`
+	Exist  bool   `json:"exist"`
+}
+
+// GetAppRef returns __TeamExternalTasksReportInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__TeamExternalTasksReportInput) GetAppRef() string { return v.AppRef }
+
+// GetExist returns __TeamExternalTasksReportInput.Exist, and is useful for accessing the field via an interface.
+func (v *__TeamExternalTasksReportInput) GetExist() bool { return v.Exist }
 
 // __TeamGrantInput is used internally by genqlient
 type __TeamGrantInput struct {
@@ -164201,6 +164848,56 @@ func AttachMemoryToApp(
 	return data_, err_
 }
 
+// The query executed by AttachableMemories.
+const AttachableMemories_Operation = `
+query AttachableMemories ($appRef: ID!, $limit: Int, $offset: Int, $query: String) {
+	attachableMemories(appRef: $appRef, limit: $limit, offset: $offset, query: $query) {
+		total
+		items {
+			id
+			urn
+			name
+			class
+		}
+	}
+}
+`
+
+// #3335 (cor:api:120:02, cor:dmo:060:22): the memories ATTACHABLE to an App, one page.
+// "Attachable" is not "readable by the App": an attachment gives the App no read.
+// limit is always sent, because limit: 0 is a real request (the total only) and
+// omitempty would drop it; offset and query are omitted when unset.
+func AttachableMemories(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	limit *int,
+	offset *int,
+	query *string,
+) (data_ *AttachableMemoriesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AttachableMemories",
+		Query:  AttachableMemories_Operation,
+		Variables: &__AttachableMemoriesInput{
+			AppRef: appRef,
+			Limit:  limit,
+			Offset: offset,
+			Query:  query,
+		},
+	}
+
+	data_ = &AttachableMemoriesResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by AuthContext.
 const AuthContext_Operation = `
 query AuthContext {
@@ -168318,6 +169015,47 @@ func ContentValidationNode(
 	}
 
 	data_ = &ContentValidationNodeResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by ConversationHistory.
+const ConversationHistory_Operation = `
+query ConversationHistory ($chatId: String!, $limit: Int!, $beforeSeq: Int) {
+	chatHistory(chatId: $chatId, limit: $limit, beforeSeq: $beforeSeq) {
+		seq
+		role
+		content
+		createdAt
+	}
+}
+`
+
+func ConversationHistory(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	chatId string,
+	limit int,
+	beforeSeq *int,
+) (data_ *ConversationHistoryResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ConversationHistory",
+		Query:  ConversationHistory_Operation,
+		Variables: &__ConversationHistoryInput{
+			ChatId:    chatId,
+			Limit:     limit,
+			BeforeSeq: beforeSeq,
+		},
+	}
+
+	data_ = &ConversationHistoryResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -182867,6 +183605,62 @@ func MyApp(
 	return data_, err_
 }
 
+// The query executed by MyConversationsPage.
+const MyConversationsPage_Operation = `
+query MyConversationsPage ($agentRef: ID!, $limit: Int!, $offset: Int!) {
+	myChatsPage(agentRef: $agentRef, limit: $limit, offset: $offset) {
+		total
+		hasMore
+		items {
+			id
+			loc
+			title
+			conversationName
+			stageName
+			homeMemoryUrn
+			homeMemoryClass
+			createdBy
+			createdAt
+			lastMessageAt
+			messageCount
+		}
+	}
+}
+`
+
+// Read-only App conversations (cli#3326, a slice of #64): queries only, no
+// mutation. myChatsPage (not myChats) so the list carries total/hasMore
+// (cor:api:120:04). chatHistory's limit is a window over the NEWEST messages,
+// not a page size (cor:cht:050:01); beforeSeq is omitted unless given.
+func MyConversationsPage(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+	limit int,
+	offset int,
+) (data_ *MyConversationsPageResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "MyConversationsPage",
+		Query:  MyConversationsPage_Operation,
+		Variables: &__MyConversationsPageInput{
+			AgentRef: agentRef,
+			Limit:    limit,
+			Offset:   offset,
+		},
+	}
+
+	data_ = &MyConversationsPageResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by MyGrants.
 const MyGrants_Operation = `
 query MyGrants ($limit: Int!, $offset: Int!) {
@@ -192177,6 +192971,78 @@ func SetAgentBootPrompt(
 	return data_, err_
 }
 
+// The mutation executed by SetAgentDefaultChatHome.
+const SetAgentDefaultChatHome_Operation = `
+mutation SetAgentDefaultChatHome ($ref: ID!, $defaultChatHome: ChatHome) {
+	updateAgent(ref: $ref, defaultChatHome: $defaultChatHome) {
+		... AgentFields
+		defaultChatHome
+	}
+}
+fragment AgentFields on Agent {
+	id
+	urn
+	name
+	description
+	type
+	visibility
+	organizationId
+	surfaces
+	systemMemoryId
+	tasksIndexRef
+	processesIndexRef
+	extendsAgentId
+	bootPromptRef
+	bootPromptTargetDeleted
+	aiProvider
+	aiModel
+	hasAiApiKey
+	personaRole
+	usesTasks
+	resetContextAfterTask
+	listedOnMarketplace
+	registerDefaults {
+		mentionOnly
+	}
+	installationPolicy {
+		memberRoles
+	}
+	createdAt
+}
+`
+
+// #3335 (hadron-server#5391, cor:acl:030:01): the Agent's default chat home. Its own
+// document, so every other agent write stays valid on a server older than the field
+// (the split-selection rule). THREE states: omitted preserves, a value sets, an
+// explicit null clears. The variable is bound to gqltypes.ChatHomeInput, whose
+// MarshalJSON emits the null; omitempty drops only the nil pointer. Never default it.
+func SetAgentDefaultChatHome(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	defaultChatHome *gqltypes.ChatHomeInput,
+) (data_ *SetAgentDefaultChatHomeResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SetAgentDefaultChatHome",
+		Query:  SetAgentDefaultChatHome_Operation,
+		Variables: &__SetAgentDefaultChatHomeInput{
+			Ref:             ref,
+			DefaultChatHome: defaultChatHome,
+		},
+	}
+
+	data_ = &SetAgentDefaultChatHomeResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by SetAgentIndexRefs.
 const SetAgentIndexRefs_Operation = `
 mutation SetAgentIndexRefs ($ref: ID!, $tasksIndexRef: ID, $processesIndexRef: ID) {
@@ -197215,6 +198081,47 @@ func TeamDueWakesPreviewInstructed(
 	}
 
 	data_ = &TeamDueWakesPreviewInstructedResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by TeamExternalTasksReport.
+const TeamExternalTasksReport_Operation = `
+mutation TeamExternalTasksReport ($appRef: ID!, $exist: Boolean!) {
+	reportExternalTasks(appRef: $appRef, exist: $exist) {
+		appId
+		exist
+		reportedAt
+	}
+}
+`
+
+// cli#3039 (server hadron-server#4937): report to the App whether work exists
+// outside Hadron. The instruction argument is deliberately not selected: the
+// command is a thin client and the report carries no holder's claim.
+func TeamExternalTasksReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	exist bool,
+) (data_ *TeamExternalTasksReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TeamExternalTasksReport",
+		Query:  TeamExternalTasksReport_Operation,
+		Variables: &__TeamExternalTasksReportInput{
+			AppRef: appRef,
+			Exist:  exist,
+		},
+	}
+
+	data_ = &TeamExternalTasksReportResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

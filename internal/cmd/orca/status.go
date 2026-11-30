@@ -140,6 +140,14 @@ contract:
                  agent (no_terminal, bare_shell, no_agent)
   prompt  empty | not_empty | menu | unknown   (the terminal-level fact)
 
+A usage limit whose reset time has passed no longer reads rate_limited. When a
+Claude Code screen's newest output is that 429 error block, above an empty
+composer box, the finished turn counts as idle (a running-turn line still reads
+busy). Orca reports the draft "R" there, the first letter of Claude Code's
+"Resend your message to try again" placeholder, and the box reads empty; a
+person who typed exactly "R" on such a screen reads the same. Any other draft
+holds. team push and team host run do not apply this and still hold on it.
+
 Precedence: locked, then busy, then dark, then idle. A worker with nothing due
 is never dark. Push only when prompt is empty and status is idle or dark. dark
 is this command's own classification of a terminal, not an alarm the platform
@@ -162,7 +170,8 @@ null when the screen shows no parsable reset time). One worker with --json print
 ": <detail>" when there is no detail. A usage-limit screen reads "<worker>
 locked (rate_limited, until 08:45Z)"; when the screen's time carries no UTC
 offset it is read as the host's local time and the line adds ", read as the
-host's local time". The detail (the ticker and due time behind a dark, or why
+host's local time". One banner states its zone nowhere but is known: z.ai's
+code [1308], whose time is read as UTC+8. The detail (the ticker and due time behind a dark, or why
 a read was refused) is text mode only and never part of the JSON.
 
 Terms used above:

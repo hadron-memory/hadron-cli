@@ -27,7 +27,7 @@
 # reached list query's filter input. A gap here is not a claim of full parity: while any line
 # says gap, the CLI does not cover the platform.
 
-[Query] 255: 223 command, 8 gap, 24 excluded
+[Query] 255: 226 command, 5 gap, 24 excluded
 accountUsageAccounts  command team usage accounts
 accountUsageProjection  command team usage project
 action  command team grant action
@@ -82,7 +82,7 @@ appTickerSettings  command team ticker settings get
 apps  command app list
 assetDownloadUrl  command asset get
 assets  command asset list
-attachableMemories  gap #3335
+attachableMemories  command app attachable-memories
 attendeeRegister  command team worker onboard
 authContext  command auth whoami
 authenticationStatus  command auth status
@@ -103,7 +103,7 @@ channelReadState  command channel read-state
 channels  command channel list
 chatAiConfigChoices  command app chatbot-ai-config list
 chatEffectiveToolChoice  command chat tool-choice
-chatHistory  gap #64
+chatHistory  command conversation history
 chatServedPrompts  command chat served-prompts
 chatToolChoiceFor  command ai-config tool-choice
 comment  command comment get
@@ -180,7 +180,7 @@ myAgentSubscriptions  excluded not-a-capability: legacy unpaged spelling; myAgen
 myAgentSubscriptionsPage  command agent subscription list
 myApp  command app whoami
 myChats  gap #64
-myChatsPage  gap #64
+myChatsPage  command conversation list
 myGrants  command auth grants
 myPasskeys  command auth passkey list
 mySecretReadClients  command secret client list
@@ -284,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 381: 354 command, 10 gap, 17 excluded
+[Mutation] 381: 355 command, 9 gap, 17 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -515,7 +515,7 @@ replyToComment  command comment reply
 reportContextResetAgentStopped  excluded host-protocol: agent-stop reporting went with the removed host-side handler (cli#3017); a reset op is answered FAILED, so no stop is reported
 reportContextResetRelaunchFailed  excluded host-protocol: relaunch-failure reporting went with the removed host-side handler (cli#3017); a reset op is answered FAILED, so no relaunch failure is reported
 reportContextResetRelaunched  excluded host-protocol: relaunch reporting went with the removed host-side handler (cli#3017); a reset op is answered FAILED, so no relaunch is reported
-reportExternalTasks  gap #3039
+reportExternalTasks  command team external-tasks report
 reportHostOperation  command team host run
 requestGrantSelectionSignature  command team grant request-selection-signature
 requestGrantSignature  command team grant request-signature
@@ -675,7 +675,7 @@ Mutation.createApp(role)  excluded deprecated: the App's own role was removed (c
 Mutation.createAppUser(email)  excluded not-a-capability: accepts only empty values (SDL); an address is established through verified sign-in; cor:api:240:02 (argument that changes nothing); Proposed class unruled under #1334 (33-row review)
 Mutation.createMemory(draftCorpus)  excluded deprecated: @deprecated: Accepted and ignored since #1591: a memory's draft or minted state is derived from its nodes.
 Mutation.mergeUsers(input.consentProof)  gap #1304
-Mutation.updateAgent(defaultChatHome)  gap #3335
+Mutation.reportExternalTasks(instruction)  gap #3039: no --instruction flag; the gate scopes the command to a thin client with no holder claim
 Mutation.updateApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.updateApp(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.updateApp(aiProvider)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
