@@ -10,6 +10,7 @@ import (
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 	"github.com/spf13/cobra"
+	"github.com/vektah/gqlparser/v2/gqlerror"
 )
 
 // cli#1390: the read probes of `hadron orca terminal` against the fake Orca.
@@ -431,5 +432,17 @@ func TestProbeModelFamilyReadsThrough1390(t *testing.T) {
 		if m := decode(t, out); code != 0 || m["agent"] != "claude-code" || m["family"] != nil || m["reason"] != "not_shown" {
 			t.Fatalf("%s: exit %d: %v", name, code, m)
 		}
+	}
+}
+
+// Gino's P2 (blind delta): an error from the worker lookup leaves through
+// api.MapError, like the env.Reads one before it, so a raw server refusal
+// keeps its exit code instead of collapsing to 1.
+func TestProbeWorkersErrorIsMapped1390(t *testing.T) {
+	r := newRig(t)
+	r.joshua(idleScreen)
+	r.reads.workersErr = gqlerror.List{{Message: "not signed in", Extensions: map[string]any{"code": "UNAUTHENTICATED"}}}
+	if code, out := r.probe(t, "input", true, "Joshua"); code != exitcode.AuthRequired {
+		t.Fatalf("exit %d, want %d: %s", code, exitcode.AuthRequired, out)
 	}
 }

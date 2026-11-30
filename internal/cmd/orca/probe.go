@@ -111,7 +111,9 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) 
 		}
 		ws, err := reads.Workers(ctx)
 		if err != nil {
-			return probed{}, err
+			// MapError keeps an already-coded error as it is, so this also
+			// covers a Reads that returns a raw transport error.
+			return probed{}, api.MapError(err)
 		}
 		p.scope = "App " + app + " (" + source + ")"
 		found, err := pickWorker(ws, arg)
@@ -337,11 +339,13 @@ terminal-last-turn@1 contract:
         unknown   the screen shows neither (see reason)
 
 For a finished turn, endedAt is the time the agent drew under it, in UTC.
-The agent draws a time of day only, so its date is the latest one at which
-that time is not after the terminal's last output as Orca reports it (else
-not after now), in this host's zone: a terminal silent for days still gets
-the right day, while output after the turn (a background shell) can move it
-a day later. durationSeconds is how long the turn ran, read from the same
+The agent draws a time of day only, so its date is inferred, never read: it
+is the latest date, in this host's zone, at which that time is not after the
+terminal's last output as Orca reports it, else not after now. The time of
+day is exact; the date can be wrong by whole days. It is right when nothing
+printed after the turn ended. It is late by one day per full day that output
+went on after the turn (a background shell), and, when Orca reports no last
+output, by one day per full day the terminal has been idle. durationSeconds is how long the turn ran, read from the same
 line; it is null when that line draws no duration. Both are null unless the
 turn is finished. With --json the keys are: contract, worker, terminal, turn,
 endedAt, durationSeconds, reason, checkedAt.

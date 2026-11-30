@@ -879,7 +879,7 @@ section between the markers.
 | `orca terminal` |  |  | n | #1396 | 0dea96f30837 |  | unread |  |
 | `orca terminal context` |  |  | y | #1396 | b22eef17f643 |  | unread |  |
 | `orca terminal input` |  |  | y | #1396 | 8ccc1bd060cc |  | unread |  |
-| `orca terminal last-turn` |  |  | y | #1396 | b79f3d099383 |  | unread |  |
+| `orca terminal last-turn` |  |  | y | #1396 | 1a27c6903c3e |  | unread |  |
 | `orca terminal model-family` |  |  | y | #1396 | 76fb8ca4420a |  | unread |  |
 | `orca terminal status` |  |  | y | #1396 | a9878bb7fee8 |  | unread |  |
 | `slack` |  |  | y | #1396 | baba7964884b | Cooper | pass | [reassessment](https://github.com/hadron-memory/hadron-cli/issues/1399#issuecomment-7056901601) |
