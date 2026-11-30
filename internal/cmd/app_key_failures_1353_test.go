@@ -239,14 +239,17 @@ func TestAppKey1353RevokeTransportDiagnostics(t *testing.T) {
 		})
 	}
 	t.Run("before-send", func(t *testing.T) {
-		srv, n := keyServer(t, 200, `{}`)
-		srv.Close()
+		// A connection that never opened (#3404): dial a URL nothing can answer instead of a closed
+		// server's freed port, which any process on a busy host can rebind mid-test. The raw key stays
+		// in the URL to pin that the diagnostic does not echo it. Nothing was sent — the class is
+		// pinned in internal/api (TestEveryDialFailureIsUnreachableAndNotProcessed_2997) — so no
+		// handler counter is needed.
 		f, out := testFactory(t)
 		root := NewRootCmd(f)
-		root.SetArgs([]string{"app", "key", "revoke", "key_9", "--yes", "--server", srv.URL + "/" + rotatedRaw1333})
+		root.SetArgs([]string{"app", "key", "revoke", "key_9", "--yes", "--server", neverOpenedServerURL + "/" + rotatedRaw1333})
 		err := root.Execute()
-		if err == nil || renderError(f, err) != 7 || n.Load() != 0 {
-			t.Fatal(err, n.Load())
+		if err == nil || renderError(f, err) != 7 {
+			t.Fatal(err)
 		}
 		msg := out.String() + f.IOStreams.ErrOut.(*strings.Builder).String()
 		if strings.Contains(msg, "was sent") || !strings.Contains(msg, "may have been sent") || !strings.Contains(msg, "could not reach the server") || strings.Contains(msg, rotatedRaw1333) {

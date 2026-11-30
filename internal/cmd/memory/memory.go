@@ -209,7 +209,8 @@ func resolveMemoryID(cmd *cobra.Command, client graphql.Client, ref string) (str
 	}
 	resp, err := gen.GetMemory(cmd.Context(), client, canon)
 	if err != nil {
-		return "", api.MapError(err)
+		// cli#3418: every command that resolves a ref keeps the server's code in its --json envelope.
+		return "", api.MapErrorKeepingCode(err)
 	}
 	if resp.Memory == nil {
 		return "", notFoundMemory()

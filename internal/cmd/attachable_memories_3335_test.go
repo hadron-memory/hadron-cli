@@ -176,8 +176,8 @@ func TestAttachableMemories3335UnknownAndUnreadableAppAreRefusedAlike(t *testing
 	}
 	const uninstalled = `{"errors":[{"message":"App is uninstalled","extensions":{"code":"APP_UNINSTALLED"}}],"data":null}`
 	c3, m3 := run(uninstalled, "hrn:app:acme.com:gone")
-	if m3 == m1 || c3 == 0 {
-		t.Fatalf("APP_UNINSTALLED must stay its own answer: %d %q", c3, m3)
+	if m3 == m1 || c3 != exitcode.Conflict {
+		t.Fatalf("APP_UNINSTALLED must stay its own answer, exit %d: %d %q", exitcode.Conflict, c3, m3)
 	}
 }
 

@@ -97,7 +97,7 @@ The dedicated commands ('app set-active', 'memory set-active', 'org use',
 
 To remove a saved value, set it to an empty string (""): the key is dropped
 from the file, server returns to its default, and skills.installPrompt returns
-to true.
+to true. Removing prints '✓ <key> = ' with nothing after the equals sign.
 
 On success it prints '✓ <key> = <value>'; with --json, an object with the
 key and the value as stored: {"<key>": "<value>"}.`,

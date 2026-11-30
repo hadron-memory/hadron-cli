@@ -1160,6 +1160,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 	// home was already set, so a failed command is not read as "nothing changed".
 	runUpdate := cmd.RunE
 	cmd.RunE = func(c *cobra.Command, args []string) error {
+		homeWritten = false // an earlier run of this command object says nothing about this one
 		err := runUpdate(c, args)
 		if err != nil && homeWritten {
 			fmt.Fprintln(f.IOStreams.ErrOut, "note: the default chat home was already set before this failure; the remaining changes may not have been applied")
@@ -1371,6 +1372,10 @@ type agentInstallDTO struct {
 	AppURN string `json:"appUrn,omitempty"`
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
+	// GrantRequests (cli#3377) is the install's grant-requests result —
+	// present whenever the install itself ran, omitempty only because a
+	// failed install has no report to carry.
+	GrantRequests *cmdutil.InstallGrantRequestsDTO `json:"grantRequests,omitempty"`
 }
 
 // installStatusFor distinguishes a refusal from an unknown outcome. Only
@@ -1420,7 +1425,13 @@ func installCreatedAgent(ctx context.Context, client graphql.Client, appRef, age
 	if app := resp.InstallAgentIntoApp.AppAgent.App; app != nil {
 		dto.AppID, dto.AppURN = app.Id, app.Urn
 	}
-	return dto, nil
+	// cli#3377: the mutation's grant-requests report rides along. A refusal
+	// here (absent report, unknown skip reason) does NOT undo the install —
+	// the DTO already says "installed" and the error names the report, so the
+	// caller's exit is about the report, never about a second create.
+	report, rerr := cmdutil.InstallGrantRequestsFrom(resp.InstallAgentIntoApp.GrantRequests)
+	dto.GrantRequests = report
+	return dto, rerr
 }
 
 // installIncompleteError states plainly that the create SUCCEEDED, and names the
@@ -1469,8 +1480,13 @@ func emitCreatedAgent(f *cmdutil.Factory, dto agentCreateDTO) error {
 			// carries the remedy; repeating it here would say it twice.
 			return nil
 		}
-		_, err := fmt.Fprintf(w, "✓ installed into %s\n", dto.Install.AppURN)
-		return err
+		if _, err := fmt.Fprintf(w, "✓ installed into %s\n", dto.Install.AppURN); err != nil {
+			return err
+		}
+		if dto.Install.GrantRequests != nil {
+			return cmdutil.WriteInstallGrantRequests(w, dto.Install.GrantRequests)
+		}
+		return nil
 	})
 }
 

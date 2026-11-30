@@ -116,6 +116,7 @@ and ` + "`hadron app agent list <app>`" + ` (the installed cast pool).`,
 	cmd.AddCommand(newCmdTeamRoleLists(f))
 	cmd.AddCommand(newCmdTeamDeliverySettings(f))
 	cmd.AddCommand(newCmdTeamTicker(f))
+	cmd.AddCommand(newCmdTeamExternalTasks(f))
 	cmd.AddCommand(newCmdTeamStop(f))
 	cmd.AddCommand(newCmdTeamPause(f, true), newCmdTeamPause(f, false))
 	cmd.AddCommand(newCmdTeamWakes(f))

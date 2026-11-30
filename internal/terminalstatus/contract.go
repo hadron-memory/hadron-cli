@@ -103,8 +103,7 @@ type Result struct {
 	ResetAt *time.Time
 	// ResetAssumedLocal: the screen's reset time carried no UTC offset and no
 	// banner with a known zone (cli#3090), so ResetAt reads it as the host's
-	// local time. Text output says so; never
-	// marshalled.
+	// local time. Text output says so; never marshalled.
 	ResetAssumedLocal bool
 }
 
