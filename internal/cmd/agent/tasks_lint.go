@@ -80,7 +80,7 @@ with more tasks than the server lints at once is refused with the server's
 message (exit 2). An answer that carries no lint report is exit 1 with nothing
 printed: it is never read as a clean run.
 
-Leading and trailing spaces around <agentRef> are dropped before it is sent, as
+Leading and trailing whitespace around <agentRef> are dropped before it is sent, as
 "hadron agent tasks list" does; an empty or blank reference is refused with
 exit 2 and nothing is sent.
 
@@ -88,7 +88,7 @@ exit 2 and nothing is sent.
 the default run. The flag is refused in every form, --deep=false included, with
 exit 2 and nothing sent; it never falls back to the default run.
 
-Needs a server at 0.71.0 or later; an older server refuses the call.`,
+Needs a server at 0.71.0 or later; an older server refuses the call (exit 2).`,
 		Example: `  hadron agent tasks lint hrn:agent:acme.com:support-bot
   hadron agent tasks lint hrn:agent:acme.com:support-bot --json`,
 		Args: cobra.ExactArgs(1),
