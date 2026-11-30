@@ -402,3 +402,36 @@ func TestRunTriggerCreditsExhaustedIsAStateConflict3073(t *testing.T) {
 		t.Errorf("the server's message prints unchanged:\n%s", stderr)
 	}
 }
+
+// The usage events help must name the glyph the table really prints for a
+// missing value: the em dash, in every column that has one.
+func TestUsageEventsHelpNamesThePrintedDash3073(t *testing.T) {
+	out, stderr, code, _ := usage65Run(t, `{}`, "usage", "events", "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	help := strings.Join(strings.Fields(out), " ")
+	if want := `a "—" under MEMORY ID, LOC, PROVIDER or MODEL means the event has none`; !strings.Contains(help, want) {
+		t.Errorf("help lacks %q:\n%s", want, out)
+	}
+	if strings.Contains(help, `"-"`) {
+		t.Errorf("help names an ASCII dash the table never prints:\n%s", out)
+	}
+}
+
+func TestBillingCorrectCostsNullResultIsAnUnknownOutcome3073(t *testing.T) {
+	q := &queue3073{answers: []string{corrected3073("1000", "5"), `{"data":{"correctUsageCosts":null}}`}}
+	out, stderr, code := run3073(t, q, correctArgs3073("--yes", "--json")...)
+	if code != exitcode.Error || q.count() != 2 {
+		t.Fatalf("want exit %d after two requests, got %d after %d: %s", exitcode.Error, code, q.count(), stderr)
+	}
+	if !strings.Contains(out+stderr, "whether that call was applied is unknown") {
+		t.Errorf("the failure must say the outcome is unknown:\n%s%s", out, stderr)
+	}
+	if want := "stopped: 1000 units confirmed corrected in 1 answered call(s), 5 remaining at the last answer"; !strings.Contains(stderr, want) {
+		t.Errorf("stderr lacks the totals reached so far %q:\n%s", want, stderr)
+	}
+	if strings.Contains(out, `"calls"`) {
+		t.Errorf("no result object on a failed run: %s", out)
+	}
+}
