@@ -9,7 +9,8 @@ import (
 
 // cli#3257: grantRequestHelp renders on every grant-signing page, but only
 // 'hadron team grant request' prints the grant itself, and since cli#1846 that
-// print is the fifteen workerGrantNames fields with state among them. The
+// print is the workerGrantNames fields with state among them (sixteen since
+// cli#3377 added requestedByAgentId). The
 // shared const therefore says only what is true of every page that renders it:
 // it must not claim "prints no grant state label" anywhere, and the load-bearing
 // "never signs and never activates" sentence (cor:acl:140:07, cor:dmo:130:02)
@@ -54,7 +55,7 @@ func TestGrantRequestHelpKeepsTheNeverSignsNeverActivatesSentence3257(t *testing
 
 func TestGrantRequestHelpStillSaysWhatTheRequestPrints3257(t *testing.T) {
 	long := newCmdTeamGrantRequest(cmdutil.NewFactory()).Long
-	if !strings.Contains(normalizedHelp(long), "fifteen fields") {
+	if !strings.Contains(normalizedHelp(long), "sixteen fields") {
 		t.Errorf("'hadron team grant request' --help no longer says what it prints:\n%s", long)
 	}
 }
