@@ -112,6 +112,14 @@ not running, or Orca did not answer in time (15 seconds). A name that matches
 no terminal id is then looked up among the App's workers, so this check also
 needs your usual sign-in and App.
 
+To check every active worker's terminal at once, run
+
+  hadron orca terminal status --all
+
+It reads every
+active worker's terminal, so use the single-name check above when you only need
+to know whether Orca answers.
+
 What it reads and writes. It types nothing and acknowledges nothing. It reads
 the terminal's screen from Orca and the App's workers from the server. When a
 terminal looks idle it also reads the server's tickers and due wakes (the dark
