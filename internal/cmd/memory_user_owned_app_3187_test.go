@@ -10,6 +10,11 @@ import (
 // (resolvers.mutation.appMemory.ts attachMemoryToApp: no organization check, any
 // memory you can read but a system one, App membership required). The words
 // agree with C2's attach law (#3185); agentic-usage's attach entry says the same.
+// Membership: the App's user-owner has no exception at attach
+// (requireAttachMembership), unlike at create (loadAppAndAuthorize), so both
+// commands state the one rule, ownerMembershipRule3187.
+const ownerMembershipRule3187 = "the owner of a user-owned App needs no membership row to create their own memory there, but does need one to attach a memory"
+
 func TestMemoryAttachHelpStatesTheUserOwnedApp3187(t *testing.T) {
 	for _, args := range [][]string{{"memory", "attach", "--help"}, {"agentic-usage"}} {
 		f, out := testFactory(t)
@@ -21,11 +26,12 @@ func TestMemoryAttachHelpStatesTheUserOwnedApp3187(t *testing.T) {
 		}
 		text := out.String()
 		if args[0] == "agentic-usage" {
-			i := strings.Index(text, "`memory attach")
+			// The entry's own bullet, not an earlier cross-reference.
+			i := strings.Index(text, "\n- `memory attach <memory>")
 			if i < 0 {
 				t.Fatal("agentic-usage has no memory attach entry")
 			}
-			text = text[i:]
+			text = text[i+1:]
 			if j := strings.Index(text, "\n- "); j > 0 {
 				text = text[:j]
 			}
@@ -36,6 +42,7 @@ func TestMemoryAttachHelpStatesTheUserOwnedApp3187(t *testing.T) {
 			"no organization to match",
 			"your own personal or private memory",
 			"--owner-me",
+			ownerMembershipRule3187,
 		} {
 			if !strings.Contains(flat, want) {
 				t.Errorf("%v missing %q:\n%s", args, want, flat)
@@ -87,8 +94,10 @@ func TestMemorySetHelpStatesUserOwnedAppUserMemories3187(t *testing.T) {
 			// An older server refuses the two callers differently: a member
 			// with BAD_USER_INPUT, an owner with no membership row at the
 			// membership gate (FORBIDDEN).
-			"exit 2",
-			"exit 8",
+			// Whole phrases: the paragraph says "exit 2" elsewhere too.
+			"a member gets BAD_USER_INPUT (exit 2)",
+			"an owner without a membership row gets FORBIDDEN (exit 8)",
+			ownerMembershipRule3187,
 		} {
 			if !strings.Contains(para, want) {
 				t.Errorf("%v missing %q in:\n%s", args, want, para)
