@@ -3,9 +3,14 @@
 # four, so the fields are pinned in one place. revokedByUserId and
 # holderDepartedAt come back only through the manager's read; every other read
 # answers null. state is the server's word, printed as sent and never derived.
+# requestedByAgentId (cli#3377, hadron-server#5526 / #4175) is the agent whose
+# grant request an install copied into the grant — its OWN requester kind,
+# never merged with requestedByUserId/WorkerId/SessionId, and null on every
+# person, worker, session or run request. Selecting it needs a server that
+# carries #5526.
 fragment GrantManagerFields on Grant {
   id appId action values holderKind holderId issuerUserId
-  requestedByUserId requestedByWorkerId requestedBySessionId
+  requestedByUserId requestedByWorkerId requestedBySessionId requestedByAgentId
   startsAt expiresAt maxUses useCount reason createdAt activatedAt revokedAt
   revokedByUserId holderDepartedAt allows state
 }
