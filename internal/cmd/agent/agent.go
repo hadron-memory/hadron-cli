@@ -1160,6 +1160,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 	// home was already set, so a failed command is not read as "nothing changed".
 	runUpdate := cmd.RunE
 	cmd.RunE = func(c *cobra.Command, args []string) error {
+		homeWritten = false // an earlier run of this command object says nothing about this one
 		err := runUpdate(c, args)
 		if err != nil && homeWritten {
 			fmt.Fprintln(f.IOStreams.ErrOut, "note: the default chat home was already set before this failure; the remaining changes may not have been applied")
