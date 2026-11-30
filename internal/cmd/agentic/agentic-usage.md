@@ -5892,11 +5892,17 @@ GraphQL-only operations. By default they act as yourself (a manager): none
 sends the bound worktree's worker-session header. With `--as-worker` (cli#1872,
 here and on `team worker compile` batch, `node approve` and `team worker
 approve`) the compile/approve MUTATIONS carry the bound worker session instead;
-reads stay yours. The server then admits only a new revision of an existing
-compiled node that a signed `bootprompt.compile.approve` grant names (any worker
-in the App, not only the bound one), forces `pointerSet` false, and never
-creates a node; the CLI sends no `setPointer` it did not send before and
-checks no grant. `--as-worker` never falls back to you. It refuses (exit 2)
+reads stay yours. A worker-session compile needs no grant (hadron-server#5453, cli#3433): the
+server compiles where that session may write the memory that holds the compiled
+node, as a new unapproved revision of a compiled node that already exists; it
+forces `pointerSet` false, never creates the node, never sets or moves a pointer
+(`app agent compile` also needs the App-Agent pointer to name the node already)
+and never provisions an organisation grant (`BOOT_PROMPT_GRANT_REQUIRED`); a
+session that may not write that memory, or whose compile would create the node
+or change a pointer, is refused `BOOT_PROMPT_COMPILE_NOT_PERMITTED`. For an
+APPROVAL (`node approve`, `team worker approve`) the server still admits a worker
+only under a signed `bootprompt.compile.approve` batch grant (cor:agt:040:18).
+The CLI sends no `setPointer` it did not send before and checks no grant. `--as-worker` never falls back to you. It refuses (exit 2)
 for no worktree, a missing/incomplete binding, a binding for another server,
 or an App mismatch through `--app` or the positional `<app>` of
 `app agent compile` (cli#1887). With
@@ -5927,8 +5933,8 @@ changes during the run also refuses with exit 2; a mid-batch change files the
 remaining workers under `failed` with exit 2 and sends nothing more. Server
 refusals (`BOOT_PROMPT_COMPILE_NOT_PERMITTED`, `BOOT_PROMPT_GRANT_REQUIRED`,
 `BOOT_PROMPT_WORKER_SESSION_REFUSED`, `BOOT_PROMPT_APPROVAL_FORBIDDEN`) print
-with their codes, exit 8. The grant does not cover signing: where an organisation has switched on signing of compiled boot prompts (its own setting, not the passkey switch) a person still signs each compiled
-prompt. Ask for the grant with `hadron team grant request`. The server selects the source and output
+with their codes, exit 8. A compile does not sign: where an organisation has switched on signing of compiled boot prompts (its own setting, not the passkey switch) a person still signs each compiled
+prompt. An approval by a worker session is the one that needs a grant: ask for it with `hadron team grant request`. The server selects the source and output
 address. Agent/App references are ids or fully-qualified URNs; a worker may
 also be a name in the selected App. Each command sends one compile mutation
 and never retries. Default pointer behavior is omitted on the wire (server

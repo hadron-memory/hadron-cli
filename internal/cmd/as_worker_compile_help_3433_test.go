@@ -62,7 +62,7 @@ func TestAgenticUsageCompileSectionSaysNoGrant3433(t *testing.T) {
 		t.Error("agentic-usage still ties a worker-session compile to a signed grant")
 	}
 	for _, want := range []string{
-		"a worker-session compile needs no grant",
+		"A worker-session compile needs no grant",
 		"never provisions an organisation grant",
 		"BOOT_PROMPT_COMPILE_NOT_PERMITTED",
 		// the approval side is unchanged

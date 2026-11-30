@@ -163,7 +163,7 @@ own code.`
 	refsHelp := "Agent and App references are ids or fully-qualified URNs."
 	switch kind {
 	case "app":
-		pointerHelp = "An App-Agent compile sets the pointer by default (no --no-set-pointer\nflag); with --as-worker the server never sets it."
+		pointerHelp = "An App-Agent compile sets the pointer by default (no --no-set-pointer\nflag); with --as-worker the server never sets it, and compiles\nonly when the App-Agent pointer already names the compiled node."
 	case "worker":
 		refsHelp = `A worker is an id or a fully-qualified worker URN, resolved independently of
 ambient scope when acting as yourself, or a name in the selected App (--app,
@@ -176,18 +176,21 @@ must match the binding's App, even for an explicit id or URN.`
 	// the worker page keeps its original text byte for byte.
 	actsAs, resultPara := `Acts as you by default: sign in as a manager of the target Agent or App, and
 no worker-session header is sent. With --as-worker it sends this worktree's
-bound worker session instead: the server then admits only a new revision of an
-existing compiled node that a signed bootprompt.compile.approve grant names (to
-any worker in the App, not only the bound one), never sets a pointer
-(pointerSet is false whatever --no-set-pointer says) and never creates a node.
+bound worker session instead, and needs no grant: the server compiles where that
+session may write the memory that holds the compiled node, as a new unapproved
+revision of a compiled node that already exists. It never creates the node,
+never sets or moves a pointer (pointerSet is false whatever --no-set-pointer
+says) and never provisions an organisation grant (BOOT_PROMPT_GRANT_REQUIRED).
+A session that may not write that memory, or whose compile would create the
+node or change a pointer, is refused BOOT_PROMPT_COMPILE_NOT_PERMITTED.
 --as-worker never falls back to you: without a usable binding for this server
 and App it refuses (exit 2) without sending a mutation. App/worker identity
 reads may be needed first. An unreadable target App is refused exactly like a
 missing App; credential and transport errors keep their normal exits. The CLI
-does not check the grant; the server's refusals print with their codes (exit 8).
-The grant does not cover signing: where an organisation has switched on
-signing of compiled boot prompts (its own setting, not the passkey switch),
-a person still signs each compiled prompt.
+checks none of this; the server's refusals print with their codes (exit 8).
+Compile does not sign: where an organisation has switched on signing of
+compiled boot prompts (its own setting, not the passkey switch), a person still
+signs each compiled prompt.
 `, `Compile does not approve or serve a prompt. The result reports the compiled
 node, revision, content hash, whether the pointer was set and approvalIssued
 (false). It does not report the revision's approval status: use node get.`
@@ -195,20 +198,22 @@ node, revision, content hash, whether the pointer was set and approvalIssued
 		actsAs = `Acts as you by default: sign in as a manager of the target Agent or App, and
 no worker-session header is sent.
 
---as-worker is for a worker session acting under a grant a person signed (a
-bootprompt.compile.approve grant), not the usual case. It sends this
-worktree's bound worker session instead of acting as you: the server then
-admits only a new revision of an existing compiled node that the grant names
-(to any worker in the App, not only the bound one), never sets the pointer
-(pointerSet is false whatever --no-set-pointer says) and never creates a node.
+--as-worker sends this worktree's bound worker session instead of acting as
+you, and needs no grant: the server compiles where that session may write the
+memory that holds the compiled node, as a new unapproved revision of a compiled
+node that already exists. It never creates the node, never sets or moves a
+pointer (pointerSet is false whatever --no-set-pointer says) and never
+provisions an organisation grant (BOOT_PROMPT_GRANT_REQUIRED). A session that
+may not write that memory, or whose compile would create the node or change a
+pointer, is refused BOOT_PROMPT_COMPILE_NOT_PERMITTED.
 --as-worker never falls back to you: without a usable binding for this server
 and App it refuses (exit 2) without sending a mutation. App/worker identity
 reads may be needed first. An unreadable target App is refused exactly like a
 missing App; credential and transport errors keep their normal exits. The CLI
-does not check the grant; the server's refusals print with their codes (exit 8).
-The grant does not cover signing: where an organisation has switched on
-signing of compiled boot prompts (its own setting, not the passkey switch),
-a person still signs each compiled prompt.
+checks none of this; the server's refusals print with their codes (exit 8).
+Compile does not sign: where an organisation has switched on signing of
+compiled boot prompts (its own setting, not the passkey switch), a person still
+signs each compiled prompt.
 `
 		resultPara = `Compile does not approve or serve a prompt. The result reports the compiled
 node, revision, content hash, whether the pointer was set and approvalIssued
@@ -383,7 +388,7 @@ sends the mutation once and never retries it.%s`, target, before, pointerHelp, a
 		cmd.Flags().StringSliceVar(&only, "only", nil, "with no worker: compile only these workers (comma-separated names, ids or URNs)")
 		cmd.Flags().BoolVar(&apply, "apply", false, "with no worker: compile (without it the batch is a dry run)")
 	}
-	cmd.Flags().BoolVar(&asWorker, "as-worker", false, cmdutil.AsWorkerFlagUsage)
+	cmd.Flags().BoolVar(&asWorker, "as-worker", false, cmdutil.AsWorkerCompileFlagUsage)
 	if kind == "app" {
 		cmd.Args = cobra.ExactArgs(2)
 	} else {
