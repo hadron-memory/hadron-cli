@@ -4758,7 +4758,7 @@ exit 4 = Orca answered; exit 2 or 3 is refused before Orca is listed and says no
 `hadron orca terminal status <worker|terminal-id> [--config <host.yaml>] [--json]` or `--all` (with `--json` one JSON array, one entry per
 active worker of the App, in the App's worker order). The terminal is the Orca terminal whose worktree's
 session binding names the worker, or one named directly by id. Text mode prints one line per worker:
-`Joshua idle`, `Joshua locked (menu_or_question)`, `Joshua locked (rate_limited, until 08:45Z)` (a usage-limit screen; ", read as the host's local time" is added when the screen's time has no UTC offset); a `dark` line also carries the local detail.
+`Joshua idle`, `Joshua locked (menu_or_question)`, `Joshua locked (rate_limited, until 08:45Z)` (a usage-limit screen; ", read as the host's local time" is added when the screen's time has no UTC offset, except z.ai's `[1308]` banner, read as UTC+8); a `dark` line also carries the local detail.
 
 ```json
 {"contract":"terminal-status@1","worker":"Joshua","terminal":"term_50a6…","status":"idle",
@@ -4775,7 +4775,7 @@ session binding names the worker, or one named directly by id. Text mode prints 
 | `reason` | `null` unless `locked`/`dark`. `locked`: `menu_or_question` (a selection menu, permission dialog or pending question: never send), `rate_limited` (a usage-limit screen: waiting on a reset, not stopped; never send; `resetAt` says when), `no_screen` (Orca gave no rendered screen, a read whose source is `screen-unavailable`, so nothing could be matched; never idle, never send; cli#2677), `multiple_terminals` (more than one agent terminal is bound to the worker, so `terminal` is `null`; cli#2677), `unrecognized` (blocked, or a real screen no rule matches: fail closed, never idle; a consumer that keyed on `unrecognized` for the two cases above sees the new values instead, and both are `locked` too). `dark`: `no_turn_for_due_ticker`, `no_terminal`, `bare_shell`, `no_agent` |
 | `lastTurnAt` | when the harness's screen shows its last finished turn (Claude Code, Codex adapters); `null` when not shown, never guessed. It does not influence `status` |
 | `checkedAt` | when the status was produced, UTC |
-| `resetAt` | an additive key inside `@1` (cli#2676): when a `rate_limited` screen says the limit resets, RFC 3339 UTC; `null` otherwise, and for a usage-limit screen with no parsable time. A time with no UTC offset is read as the host's local time. Consumers that read only the other keys keep working |
+| `resetAt` | an additive key inside `@1` (cli#2676): when a `rate_limited` screen says the limit resets, RFC 3339 UTC; `null` otherwise, and for a usage-limit screen with no parsable time. A time with no UTC offset is read as the host's local time, except on z.ai's `[1308]` banner, which is UTC+8 (cli#3090). Once the time has passed, a Claude Code screen whose newest output is that 429 error block above an empty composer box reads `idle`/`empty`, although Orca reports the draft `"R"` (the first letter of Claude Code's resend placeholder; a person who typed exactly `R` there reads the same, and any other draft holds). `team push` and `team host run` do not apply this and still hold on that draft. Consumers that read only the other keys keep working |
 
 Precedence: `locked`, then `busy`, then `dark`, then `idle`. **Push only when `prompt` is `empty` and
 `status` is `idle` or `dark`.** `dark` means a ticker owed the worker a turn and none came: a tick of a

@@ -123,6 +123,9 @@ func TestUsageLimitCaptureHoldsWhatItCannotProve3090(t *testing.T) {
 		"another error under the limit": func(sc *Screen) {
 			sc.Tail = slices.Insert(sc.Tail, box(sc.Tail)-1, "● API Error: 500 internal server error")
 		},
+		"output wrapped onto the error": func(sc *Screen) {
+			sc.Tail = slices.Insert(sc.Tail, box(sc.Tail)-1, "  Thought for 3s, ran 1 shell command")
+		},
 		"no mode footer": func(sc *Screen) { sc.Tail = sc.Tail[:len(sc.Tail)-1] },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -157,6 +160,36 @@ func TestUsageLimitCaptureReadComposerStillHolds3090(t *testing.T) {
 	}
 }
 
+// A banner counts while any of its wrapped lines is within the last eight
+// non-blank lines, and one whose reset cannot be read still holds.
+func TestUsageLimitWrappedBannerWindowAndNoTime3090(t *testing.T) {
+	now := reset3090.Add(-time.Hour)
+	banner := capture3090(t, "wrap-after-date").Tail
+	two := banner[len(banner)-6 : len(banner)-4]
+	under := func(n int) []string {
+		out := slices.Clone(two)
+		for range n {
+			out = append(out, "⏺ line")
+		}
+		return out
+	}
+	if limited, at, _ := usageLimit(under(7), now); !limited || at == nil {
+		t.Fatalf("the banner's second line is 8th from the end: limited %v reset %v", limited, at)
+	}
+	if limited, _, _ := usageLimit(under(8), now); limited {
+		t.Fatal("a banner wholly past the last eight lines must not count")
+	}
+	for name, tail := range map[string][]string{
+		"no time":    {"● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour.]"},
+		"wrapped":    {"● API Error: Request rejected (429) · [1308][Usage limit", "  reached for 5 hour.]"},
+		"unreadable": {"● API Error: Request rejected (429) · [1308][Usage limit reached. Your limit will reset at 2026-13-45 99:99:99]"},
+	} {
+		if limited, at, _ := usageLimit(tail, now); !limited || at != nil {
+			t.Errorf("%s: limited %v reset %v, want limited with no reset", name, limited, at)
+		}
+	}
+}
+
 // Item 5: a transcript that merely mentions the phrase holds no agent, with or
 // without a reset-looking date, and a banner that has scrolled out of the last
 // lines above a live composer does not hold one either.
@@ -167,6 +200,10 @@ func TestUsageLimitMentionDoesNotHold3090(t *testing.T) {
 		"mention only":              {"we saw usage limit reached earlier"},
 		"mention with a reset date": {"the usage limit resets 2026-12-01 00:00 each month"},
 		"429 without the phrase":    {"HTTP 429 from the proxy, retrying"},
+		"a date indented under a mention": {
+			"● It said usage limit reached, and the notes read:",
+			"  reset 2026-12-01 00:00:00",
+		},
 		"quoted in a reply": {
 			"● The screen said \"429 · [1308][Usage limit reached for 5 hour.\" and I filed it.",
 			"  Nothing else to report.",
@@ -183,5 +220,16 @@ func TestUsageLimitMentionDoesNotHold3090(t *testing.T) {
 	got := Classify(agent("claude"), fix([]string{"⏺ usage limit reached, it said", rule, "❯ half a sentence", rule, claudeHint}), now)
 	if got.Reason == ts.RateLimited || got.Prompt != ts.PromptNotEmpty {
 		t.Fatalf("a mention above a live composer: %+v", got)
+	}
+}
+
+// A running-turn line anywhere in the window still wins over the lifted
+// banner: fail closed.
+func TestUsageLimitCaptureBusyLineAboveBannerStaysBusy3090(t *testing.T) {
+	sc := capture3090(t, "wrap-after-date")
+	sc.Tail = slices.Insert(sc.Tail, 0, "  (ctrl+b to run in background)")
+	got := Classify(agent("claude"), sc, reset3090.Add(time.Hour))
+	if got.Status != ts.Busy || got.Prompt != ts.PromptEmpty {
+		t.Fatalf("got %s/%s/%q, want busy/empty", got.Status, got.Prompt, got.Reason)
 	}
 }
