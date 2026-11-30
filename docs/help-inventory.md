@@ -370,7 +370,7 @@ section between the markers.
 | `app asset-upload` |  |  | n | #1053 | 3e822ec2eb6c | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `app asset-upload disable` |  |  | y | #1053 | 1b249e41ce82 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `app asset-upload enable` |  |  | y | #1053 | ae70e5c05a74 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
-| `app attachable-memories` |  |  | y | #1053 | 3a7a8e3da39e |  | unread |  |
+| `app attachable-memories` |  |  | y | #1053 | 3cfa30a76b08 |  | unread |  |
 | `app chatbot-ai-config` |  |  | n | #1053 | be1d50920da5 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app chatbot-ai-config clear` |  |  | y | #1053 | dc5828ac45fc | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app chatbot-ai-config get` |  |  | y | #1053 | a0f647f655cb | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |

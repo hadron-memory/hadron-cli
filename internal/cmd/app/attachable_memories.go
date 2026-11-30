@@ -13,7 +13,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
-// attachableMemoriesMaxLimit is the server's cap (cor:api:120:02), passed through
+// attachableMaxLimit is the server's cap (cor:api:120:02), passed through
 // rather than invented: a larger --limit is refused here only to give a clean
 // usage error; the server stays the judge of the paging.
 const (
@@ -55,13 +55,15 @@ link counts), so a memory with an attachment is never offered here.
 --query TEXT keeps the memories whose name or URN contains the text, ignoring case;
 omitted or blank applies no filter. Rows are ordered by name, then ID. --limit
 0..%d (default %d) is the page size, and --offset N skips rows. --limit 0 returns
-only the total. --all pages to the end of the list and prints every row; it cannot
-be combined with --offset or --limit. Without --all, when more rows exist, stderr
+only the total. --all pages to the end of the list and prints every row (the walk
+reads one page after another, so an attachment made meanwhile can shift rows); it
+cannot be combined with --offset or --limit. Without --all, when more rows exist, stderr
 says how to fetch the next page. --json prints {items, total}.
 
 Give the App as the argument (ID or URN); leave it out to use --app or the App set
-with "hadron app set-active". An App you may not read answers exactly as a missing
-one does (exit 4); the server's own text is shown.`, attachableMaxLimit, attachableDefaultLimit),
+with "hadron app set-active". An unknown App, a deleted one and one you are not a
+member of are refused alike by the server (FORBIDDEN, exit 8, cor:api:140:03); an
+uninstalled App answers APP_UNINSTALLED. The server's own text is shown.`, attachableMaxLimit, attachableDefaultLimit),
 		Example: `  hadron app attachable-memories hrn:app:acme.com:eng-team
   hadron app attachable-memories hrn:app:acme.com:eng-team --query notes --json
   hadron app attachable-memories hrn:app:acme.com:eng-team --limit 0
@@ -112,7 +114,7 @@ one does (exit 4); the server's own text is shown.`, attachableMaxLimit, attacha
 					return nil, 0, api.MapError(err)
 				}
 				if resp == nil || resp.AttachableMemories == nil || resp.AttachableMemories.Items == nil {
-					return nil, 0, exitcode.Newf(exitcode.Error, "the server returned no attachableMemories page for the App (the ref given is not shown); nothing is shown")
+					return nil, 0, exitcode.Newf(exitcode.Error, "the server answered without an attachableMemories page; nothing is shown")
 				}
 				rows := make([]attachableMemoryDTO, 0, len(resp.AttachableMemories.Items))
 				for i, it := range resp.AttachableMemories.Items {
@@ -147,11 +149,16 @@ one does (exit 4); the server's own text is shown.`, attachableMaxLimit, attacha
 				}
 				page.Items, page.Total = rows, total
 				if next := offset + len(rows); len(rows) > 0 && next < total {
-					fmt.Fprintf(f.IOStreams.ErrOut, "showing %d of %d; next page: --offset %d --limit %d\n", len(rows), total, next, limit)
+					// Repeat the same command (App, --query) with the new window.
+					fmt.Fprintf(f.IOStreams.ErrOut, "showing %d of %d; next page: repeat this command with --offset %d --limit %d\n", len(rows), total, next, limit)
 				}
 			}
 			return output.Write(f.IOStreams, f.JSON, page, func(w io.Writer) error {
 				if len(page.Items) == 0 {
+					if page.Total > 0 && !all && limit > 0 {
+						_, err := fmt.Fprintf(w, "no rows at this offset (%d attachable memories in total)\n", page.Total)
+						return err
+					}
 					_, err := fmt.Fprintf(w, "%d attachable memories\n", page.Total)
 					return err
 				}

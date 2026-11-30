@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/hadron-memory/hadron-cli/internal/api/gqltypes"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
@@ -103,8 +104,12 @@ func TestAttachableMemories3335LimitZeroIsCountOnlyAndIsSent(t *testing.T) {
 	if string((*calls)[0].Vars["limit"]) != "0" {
 		t.Fatalf("limit 0 must reach the wire: %v", (*calls)[0].Vars)
 	}
-	if !strings.Contains(out, `"items": []`) && !strings.Contains(out, `"items":[]`) || !strings.Contains(out, `"total": 7`) && !strings.Contains(out, `"total":7`) {
-		t.Fatalf("count only, items [] not null:\n%s", out)
+	var page struct {
+		Items []json.RawMessage `json:"items"`
+		Total int               `json:"total"`
+	}
+	if err := json.Unmarshal([]byte(out), &page); err != nil || page.Items == nil || len(page.Items) != 0 || page.Total != 7 {
+		t.Fatalf("count only, items [] not null: %+v %v\n%s", page, err, out)
 	}
 }
 
@@ -121,9 +126,10 @@ func TestAttachableMemories3335DefaultPageQueryAndContinuationHint(t *testing.T)
 	if _, sent := v["offset"]; sent {
 		t.Fatalf("offset 0 is omitted: %v", v)
 	}
-	if !strings.Contains(errOut, "showing 20 of 30; next page: --offset 20 --limit 20") {
+	if !strings.Contains(errOut, "showing 20 of 30; next page: repeat this command with --offset 20 --limit 20") {
 		t.Fatalf("continuation hint: %q", errOut)
 	}
+	// The help and output say "attachable": an attachment gives the App no read (cor:dmo:060:22).
 	if !strings.Contains(out, "hrn:mem:acme.com:m000") || strings.Contains(strings.ToLower(out), "accessible") {
 		t.Fatalf("table:\n%s", out)
 	}
@@ -144,23 +150,46 @@ func TestAttachableMemories3335RefusesBadPagingBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// cor:api:140:03: an App the caller cannot read is indistinguishable from a
-// missing one, so the same server answer must give the same exit and text.
-func TestAttachableMemories3335UnreadableAndMissingAppAreByteIdentical(t *testing.T) {
-	const resp = `{"errors":[{"message":"App not found","extensions":{"code":"APP_NOT_FOUND"}}],"data":null}`
-	run := func(ref string) (int, string) {
-		srv := fakeGraphQL(t, map[string]string{"AttachableMemories": resp})
+// cor:api:140:03: the server refuses an unknown App, a deleted one and one the
+// caller is not a member of with the same FORBIDDEN, so the CLI must give the same
+// exit and text for them, from the server's real code, and APP_UNINSTALLED stays
+// its own answer. Each ref is a distinct request; the server's answer is keyed
+// by the code, not canned per test.
+func TestAttachableMemories3335UnknownAndUnreadableAppAreRefusedAlike(t *testing.T) {
+	run := func(resp, ref string) (int, string) {
+		srv, calls := captureGraphQL(t, map[string]string{"AttachableMemories": resp})
 		defer srv.Close()
 		_, _, err := runAttachable(t, srv.URL, "app", "attachable-memories", ref)
 		if err == nil {
 			t.Fatal("want an error")
 		}
+		if !strings.Contains(string(calls["AttachableMemories"]), ref) {
+			t.Fatalf("the ref %s must reach the wire: %s", ref, calls["AttachableMemories"])
+		}
 		return exitCodeFor(err), err.Error()
 	}
-	c1, m1 := run("hrn:app:acme.com:private-one")
-	c2, m2 := run("hrn:app:acme.com:missing-one")
-	if c1 != c2 || m1 != m2 || c1 != exitcode.NotFound {
-		t.Fatalf("outcomes differ: %d %q vs %d %q", c1, m1, c2, m2)
+	const forbidden = `{"errors":[{"message":"You do not have access to this App","extensions":{"code":"FORBIDDEN"}}],"data":null}`
+	c1, m1 := run(forbidden, "hrn:app:acme.com:not-a-member")
+	c2, m2 := run(forbidden, "hrn:app:acme.com:never-existed")
+	if c1 != c2 || m1 != m2 || c1 != exitcode.Forbidden {
+		t.Fatalf("outcomes differ or are not FORBIDDEN: %d %q vs %d %q", c1, m1, c2, m2)
+	}
+	const uninstalled = `{"errors":[{"message":"App is uninstalled","extensions":{"code":"APP_UNINSTALLED"}}],"data":null}`
+	c3, m3 := run(uninstalled, "hrn:app:acme.com:gone")
+	if m3 == m1 || c3 == 0 {
+		t.Fatalf("APP_UNINSTALLED must stay its own answer: %d %q", c3, m3)
+	}
+}
+
+func TestAttachableMemories3335NextPageHintKeepsTheCommandAndOffsetPastEndSaysSo(t *testing.T) {
+	srv, _ := attachableServer(t, 30)
+	_, errOut, err := runAttachable(t, srv.URL, "app", "attachable-memories", "hrn:app:acme.com:eng-team", "--query", "m")
+	if err != nil || !strings.Contains(errOut, "repeat this command with --offset 20 --limit 20") {
+		t.Fatalf("hint: %q %v", errOut, err)
+	}
+	out, _, err := runAttachable(t, srv.URL, "app", "attachable-memories", "hrn:app:acme.com:eng-team", "--offset", "100")
+	if err != nil || !strings.Contains(out, "no rows at this offset (30 attachable memories in total)") {
+		t.Fatalf("past the end: %q %v", out, err)
 	}
 }
 
@@ -221,5 +250,94 @@ func TestAgentUpdate3335RefusesGroupEmptyAndCombinedBeforeAnyRequest(t *testing.
 				t.Fatalf("%v: a write was sent", argv)
 			}
 		}
+	}
+}
+
+func TestChatHomeInput3335MarshalsThreeStatesAndRefusesTheZeroValue(t *testing.T) {
+	for in, want := range map[gqltypes.ChatHomeInput]string{
+		{Value: "PERSONAL"}: `"PERSONAL"`, {Value: "APP_SHARED"}: `"APP_SHARED"`, {Value: "PRIVATE"}: `"PRIVATE"`, {Clear: true}: `null`,
+	} {
+		b, err := json.Marshal(in)
+		if err != nil || string(b) != want {
+			t.Fatalf("%+v: %s %v, want %s", in, b, err, want)
+		}
+	}
+	for _, bad := range []gqltypes.ChatHomeInput{{}, {Value: "GROUP"}, {Value: "personal"}} {
+		if _, err := json.Marshal(bad); err == nil {
+			t.Fatalf("%+v must not marshal", bad)
+		}
+	}
+}
+
+// The home is its own request, sent before the others; the receipt and JSON merge.
+func TestAgentUpdate3335HomeWithOtherFlagsIsTwoRequestsInOrder(t *testing.T) {
+	calls, out, err := runTeamTask(t, map[string]string{
+		"SetAgentDefaultChatHome": `{"data":{"updateAgent":` + agentWithHome3335(`"PRIVATE"`) + `}}`,
+		"UpdateAgent":             `{"data":{"updateAgent":` + agentJSON + `}}`,
+	}, "agent", "update", "agt1", "--default-chat-home", "PRIVATE", "--name", "Renamed", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	for _, c := range *calls {
+		if c.Op == "SetAgentDefaultChatHome" || c.Op == "UpdateAgent" {
+			order = append(order, c.Op)
+		}
+	}
+	if strings.Join(order, ",") != "SetAgentDefaultChatHome,UpdateAgent" {
+		t.Fatalf("order: %v", order)
+	}
+	if strings.Contains(string(findCall(t, calls, "UpdateAgent").RawVars), "efaultChatHome") {
+		t.Fatal("the second request must not carry the home")
+	}
+	if !strings.Contains(out, `"defaultChatHome": "PRIVATE"`) {
+		t.Fatalf("--json must carry the home the server returned:\n%s", out)
+	}
+}
+
+func TestAgentUpdate3335JSONCarriesNullAfterAClear(t *testing.T) {
+	_, out, err := runTeamTask(t, map[string]string{"SetAgentDefaultChatHome": `{"data":{"updateAgent":` + agentWithHome3335(`null`) + `}}`},
+		"agent", "update", "agt1", "--clear-default-chat-home", "--json")
+	if err != nil || !strings.Contains(out, `"defaultChatHome": null`) {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func TestAgentUpdate3335FailuresOfEitherRequest(t *testing.T) {
+	const fail = `{"errors":[{"message":"boom","extensions":{"code":"FORBIDDEN"}}],"data":null}`
+	// First request refused (older server, no permission): nothing else is sent.
+	calls, _, err := runTeamTask(t, map[string]string{"SetAgentDefaultChatHome": fail},
+		"agent", "update", "agt1", "--default-chat-home", "PERSONAL", "--name", "Renamed")
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	for _, c := range *calls {
+		if c.Op == "UpdateAgent" {
+			t.Fatal("a refused home must send nothing else")
+		}
+	}
+	// Schema mismatch on an older server is a usage-class refusal and also sends nothing else.
+	const mismatch = `{"errors":[{"message":"Cannot query field \"defaultChatHome\" on type \"Agent\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}],"data":null}`
+	calls, _, err = runTeamTask(t, map[string]string{"SetAgentDefaultChatHome": mismatch},
+		"agent", "update", "agt1", "--default-chat-home", "PERSONAL", "--name", "Renamed")
+	if err == nil || exitCodeFor(err) != exitcode.Usage {
+		t.Fatalf("older server: want exit 2, got %v", err)
+	}
+	for _, c := range *calls {
+		if c.Op == "UpdateAgent" {
+			t.Fatal("a schema mismatch must send nothing else")
+		}
+	}
+	// Second request refused after the home was set: the home was sent and the
+	// failure says so on stderr.
+	calls, _, stderr, err := runTeamTaskAll1524(t, map[string]string{
+		"SetAgentDefaultChatHome": `{"data":{"updateAgent":` + agentWithHome3335(`"PERSONAL"`) + `}}`,
+		"UpdateAgent":             fail,
+	}, "agent", "update", "agt1", "--default-chat-home", "PERSONAL", "--name", "Renamed")
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if findCall(t, calls, "SetAgentDefaultChatHome").Vars["defaultChatHome"] != "PERSONAL" || !strings.Contains(stderr, "default chat home was already set") {
+		t.Fatalf("partial failure must be named:\n%s", stderr)
 	}
 }

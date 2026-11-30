@@ -917,7 +917,7 @@ func newCmdUpdate(f *cmdutil.Factory) *cobra.Command {
 	var updateContextCap int
 	var noContextCap bool
 	var defaultChatHome string
-	var clearDefaultChatHome bool
+	var clearDefaultChatHome, homeWritten bool
 	var surfaces, memberRoles []string
 	cmd := &cobra.Command{
 		Use:   "update <ref>",
@@ -1072,6 +1072,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 				}
 				updated = &resp.UpdateAgent.AgentFields
 				homeValue = chatHomeRaw(resp.UpdateAgent.DefaultChatHome)
+				homeWritten = true
 			}
 			if changed("name") || changed("description") || changed("type") || changed("visibility") ||
 				changed("system-memory") || changed("surface") || changed("urn") ||
@@ -1154,6 +1155,16 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 			dto.DefaultChatHome = homeValue
 			return emitAgent(f, dto, "✓ updated")
 		},
+	}
+	// The home is its own request, sent first: when a later request fails, say the
+	// home was already set, so a failed command is not read as "nothing changed".
+	runUpdate := cmd.RunE
+	cmd.RunE = func(c *cobra.Command, args []string) error {
+		err := runUpdate(c, args)
+		if err != nil && homeWritten {
+			fmt.Fprintln(f.IOStreams.ErrOut, "note: the default chat home was already set before this failure; the remaining changes may not have been applied")
+		}
+		return err
 	}
 	cmd.Flags().StringVar(&lifecycle, "lifecycle", "", "worker process lifecycle: LONG_LIVED or SHORT_LIVED (omitted keeps the current value; needs a newer server)")
 	cmd.Flags().StringVar(&name, "name", "", "agent name")
@@ -1997,7 +2008,9 @@ func writeDefaultChatHomeLine(w io.Writer, raw json.RawMessage) error {
 	label := "none"
 	if string(raw) != "null" {
 		var s string
-		_ = json.Unmarshal(raw, &s)
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return fmt.Errorf("the server returned a default chat home that is not a string: %s", output.SafeCell(string(raw)))
+		}
 		label = output.SafeCell(s)
 	}
 	_, err := fmt.Fprintf(w, "  default chat home: %s\n", label)

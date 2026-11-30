@@ -1,6 +1,9 @@
 package gqltypes
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 // ChatHomeInput is bound rather than generated (cli#3335) because
 // updateAgent's defaultChatHome has THREE wire states and genqlient's optional
@@ -23,5 +26,10 @@ func (c ChatHomeInput) MarshalJSON() ([]byte, error) {
 	if c.Clear {
 		return []byte("null"), nil
 	}
-	return json.Marshal(c.Value)
+	switch c.Value {
+	case "APP_SHARED", "PERSONAL", "PRIVATE":
+		return json.Marshal(c.Value)
+	}
+	// The zero value is neither a home nor a clear: refuse it rather than send "".
+	return nil, fmt.Errorf("ChatHomeInput: %q is not APP_SHARED, PERSONAL or PRIVATE, and Clear is not set", c.Value)
 }
