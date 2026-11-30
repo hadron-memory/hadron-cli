@@ -33,6 +33,7 @@ don't batch to end-of-session.
 make build      # version-stamped binary at bin/hadron (ldflags from `git describe`)
 make test       # go test ./...
 make lint       # golangci-lint run (gofmt is gated here — a diff fails the build)
+make conflict-markers-check  # fail on a committed conflict-marker line in any tracked file (CI gate)
 make fmt        # golangci-lint fmt — apply the formatting `make lint` gates on
 make generate   # regenerate genqlient code from the committed schema snapshot
 make schema     # re-export the schema from ../hadron-server, then generate
