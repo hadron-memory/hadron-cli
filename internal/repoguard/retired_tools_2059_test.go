@@ -32,7 +32,18 @@ func repoRoot(t *testing.T) string {
 }
 
 func TestNothingNamesTheRetiredHostTools2059(t *testing.T) {
-	root := repoRoot(t)
+	hits, err := retiredToolHits(repoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) > 0 {
+		t.Errorf("%d reference(s) to a retired host tool outside docs/plans/ (cli#2059):\n%s", len(hits), strings.Join(hits, "\n"))
+	}
+}
+
+// retiredToolHits returns "path:line: name" for every line under root that
+// names a retired tool.
+func retiredToolHits(root string) ([]string, error) {
 	self := filepath.Join("internal", "repoguard", "retired_tools_2059_test.go")
 	var hits []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -63,10 +74,5 @@ func TestNothingNamesTheRetiredHostTools2059(t *testing.T) {
 		}
 		return nil
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(hits) > 0 {
-		t.Errorf("%d reference(s) to a retired host tool outside docs/plans/ (cli#2059):\n%s", len(hits), strings.Join(hits, "\n"))
-	}
+	return hits, err
 }
