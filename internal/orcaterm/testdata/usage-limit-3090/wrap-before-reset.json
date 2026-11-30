@@ -1,0 +1,21 @@
+{
+ "ok": true,
+ "result": {
+  "terminal": {
+   "source": "screen",
+   "draft": "R",
+   "tail": [
+    "  Thought for 19s, ran 2 shell commands",
+    "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will",
+    "  reset at 2026-11-30 11:22:43][2026113009174741a51c5622c842a6]",
+    "❯ continue",
+    "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will",
+    "  reset at 2026-11-30 11:22:43][20261130093746d023e8d8d5cb42c8]",
+    "───────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "───────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⏵⏵ bypass permissions on (shift+tab to cycle)"
+   ]
+  }
+ }
+}

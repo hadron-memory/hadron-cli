@@ -1,0 +1,22 @@
+{
+ "ok": true,
+ "result": {
+  "terminal": {
+   "source": "screen",
+   "draft": "R",
+   "tail": [
+    "● The open task is my QA carry seat on hadron-cli#3392. Let me start it and find the hadron-cli checkout:",
+    "  Thought for 5s, listed 1 directory, ran 2 shell commands",
+    "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will reset at",
+    "  2026-11-30 11:22:43][2026113009173375fcc01aa7e94608]",
+    "❯ continue",
+    "● API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. Your limit will reset at",
+    "  2026-11-30 11:22:43][202611300937038ca71eca33424cb4]",
+    "─────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "─────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⏵⏵ bypass permissions on (shift+tab to cycle)"
+   ]
+  }
+ }
+}
