@@ -217,7 +217,7 @@ func TestStopAfterAgentEndedSessionNeedsTheCwdProof2980(t *testing.T) {
 	f.p.mu.Unlock()
 	f.sweep(t)
 	f.notStopped(t, "the launched agent runs in another worktree than the worker's")
-	f.skippedFor(t, "WORKTREE_MISMATCH", "is not the worker's worktree")
+	f.skippedFor(t, "WORKTREE_MISMATCH", "is not the worker's worktree repo/iris")
 
 	missing := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 	missing.p.mu.Lock()
@@ -225,7 +225,7 @@ func TestStopAfterAgentEndedSessionNeedsTheCwdProof2980(t *testing.T) {
 	missing.p.mu.Unlock()
 	missing.sweep(t)
 	missing.notStopped(t, "the launched agent's worktree is not recorded")
-	missing.skippedFor(t, "WORKTREE_MISMATCH", "worktree is not recorded")
+	missing.skippedFor(t, "WORKTREE_MISMATCH", "worktree for repo/iris is not recorded")
 
 	for _, tc := range []struct {
 		name    string
@@ -523,18 +523,23 @@ func TestStopAfterEndSkipDedupePair3472(t *testing.T) {
 			t.Errorf("event %d=%+v, want %+v", i, got[i], want)
 		}
 	}
-	// Another worker's slot is retained; a confirmed stop clears only this one.
+	// Another worker's write must not evict this worker's last pair.
 	f.p.skipStopAfterEnd("other", "s9", "X", "detail")
+	f.p.skipStopAfterEnd("id-iris", "s2", "A", "detail")
+	if got := len(f.logged("session-ended-stop-skipped")); got != 5 {
+		t.Fatalf("other worker's write evicted the standing pair: got %d events, want 5", got)
+	}
 	f.sweep(t)
-	f.p.mu.Lock()
-	_, remains := f.p.stopAfterEndSkips["id-iris"]
-	other := f.p.stopAfterEndSkips["other"]
-	f.p.mu.Unlock()
-	if remains || other != "s9\x00X" || len(f.logged("session-ended-stop")) != 1 {
-		t.Fatalf("confirmed stop did not clear only its own slot: remains=%v other=%q events=%+v", remains, other, f.events)
+	if len(f.logged("session-ended-stop")) != 1 {
+		t.Fatalf("the control stop was not confirmed: %+v", f.events)
+	}
+	// The stop clears this worker's pair but retains the other worker's.
+	f.p.skipStopAfterEnd("other", "s9", "X", "detail")
+	if got := len(f.logged("session-ended-stop-skipped")); got != 5 {
+		t.Fatalf("confirmed stop cleared another worker's pair: got %d events, want 5", got)
 	}
 	f.p.skipStopAfterEnd("id-iris", "s2", "A", "detail")
-	if len(f.logged("session-ended-stop-skipped")) != 6 {
-		t.Fatal("same pair must log again after confirmed stop")
+	if got := len(f.logged("session-ended-stop-skipped")); got != 6 {
+		t.Fatalf("same pair must log again after confirmed stop: got %d events, want 6", got)
 	}
 }
