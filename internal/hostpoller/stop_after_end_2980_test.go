@@ -5,6 +5,7 @@ package hostpoller
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -109,6 +110,18 @@ func (f *stopAfterEnd2980) logged(kind string) []Event {
 	return out
 }
 
+// skippedFor asserts the not-stopped reason the host logged names the guard
+// that decided, so a guard backstopped by a later one is still pinned.
+func (f *stopAfterEnd2980) skippedFor(t *testing.T, want string) {
+	t.Helper()
+	for _, e := range f.logged("session-ended-stop-skipped") {
+		if strings.Contains(e.Detail, want) {
+			return
+		}
+	}
+	t.Errorf("no skip reason in the host log names %q: %+v", want, f.logged("session-ended-stop-skipped"))
+}
+
 func (f *stopAfterEnd2980) notStopped(t *testing.T, why string) {
 	t.Helper()
 	if n := f.ended.terminations(); n != 0 {
@@ -195,11 +208,15 @@ func TestStopAfterAgentEndedSessionNotWhileATaskIsOpen2980(t *testing.T) {
 // or an unreadable binding is not stopped.
 func TestStopAfterAgentEndedSessionNeedsTheCwdProof2980(t *testing.T) {
 	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	if err := os.MkdirAll(f.p.config().WorktreePath("repo/other"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	f.p.mu.Lock()
 	f.p.agentTrees["id-iris"] = "repo/other"
 	f.p.mu.Unlock()
 	f.sweep(t)
 	f.notStopped(t, "the launched agent runs in another worktree than the worker's")
+	f.skippedFor(t, "could not be verified")
 
 	for name, b := range map[string]delivery.Binding{
 		"another worker":  {WorkerID: "id-someone", SessionID: "x"},
@@ -222,6 +239,7 @@ func TestStopAfterAgentEndedSessionNeedsTheSessionProof2980(t *testing.T) {
 	f.p.mu.Unlock()
 	f.sweep(t)
 	f.notStopped(t, "the session the agent serves is not recorded (a launch that has not bound yet)")
+	f.skippedFor(t, "is not recorded")
 
 	g := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 	first := g.src.nth
@@ -239,6 +257,40 @@ func TestStopAfterAgentEndedSessionNeedsTheSessionProof2980(t *testing.T) {
 	h.src.failAt = 2
 	h.sweep(t)
 	h.notStopped(t, "the fresh read failed")
+	h.skippedFor(t, "could not be re-read")
+
+	// A fresh read that no longer shows the worker on this host, or shows it
+	// with another worktree, voids the proof.
+	for name, rows := range map[string][]RelaunchWorker{
+		"no row":         {},
+		"other worktree": {{WorkerID: "id-iris", Family: "claude", Desired: "RUNNING", Reason: "LONG_LIVED", Worktrees: []string{"repo/other"}}},
+	} {
+		k := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+		base := k.src.nth
+		k.src.nth = func(read int) RelaunchSnapshot {
+			s := base(read)
+			if read > 1 {
+				s.Workers = rows
+			}
+			return s
+		}
+		k.sweep(t)
+		k.notStopped(t, "fresh read: "+name)
+		k.skippedFor(t, "no longer shows the worker")
+	}
+}
+
+// A standing reason not to stop is logged once, not on every pass.
+func TestStopAfterAgentEndedSessionLogsAStandingSkipOnce2980(t *testing.T) {
+	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	f.openTask = true
+	f.sweep(t)
+	f.sweep(t)
+	f.sweep(t)
+	if n := len(f.logged("session-ended-stop-skipped")); n != 1 {
+		t.Fatalf("the same skip was logged %d times over three passes, want 1", n)
+	}
+	f.notStopped(t, "a task is open")
 }
 
 // The tree-clean proof: a dirty tree, a directory that is not a Git tree, and

@@ -293,6 +293,12 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 			report.add(row.WorkerID, outcome, code)
 			continue
 		}
+		if row.SessionID == "" {
+			// cli#2980: a stop_on_end: always worker whose agent ended its own
+			// session. Local only: the row's run-record line below stays the
+			// NO_OPEN_SESSION skip relaunchRunner gives it.
+			p.sweepStopAfterEnd(ctx, d, initial, row)
+		}
 		runner, target, skip, ok := p.relaunchRunner(d, initial, row, journal, generation, nil)
 		if !ok {
 			report.add(row.WorkerID, "SKIPPED", skip)

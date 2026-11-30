@@ -24,6 +24,7 @@ func wireRelaunch(p *hostpoller.Poller, cfg *hostpoller.Config, server *hostServ
 		Ready:        managedDaemonProbe(cfg),
 		Notice:       server.ReportRelaunch,
 		EndAgentless: server.EndAgentless,
+		OpenTasks:    server.OpenTasks,
 	})
 }
 
