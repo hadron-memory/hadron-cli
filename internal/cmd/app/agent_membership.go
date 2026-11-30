@@ -13,8 +13,10 @@ import (
 )
 
 // appAgentDTO is the stable --json shape of one AppAgent join row.
-// GrantRequests (cli#3377) is additive and always present: the server field is
-// non-null, and an absent report is refused before this DTO is written.
+// GrantRequests (cli#3377) is additive and its key is always present in --json:
+// the server field is non-null, so it is null exactly when the report was
+// refused (absent, or an unknown skip reason) after the install committed. The
+// row is still written, then the command exits 1 naming the report.
 type appAgentDTO struct {
 	AppID         string                           `json:"appId"`
 	AppURN        string                           `json:"appUrn"`
@@ -66,7 +68,15 @@ a pending grant, and requests skipped with the server's reason (a skipped
 request stays as it was, readable in the Agent's memory). --json is the
 installed row plus a grantRequests object with written, alreadyPending and
 skipped arrays. Reading the report needs a server released on or after
-2026-11-29; an older server fails the whole install call, not only the report.`,
+2026-11-29; an older server fails the whole install call, not only the report.
+
+If the CLI refuses the report (it is absent, or names a skip reason this CLI
+does not know), the install has already committed: the Agent is installed, the
+row prints as above, and then the command exits 1 naming the report. That
+exit code 1 is about the report only; do not repeat the command. A repeat is
+refused because the Agent is already installed and writes nothing. Only
+removing the Agent and installing it again writes its grant requests as new
+pending grants, and removing it ends its own grants in this App.`,
 		Example: `  hadron app agent add hrn:app:acme.com:eng-team hrn:agent:acme.com:iris
   hadron app agent add acme.com:eng-team hrn:agent:acme.com:iris --training-mode`,
 		Args: cobra.ExactArgs(2),
