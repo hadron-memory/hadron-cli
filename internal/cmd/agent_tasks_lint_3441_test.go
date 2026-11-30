@@ -163,8 +163,9 @@ func TestAgentTasksLint3441DeepRefusalJSONEnvelope(t *testing.T) {
 
 // The help states the facts a caller needs: the server floor, every exit code, the trim of the ref and that
 // --deep=false is refused too. Fragments, not sentences, so the wording can move. Exit 2 is stated in four sentences
-// (too many tasks, a blank ref, --deep, an older server), so each is pinned by its own clause: a bare "exit 2" would
-// stay matched by the others when one sentence loses it (cli#3457).
+// (too many tasks, a blank ref, --deep, an older server), so each is pinned by its own clause, subject included: a
+// bare "exit 2" would stay matched by the others when one sentence loses it (cli#3457). The count over Long catches a
+// fifth sentence added without a pin, or one dropped whose clause was reworded into another.
 func TestAgentTasksLint3441HelpStatesFloorExitsTrimAndDeep(t *testing.T) {
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -173,12 +174,25 @@ func TestAgentTasksLint3441HelpStatesFloorExitsTrimAndDeep(t *testing.T) {
 		t.Fatal(err)
 	}
 	help := strings.Join(strings.Fields(out.String()), " ")
-	for _, want := range []string{"0.71.0 or later", "exit 0", "exit 1", "exit 2", "exit 4", "exit 5", "whitespace around <agentRef> is dropped",
-		"is refused with the server's message (exit 2)", "blank reference is refused with exit 2",
-		"--deep=false included, with exit 2", "older server refuses the call (exit 2)", "--deep=false"} {
+	facts := []string{"0.71.0 or later", "exit 0", "exit 1", "exit 4", "exit 5", "whitespace around <agentRef> is dropped"}
+	exit2Clauses := []string{
+		"more tasks than the server lints at once is refused with the server's message (exit 2)",
+		"an empty or blank reference is refused with exit 2",
+		"The flag is refused in every form, --deep=false included, with exit 2",
+		"an older server refuses the call (exit 2)",
+	}
+	for _, want := range append(facts, exit2Clauses...) {
 		if !strings.Contains(help, want) {
 			t.Errorf("agent tasks lint --help must state %q:\n%s", want, out.String())
 		}
+	}
+	cmd, _, err := root.Find([]string{"agent", "tasks", "lint"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Join(strings.Fields(cmd.Long), " ")
+	if got := strings.Count(long, "exit 2"); got != len(exit2Clauses) {
+		t.Errorf("agent tasks lint Long states exit 2 %d times, want %d (one per pinned clause):\n%s", got, len(exit2Clauses), cmd.Long)
 	}
 }
 
