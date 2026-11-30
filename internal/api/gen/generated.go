@@ -65801,6 +65801,61 @@ func (v *HostUpWorkerReposWorker) GetId() string { return v.Id }
 // GetRepos returns HostUpWorkerReposWorker.Repos, and is useful for accessing the field via an interface.
 func (v *HostUpWorkerReposWorker) GetRepos() []string { return v.Repos }
 
+// HostWorkerOpenTasksAgentTasksPageAgentTaskPage includes the requested fields of the GraphQL type AgentTaskPage.
+// The GraphQL type's documentation follows.
+//
+// #2212 A3 — one page of an App's agent tasks, counted over the same filter and read gate.
+type HostWorkerOpenTasksAgentTasksPageAgentTaskPage struct {
+	Total int                                                             `json:"total"`
+	Items []*HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask `json:"items"`
+}
+
+// GetTotal returns HostWorkerOpenTasksAgentTasksPageAgentTaskPage.Total, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPage) GetTotal() int { return v.Total }
+
+// GetItems returns HostWorkerOpenTasksAgentTasksPageAgentTaskPage.Items, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPage) GetItems() []*HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask {
+	return v.Items
+}
+
+// HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask includes the requested fields of the GraphQL type AgentTask.
+// The GraphQL type's documentation follows.
+//
+// One piece of work a team App has assigned, or wants assigned
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:01). The platform records who holds it, since when and how it
+// ended; it never reads what the work is. Readable by the App's participants,
+// workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask struct {
+	Id     string          `json:"id"`
+	Status AgentTaskStatus `json:"status"`
+}
+
+// GetId returns HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask.Id, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask) GetId() string { return v.Id }
+
+// GetStatus returns HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask.Status, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask) GetStatus() AgentTaskStatus {
+	return v.Status
+}
+
+// HostWorkerOpenTasksResponse is returned by HostWorkerOpenTasks on success.
+type HostWorkerOpenTasksResponse struct {
+	// #2212 A3 (hrn:node:hadronmemory.com:specs:cor:api:120:04): agentTasks as a page. The filters are agentTasks' own (one
+	// shared filter), and the order is the same (newest first, then id); only the paging differs, as below. total counts the tasks the same filter matches,
+	// never a task the caller cannot read: the App read gate (hrn:node:hadronmemory.com:specs:cor:agt:050:21) runs first, and
+	// an App you do not participate in answers APP_NOT_FOUND exactly like an absent one, never an empty page. hasMore is
+	// whether tasks remain past this page; pass offset + items length to continue. limit defaults to 20, 0 returns only total,
+	// and over 200 is served as 200. Unlike agentTasks, an externalIds batch with no limit is not widened to 200: it pages at
+	// 20 like any filter, and hasMore says whether more of the batch remains.
+	// items and total are read in one snapshot, so total and hasMore always describe the rows served.
+	AgentTasksPage *HostWorkerOpenTasksAgentTasksPageAgentTaskPage `json:"agentTasksPage"`
+}
+
+// GetAgentTasksPage returns HostWorkerOpenTasksResponse.AgentTasksPage, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksResponse) GetAgentTasksPage() *HostWorkerOpenTasksAgentTasksPageAgentTaskPage {
+	return v.AgentTasksPage
+}
+
 type IdentifyUserMethod string
 
 const (
@@ -146546,6 +146601,18 @@ type __HostUpWorkerReposInput struct {
 // GetRef returns __HostUpWorkerReposInput.Ref, and is useful for accessing the field via an interface.
 func (v *__HostUpWorkerReposInput) GetRef() string { return v.Ref }
 
+// __HostWorkerOpenTasksInput is used internally by genqlient
+type __HostWorkerOpenTasksInput struct {
+	AppRef string `json:"appRef"`
+	Worker string `json:"worker"`
+}
+
+// GetAppRef returns __HostWorkerOpenTasksInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostWorkerOpenTasksInput) GetAppRef() string { return v.AppRef }
+
+// GetWorker returns __HostWorkerOpenTasksInput.Worker, and is useful for accessing the field via an interface.
+func (v *__HostWorkerOpenTasksInput) GetWorker() string { return v.Worker }
+
 // __ImpersonationSessionInput is used internally by genqlient
 type __ImpersonationSessionInput struct {
 	Ref string `json:"ref"`
@@ -180493,6 +180560,52 @@ func HostUpWorkerRepos(
 	}
 
 	data_ = &HostUpWorkerReposResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by HostWorkerOpenTasks.
+const HostWorkerOpenTasks_Operation = `
+query HostWorkerOpenTasks ($appRef: ID!, $worker: String!) {
+	agentTasksPage(appRef: $appRef, assignee: {worker:$worker}, status: [PENDING,STARTED], limit: 1) {
+		total
+		items {
+			id
+			status
+		}
+	}
+}
+`
+
+// hadron-cli#2980: the "task finished" proof of the stop after an agent-ended
+// session. One fresh read: does any task assigned to the worker in this App
+// remain PENDING or STARTED (a started task waiting on its child tasks is
+// STARTED)? total answers it; one item is read so its state can be checked.
+// Host key, never the worker session: the App read gate admits the App's own
+// live key without a session binding (#1755).
+func HostWorkerOpenTasks(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	worker string,
+) (data_ *HostWorkerOpenTasksResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostWorkerOpenTasks",
+		Query:  HostWorkerOpenTasks_Operation,
+		Variables: &__HostWorkerOpenTasksInput{
+			AppRef: appRef,
+			Worker: worker,
+		},
+	}
+
+	data_ = &HostWorkerOpenTasksResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
