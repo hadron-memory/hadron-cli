@@ -9,6 +9,7 @@ import (
 	"github.com/Khan/genqlient/graphql"
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
+	"github.com/hadron-memory/hadron-cli/internal/bootpreview"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 	"github.com/hadron-memory/hadron-cli/internal/output"
@@ -16,8 +17,10 @@ import (
 )
 
 // hadron-cli#2062 (C7, epic hadron-server#4229): `team session recover` is the
-// ONE read that replaces the five a fresh run makes today (session whoami,
-// worker get, the state note, mentions since the watermark, task mine).
+// ONE read that replaces four a fresh run makes (session whoami, the state
+// note, mentions since the watermark, task mine). It does not print the boot
+// prompt: its first line names the boot prompt's revision and the command that
+// prints it, `team session boot-prompt` (hadron-cli#3341).
 //
 // STRICTLY READ-ONLY. Every request here is made on the command's own context,
 // which never carries api.WithSession, so no X-Hadron-Session header is sent:
@@ -42,17 +45,29 @@ const (
 // (agentic-usage.md). Explicit DTOs, never genqlient structs; slices are []
 // and never null; a value the server withheld or that does not exist is null.
 type recoverDTO struct {
-	Worker             recoverWorkerDTO   `json:"worker"`
-	Session            recoverSessionDTO  `json:"session"`
-	Tasks              []recoverTaskDTO   `json:"tasks"`
-	TasksMore          bool               `json:"tasksMore"`
-	StateNote          *recoverNoteDTO    `json:"stateNote"`
-	StandingDirections *string            `json:"standingDirections"`
-	Mentions           recoverMentionsDTO `json:"mentions"`
+	// BootPrompt names what the worker's next bind would be served and the command that prints it (hadron-cli#3341);
+	// null when the read failed (then listed under unavailable).
+	BootPrompt         *recoverBootPromptDTO `json:"bootPrompt"`
+	Worker             recoverWorkerDTO      `json:"worker"`
+	Session            recoverSessionDTO     `json:"session"`
+	Tasks              []recoverTaskDTO      `json:"tasks"`
+	TasksMore          bool                  `json:"tasksMore"`
+	StateNote          *recoverNoteDTO       `json:"stateNote"`
+	StandingDirections *string               `json:"standingDirections"`
+	Mentions           recoverMentionsDTO    `json:"mentions"`
 	// Unavailable lists every section that could not be read, with the
 	// reason. A section named here is null/empty because the read failed, NOT
 	// because there was nothing: the command also exits 7.
 	Unavailable []recoverUnavailableDTO `json:"unavailable"`
+}
+
+type recoverBootPromptDTO struct {
+	PointerLevel   *string `json:"pointerLevel"`
+	CompiledNodeID *string `json:"compiledNodeId"`
+	Revision       *int    `json:"revision"`
+	Refusal        *string `json:"refusal"`
+	Command        string  `json:"command"`
+	label          string
 }
 
 type recoverWorkerDTO struct {
@@ -104,7 +119,16 @@ type recoverMentionsDTO struct {
 type recoverUnavailableDTO struct {
 	Section string `json:"section"`
 	Reason  string `json:"reason"`
+	// Kind is "error" for a read that failed, which makes recover exit 7, or "not-visible" for a boot prompt the
+	// server masks from this credential, which does not (hadron-cli#3346 D3).
+	Kind string `json:"kind"`
 }
+
+// The kinds of an unavailable entry.
+const (
+	recoverUnavailableError      = "error"
+	recoverUnavailableNotVisible = "not-visible"
+)
 
 // standingDirections returns the body of the "Standing directions" section of
 // a state note, verbatim, up to the next heading of the same or a higher
@@ -148,10 +172,15 @@ func newCmdSessionRecover(f *cmdutil.Factory) *cobra.Command {
 	var mentionsLimit int
 	cmd := &cobra.Command{
 		Use:   "recover",
-		Short: "Print everything a fresh run needs to resume: worker, tasks, state note, mentions",
+		Short: "Print what a fresh run needs to resume: boot prompt revision, worker, tasks, state note, mentions",
 		Long: `Recover your context in one read-only call. It prints, for this
 worktree's bound worker:
 
+  boot prompt  first: the revision the worker's next bind would be served (or
+             the refusal code), read for the bound session as that command
+             reads it, and the command that prints the text,
+             ` + "`" + bootPromptCommand + "`" + `. Read that prompt in full: it is your
+             instructions, and recover does not print it
   worker     who you are: name, role, URN, App, and the bound session
              (open or ended, as the server says)
   tasks      your PENDING and STARTED tasks (up to 200; tasksMore says more exist)
@@ -161,8 +190,9 @@ worktree's bound worker:
   mentions   team-chat messages that mention you after your server read
              watermark (oldest first, --mentions-limit, default 20)
 
-It REPLACES: session whoami, worker get, the state note read, chat read
---mentions-me --since <watermark>, task mine.
+It REPLACES: session whoami, the state note read, chat read
+--mentions-me --since <watermark>, task mine. It does not replace reading the
+boot prompt.
 
 STRICTLY READ-ONLY. It sends no session identity, so it records no
 heartbeat and acknowledges nothing: it does not advance your read watermark
@@ -170,9 +200,12 @@ heartbeat and acknowledges nothing: it does not advance your read watermark
 reading never makes a session live. It needs a worker binding; without one it
 exits 2 and names ` + "`team session start`" + `.
 
-A section that cannot be read is listed under "unavailable" with the reason, is
-null or empty in --json, and the command exits 7 after printing the rest: an
-unreadable section never reads as "nothing to do".`,
+A section that cannot be read is listed under "unavailable" with the reason and
+"kind":"error", is null or empty in --json, and the command exits 7 after
+printing the rest: an unreadable section never reads as "nothing to do". A boot
+prompt read the server answers as absent (the case session boot-prompt exits 4
+for) is listed with "kind":"not-visible" and does not by itself make the
+command exit 7.`,
 		Example: "  hadron team session recover\n  hadron team session recover --json | jq '.tasks[].title'",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -210,7 +243,34 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 		Unavailable: []recoverUnavailableDTO{},
 	}
 	fail := func(section string, err error) {
-		dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: section, Reason: api.MapError(err).Error()})
+		dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: section, Reason: api.MapError(err).Error(), Kind: recoverUnavailableError})
+	}
+
+	// Boot prompt: what the next bind would be served, named, not printed (hadron-cli#3341).
+	// The same field `session boot-prompt` reads (hadron-cli#3353), so the two cannot disagree.
+	if r, err := gen.SessionBootPromptOutcome(ctx, client, b.SessionID); err != nil {
+		mapped := mapSessionBootPromptError(err, b.SessionID, b.WorkerName)
+		if sessionNotVisible(err) {
+			// Not visible, not failed: the server answers a session of someone else's, or none, as absent, the case
+			// `boot-prompt` exits 4 for. The answer is final, so a retry cannot change it and recover does not exit 7 for
+			// it (hadron-cli#3346 D3). Decided on the server's code, never on the mapped exit code: another not-found
+			// (a NOT_FOUND or *_NOT_FOUND code on the default arm) is a failed read and exits 7 (#3358 blind delta F1). And only
+			// when the masking code is the ONLY error and sits at sessionBootPrompt's own path: a real failure riding
+			// beside it is not folded into not-visible (hadron-cli#3366 E13, #3372 G2).
+			//
+			// A null outcome on a 200 answer is not this case: it is the server saying nothing, an unread section
+			// (kind error, exit 7) below, as a nil worker is. Masking arrives only as the typed error; a field that can
+			// be null for another reason (version skew) must never read as "not visible" (hadron-cli#3366 E2).
+			dto.Unavailable = append(dto.Unavailable, recoverUnavailableDTO{Section: "bootPrompt", Kind: recoverUnavailableNotVisible, Reason: mapped.Error()})
+		} else {
+			fail("bootPrompt", mapped)
+		}
+	} else if r == nil || r.SessionBootPrompt == nil {
+		fail("bootPrompt", exitcode.Newf(exitcode.Unavailable, "the server answered without the boot prompt of session %s", output.SafeCell(b.SessionID)))
+	} else {
+		p := bootpreview.Project(r.SessionBootPrompt, "WORKER", nil)
+		dto.BootPrompt = &recoverBootPromptDTO{PointerLevel: p.PointerLevel, CompiledNodeID: p.CompiledNodeID, Revision: p.ServedRevSeq,
+			Refusal: p.BootPromptRefusal, Command: bootPromptCommand, label: p.Label()}
 	}
 
 	// Session: the server's word on whether the bound session is still open.
@@ -287,11 +347,7 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 	if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error { return renderRecover(w, dto) }); err != nil {
 		return err
 	}
-	if len(dto.Unavailable) > 0 {
-		names := make([]string, 0, len(dto.Unavailable))
-		for _, u := range dto.Unavailable {
-			names = append(names, u.Section)
-		}
+	if names := failedSections(dto.Unavailable); len(names) > 0 {
 		return exitcode.Newf(exitcode.Unavailable, "recovery incomplete: could not read %s (see \"unavailable\"); an unread section is not an empty one — retry", strings.Join(names, ", "))
 	}
 	return nil
@@ -328,8 +384,37 @@ func isNodeNotFound(err error) bool {
 	return exitcode.FromError(api.MapError(err)) == exitcode.NotFound
 }
 
+// failedSections names the unavailable sections that make recover exit 7: every entry but a not-visible one. It
+// fails closed (#3358 blind F1): an entry of any other kind, or none, is a failed read, never "nothing to do".
+func failedSections(us []recoverUnavailableDTO) []string {
+	names := make([]string, 0, len(us))
+	for _, u := range us {
+		if u.Kind != recoverUnavailableNotVisible {
+			names = append(names, u.Section)
+		}
+	}
+	return names
+}
+
+// bootPromptNotVisible is true when the boot prompt is listed as masked rather than failed.
+func bootPromptNotVisible(d recoverDTO) bool {
+	for _, u := range d.Unavailable {
+		if u.Section == "bootPrompt" && u.Kind == recoverUnavailableNotVisible {
+			return true
+		}
+	}
+	return false
+}
+
 func renderRecover(w io.Writer, d recoverDTO) error {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
+	if d.BootPrompt != nil {
+		p("boot prompt: %s; read it in full: `%s`\n\n", d.BootPrompt.label, d.BootPrompt.Command)
+	} else if bootPromptNotVisible(d) {
+		p("boot prompt: not visible to this credential (see below); `%s` exits 4\n\n", bootPromptCommand)
+	} else {
+		p("boot prompt: unavailable (see below); read it in full: `%s`\n\n", bootPromptCommand)
+	}
 	p("worker: %s (%s)\n", output.SafeCell(d.Worker.Name), output.SafeCell(d.Worker.Role))
 	if d.Worker.URN != nil {
 		p("  urn: %s\n", output.SafeCell(*d.Worker.URN))

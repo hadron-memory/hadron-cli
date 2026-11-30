@@ -32,7 +32,6 @@ func newCmdSet(f *cmdutil.Factory) *cobra.Command {
 		maxRevCount int
 		schema      string
 		schemaFile  string
-		draftCorpus bool
 		listed      bool
 		settings    memorySettings
 	)
@@ -49,7 +48,11 @@ func newCmdSet(f *cmdutil.Factory) *cobra.Command {
 		Long: `Create a memory, or change one.
 
 To create one for your organization, give --org and --name. The URN's slug
-comes from the name ("Project KB" becomes project-kb) unless you give --slug.
+comes from the name ("Project KB" becomes project-kb) unless you give --slug,
+which is sent with the create, so a taken or reserved slug is refused and
+nothing is created. Without --slug a name that is already in use is no longer
+refused once the server iterates derived slugs: the memory is created under a
+suffixed slug (project-kb-2, say), so read the URN the output shows.
 The output shows the new URN, class and visibility:
 
   hadron memory set --org acme.com --name "Project KB"
@@ -58,7 +61,9 @@ To work in it, pass that URN with -m (node create -m hrn:mem:acme.com:project-kb
 ...). memory set-active saves it as the default for spec and coding commands.
 
 To change a memory, name it first; only the fields you pass change. --slug on
-a change renames the memory, so its URN and the URN of every node in it change.
+a change renames the memory, so its URN and the URN of every node in it change,
+except that a personal or private memory in an App keeps its slug (the server
+refuses the call and nothing in it is applied).
 
   hadron memory set acme.com:project-kb --description "Long-form description"
 
@@ -88,10 +93,24 @@ Settings:
   --tag                on a change, replaces all tags.
 
 Apps:
-  --app <app> --agent <agent> --class app|personal|private --name <name>
-  creates a memory for an Agent installed in the App. There is no --slug: the
-  server names it. To attach a personal or private memory you already have,
-  use memory attach.
+  --app <app> --agent <agent> --class app --name <name>
+  creates an app memory for an Agent installed in the App. There is no --slug:
+  the server names it. To make a memory you can already read visible to an
+  App without creating a new one, use memory attach: it puts a memory you
+  can read in the App's scope and gives access to nobody; the server decides
+  the class.
+
+  --app <app> --agent <agent> --class personal|private
+  creates your own personal or private memory in the App. Give no --name: the
+  server names the memory from the App and your handle (your URN and name are
+  printed), a current server ignores a --name here, and you may hold one memory
+  of each class per App. A second create for the same class is refused with
+  exit 5 (APP_USER_MEMORY_ALREADY_EXISTS), and a create whose derived name kept
+  colliding (MEMORY_URN_CONFLICT, no URN shown) also exits 5, each with the
+  server's message. Changing the slug of such a memory later (memory set <ref>
+  --slug) is refused with exit 2 (APP_MEMORY_SLUG_FIXED): its slug is fixed. An older
+  server still uses --name and refuses a create without one as a version
+  mismatch (exit 2).
 
   --app <app> --class app --name <name>, without --agent, adds a new app memory
   that the App's participants read and write. The App must have an Agent
@@ -142,18 +161,6 @@ Apps:
 			}
 			if err := settings.validate(cmd, len(args) == 0, appScoped); err != nil {
 				return err
-			}
-			// Refused before any request: draft is chosen only at creation, and
-			// only createMemory takes it (hadron-server#1447). Gated on Changed so
-			// an explicit --draft-corpus=false is refused on update too, rather
-			// than silently read as "nothing to do".
-			if cmd.Flags().Changed("draft-corpus") {
-				if len(args) > 0 {
-					return exitcode.Newf(exitcode.Usage, "--draft-corpus applies only when creating: an existing memory can never be switched into draft. Nothing was written")
-				}
-				if appScoped {
-					return exitcode.Newf(exitcode.Usage, "--draft-corpus cannot be used with --app/--agent: App-scoped creation takes no draft state. Nothing was written")
-				}
 			}
 			// Pure, so a bad slug is a usage error even offline. Gate on
 			// Changed, not slug != "", so an explicit --slug "" is rejected
@@ -207,31 +214,35 @@ Apps:
 			if cmd.Flags().Changed("tag") {
 				tagsArg = &tags
 			}
-			// The draft-only operation contains the new draftCorpus argument;
-			// ordinary creates use the older document so pre-#1447 servers can
-			// validate it. Omitting a variable alone does not hide an argument.
 			ca := settings.createArgs(cmd)
 			createFreeStanding := func(orgID *string, memoryClass *gen.MemoryClass) (memoryDTO, error) {
-				if draftCorpus {
-					resp, err := gen.CreateMemoryDraft(cmd.Context(), client, orgID, name, memoryClass, optional(short), optional(description), tagsArg, visArg, maxRevArg,
-						ca.category0, ca.category1, ca.category2, ca.data, ca.embeddingSource, ca.vectorIndexEnabled, ca.license, ca.iconURL, ca.heroURL, ca.homeURL, ca.source, ca.readBranch, ca.writeBranch)
-					if err != nil {
-						return memoryDTO{}, api.MapError(err)
+				// cli#3223: a --slug rides in the create call itself (hadron-server#5203
+				// S1), in its own document so a create without --slug still validates
+				// on a server that lacks the argument. No follow-up rename is sent, so
+				// a refused slug writes nothing.
+				var res memoryResult
+				var err error
+				switch {
+				case slug != "":
+					var resp *gen.CreateMemoryWithSlugResponse
+					if resp, err = gen.CreateMemoryWithSlug(cmd.Context(), client, orgID, name, slug, memoryClass, optional(short), optional(description), tagsArg, visArg, maxRevArg,
+						ca.category0, ca.category1, ca.category2, ca.data, ca.embeddingSource, ca.vectorIndexEnabled, ca.license, ca.iconURL, ca.heroURL, ca.homeURL, ca.source, ca.readBranch, ca.writeBranch); err == nil && resp != nil && resp.CreateMemory != nil {
+						res = resp.CreateMemory
 					}
-					if resp == nil || resp.CreateMemory == nil {
-						return memoryDTO{}, exitcode.Newf(exitcode.Error, "server returned no memory")
+				default:
+					var resp *gen.CreateMemoryResponse
+					if resp, err = gen.CreateMemory(cmd.Context(), client, orgID, name, memoryClass, optional(short), optional(description), tagsArg, visArg, maxRevArg,
+						ca.category0, ca.category1, ca.category2, ca.data, ca.embeddingSource, ca.vectorIndexEnabled, ca.license, ca.iconURL, ca.heroURL, ca.homeURL, ca.source, ca.readBranch, ca.writeBranch); err == nil && resp != nil && resp.CreateMemory != nil {
+						res = resp.CreateMemory
 					}
-					return dtoFromMemory(resp.CreateMemory), nil
 				}
-				resp, err := gen.CreateMemory(cmd.Context(), client, orgID, name, memoryClass, optional(short), optional(description), tagsArg, visArg, maxRevArg,
-					ca.category0, ca.category1, ca.category2, ca.data, ca.embeddingSource, ca.vectorIndexEnabled, ca.license, ca.iconURL, ca.heroURL, ca.homeURL, ca.source, ca.readBranch, ca.writeBranch)
 				if err != nil {
 					return memoryDTO{}, api.MapError(err)
 				}
-				if resp == nil || resp.CreateMemory == nil {
+				if res == nil {
 					return memoryDTO{}, exitcode.Newf(exitcode.Error, "server returned no memory")
 				}
-				return dtoFromMemory(resp.CreateMemory), nil
+				return dtoFromMemory(res), nil
 			}
 
 			var m memoryDTO
@@ -278,20 +289,26 @@ Apps:
 					if cmd.Flags().Changed("slug") {
 						return exitcode.Newf(exitcode.Usage, "--slug cannot be used with App-scoped creation; the server assigns the URN")
 					}
-					if name == "" {
-						return exitcode.Newf(exitcode.Usage, "App-scoped creation requires --name")
-					}
 					if class != "app" && class != "personal" && class != "private" {
 						return exitcode.Newf(exitcode.Usage, "App-scoped creation requires --class app, personal, or private")
+					}
+					// cli#3184 (server#5183): the server names a personal or private memory
+					// (derived slug and display name) and ignores a name there, so --name is
+					// required only for --class app. No client-side rule decides the name or the
+					// one-per-class limit: those are the server's.
+					if class == "app" && name == "" {
+						return exitcode.Newf(exitcode.Usage, "App-scoped creation with --class app requires --name")
 					}
 					appRef, err := cmdutil.CanonicalAppRef("--app", app)
 					if err != nil {
 						return err
 					}
-					resp, err := gen.CreateMemoryInApp(cmd.Context(), client, appRef, agent, gen.MemoryClass(class), name, optional(short), optional(description), tagsArg, maxRevArg,
+					resp, err := gen.CreateMemoryInApp(cmd.Context(), client, appRef, agent, gen.MemoryClass(class), optional(name), optional(short), optional(description), tagsArg, maxRevArg,
 						ca.data, ca.embeddingSource, ca.vectorIndexEnabled)
 					if err != nil {
-						return api.MapError(err)
+						// cli#3184: --json errors carry serverCode, so a caller can tell the
+						// one-per-class refusal (APP_USER_MEMORY_ALREADY_EXISTS) from the others.
+						return api.MapErrorKeepingCode(err)
 					}
 					if resp == nil || resp.CreateMemoryInApp == nil {
 						return exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -328,7 +345,7 @@ Apps:
 						case "system":
 							return exitcode.Newf(exitcode.Usage, "--owner-me supports --class personal or private only; system memories are auto-provisioned, not created directly")
 						default:
-							return exitcode.Newf(exitcode.Usage, "--owner-me supports --class personal or private only; pass --org to create a %s memory", class)
+							return exitcode.Newf(exitcode.Usage, "--owner-me supports --class personal or private only; pass --org to create a memory of another class")
 						}
 					}
 					c := gen.MemoryClass("personal")
@@ -357,39 +374,18 @@ Apps:
 					}
 				}
 				verb = "created"
-				// Echo the state a --draft-corpus create actually got, read back
-				// rather than assumed. Only on this path: selecting corpusState on
-				// every create would make an older server reject every create.
-				if draftCorpus {
-					if st, serr := gen.SpecCorpusState(cmd.Context(), client, m.ID); serr != nil {
-						if _, werr := fmt.Fprintf(f.IOStreams.ErrOut, "warning: memory %s was created, but its corpus state could not be read: %v\n", m.URN, api.MapError(serr)); werr != nil {
-							return werr
-						}
-					} else if st != nil && st.Memory != nil {
-						m.CorpusState = corpusStateOf(st.Memory.CorpusState)
-					} else if _, werr := fmt.Fprintf(f.IOStreams.ErrOut, "warning: memory %s was created, but the server returned no corpus state\n", m.URN); werr != nil {
-						return werr
-					}
-				}
-				// createMemory/createMemoryInApp take neither a slug (free-standing
-				// derives it from --name) nor a schema, so apply either in one
-				// follow-up updateMemory. If it fails, the memory still exists under
-				// its derived slug with no schema: keep m as-is, record the error,
-				// and report it as a partial write below.
-				needSlug := !appScoped && slug != "" && !memorySlugIs(m.URN, slug)
-				if needSlug || schemaArg != nil {
-					var urnPtr *string
-					if needSlug {
-						urnPtr = &slug
-					}
-					if resp, rerr := updateMemory(cmd, client, m.ID, nil, nil, nil, nil, nil, nil, urnPtr, nil, schemaArg, nil, updateSettingArgs{}); rerr != nil {
+				// createMemory/createMemoryInApp take no schema, so apply one in a
+				// follow-up updateMemory. If it fails, the memory still exists with
+				// no schema: keep m as-is, record the error, and report it as a
+				// partial write below. The slug is NOT part of this step (cli#3223):
+				// it was sent in the create call.
+				if schemaArg != nil {
+					if resp, rerr := updateMemory(cmd, client, m.ID, nil, nil, nil, nil, nil, nil, nil, nil, schemaArg, nil, updateSettingArgs{}); rerr != nil {
 						postCreateErr = api.MapError(rerr)
 					} else if resp == nil || resp.UpdateMemory == nil {
 						postCreateErr = exitcode.Newf(exitcode.Error, "server returned no memory on the post-create update")
 					} else {
-						state := m.CorpusState
 						m = dtoFromMemory(resp.UpdateMemory)
-						m.CorpusState = state
 					}
 				}
 			} else {
@@ -410,7 +406,10 @@ Apps:
 				resp, err := updateMemory(cmd, client, memID, optional(name), optional(short), optional(description), tagsArg, visArg,
 					settings.dataArg(), urnArg, maxRevArg, schemaArg, listedArg, settings.updateArgs(cmd))
 				if err != nil {
-					return api.MapError(err)
+					// cli#3242: an App personal or private memory keeps its slug: the server refuses the whole call
+					// (exit 2), and the refusal carries serverCode and memoryClass under --json. The CLI reports it;
+					// it never predicts it by class.
+					return api.WithSlugFixed(api.MapError(err), err)
 				}
 				if resp == nil || resp.UpdateMemory == nil {
 					return exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -437,14 +436,8 @@ Apps:
 					if m.Visibility != nil && *m.Visibility != "" {
 						vis = *m.Visibility
 					}
-					if _, err := fmt.Fprintf(w, "  class: %s   visibility: %s\n", m.Class, vis); err != nil {
-						return err
-					}
-					if m.CorpusState != nil && *m.CorpusState == string(gen.CorpusStateDraft) {
-						_, err := fmt.Fprintln(w, "  corpus: draft — citations stay changeable until `hadron spec mint`")
-						return err
-					}
-					return nil
+					_, err := fmt.Fprintf(w, "  class: %s   visibility: %s\n", m.Class, vis)
+					return err
 				}
 				return nil
 			}); err != nil {
@@ -455,32 +448,28 @@ Apps:
 			// non-zero so a script doesn't read a clean success (matches node import
 			// --with-edges).
 			if postCreateErr != nil {
-				var pending []string
-				if !appScoped && slug != "" && !memorySlugIs(m.URN, slug) {
-					pending = append(pending, fmt.Sprintf("slug %q", slug))
-				}
-				if schemaArg != nil {
-					pending = append(pending, "schema")
-				}
 				return exitcode.Newf(exitcode.Error,
-					"memory created as %s, but applying %s failed: %v — retry against the created memory (hadron memory set %s ...)",
-					m.URN, strings.Join(pending, " + "), postCreateErr, m.URN)
+					"memory created as %s, but applying schema failed: %v — retry against the created memory (hadron memory set %s ...)",
+					m.URN, postCreateErr, m.URN)
 			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&org, "org", "", "organization ID or URN (create only)")
-	cmd.Flags().BoolVar(&draftCorpus, "draft-corpus", false, "has no effect; accepted for compatibility (create only; not App-scoped)")
+	// Hidden and inert since hadron-server#1591: the server accepts and ignores the
+	// argument (a memory's draft or minted state is derived from its nodes), so the CLI
+	// reads the flag, sends nothing for it and refuses it nowhere (cli#3292).
+	cmd.Flags().Bool("draft-corpus", false, "has no effect; accepted for compatibility (a memory's draft or minted state is derived from its nodes)")
 	// Still accepted so old scripts keep working, but it does nothing, so the
 	// help no longer offers it (cli#1051 slice 5).
 	_ = cmd.Flags().MarkHidden("draft-corpus")
 	cmd.Flags().BoolVar(&ownerMe, "owner-me", false, "create a user-owned memory in your own @handle namespace (org-less; class personal|private only; create only)")
-	cmd.Flags().StringVar(&name, "name", "", "memory name")
+	cmd.Flags().StringVar(&name, "name", "", "memory name (required for a free-standing or --class app create; ignored by a current server for an App personal or private memory, which the server names)")
 	cmd.Flags().StringVar(&class, "class", "", "memory class: knowledge|group|personal|private, or app with --app (create only; free-standing server default: knowledge)")
 	cmd.Flags().StringVar(&short, "short", "", "short description")
 	cmd.Flags().StringVar(&description, "description", "", "long description")
 	cmd.Flags().StringVar(&visibility, "visibility", "", "who can read a knowledge memory: ORGANIZATION (default) or PUBLIC; GROUP for a group memory")
-	cmd.Flags().StringVar(&slug, "slug", "", "URN slug (bare, e.g. hadrontool-pdf): set it on free-standing create instead of deriving from --name; renames the memory on update")
+	cmd.Flags().StringVar(&slug, "slug", "", "URN slug (bare, e.g. hadrontool-pdf): on create, chosen instead of derived from --name and sent with the create; on update, sets a new slug, except that a personal or private memory in an App keeps its slug (the server refuses the whole call and applies nothing)")
 	cmd.Flags().StringVar(&app, "app", "", "App ID or URN (create only; with --agent an App-scoped memory, alone with --class app a free-standing app memory)")
 	cmd.Flags().StringVar(&agent, "agent", "", "installed Agent ID or URN (App-scoped create only; requires --app; omit it for --app --class app)")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "tag (repeatable; replaces tags on update)")
@@ -494,8 +483,10 @@ Apps:
 
 // appMemoryRefused are the flags createAppMemory does not take. Accepting one
 // and dropping it would be the defect, so each is a usage error naming it,
-// before any request (cli#1176).
-var appMemoryRefused = []string{"max-rev-count", "visibility", "slug", "org", "owner-me", "draft-corpus", "schema", "schema-file", "listed-on-marketplace"}
+// before any request (cli#1176). The one deliberate exception is the hidden
+// no-op --draft-corpus: it asks for nothing the server would do, so there is
+// nothing to drop (cli#3292).
+var appMemoryRefused = []string{"max-rev-count", "visibility", "slug", "org", "owner-me", "schema", "schema-file", "listed-on-marketplace"}
 
 func refuseAppMemoryFlags(cmd *cobra.Command) error {
 	for _, name := range append(append([]string{}, appMemoryRefused...), settingFlags...) {
@@ -536,18 +527,4 @@ func resolveSchema(schema, schemaFile string) (*json.RawMessage, error) {
 	}
 	msg := json.RawMessage(raw)
 	return &msg, nil
-}
-
-// memorySlugIs reports whether urn's slug equals slug, case-insensitively — the
-// server lower-cases derived slugs, so a case-only difference isn't a real
-// rename worth a second call. It parses via the shared memory-ref parser so it
-// recognizes BOTH the org form (hrn:mem:<org>::<slug>) and the flat user-owned
-// form (hrn:mem:<handle>:<slug>) — otherwise an --owner-me create whose derived
-// slug already matches would fire a redundant UpdateMemory (#279 review).
-func memorySlugIs(urn, slug string) bool {
-	_, s, ok := cmdutil.MemoryParts(urn)
-	if !ok {
-		return false
-	}
-	return strings.EqualFold(s, slug)
 }

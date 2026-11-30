@@ -78,6 +78,7 @@ import (
 
 func NewRootCmd(f *cmdutil.Factory) *cobra.Command {
 	f.GraphQLRequestContext = teamcmd.AuthoredWriteContext(f)
+	f.GraphQLRequestGuard = teamcmd.ForeignBindingGuard()
 	f.WorkerWriteSession = teamcmd.WorkerWriteSession(f)
 	f.WorkerSessionIfBound = teamcmd.WorkerSessionIfBound(f)
 	f.NoteApprovingAsPerson = teamcmd.ApprovalAsPersonNote(f)
@@ -257,7 +258,91 @@ and exit codes), see 'hadron agentic-usage'.`
 when you press Tab. It only prints the script; nothing changes until you load
 it. Run 'hadron completion <shell> --help' for how to install it in bash, zsh,
 fish or powershell. 'echo $SHELL' tells you which shell you use.`
+			describeBashCompletion(c)
+			describeZshCompletion(c)
 		}
+	}
+}
+
+// describeBashCompletion replaces cobra's install steps for bash, which
+// redirect into /etc/bash_completion.d/ without saying that only root can
+// write there (#2539).
+func describeBashCompletion(completion *cobra.Command) {
+	for _, c := range completion.Commands() {
+		if c.Name() != "bash" {
+			continue
+		}
+		c.Long = `Print the bash completion script for hadron.
+
+The script needs the 'bash-completion' package. If it is not installed, get it
+from your operating system's package manager.
+
+To load completions in your current shell session:
+
+	source <(hadron completion bash)
+
+To load them in every new session, do one of the following once.
+
+Linux, for your user only (no root needed; bash-completion 2.11 or later):
+
+	mkdir -p ~/.local/share/bash-completion/completions
+	hadron completion bash > ~/.local/share/bash-completion/completions/hadron
+
+Linux, for every user. Only root can write to /etc/bash_completion.d/, so a
+plain '>' redirect there is refused; write the file through sudo:
+
+	hadron completion bash | sudo tee /etc/bash_completion.d/hadron > /dev/null
+
+macOS:
+
+	hadron completion bash > $(brew --prefix)/etc/bash_completion.d/hadron
+
+With an older version of bash-completion, the per-user path is not searched:
+use the root-owned /etc line above, or add 'source <(hadron completion bash)'
+to your ~/.bashrc.
+
+Then start a new shell.`
+	}
+}
+
+// describeZshCompletion replaces cobra's zsh steps, whose Linux line writes to
+// the first fpath directory without saying that this is usually a system
+// directory only root can write (#2539).
+func describeZshCompletion(completion *cobra.Command) {
+	for _, c := range completion.Commands() {
+		if c.Name() != "zsh" {
+			continue
+		}
+		c.Long = `Print the zsh completion script for hadron.
+
+If shell completion is not already enabled in your environment, enable it once:
+
+	echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+To load completions in your current shell session:
+
+	source <(hadron completion zsh)
+
+To load them in every new session, do one of the following once.
+
+Linux, for your user only (no root needed). Put the script in a directory of
+your own and add that directory to fpath in ~/.zshrc, before the compinit line:
+
+	mkdir -p ~/.zfunc
+	hadron completion zsh > ~/.zfunc/_hadron
+	fpath=(~/.zfunc $fpath)
+
+Linux, for every user. The first fpath directory is often a system
+directory that usually needs root, so a plain '>' redirect there can be refused;
+write the file through sudo:
+
+	hadron completion zsh | sudo tee "${fpath[1]}/_hadron" > /dev/null
+
+macOS:
+
+	hadron completion zsh > $(brew --prefix)/share/zsh/site-functions/_hadron
+
+Then start a new shell.`
 	}
 }
 
@@ -467,17 +552,39 @@ func renderError(f *cmdutil.Factory, err error) int {
 				}
 			}
 		}
-		// #1327/#936: chat-search and team-tag refusals span exits, so they are keyed
-		// on the code itself rather than the exit.
-		for _, serverCode := range []string{"TEAM_CHAT_SEARCH_QUERY_LENGTH", "TEAM_CHAT_SEARCH_CURSOR_INVALID", "TEAM_CHAT_SEARCH_ENCRYPTED", "TEAM_CHAT_TEAM_HEAD_INVALID", "TEAM_CHAT_TEAM_METADATA_FORBIDDEN"} {
+		// cli#3072: the owner-limit and node-size refusals keep their server code beside the
+		// exit (5 and 2), keyed on the code since they span exits like the ones below.
+		for _, serverCode := range []string{"OWNER_LIMIT_REACHED", "NODE_CONTENT_TOO_LARGE"} {
 			if api.HasErrorCode(err, serverCode) {
 				failure["serverCode"] = serverCode
 				break
 			}
 		}
+		// #1327/#936: chat-search and team-tag refusals span exits, so they are keyed
+		// on the code itself rather than the exit; a ledger replay conflict (#3071)
+		// is told apart from other conflicts the same way.
+		for _, serverCode := range []string{"TEAM_CHAT_SEARCH_QUERY_LENGTH", "TEAM_CHAT_SEARCH_CURSOR_INVALID", "TEAM_CHAT_SEARCH_ENCRYPTED", "TEAM_CHAT_TEAM_HEAD_INVALID", "TEAM_CHAT_TEAM_METADATA_FORBIDDEN", "IDEMPOTENCY_CONFLICT"} {
+			if api.HasErrorCode(err, serverCode) {
+				failure["serverCode"] = serverCode
+				break
+			}
+		}
+		// cli#3111: the fixed reason of a SESSION_NOT_LIVE refusal, additive beside
+		// serverCode; absent when the server sent none or one outside the fixed set.
+		// Another writer of "reason" follows (the batch distinct-assignees match,
+		// cli#1567) and wins; the two are different commands' refusals and can
+		// never be one error.
+		if reason := api.SessionNotLiveReason(err); reason != "" {
+			failure["reason"] = reason
+		}
 		var coded interface{ ServerCode() string }
 		if errors.As(err, &coded) {
 			failure["serverCode"] = coded.ServerCode()
+		}
+		// cli#3242: the class of an App memory whose slug is fixed, additive beside serverCode; absent unless it is one
+		// of the two the server names.
+		if class := api.SlugFixedMemoryClass(err); class != "" {
+			failure["memoryClass"] = class
 		}
 		// Specific marker wins after every generic/fault/wrapper code writer,
 		// regardless of envelope error order (Wolfgang ruling111707). On a
@@ -532,6 +639,19 @@ func renderError(f *cmdutil.Factory, err error) int {
 		}
 		if cloneDetails := api.CloneAgentDetails(err); cloneDetails != nil {
 			details = cloneDetails
+		}
+		// cli#3072: the owner-limit and node-size refusals forward only the extensions
+		// those codes define. Placed after the clone reader on purpose: an `agent clone`
+		// refused at an owner's limit has the clone reader's details, which know none of
+		// these keys, and this reader replaces them (nil for any other code).
+		if limitDetails := api.OwnerLimitDetails(err); limitDetails != nil {
+			details = limitDetails
+		}
+		// cli#3197: a refused grant selection names the extensions the server sent
+		// that the command chose to show; absent for every other refusal.
+		var refused interface{ RefusalExtensions() map[string]any }
+		if details == nil && errors.As(err, &refused) {
+			details = refused.RefusalExtensions()
 		}
 		// A comment-add reply error names its intended thread, including when
 		// the outcome is unknown, without changing the reply's own metadata.

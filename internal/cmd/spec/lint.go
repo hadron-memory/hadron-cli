@@ -48,6 +48,8 @@ const abstractSoftMax = 1600
 // here only so the lint can report DISTANCE to it.
 const abstractHardMax = 2000
 
+var supersededWord = regexp.MustCompile(`(?i)\bsuperseded\b`)
+
 // abstractTightHeadroom is how little room left counts as "you cannot edit this
 // abstract any more" — roughly one sentence.
 //
@@ -147,7 +149,18 @@ the gate that refuses them. Reference pages (20 rows) are fully collected
 before lint decides; a failed page fails the command without partial findings.
 Older servers may use the full legacy reference read when the page field is
 unsupported; if both reports are unsupported, only ordinary lint rules run.
-Pages are not a cross-request snapshot.`, abstractSoftMax, abstractHardMax, abstractTightHeadroom),
+Pages are not a cross-request snapshot.
+
+Two content checks come from the server, not the CLI: a Rule spec with no
+"Why We Need This Rule" section (or an empty one) is an error
+(rule-why-missing, rule-why-empty), and a sentence that restricts something
+(excluded, never, refused, only, must not, hidden...) with no reason in its
+paragraph (because, so that, since, why, or a link to a ruling or a Why
+section) is a WARNING (limit-without-reason) naming the sentence. Warnings never
+fail a run unless --strict. The rest of the report is computed here, so one
+report mixes both. A server without Node.specLint cannot run these two; lint
+then says so in an info finding (spec-lint-unavailable) instead of reporting a
+clean result, and everything else still runs.`, abstractSoftMax, abstractHardMax, abstractTightHeadroom),
 		Example: `  hadron spec lint msg:010:02 -m hrn:mem:micromentor.org:platform-specs
   hadron spec lint --prefix msg:010 -m hrn:mem:micromentor.org:platform-specs
   hadron spec lint --module msg -m hrn:mem:micromentor.org:platform-specs
@@ -214,15 +227,15 @@ Pages are not a cross-request snapshot.`, abstractSoftMax, abstractHardMax, abst
 					return err
 				}
 				if len(nodes) == 0 {
-					return exitcode.Newf(exitcode.NotFound, "no specs found under %q", prefixFlag)
+					return exitcode.Newf(exitcode.NotFound, "no specs found under the prefix (the value given is not shown)")
 				}
 				corpus = true
 			case product != "" || module != "":
 				if product != "" && !reModule.MatchString(product) {
-					return exitcode.Newf(exitcode.Usage, "--product %q must be 3 lowercase letters", product)
+					return exitcode.Newf(exitcode.Usage, "--product must be 3 lowercase letters")
 				}
 				if module != "" && !reModule.MatchString(module) {
-					return exitcode.Newf(exitcode.Usage, "--module %q must be 3 lowercase letters", module)
+					return exitcode.Newf(exitcode.Usage, "--module must be 3 lowercase letters")
 				}
 				prefix := module
 				if product != "" {
@@ -254,17 +267,17 @@ Pages are not a cross-request snapshot.`, abstractSoftMax, abstractHardMax, abst
 						// A flat (or empty) corpus has no product to infer — the
 						// module simply isn't here. Fail loudly without the
 						// misleading "scope with --product" hint.
-						return exitcode.Newf(exitcode.NotFound, "no specs found under %q", prefix)
+						return exitcode.Newf(exitcode.NotFound, "no specs found under the product or module (the value given is not shown)")
 					default:
 						return exitcode.Newf(exitcode.Usage,
-							"module %q is ambiguous — the memory declares multiple products (%s); scope with --product <ppp>",
-							module, strings.Join(products, ", "))
+							"the module (the value given is not shown) is ambiguous — the memory declares multiple products (%s); scope with --product <ppp>",
+							strings.Join(products, ", "))
 					}
 				}
 				// Reachable only with product set (given, or inferred above), so
 				// no "scope with --product" hint is warranted here.
 				if len(nodes) == 0 {
-					return exitcode.Newf(exitcode.NotFound, "no specs found under %q", prefix)
+					return exitcode.Newf(exitcode.NotFound, "no specs found under the product or module (the value given is not shown)")
 				}
 				corpus = true
 			case all:
@@ -335,6 +348,12 @@ Pages are not a cross-request snapshot.`, abstractSoftMax, abstractHardMax, abst
 				}
 				findings = append(findings, extra...)
 			}
+			// The server's two content checks (#3127): relayed, never recomputed.
+			serverFs, err := serverLintFindings(cmd.Context(), client, nodes)
+			if err != nil {
+				return err
+			}
+			findings = append(findings, serverFs...)
 			findings = append(findings, ungovernedFindings...)
 			findings = append(findings, placeholders...)
 			if draft.Draft {
@@ -383,7 +402,14 @@ Pages are not a cross-request snapshot.`, abstractSoftMax, abstractHardMax, abst
 				}
 				t := output.NewTable(w, "CITATION", "SEVERITY", "RULE", "MESSAGE")
 				for _, fnd := range findings {
-					t.Row(output.SafeCell(fnd.Citation), fnd.Severity, fnd.Rule, output.SafeCell(fnd.Message))
+					msg := fnd.Message
+					if fnd.Line != nil {
+						msg = fmt.Sprintf("line %d: %s", *fnd.Line, msg)
+					}
+					if fnd.Sentence != "" && !strings.Contains(msg, fnd.Sentence) {
+						msg += ": " + fnd.Sentence
+					}
+					t.Row(output.SafeCell(fnd.Citation), fnd.Severity, fnd.Rule, output.SafeCell(msg))
 				}
 				return t.Flush()
 			}); err != nil {
@@ -1276,11 +1302,10 @@ func nearCapMessage(l int, title string, c Citation, legacy, draft bool) string 
 			l, abstractHardMax, remedy)
 	default:
 		// The claim is about ABSTRACT REPLACEMENTS, not about updates (@codex).
-		// UpdateNodeInput preserves omitted fields, and `spec supersede` retires
-		// a node by sending only tags and content — so the broader wording said
-		// the very remedy this message recommends would itself be rejected.
+		// UpdateNodeInput preserves omitted fields, so a body-only edit goes
+		// through while an abstract replacement over the cap does not.
 		msg = fmt.Sprintf(
-			"abstract is %d chars — already past the %d-char hard cap, so any update that REPLACES the abstract is rejected unless it brings it to %d or fewer; an update that leaves the abstract alone (a body-only edit, including the one `spec supersede` writes) still succeeds.%s",
+			"abstract is %d chars — already past the %d-char hard cap, so any update that REPLACES the abstract is rejected unless it brings it to %d or fewer; an update that leaves the abstract alone (a body-only edit) still succeeds. `spec supersede` writes a new abstract, so give it a short --summary.%s",
 			l, abstractHardMax, abstractHardMax, remedy)
 	}
 	// A feature titled "workers and their names" is not telling you to split it

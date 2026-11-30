@@ -31,7 +31,7 @@ func TestSearchCommentsOnlyWireAndOutput(t *testing.T) {
 				if err := json.Unmarshal(captured["SearchNodes"], &vars); err != nil {
 					t.Fatal(err)
 				}
-				for key, want := range map[string]string{"contentScope": `"COMMENTS"`, "memoryIds": `["hrn:mem:acme.com:kb"]`, "locPrefix": `"comments:"`, "tags": `["review"]`} {
+				for key, want := range map[string]string{"contentScope": `"COMMENTS"`, "memoryRefs": `["hrn:mem:acme.com:kb"]`, "locPrefix": `"comments:"`, "tags": `["review"]`} {
 					if string(vars.Filter[key]) != want {
 						t.Errorf("filter.%s = %s, want %s", key, vars.Filter[key], want)
 					}
@@ -90,7 +90,7 @@ func TestSearchCommentsOnlyRejectsConflictingTypeBeforeConnection(t *testing.T) 
 	root := NewRootCmd(f)
 	root.SetArgs([]string{"search", "q", "--comments-only", "--type", "info", "--server", "http://127.0.0.1:1"})
 	err := root.Execute()
-	if exitCodeFor(err) != 2 || !strings.Contains(err.Error(), "--comments-only cannot be combined with --type") {
+	if exitCodeFor(err) != 2 || !strings.Contains(err.Error(), "--comments-only cannot be combined with that --type") {
 		t.Fatalf("unexpected refusal: %v", err)
 	}
 }

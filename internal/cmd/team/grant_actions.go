@@ -32,13 +32,14 @@ gets the same answer as an empty list, so an empty result is not proof the App
 has no actions.
 
 Each action has: name (its dotted code, such as schedule.create), parameters
-(the values a grant of it must supply, as name:kind; "no wildcard" means a
-wildcard value is refused), issuerRule (a key naming who may issue a grant of
-it; the platform's own spelling), source (PLATFORM today), tool (the tool that
-performs it, if any) and enforcement. enforcement is the level the action
-DECLARES: what the platform promises, not an active guarantee that a gate
-enforces it today. issuerRule is informational: it tells you who would sign or
-issue a grant of the action.
+(the values a grant of it supplies, as name:kind; a grant supplies every one
+not marked "optional", and an optional one only when it restricts the grant;
+"no wildcard" means a wildcard value is refused), issuerRule (a key naming who
+may issue a grant of it; the platform's own spelling), source (PLATFORM
+today), tool (the tool that performs it, if any) and enforcement. enforcement
+is the level the action DECLARES: what the platform promises, not an active
+guarantee that a gate enforces it today. issuerRule is informational: it
+tells you who would sign or issue a grant of the action.
 
 To read ANOTHER App's actions while this worktree is bound, run the command
 from a directory with no worker binding, with your own sign-in and --app: the
@@ -48,6 +49,7 @@ for a grant of one of these actions, see 'hadron team grant request --action'.`
 type grantActionParamDTO struct {
 	Name            string `json:"name"`
 	Type            string `json:"type"`
+	Optional        bool   `json:"optional"`
 	RefusesWildcard bool   `json:"refusesWildcard"`
 }
 
@@ -68,7 +70,7 @@ type grantActionPage struct {
 func grantActionFrom(a *gen.GrantActionFields) grantActionDTO {
 	d := grantActionDTO{Name: a.Name, Parameters: []grantActionParamDTO{}, Tool: a.Tool, Enforcement: a.Enforcement, IssuerRule: a.IssuerRule, Source: a.Source}
 	for _, p := range a.Parameters {
-		d.Parameters = append(d.Parameters, grantActionParamDTO{p.Name, p.Type, p.RefusesWildcard})
+		d.Parameters = append(d.Parameters, grantActionParamDTO{p.Name, p.Type, p.Optional, p.RefusesWildcard})
 	}
 	return d
 }
@@ -77,6 +79,9 @@ func (d grantActionDTO) paramText() string {
 	parts := make([]string, 0, len(d.Parameters))
 	for _, p := range d.Parameters {
 		s := p.Name + ":" + p.Type
+		if p.Optional {
+			s += " (optional)"
+		}
 		if p.RefusesWildcard {
 			s += " (no wildcard)"
 		}

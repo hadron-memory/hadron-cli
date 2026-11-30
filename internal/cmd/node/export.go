@@ -52,11 +52,18 @@ support is refused with a message saying so.
 
 --format pdf renders a PDF server-side (the same renderer the portal's
 "Download → PDF" uses). It's binary, so it must go to a file: pass -o <file>
-(writing PDF to stdout is refused). full/sections don't apply to a PDF render.
+(writing PDF to stdout is refused). A PDF is always a presentation copy: it
+prints the node's content, and --section adds the sections you name after it
+(see below). Comments are not a PDF section yet.
 
 --section (repeatable: abstract, content, data, edges, metadata, properties)
-renders only those parts, as a presentation copy for reading: it is NOT the
-canonical file and does not round-trip through node import. md or json only.
+renders only those parts (md or json), as a presentation copy for reading: it
+is NOT the canonical file and does not round-trip through node import. With
+--format pdf the content is always printed and the named sections follow it
+in a fixed order (abstract, data, properties, edges, metadata), whatever order
+you name them in; naming content changes nothing. Sections on a PDF need a
+hadron-server built from 2026-11-24 or later: an older one ignores them
+and prints the content only, and the CLI cannot tell, so check the file.
 
 Writes to stdout by default (so it composes in a pipe with node import);
 -o <file> writes a file instead. When --out ends in .md, .json, or .pdf and
@@ -83,9 +90,6 @@ Writes to stdout by default (so it composes in a pipe with node import);
 			sectionArg, err := exportSections(sections)
 			if err != nil {
 				return err
-			}
-			if sectionArg != nil && fmtName == "pdf" {
-				return exitcode.Newf(exitcode.Usage, "--section renders a presentation copy in md or json; it does not apply to --format pdf. Nothing was sent")
 			}
 			client, err := f.GraphQLClient()
 			if err != nil {
@@ -205,7 +209,7 @@ Writes to stdout by default (so it composes in a pipe with node import);
 	cmd.Flags().StringVarP(&memory, "memory", "m", "", "memory (hrn:mem:<root>:<slug>) to resolve a bare <loc> against")
 	cmd.Flags().StringVarP(&outFile, "out", "o", "", `output file ("-" or unset writes to stdout)`)
 	cmd.Flags().StringVar(&format, "format", "md", "output format: md, json, or pdf (pdf requires -o)")
-	cmd.Flags().StringArrayVar(&sections, "section", nil, "render only these parts, not round-trippable (repeatable): abstract, content, data, edges, metadata, properties")
+	cmd.Flags().StringArrayVar(&sections, "section", nil, "render only these parts, not round-trippable (repeatable): abstract, content, data, edges, metadata, properties; on --format pdf they are added after the content (needs a server from 2026-11-24 or later)")
 	return cmd
 }
 
@@ -231,7 +235,7 @@ func resolveDocFormat(format, outFile string, explicit bool) (string, error) {
 	case "pdf":
 		return "pdf", nil
 	default:
-		return "", exitcode.Newf(exitcode.Usage, "unsupported --format %q (want md, json, or pdf)", format)
+		return "", exitcode.Newf(exitcode.Usage, "unsupported --format (want md, json, or pdf)")
 	}
 }
 
@@ -283,9 +287,21 @@ func isUnknownFieldErr(err error, field string) bool {
 	if !strings.Contains(msg, field) {
 		return false
 	}
-	return strings.Contains(msg, "Cannot query field") ||
-		strings.Contains(msg, "Unknown field") ||
-		strings.Contains(msg, "GRAPHQL_VALIDATION_FAILED")
+	// A missing FIELD is the too-old signature even when the server batches an
+	// unknown-argument error into the same validation response (GraphQL reports
+	// every error of one document together): the field phrases decide first, or
+	// the argument exclusion below would mask them.
+	if strings.Contains(msg, "Cannot query field") ||
+		strings.Contains(msg, "Unknown field") {
+		return true
+	}
+	// An unknown ARGUMENT on a field the server has (nodeExport(ref:) against a server that
+	// still has nodeExport(id:), cli#2899) is a version mismatch, not a missing field: it
+	// falls through to the generic out-of-sync refusal.
+	if strings.Contains(msg, "Unknown argument") {
+		return false
+	}
+	return strings.Contains(msg, "GRAPHQL_VALIDATION_FAILED")
 }
 
 // exportSections maps --section values onto NodeExportSection; nil when none
@@ -298,7 +314,7 @@ func exportSections(names []string) ([]gen.NodeExportSection, error) {
 	for _, n := range names {
 		v := gen.NodeExportSection(strings.ToUpper(strings.TrimSpace(n)))
 		if !slices.Contains(gen.AllNodeExportSection, v) {
-			return nil, exitcode.Newf(exitcode.Usage, "invalid --section %q (want abstract, content, data, edges, metadata or properties). Nothing was sent", n)
+			return nil, exitcode.Newf(exitcode.Usage, "invalid --section (want abstract, content, data, edges, metadata or properties). Nothing was sent")
 		}
 		out = append(out, v)
 	}

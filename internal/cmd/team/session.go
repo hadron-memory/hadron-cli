@@ -60,6 +60,7 @@ WHICH COMMAND, IN ORDER:
                                then your host's own reset; session resume-claim
                                alone for a manual one
   get my bearings afterwards   session recover (worker, tasks, state note, mentions)
+  read what my reset left      session take-checkpoint (once; then the node it names)
   stop being this worker       session end --handoff-file <notes> — only now
   see sessions                 session list
   report my model or effort    session set-model (sync-model is the hook form)
@@ -98,6 +99,8 @@ holds nothing), so it has nothing to release.`,
 	cmd.AddCommand(newCmdSessionRestart(f))
 	cmd.AddCommand(newCmdSessionWhoami(f))
 	cmd.AddCommand(newCmdSessionRecover(f))
+	cmd.AddCommand(newCmdSessionBootPrompt(f))
+	cmd.AddCommand(newCmdSessionTakeCheckpoint(f))
 	cmd.AddCommand(newCmdSessionLog(f))
 	cmd.AddCommand(newCmdSessionEnd(f))
 	cmd.AddCommand(newCmdSessionResumeClaim(f))
@@ -751,23 +754,6 @@ func soleWorkerForRepo(ctx context.Context, client graphql.Client, bound gen.Wor
 	return found
 }
 
-// appIndependentRef picks the spelling of a worker that resolves with NO App
-// scope: its URN, or its id when the App's URN predates the grammar-v2 arity
-// a worker URN needs and there is none.
-//
-// Never the NAME. A name resolves only within an App (cor:agt:020:02), so a
-// remedy command spelled with one fails not-found for precisely the caller
-// most likely to be reading it — whoever reached this refusal through
-// `--as hrn:worker:…` with no ambient App, which is a supported path and the
-// one `--as`'s own help now recommends for scripts. (PR #511 review, Codex
-// P2 + Copilot, independently.)
-func appIndependentRef(w gen.WorkerFields) string {
-	if w.Urn != nil && *w.Urn != "" {
-		return *w.Urn
-	}
-	return w.Id
-}
-
 // heldRefusal is the WORKER_HELD refusal, in one place because two paths
 // reach it — the pre-flight that reads the hold off the worker row, and the
 // server's own refusal, which is the authority and also covers the race the
@@ -782,8 +768,11 @@ func appIndependentRef(w gen.WorkerFields) string {
 // A remedy is only a remedy if the caller can run it as written, so BOTH
 // commands here name their App scope: `release` through an App-independent
 // ref, and `cast`, which has no such spelling — a worker that does not exist
-// yet cannot be addressed — through an explicit --app placeholder.
-func heldRefusal(name, ref, holder string, heldAt *string) error {
+// yet cannot be addressed — through an explicit --app placeholder. The release
+// ref is the server's worker id: it resolves with no App (a name resolves only
+// within one, cor:agt:020:02), and unlike the name or the URN it never holds
+// what the operator typed (cli#3114).
+func heldRefusal(workerID, holder string, heldAt *string) error {
 	who := holder
 	if who == "" {
 		// Reached when the server sent no heldByName and no heldBy, or when
@@ -796,9 +785,9 @@ func heldRefusal(name, ref, holder string, heldAt *string) error {
 		since = fmt.Sprintf(" since %s", *heldAt)
 	}
 	return exitcode.Newf(exitcode.Conflict,
-		"the name %s is held by %s%s — a HELD name is not a TAKEN one: no session ending, idle window, expiry or reap frees it, and --force does NOT apply (cor:agt:020:09). "+
+		"the name (not shown) is held by %s%s — a HELD name is not a TAKEN one: no session ending, idle window, expiry or reap frees it, and --force does NOT apply (cor:agt:020:09). "+
 			"Cast your own worker for the role (`hadron team worker cast --app <app> --name <n> --role <role>`), or ask the holder — or an App/org admin — to run `hadron team worker release %s`",
-		name, who, since, ref)
+		who, since, workerID)
 }
 
 func newCmdSessionStart(f *cmdutil.Factory) *cobra.Command {
@@ -978,7 +967,7 @@ printed, as for any bind. Several candidates bind nothing: they are listed,
 exit 2, and --session <id> picks one. Nothing at all refuses
 NOTHING_TO_RESUME (exit 4), and nothing is posted or recorded on your
 behalf. A worktree with a binding file sends that worker as the expected
-worker (an older server that cannot check the expected worker refuses the
+worker (needs server 0.48.0 or later; an older server refuses that
 resume, exit 2, consuming nothing: use start --as <worker>): if nothing of
 that worker's waits but another worker's claim or live session does, the
 resume is refused (exit 5, RESUME_REFUSED, reason WORKER_MISMATCH) and
@@ -1249,11 +1238,11 @@ ends the recovered session: run start again to pick it up.`,
 					// to refuse anyway; it is not, and must not become, the gate.
 					switch holder, verdict := classifyHold(ctx, client, w); verdict {
 					case holdByOther:
-						return heldRefusal(w.Name, appIndependentRef(w), holder, w.HeldAt)
+						return heldRefusal(w.Id, holder, w.HeldAt)
 					case holdUnknownWhose:
 						return exitcode.Newf(exitcode.Conflict,
-							"worker %s is live — being driven by %s — and the name is held by %s: this CLI could not read your own identity to tell whether that is you. If it is, --force takes over; if it is not, nothing does: a held name is not forceable, and the remedy is to cast your own worker (cor:agt:020:09)",
-							w.Name, drivenBy(narr, live, describe), holder)
+							"the worker (the ref given is not shown) is live — being driven by %s — and the name is held by %s: this CLI could not read your own identity to tell whether that is you. If it is, --force takes over; if it is not, nothing does: a held name is not forceable, and the remedy is to cast your own worker (cor:agt:020:09)",
+							drivenBy(narr, live, describe), holder)
 					}
 					// "clears on its own", NOT "nothing frees it by waiting"
 					// (@codex, P2). The first draft said the second, which is the
@@ -1263,8 +1252,8 @@ ends the recovered session: run start again to pick it up.`,
 					// a real remedy here and the sentence sent readers at --force
 					// instead. #550's own defect, in the message announcing the fix.
 					return exitcode.Newf(exitcode.Conflict,
-						"worker %s is live — being driven by %s. Live means DRIVEN RECENTLY (the server derives it; an open session row is not it), so it lapses on its own once nobody is driving; --force takes over now",
-						w.Name, drivenBy(narr, live, describe))
+						"the worker (the ref given is not shown) is live — being driven by %s. Live means DRIVEN RECENTLY (the server derives it; an open session row is not it), so it lapses on its own once nobody is driving; --force takes over now",
+						drivenBy(narr, live, describe))
 				}
 				// Under --force a LIVE worker is classified too (#1859): the takeover
 				// line below is a claim that --force is about to take the name from
@@ -1280,7 +1269,7 @@ ends the recovered session: run start again to pick it up.`,
 				if live == liveYes && force {
 					switch holder, verdict := classifyHold(ctx, client, w); verdict {
 					case holdByOther:
-						return heldRefusal(w.Name, appIndependentRef(w), holder, w.HeldAt)
+						return heldRefusal(w.Id, holder, w.HeldAt)
 					case holdUnknownWhose:
 						// Could not tell whether the hold is the caller's: refusing
 						// would block a legitimate self-takeover whenever the
@@ -1371,7 +1360,7 @@ ends the recovered session: run start again to pick it up.`,
 				// takeover would be the exact misdirection this branch exists
 				// to remove.
 				if detail, held := api.WorkerHeldDetail(err); held {
-					return heldRefusal(w.Name, appIndependentRef(w), detail.Holder(), optStr(detail.HeldAt))
+					return heldRefusal(w.Id, detail.Holder(), optStr(detail.HeldAt))
 				}
 				if detail, taken := api.WorkerTakenDetail(err); taken {
 					who := detail.LastDriver
@@ -1397,8 +1386,8 @@ ends the recovered session: run start again to pick it up.`,
 					// Round 6 of #549 in miniature: one explanation in two
 					// places, edited in one.
 					return exitcode.Newf(exitcode.Conflict,
-						"worker %s is live — being driven by %s, last seen %s (worker session %s). Live means DRIVEN RECENTLY, derived server-side, not merely a session left open; it lapses on its own once nobody is driving. --force takes over now (informed override, cor:agt:020:03)",
-						w.Name, who, seen, detail.SessionID)
+						"the worker (the ref given is not shown) is live — being driven by %s, last seen %s (worker session %s). Live means DRIVEN RECENTLY, derived server-side, not merely a session left open; it lapses on its own once nobody is driving. --force takes over now (informed override, cor:agt:020:03)",
+						who, seen, detail.SessionID)
 				}
 				return api.MapError(err)
 			}
@@ -2135,10 +2124,15 @@ that would leave a session open with its only local handle gone.
 
 --json carries "source": "worktree" when the binding answered, "server" when
 the fallback did. A binding answer also carries the optional "chatSeenSeq": how
-far this worktree has rendered the team chat (absent when it never read, 0 when
-it read an empty chat). It is a per-worktree cache, never an unread position and
-never your read state: it only decides whether a chat read counts as read through,
-and every unread count comes from the server read cursor.
+far this worktree has rendered the team chat (absent when it never read or the
+binding predates the field, 0 when it read an empty chat). It is a per-worktree
+rendering cache, never an unread position and never your read state; only
+` + "`" + `chat read` + "`" + ` consults it, and ` + "`" + `chat mark-read` + "`" + ` on the team chat also writes it.
+A read can only advance it when ` + "`" + `--since` + "`" + ` is at or below the cache, or is ` + "`" + `0` + "`" + `
+when there is none. Then the cache advances and the server-side read mark is
+sent. That is necessary, not sufficient: a read with no cursor, ` + "`" + `--before` + "`" + `, a
+filter or ` + "`" + `--thread` + "`" + ` never qualifies. Every unread count comes from the
+server read cursor.
 
 --check ASKS THE SERVER about the bound session. The
 binding identity remains available locally for compaction recovery. The default
@@ -2328,10 +2322,10 @@ type logResultDTO struct {
 // WHERE "UNREAD" COMES FROM (cli#2858, cor:dmo:090:06). Unread is derived: the gap
 // between the channel's head and the attendee's SERVER-side read state. So the count
 // starts at the bound worker's server read cursor, the one `team chat read` and
-// `team chat mark-read` move, and never at the worktree's local hint (the binding's
+// `team chat mark-read` move, and never at the worktree's rendering cache (the binding's
 // ChatSeenSeq), which only some reads move and so lags or is absent: it once produced
 // "111213 new messages" and `--since 20250` against a true gap of about 136. The server
-// wins where they disagree, so the hint plays no part here.
+// wins where they disagree, so the cache plays no part here.
 //
 // WHEN IT CANNOT KNOW. If the cursor cannot be read (no worker, no channel, the read
 // failed, no row, or a legacy / previous-incarnation cursor that is not a watermark: the
@@ -2954,7 +2948,7 @@ func appForTeamMemory(ctx context.Context, client graphql.Client, teamMem string
 	}
 	if resp.Memory == nil || resp.Memory.AppId == nil || *resp.Memory.AppId == "" {
 		return "", exitcode.Newf(exitcode.Usage,
-			"%s is not an App memory — the worklog lives in a team App's shared memory", teamMem)
+			"the memory (the ref given is not shown) is not an App memory — the worklog lives in a team App's shared memory")
 	}
 	return *resp.Memory.AppId, nil
 }
@@ -3004,10 +2998,9 @@ func checkBindingServer(f *cmdutil.Factory, b *binding) error {
 	if bindingServerMatches(f, b) {
 		return nil
 	}
-	server, _ := f.Server()
 	return exitcode.Newf(exitcode.Usage,
-		"this worktree's session was started against %s, but the current server is %s — rerun with `--server %s`",
-		b.Server, server, b.Server)
+		"this worktree's session was started against %s, but the current server is another one (not shown) — rerun with `--server %s`",
+		b.Server, b.Server)
 }
 
 // bindingServerMatches is the same comparison as a predicate, for the caller

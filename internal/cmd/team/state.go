@@ -70,7 +70,8 @@ type binding struct {
 	Model string `json:"model"`
 	// ChatSeenSeq is a per-worktree RENDERING CACHE: how far this worktree has
 	// actually READ the team chat (#474). `chat read` records the seq it returned
-	// and is its only reader: the contiguity check there (chat.go) decides
+	// and is its only consumer (`chat mark-read` on the team chat also writes it,
+	// cli#1854, but never consults it): the contiguity check there (chat.go) decides
 	// whether a read counts as read-through, and so whether the server-side mark
 	// counts. It is never an unread position and never the attendee's read
 	// state: every unread claim (`session log`, `chat check`) derives from the
@@ -416,7 +417,7 @@ func writeBinding(ctx context.Context, b *binding) (string, error) {
 				return errBindingHeld
 			}
 		}
-		return h.writeAtomic(bindingFileName, data, 0o600)
+		return h.writeAtomic(bindingFileName, data)
 	}); err != nil {
 		if held != nil {
 			return "", errDirectoryHeld(path, held)
@@ -676,7 +677,8 @@ func (h cacheHandle) readBinding() (*binding, error) {
 
 // writeAtomic replaces name with data through a same-directory temp file and a
 // rename, as config.WriteFileAtomic does by path.
-func (h cacheHandle) writeAtomic(name string, data []byte, perm os.FileMode) error {
+func (h cacheHandle) writeAtomic(name string, data []byte) error {
+	const perm os.FileMode = 0o600 // every file in the binding cache is private
 	if h.root == nil {
 		return config.WriteFileAtomic(h.path(name), data, perm)
 	}
@@ -761,7 +763,7 @@ func updateBinding(ctx context.Context, mutate func(*binding) error) error {
 		if err != nil {
 			return err
 		}
-		if err := h.writeAtomic(bindingFileName, data, 0o600); err != nil {
+		if err := h.writeAtomic(bindingFileName, data); err != nil {
 			return fmt.Errorf("writing session binding %s: %w", path, err)
 		}
 		return nil
@@ -797,7 +799,7 @@ func marshalBinding(b *binding) ([]byte, error) {
 // The session check stays INSIDE the mutation, which runs under the lock
 // against a fresh read: by then the worktree may belong to a different session
 // — `session start` may have replaced the binding while this command was
-// rendering — in which case this watermark is not ours to record.
+// rendering — in which case this cache value is not ours to record.
 //
 // Best-effort throughout: the caller has already delivered the messages, and a
 // failed bookkeeping write must not turn that into an error.

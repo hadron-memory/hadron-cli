@@ -106,10 +106,11 @@ func newCmdTeamTaskGet(f *cmdutil.Factory) *cobra.Command {
 		Use:   "get <taskId>",
 		Short: "Show one task",
 		Long: `Show one task: its status, owner, assignee, priority, blocked state, the
-close-session choice, its result once finished, the first 20 dependencies
-in each direction (total/hasMore included; ` + "`task dependencies`" + ` pages the
-rest) and its clone links. Check it before a lifecycle command to see what the
-task allows (the table in ` + "`team task --help`" + `).
+project marker, the close-session choice, its result once finished, the
+first 20 dependencies in each direction (total/hasMore included;
+` + "`task dependencies`" + ` pages the rest) and its clone links. Check it before a
+lifecycle command to see what the task allows (the table in
+` + "`team task --help`" + `).
 
 Clone links (` + "`task clone`" + `): "cloned from" names the task this
 one was made from, or "replaces" when that source is FINISHED or CANCELLED; it
@@ -118,8 +119,8 @@ is the first page of the tasks made from this one (a clone you cannot read is
 left out), with total and hasMore; page it with --clones-limit/--clones-offset
 (default 20, cap 200). In --json, clonedFrom is an object or null and clones is
 {items, total, hasMore} with items [] when none. Reading the links needs a
-server released on or after 2026-11-02; an older one rejects the document as
-schema skew (exit 2).
+server released on or after 2026-11-24 (the shared task-record read every task
+command uses); an older one rejects the document as schema skew (exit 2).
 
 The task is named by its id or handle (AT0.7, AT1.2). A bare handle is read in
 the App you name with --app, else in the App of this worktree's worker-session
@@ -151,7 +152,7 @@ original values.`,
 				return mapTaskError(err)
 			}
 			if resp.AgentTask == nil {
-				return exitcode.Newf(exitcode.NotFound, "task %s not found", taskId)
+				return exitcode.Newf(exitcode.NotFound, "task not found (the ref given is not shown)")
 			}
 			base, err := taskDTOFrom(resp.AgentTask.AgentTaskFields)
 			if err != nil {
@@ -267,6 +268,14 @@ func renderTaskDetail(w io.Writer, task taskDTO) error {
 				return err
 			}
 		} else if err := line("  parent: %s", output.SafeCell(*task.ParentTaskID)); err != nil {
+			return err
+		}
+	}
+	if task.IsProject {
+		// cli#3109 (cor:agt:150): the marker says the task IS a project,
+		// distinct from which project it sits under ("project: none"/"parent:"
+		// above); a nested project carries both.
+		if err := line("  project marker: yes"); err != nil {
 			return err
 		}
 	}
@@ -406,10 +415,10 @@ func renderTaskDetail(w io.Writer, task taskDTO) error {
 	return nil
 }
 
-// strOr renders an optional string, an em dash for none.
 // nullCell is the word a table prints for a null or empty value.
 const nullCell = "—"
 
+// strOr renders an optional string, an em dash for none.
 func strOr(s *string) string {
 	if s == nil || *s == "" {
 		return nullCell
@@ -457,8 +466,8 @@ none of them the command is refused. No records is []/exit 0.
 WHAT IT PRINTS. A table with one row per task: HANDLE (when any task has one),
 ID, STATUS, PRIORITY (1 = highest), BLOCKED, BLOCKED BY and BLOCKS (counts),
 TITLE, OWNER and ASSIGNEE ("(queued)" for a task waiting with no assignee,
-"—" for none); columns are added when a row has a minimum tier, model groups,
-a finish-by time or a match failure. --json is the list of tasks, each with the
+"—" for none); columns are added when a row has the project marker, a minimum
+tier, model groups, a finish-by time or a match failure. --json is the list of tasks, each with the
 same fields. --limit/--offset page (default 20, cap 200); the server's hasMore
 says whether rows remain past the page, and the continuation names the exact
 --offset.
@@ -489,22 +498,22 @@ reference with exactly that target (never a prefix; the label is ignored), and
 --unresolved narrows to FINISHED tasks with at least one finding without a
 disposition (all four dispositions, including deferred, resolve a finding);
 false or omission does not narrow. It cannot combine with --team, even when
-false, and needs a server released on or after 2026-11-03. It lists finished
-tasks only, so with it the holder lookup above cannot find an active holder.
+false, and needs a server released on or after 2026-11-24 (the shared
+task-record read). It lists finished tasks only, so with it the holder lookup
+above cannot find an active holder.
 --match-failed selects tasks marked by an unsuccessful create --match;
 --match-failed=false selects unmarked tasks; omission keeps the old list. It
 cannot combine with --team (exit 2 before any read). Marked rows show the
 reason and time; JSON adds matchFailure only when present. These need a server
-released on or after 2026-11-03.
+released on or after 2026-11-24 (the shared task-record read).
 
 TIME FILTERS. --overdue lists tasks overdue on the server clock: a pending,
 not-started task whose start-by has passed, or a pending or started task whose
 finish-by has passed. An ended (finished or cancelled) task and a backlog task
 are never overdue, and neither is a task with neither time. Blocking is
-ignored and a person-assigned task counts like any other; --overdue=false lists
-all other tasks. It is a filter, not an alarm (the stall.finish-by deadline
-alarm is separate). The finish-by arm needs a server released on or after
-2026-11-17; an older one filters by start-by only.
+ignored and a person-assigned task counts like any other; --overdue=false
+lists all other tasks. It is a filter, not an alarm (the stall.finish-by
+deadline alarm is separate).
 --created-/--started-/--finished-after and -before take RFC 3339 times with Z
 or an offset and are inclusive bounds; a task with no start or finish time
 never matches a range on it. A malformed time is a usage error (exit 2) and
@@ -558,7 +567,7 @@ ageFrom; --tree changes text only.`,
 			}
 			for _, s := range statuses {
 				if !taskStatuses[strings.ToUpper(s)] {
-					return exitcode.Newf(exitcode.Usage, "--status takes %s, got %q", taskStatusDoc, s)
+					return exitcode.Newf(exitcode.Usage, "--status takes %s", taskStatusDoc)
 				}
 			}
 			if cmd.Flags().Changed("ref-kind") && !cmd.Flags().Changed("ref") {
@@ -752,10 +761,10 @@ const taskListDefaultLimit = 20
 
 func checkTaskPage(limit, offset int) error {
 	if limit < 1 || limit > teamEventPageCap {
-		return exitcode.Newf(exitcode.Usage, "--limit takes 1 to %d (the server's page cap) — %d would be clamped silently", teamEventPageCap, limit)
+		return exitcode.Newf(exitcode.Usage, "--limit takes 1 to %d (the server's page cap) — another value would be clamped silently", teamEventPageCap)
 	}
 	if offset < 0 {
-		return exitcode.Newf(exitcode.Usage, "--offset takes a non-negative page offset, got %d", offset)
+		return exitcode.Newf(exitcode.Usage, "--offset takes a non-negative page offset")
 	}
 	return nil
 }
@@ -930,14 +939,22 @@ func listTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, q taskLi
 		withFinishBy := false
 		withGroups := false
 		withFailure := false
+		withProject := false
 		for _, task := range tasks {
 			withFinishBy = withFinishBy || task.FinishBy != nil
 			withFailure = withFailure || task.MatchFailure != nil
 			withGroups = withGroups || (task.Requirements != nil && len(task.Requirements.ModelGroupIn)+len(task.Requirements.ModelGroupNotIn) > 0)
 			withMinTier = withMinTier || (task.Requirements != nil && task.Requirements.MinTier != nil)
 			withHandle = withHandle || task.Handle != ""
+			withProject = withProject || task.IsProject
 		}
 		headers := handleHeaders(withHandle, "ID", "STATUS", "PRIORITY", "BLOCKED", "BLOCKED BY", "BLOCKS", "TITLE", "OWNER", "ASSIGNEE")
+		if withProject {
+			// IS PROJECT, not the bare PROJECT: beside a HANDLE like AT3.405
+			// the noun reads as "belongs to a project"; the cell answers
+			// whether the task IS one itself.
+			headers = append(headers, "IS PROJECT")
+		}
 		if withMinTier {
 			headers = append(headers, "MIN TIER")
 		}
@@ -959,6 +976,13 @@ func listTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, q taskLi
 				assignee = partyCell(task.Assignee)
 			}
 			cells := handleCells(withHandle, task.Handle, output.SafeCell(task.ID), output.SafeCell(task.Status), strconv.Itoa(task.Priority), strconv.FormatBool(task.Blocked), dependencySummary(task.BlockedBy), dependencySummary(task.Blocks), output.SafeCell(task.Title), output.SafeCell(partyCell(task.Owner)), output.SafeCell(assignee))
+			if withProject {
+				marked := "—"
+				if task.IsProject {
+					marked = "yes"
+				}
+				cells = append(cells, marked)
+			}
 			if withMinTier {
 				tier := ""
 				if task.Requirements != nil && task.Requirements.MinTier != nil {
@@ -1051,8 +1075,7 @@ binding's server must be the one this call targets.`,
 				return exitcode.Newf(exitcode.Usage, "the worker session binding does not record its session, worker and App — re-run `hadron team session start`")
 			}
 			if !bindingServerMatches(f, b) {
-				server, _ := f.Server()
-				return exitcode.Newf(exitcode.Usage, "the worker session is bound on %s, and this call targets %s — `task mine` reads only the bound server", b.Server, server)
+				return exitcode.Newf(exitcode.Usage, "the worker session is bound on %s, and this call targets another server (not shown) — `task mine` reads only the bound server", b.Server)
 			}
 			// --app may restate the bound App in any spelling: compared by
 			// identity, and the query below stays on the bound id.
@@ -1066,7 +1089,7 @@ binding's server must be the one this call targets.`,
 					return err
 				}
 				if !same {
-					return exitcode.Newf(exitcode.Usage, "`task mine` reads the bound worker's App %s; --app %s is not that App (omit --app)", b.AppID, f.AppFlag)
+					return exitcode.Newf(exitcode.Usage, "`task mine` reads the bound worker's App %s; --app (its value is not shown) is not that App (omit --app)", b.AppID)
 				}
 			}
 			worker := b.WorkerID
@@ -1142,7 +1165,7 @@ complete, original values.`,
 				return mapTaskError(err)
 			}
 			if len(resp.AgentTaskTree) == 0 {
-				return exitcode.Newf(exitcode.NotFound, "task %s not found", rootId)
+				return exitcode.Newf(exitcode.NotFound, "task not found (the ref given is not shown)")
 			}
 			appID := ""
 			for _, t := range resp.AgentTaskTree {

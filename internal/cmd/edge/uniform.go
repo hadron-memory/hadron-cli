@@ -181,7 +181,7 @@ func listUniformEdges(cmd *cobra.Command, f *cmdutil.Factory, memory string, u u
 		// Every memory spelling the CLI accepts (v2, <org>:<slug>, legacy
 		// <org>::<slug>, an id) normalizes as it does for -m elsewhere.
 		m := cmdutil.CanonicalMemoryRef(memory)
-		filter.MemoryId = &m
+		filter.MemoryRef = &m
 	}
 	// --source and --target go to the server as typed, and a ref it cannot
 	// resolve matches no edge — an empty list, not "not found". So take only
@@ -190,16 +190,16 @@ func listUniformEdges(cmd *cobra.Command, f *cmdutil.Factory, memory string, u u
 	for _, name := range []string{"source", "target"} {
 		v := strings.TrimSpace(map[string]string{"source": u.source, "target": u.target}[name])
 		if changed(name) && !cmdutil.IsEntityID(v) && !cmdutil.IsQualifiedNodeRef(v) {
-			return exitcode.Newf(exitcode.Usage, "--%s takes a node id or a node URN (hrn:node:<root>:<memory>:<loc>), not %q. Nothing was sent", name, v)
+			return exitcode.Newf(exitcode.Usage, "--%s takes a node id or a node URN (hrn:node:<root>:<memory>:<loc>); the value given is not shown. Nothing was sent", name)
 		}
 	}
 	if changed("source") {
 		s := strings.TrimSpace(u.source)
-		filter.SourceNodeId = &s
+		filter.SourceRef = &s
 	}
 	if changed("target") {
 		t := strings.TrimSpace(u.target)
-		filter.TargetNodeId = &t
+		filter.TargetRef = &t
 	}
 	if changed("runnable") {
 		r := u.runnable

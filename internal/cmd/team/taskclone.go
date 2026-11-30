@@ -26,7 +26,7 @@ func newCmdTeamTaskClone(f *cmdutil.Factory) *cobra.Command {
 	var owner, properties, requireRole, familyIn, familyNotIn, modelGroupIn, modelGroupNotIn, minTier string
 	var tags, refs, excludeWorkers []string
 	var priority int
-	var noParent, closeSession, noCloseSession, project, clearTags, clearRefs, clearProperties, clearRequirements bool
+	var noParent, closeSession, noCloseSession, project, isProject, clearTags, clearRefs, clearProperties, clearRequirements bool
 	cmd := &cobra.Command{
 		Use:   "clone <task>",
 		Short: "Make a new task from an existing one",
@@ -36,7 +36,8 @@ in any status. The source is never changed and an ended task is never
 reopened.
 
 The server copies the title, description, source, tags, requirements,
-references, close-session choice, priority, properties and parent. It does not
+references, close-session choice, priority, properties, parent and the project
+marker. It does not
 copy the assignee, status, result, handle, blockers, start-by, finish-by or
 external id. The clone is PENDING (or BACKLOG with --status backlog) and a
 queued one is matched like any other. Priority and properties are copied only
@@ -69,6 +70,12 @@ included, and the server judges it.
   --project                                       make the clone a top-level project
                                                   (with --parent: exit 2; --project
                                                   --no-parent is allowed)
+  --is-project                                    override the copied project
+                                                  marker: true marks the clone a
+                                                  project, --is-project=false
+                                                  unmarks it; a contradiction
+                                                  with --project is the server's
+                                                  refusal
   --parent <task>                                 put the clone under another
                                                   parent in the same App
   --no-parent                                     put it under no parent: a root
@@ -90,7 +97,8 @@ TASK_OWNER_INVALID (exit 2); TASK_NOT_ASSIGNEE and a priority you may not set
 A transport failure after the request left can leave the outcome unknown: list
 the App's tasks before you clone again, since a clone is not deduplicated.
 
-Needs a server released on or after 2026-11-02; an older one rejects the
+Needs a server released on or after 2026-11-24 (the shared task-record read
+carries the project marker); an older one rejects the
 document as schema skew (exit 2). Success prints the new task's handle, id and
 status; --json returns the task with its warnings list, as
 ` + "`task create`" + ` does.`,
@@ -178,7 +186,7 @@ status; --json returns the task with its warnings list, as
 					s := gen.AgentTaskCreateStatusPending
 					input.Status = &s
 				default:
-					return exitcode.Newf(exitcode.Usage, "--status is backlog or pending at creation (every other status is reached by a move), got %q", status)
+					return exitcode.Newf(exitcode.Usage, "--status is backlog or pending at creation (every other status is reached by a move)")
 				}
 			}
 			// The same two validators `task create` uses for these two flags
@@ -186,13 +194,13 @@ status; --json returns the task with its warnings list, as
 			// value one command takes the other takes.
 			if flags.Changed("start-by") {
 				if _, err := time.Parse(time.RFC3339, startBy); err != nil {
-					return exitcode.Newf(exitcode.Usage, "--start-by takes an RFC 3339 timestamp, e.g. 2026-10-13T09:00:00Z, got %q", startBy)
+					return exitcode.Newf(exitcode.Usage, "--start-by takes an RFC 3339 timestamp, e.g. 2026-10-13T09:00:00Z")
 				}
 				input.StartBy = &startBy
 			}
 			if flags.Changed("finish-by") {
 				if _, ok := cmdutil.ParseStrictDateTime(finishBy); !ok {
-					return exitcode.Newf(exitcode.Usage, "--finish-by takes an RFC 3339 timestamp, e.g. 2099-11-02T09:00:00Z, got %q", finishBy)
+					return exitcode.Newf(exitcode.Usage, "--finish-by takes an RFC 3339 timestamp, e.g. 2099-11-02T09:00:00Z")
 				}
 				input.FinishBy = &finishBy
 			}
@@ -212,6 +220,14 @@ status; --json returns the task with its warnings list, as
 			}
 			if project {
 				input.Project = boolPtr(true)
+			}
+			// cli#3109 (hadron-server#4997): the marker override is three-state —
+			// omitted keeps the source's marker, a given value overrides it
+			// outright, false included (an unmark). A contradiction with
+			// --project is the server's refusal, shown verbatim, never
+			// re-implemented here.
+			if flags.Changed("is-project") {
+				input.IsProject = &isProject
 			}
 			// tags, references, properties and requirements are RawMessage on the
 			// wire: nil omits the key (keep the copied value), an explicit [] or null
@@ -276,14 +292,14 @@ status; --json returns the task with its warnings list, as
 			} else if flags.Changed("no-close-session") {
 				input.CloseSessionWhenDone = boolPtr(!noCloseSession)
 			}
-			// parentTaskId is three-state: omitted keeps the source's parent, an
+			// parentTaskRef is three-state: omitted keeps the source's parent, an
 			// id names another, an explicit null means none.
 			switch {
 			case noParent:
-				input.ParentTaskId = json.RawMessage("null")
+				input.ParentTaskRef = json.RawMessage("null")
 			case flags.Changed("parent"):
 				id, _ := json.Marshal(strings.TrimSpace(parent)) // a string cannot fail JSON encoding
-				input.ParentTaskId = id
+				input.ParentTaskRef = id
 			}
 			client, err := f.GraphQLClient()
 			if err != nil {
@@ -324,7 +340,7 @@ status; --json returns the task with its warnings list, as
 	cmd.Flags().StringVar(&startBy, "start-by", "", "RFC 3339 deadline to start by")
 	cmd.Flags().StringVar(&finishBy, "finish-by", "", "RFC 3339 deadline to finish by")
 	cmd.Flags().StringVar(&parent, "parent", "", "another parent task (same App) instead of the source's")
-	cmd.Flags().BoolVar(&noParent, "no-parent", false, "no parent: a root under AT0 (sends parentTaskId null)")
+	cmd.Flags().BoolVar(&noParent, "no-parent", false, "no parent: a root under AT0 (sends parentTaskRef null)")
 	cmd.Flags().BoolVar(&closeSession, "close-session", false, "finishing or cancelling asks the assignee to end its worker session")
 	cmd.Flags().BoolVar(&noCloseSession, "no-close-session", false, "finishing or cancelling does not ask the assignee to end its worker session")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "a tag, repeatable; --tag replaces the whole copied list")
@@ -342,5 +358,6 @@ status; --json returns the task with its warnings list, as
 	cmd.Flags().BoolVar(&clearRequirements, "clear-requirements", false, "the clone has no requirements")
 	cmd.Flags().StringVar(&owner, "owner", "", "party that owns the clone (worker:<…> / user:<…>); default is the caller")
 	cmd.Flags().BoolVar(&project, "project", false, "make the clone a top-level project")
+	cmd.Flags().BoolVar(&isProject, "is-project", false, "override the copied project marker: mark the clone a project, or with =false unmark it (omitted: keep the source's marker)")
 	return cmd
 }

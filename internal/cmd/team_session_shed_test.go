@@ -18,6 +18,8 @@ type shedRig struct {
 	calls    []string
 	override map[string]string
 	captured map[string]json.RawMessage
+	// dynamic, when set, answers an op first (a stateful answer, such as a retry that succeeds; cli#3360).
+	dynamic func(op string) (string, bool)
 }
 
 func (r *shedRig) count(op string) int {
@@ -38,6 +40,11 @@ func shedServer(t *testing.T, override map[string]string) (string, *shedRig) {
 	var captured map[string]json.RawMessage
 	respond := func(op string) string {
 		rig.calls = append(rig.calls, op)
+		if rig.dynamic != nil {
+			if v, ok := rig.dynamic(op); ok {
+				return v
+			}
+		}
 		if v, ok := rig.override[op]; ok {
 			var c struct {
 				Input struct{ Loc string } `json:"input"`
@@ -119,22 +126,15 @@ func TestSessionShedWritesNodeThenClaimLast(t *testing.T) {
 		t.Errorf("the node is created, then read back, before any claim: %v", rig.calls)
 	}
 	var in struct {
-		Input struct{ MemoryId, Loc, Content string } `json:"input"`
+		Input struct{ MemoryRef, Loc, Content string } `json:"input"`
 	}
 	_ = json.Unmarshal(rig.captured["CreateNode"], &in)
-	if in.Input.MemoryId != "mw1" || !strings.HasPrefix(in.Input.Loc, "sheds:") {
+	if in.Input.MemoryRef != "mw1" || !strings.HasPrefix(in.Input.Loc, "sheds:") {
 		t.Errorf("the node goes in the worker's own memory under sheds:, got %+v", in.Input)
 	}
-	pos := -1
-	for _, h := range []string{"## Identity", "## Watermark", "## Open work", "## Briefing pointers", "## Recovery prompt"} {
-		p := strings.Index(in.Input.Content, h)
-		if p <= pos {
-			t.Fatalf("heading %q missing or out of order in:\n%s", h, in.Input.Content)
-		}
-		pos = p
-	}
-	if !strings.Contains(in.Input.Content, "#41435") || !strings.Contains(in.Input.Content, "#41432") {
-		t.Errorf("head and cursor must be in the Watermark:\n%s", in.Input.Content)
+	// cli#3341: the checkpoint is the note (here: none) and nothing the platform shows.
+	if !strings.HasPrefix(in.Input.Content, "## Notes\n") || strings.Contains(in.Input.Content, "## Recovery prompt") {
+		t.Errorf("the checkpoint is its Notes section only:\n%s", in.Input.Content)
 	}
 }
 
@@ -180,21 +180,21 @@ func TestSessionShedClaimFailureKeepsTheNode(t *testing.T) {
 	}
 }
 
-func TestSessionShedOneFailedReadDegradesOnlyThatField(t *testing.T) {
+// hadron-cli#3341 item 8: the recovery prompt names no chat command, so the shed reads no chat cursor at all, and
+// a server that refuses the cursor read changes nothing.
+func TestSessionShedReadsNoChatCursor(t *testing.T) {
 	bindWorktree(t)
-	url, rig := shedServer(t, map[string]string{"TeamChatReadHead": `{"errors":[{"message":"denied"}]}`})
-	if _, _, err := runShed(t, url); err != nil {
+	url, rig := shedServer(t, map[string]string{"CheckChatCursor": `{"errors":[{"message":"denied"}]}`})
+	if _, _, err := runShed(t, url, "--print-prompt"); err != nil {
 		t.Fatal(err)
 	}
-	var in struct {
-		Input struct{ Content string } `json:"input"`
+	if _, _, err := runShed(t, url); err != nil || rig.count("CreateResumeClaim") != 1 {
+		t.Errorf("the shed and its claim complete: err=%v calls=%v", err, rig.calls)
 	}
-	_ = json.Unmarshal(rig.captured["CreateNode"], &in)
-	if !strings.Contains(in.Input.Content, "Chat head: unavailable: chat head read failed") {
-		t.Errorf("the failed field says unavailable:\n%s", in.Input.Content)
-	}
-	if !strings.Contains(in.Input.Content, "#41432") || rig.count("CreateResumeClaim") != 1 {
-		t.Errorf("the other fields and the claim are unaffected:\n%s", in.Input.Content)
+	for _, op := range []string{"CheckChatCursor", "TeamDefaultChannel"} {
+		if rig.count(op) != 0 {
+			t.Errorf("the shed no longer reads %s: %v", op, rig.calls)
+		}
 	}
 }
 
@@ -301,6 +301,16 @@ func TestSessionShedPromptCitesOnlyRegisteredCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// hadron-cli#3341 item 6: with a note the checkpoint step cites `session take-checkpoint`, so render that
+	// prompt too (--offline never opens the note file).
+	named, _, err := runShed(t, url, "--print-prompt", "--offline", "--note-file", "unread.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(named, "`hadron team session take-checkpoint`") {
+		t.Fatalf("the named-checkpoint prompt cites the take:\n%s", named)
+	}
+	out += named
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
 	found := 0
@@ -322,11 +332,12 @@ func TestSessionShedPromptCitesOnlyRegisteredCommands(t *testing.T) {
 			}
 		}
 		c, rest, ferr := root.Find(path)
-		if ferr != nil || c == root {
+		// A cited word cobra does not resolve is left in rest: the path names a command that does not exist
+		// (hadron-cli#3341 item 6 review: a renamed take-checkpoint passed with rest ignored).
+		if ferr != nil || c == root || len(rest) > 0 {
 			t.Errorf("prompt cites unknown command %q", cited)
 			continue
 		}
-		_ = rest
 		for _, fl := range flags {
 			name := strings.TrimLeft(fl, "-")
 			known := c.Flags().Lookup(name) != nil || c.InheritedFlags().Lookup(name) != nil
@@ -344,57 +355,6 @@ func TestSessionShedPromptCitesOnlyRegisteredCommands(t *testing.T) {
 	}
 	if !strings.Contains(out, "Exit 2 means CHOOSE") {
 		t.Errorf("the CHOOSE exit code must come from exitcode.Usage: %s", out)
-	}
-}
-
-// hadron-cli#3010: the checkpoint's continuity pointer must not print a bare
-// status enum after an existing handoff URN — a recovering worker reads
-// "(MISSING)" as "this node is absent". The bind names the gap in words first
-// and labels the URN as history (conventions:worker-handoff-canonical-placement,
-// cor:agt:020:03); the checkpoint renders the same contract.
-func TestSessionShedContinuityLineNamesTheGapBeforeThePointer(t *testing.T) {
-	cases := map[string]struct {
-		override map[string]string
-		want     string
-	}{
-		"MISSING with an older handoff": {
-			// The defect's own input (#3010): the real shed read this URN
-			// beside a MISSING status and the suffix read as a missing node.
-			override: map[string]string{"GetWorkerContinuity": `{"data":{"worker":{"continuity":{"status":"MISSING","handoff":{"urn":"hrn:node:hadronmemory.com:hadron-dev-team-jimmy:handoffs:2026-11-21-1731-4755-done-2891-frozen","loc":"handoffs:2026-11-21-1731-4755-done-2891-frozen","content":null,"createdAt":"2026-11-21T20:04:00Z"},"previousSession":null}}}}`},
-			want:     "- Continuity handoff: none current (the previous stint ended without one); older handoff (history, not the current state): hrn:node:hadronmemory.com:hadron-dev-team-jimmy:handoffs:2026-11-21-1731-4755-done-2891-frozen\n",
-		},
-		"MISSING with no handoff on file": {
-			override: map[string]string{"GetWorkerContinuity": `{"data":{"worker":{"continuity":{"status":"MISSING","handoff":null,"previousSession":null}}}}`},
-			want:     "- Continuity handoff: none (MISSING)\n",
-		},
-		"CURRENT with a handoff keeps the plain form": {
-			override: nil, // the rig's default continuity
-			want:     "- Continuity handoff: hrn:node:acme.com:iris:sheds:old (CURRENT)\n",
-		},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			bindWorktree(t)
-			url, rig := shedServer(t, tc.override)
-			if _, _, err := runShed(t, url); err != nil {
-				t.Fatal(err)
-			}
-			var in struct {
-				Input struct{ Content string } `json:"input"`
-			}
-			_ = json.Unmarshal(rig.captured["CreateNode"], &in)
-			if !strings.Contains(in.Input.Content, tc.want) {
-				t.Errorf("checkpoint continuity line:\nwant %q\nin:\n%s", tc.want, in.Input.Content)
-			}
-			// The trap the issue is about: the bare (MISSING) suffix after a
-			// URN reads as a missing node. The no-handoff "none (MISSING)" and
-			// other statuses keep their form.
-			for _, line := range strings.Split(in.Input.Content, "\n") {
-				if strings.HasPrefix(line, "- Continuity handoff: ") && strings.Contains(line, "hrn:") && strings.HasSuffix(line, " (MISSING)") {
-					t.Errorf("the bare (MISSING) suffix no longer follows a URN: %q", line)
-				}
-			}
-		})
 	}
 }
 

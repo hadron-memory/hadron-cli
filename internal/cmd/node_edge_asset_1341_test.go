@@ -85,7 +85,7 @@ func TestNodeAddIDAndEdges1341(t *testing.T) {
 	if in["id"] != "01a1b2c3d4e5f60718293a4b5c6d7e8f" {
 		t.Errorf("input.id = %v", in["id"])
 	}
-	want := `[{"name":"routes-to","targetId":"start-here"},{"description":"why","isRunnable":true,"loc":"findings:new:cites:other","name":"cites","targetId":"hrn:node:acme.com:kb:other"}]`
+	want := `[{"name":"routes-to","targetRef":"start-here"},{"description":"why","isRunnable":true,"loc":"findings:new:cites:other","name":"cites","targetRef":"hrn:node:acme.com:kb:other"}]`
 	if got := asJSON(setOnly(in["edges"])); got != want {
 		t.Errorf("input.edges =\n %s\nwant\n %s", got, want)
 	}
@@ -114,7 +114,7 @@ func TestNodeUpdateEdgesNeedReplace1341(t *testing.T) {
 		t.Fatalf("execute: %v\n%s", err, out)
 	}
 	in, _ := vars1341(t, captured, "UpdateNode")["input"].(map[string]any)
-	if got := asJSON(setOnly(in["edges"])); got != `[{"description":"d","isRunnable":false,"loc":"l1","targetId":"start-here"}]` {
+	if got := asJSON(setOnly(in["edges"])); got != `[{"description":"d","isRunnable":false,"loc":"l1","targetRef":"start-here"}]` {
 		t.Errorf("input.edges = %s", got)
 	}
 	for _, bad := range [][]string{{"--edge", "x=y"}, {"--replace-edges"}} {
@@ -208,7 +208,7 @@ func TestEdgeListUniform1341(t *testing.T) {
 		t.Fatalf("execute: %v\n%s", err, out)
 	}
 	v := vars1341(t, captured, "ListEdges")
-	if asJSON(v["filter"]) != `{"includeDeleted":true,"isRunnable":false,"memoryId":"hrn:mem:acme.com:kb","sourceNodeId":"01a193c927a37e02b84d8c84eb2ecdfe","targetNodeId":"hrn:node:acme.com:kb:start-here"}` ||
+	if asJSON(v["filter"]) != `{"includeDeleted":true,"isRunnable":false,"memoryRef":"hrn:mem:acme.com:kb","sourceRef":"01a193c927a37e02b84d8c84eb2ecdfe","targetRef":"hrn:node:acme.com:kb:start-here"}` ||
 		v["orgId"] != "acme.com" || v["limit"] != float64(5) || v["offset"] != float64(10) {
 		t.Errorf("vars = %v", v)
 	}
@@ -358,7 +358,7 @@ func TestNodeExportSections1341(t *testing.T) {
 	if !strings.Contains(out, "# Flaky CI") {
 		t.Errorf("output = %q", out)
 	}
-	for _, bad := range [][]string{{"--section", "bogus"}, {"--section", "content", "--format", "pdf", "-o", "x.pdf"}} {
+	for _, bad := range [][]string{{"--section", "bogus"}} {
 		captured, _, err := run1341(t, responses, append([]string{"node", "export", nodeURN}, bad...)...)
 		refused1341(t, captured, err, strings.Join(bad, " "), "NodeExportSections", "NodeExport")
 	}
@@ -409,7 +409,7 @@ func TestNodeRmCrossMemoryEdgesRefusalNamesTheFlag(t *testing.T) {
 		t.Errorf("CROSS_MEMORY_EDGES should be a usage error, got exit %d", exitCodeFor(err))
 	}
 	msg := err.Error()
-	for _, want := range []string{"2 edge(s)", "--cascade-cross-memory-edges", "findings:flaky-ci"} {
+	for _, want := range []string{"2 edge(s)", "--cascade-cross-memory-edges", "not shown"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message should contain %q, got %q", want, msg)
 		}

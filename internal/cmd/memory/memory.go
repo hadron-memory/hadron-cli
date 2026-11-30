@@ -38,25 +38,11 @@ type memoryDTO struct {
 	// additive change.
 	ShareRole *string        `json:"shareRole,omitempty"`
 	SharedBy  *accessUserDTO `json:"sharedBy,omitempty"`
-	// CorpusState is DRAFT or MINTED (hadron-server#1447), populated only by
-	// a `memory set --draft-corpus` create, read back after the create.
-	// omitempty like ShareRole, so every other command's shape is untouched.
-	CorpusState *string `json:"corpusState,omitempty"`
 	// ListedOnMarketplace is the opt-in marketplace catalogue flag (#592,
 	// cor:acl:080:04: advertisement, not access). Populated by `memory get`
 	// and a `memory set` update, the reads that select it; omitempty like
-	// CorpusState, so commands that never read it don't claim false.
+	// ShareRole, so commands that never read it don't claim false.
 	ListedOnMarketplace *bool `json:"listedOnMarketplace,omitempty"`
-}
-
-// corpusStateOf renders a Memory.corpusState for a DTO; "" (a response
-// that did not select it) stays absent.
-func corpusStateOf(s gen.CorpusState) *string {
-	if s == "" {
-		return nil
-	}
-	v := string(s)
-	return &v
 }
 
 // memoryResult is the common projection selected by memory mutations. The
@@ -123,7 +109,8 @@ Health and maintenance
   config          rules for which tasks write and check nodes of a role
 Encryption and Apps
   encrypt       encrypt a private memory (cannot be undone)
-  attach        attach your personal or private memory to an App
+  attach        attach a memory you can read to an App
+  detach        remove that attachment (the memory is unchanged)
   link-user     move an anonymous App memory to a registered user`,
 		Example: `  hadron memory set --org acme.com --name "Project KB"
   hadron memory set-active hrn:mem:acme.com:project-kb
@@ -135,6 +122,7 @@ Encryption and Apps
 	cmd.AddCommand(newCmdSync(f))
 	cmd.AddCommand(newCmdSet(f))
 	cmd.AddCommand(newCmdAttach(f))
+	cmd.AddCommand(newCmdDetach(f))
 	cmd.AddCommand(newCmdSetActive(f))
 	cmd.AddCommand(newCmdRm(f))
 	cmd.AddCommand(newCmdClone(f))

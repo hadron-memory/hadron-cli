@@ -65,6 +65,18 @@ func TestMapError(t *testing.T) {
 		{"SECRET_PROTECTED_NEEDS_PASSKEY 2738", gqlErr("SECRET_PROTECTED_NEEDS_PASSKEY"), exitcode.Conflict},
 		{"SECRET_CHANGE_REQUEST_LIMIT 2738", gqlErr("SECRET_CHANGE_REQUEST_LIMIT"), exitcode.Conflict},
 
+		// cli#1846: the manager grant verbs. A person who does not manage the App
+		// (or an unknown App or grant: one answer) and a withdrawal by someone who
+		// is not the recorded requester are permission refusals: 8.
+		{"GRANT_NOT_MANAGER 1846", gqlErr("GRANT_NOT_MANAGER"), exitcode.Forbidden},
+		{"GRANT_NOT_REQUESTER 1846", gqlErr("GRANT_NOT_REQUESTER"), exitcode.Forbidden},
+
+		// cli#3197: a refused grant selection list is the caller's input: 2.
+		{"SELECTION_EMPTY 3197", gqlErr("SELECTION_EMPTY"), exitcode.Usage},
+		{"SELECTION_TOO_LARGE 3197", gqlErr("SELECTION_TOO_LARGE"), exitcode.Usage},
+		{"SELECTION_DUPLICATE_GRANT 3197", gqlErr("SELECTION_DUPLICATE_GRANT"), exitcode.Usage},
+		{"SELECTION_MIXED_APPS 3197", gqlErr("SELECTION_MIXED_APPS"), exitcode.Usage},
+
 		// #2308: a worker without a signed schedule.create grant.
 		{"trigger grant required 2308", gqlErr("TRIGGER_GRANT_REQUIRED"), exitcode.Forbidden},
 
@@ -79,6 +91,10 @@ func TestMapError(t *testing.T) {
 		{"restart worker stopped 3050", gqlErr("WORKER_STOPPED"), exitcode.Conflict},
 		{"restart worker not found 3050", gqlErr("WORKER_NOT_FOUND"), exitcode.NotFound},
 		{"restart app not found 3050", gqlErr("APP_NOT_FOUND"), exitcode.NotFound},
+
+		// cli#3200: a strict collection's undeclared field is the caller's
+		// input to fix (server#5196).
+		{"field not declared 3200", gqlErr("FIELD_NOT_DECLARED"), exitcode.Usage},
 
 		// #1706 content-validation report refusals.
 		{"validation reporter_unknown", gqlErr("CONTENT_VALIDATION_REPORTER_UNKNOWN"), exitcode.Forbidden},
@@ -137,6 +153,9 @@ func TestMapError(t *testing.T) {
 		{"install target changed", gqlErr("INSTALL_TARGET_CHANGED"), exitcode.Conflict},
 		{"cross-memory edges", gqlErr("CROSS_MEMORY_EDGES"), exitcode.Usage},
 		{"edge loc conflict", gqlErr("EDGE_LOC_CONFLICT"), exitcode.Conflict},
+		// server#5142/#5110, reached by the schema refresh #3324: an Agent with no
+		// system memory at all — its state refuses, like its REVISION_* siblings: 5.
+		{"AGENT_HAS_NO_SYSTEM_MEMORY 5142", gqlErr("AGENT_HAS_NO_SYSTEM_MEMORY"), exitcode.Conflict},
 		{"BOOT_PROMPT_COMPILE_NOT_PERMITTED", gqlErr("BOOT_PROMPT_COMPILE_NOT_PERMITTED"), exitcode.Forbidden},
 		{"BOOT_PROMPT_GRANT_REQUIRED", gqlErr("BOOT_PROMPT_GRANT_REQUIRED"), exitcode.Forbidden},
 		{"BOOT_PROMPT_TARGET_RETIRED", gqlErr("BOOT_PROMPT_TARGET_RETIRED"), exitcode.Conflict},
@@ -293,7 +312,8 @@ func TestMapError(t *testing.T) {
 		{"forbidden", gqlErr("FORBIDDEN"), exitcode.Forbidden},
 		{"permission denied (shared cli#1530)", gqlErr("PERMISSION_DENIED"), exitcode.Forbidden},
 		{"channel host not writable", gqlErr("CHANNEL_HOST_NOT_WRITABLE"), exitcode.Forbidden},
-		{"guarded write conflict", gqlErr("NODE_WRITE_CONFLICT"), exitcode.Conflict}, // cli#738
+		{"guarded write conflict", gqlErr("NODE_WRITE_CONFLICT"), exitcode.Conflict},  // cli#738
+		{"ledger replay conflict", gqlErr("IDEMPOTENCY_CONFLICT"), exitcode.Conflict}, // cli#3071
 		{"transfer stale preview", gqlErr("STALE_TRANSFER_PREVIEW"), exitcode.Conflict},
 		{"transfer dependents", gqlErr("MEMORY_TRANSFER_DEPENDENTS"), exitcode.Conflict},
 		{"transfer class required", gqlErr("MEMORY_TRANSFER_CLASS_REQUIRED"), exitcode.Usage},
@@ -390,6 +410,11 @@ func TestMapError(t *testing.T) {
 		{"task not assignee", gqlErr("TASK_NOT_ASSIGNEE"), exitcode.Forbidden},
 		{"worked-from refs invalid (cli#2514)", gqlErr("TASK_ROLE_TASK_REFS_INVALID"), exitcode.Usage},
 		{"alarm not in chain", gqlErr("ALARM_NOT_IN_CHAIN"), exitcode.Forbidden},
+		// cli#3099 (server#4531, cor:agt:050:34): a team.dark alarm has no
+		// chain and is never acknowledged — the eventId names an event whose
+		// kind no acknowledgement fits, like NOT_AN_ALARM below, so the caller
+		// fixes it by acking a different alarm, not by waiting or escalating.
+		{"alarm not acknowledgeable (cli#3099)", gqlErr("ALARM_NOT_ACKNOWLEDGEABLE"), exitcode.Usage},
 		{"worker leave alone not permitted", gqlErr("WORKER_LEAVE_ALONE_NOT_PERMITTED"), exitcode.Forbidden},
 		{"availability not permitted", gqlErr("AVAILABILITY_NOT_PERMITTED"), exitcode.Forbidden},
 		// #871: host operations and the host:operate grant.
@@ -403,6 +428,13 @@ func TestMapError(t *testing.T) {
 		{"task blocker cycle", gqlErr("TASK_BLOCKER_CYCLE"), exitcode.Conflict},
 		{"task invalid transition", gqlErr("TASK_INVALID_TRANSITION"), exitcode.Conflict},
 		{"task ended", gqlErr("TASK_ENDED"), exitcode.Conflict},
+		{"seat verdict required", gqlErr("SEAT_VERDICT_REQUIRED"), exitcode.Conflict},                   // cli#3209
+		{"memory urn conflict", gqlErr("MEMORY_URN_CONFLICT"), exitcode.Conflict},                       // cli#3184
+		{"app memory slug fixed", gqlErr("APP_MEMORY_SLUG_FIXED"), exitcode.Usage},                      // cli#3280
+		{"retired grant door", gqlErr("DOOR_RETIRED"), exitcode.Usage},                                  // cli#3319: hadron-server#5404
+		{"secret change app limit", gqlErr("SECRET_CHANGE_APP_LIMIT"), exitcode.Conflict},               // cli#3280
+		{"secret change requester limit", gqlErr("SECRET_CHANGE_REQUESTER_LIMIT"), exitcode.Conflict},   // cli#3305: the sibling cap's class
+		{"app user memory already exists", gqlErr("APP_USER_MEMORY_ALREADY_EXISTS"), exitcode.Conflict}, // cli#3184 (the _ALREADY_EXISTS suffix rule)
 		{"alarm already acknowledged", gqlErr("ALARM_ALREADY_ACKNOWLEDGED"), exitcode.Conflict},
 		{"app uninstalled", gqlErr("APP_UNINSTALLED"), exitcode.Conflict},
 		{"app deleted", gqlErr("APP_DELETED"), exitcode.Conflict},

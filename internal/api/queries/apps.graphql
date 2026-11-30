@@ -5,7 +5,7 @@
 # requires --org, --owned-by-me or --agent, but that is the command's rule, not
 # the operation's.
 # @genqlient(for: "AppFilter.ownedByMe", omitempty: true)
-# @genqlient(for: "AppFilter.agentId", omitempty: true)
+# @genqlient(for: "AppFilter.agentRef", omitempty: true)
 query Apps(
   # @genqlient(omitempty: true)
   $orgId: ID
@@ -16,7 +16,7 @@ query Apps(
   # @genqlient(omitempty: true)
   $offset: Int
 ) {
-  apps(orgId: $orgId, filter: $filter, limit: $limit, offset: $offset) {
+  apps(orgRef: $orgId, filter: $filter, limit: $limit, offset: $offset) {
     total
     items {
       id
@@ -361,8 +361,9 @@ query AppKeysScopes($appRef: ID!, $limit: Int!, $offset: Int!) {
 }
 
 # cli#1333 — `app key list --scopes --host-uses N`: adds each key's newest N
-# host uses (cor:agt:070:07). N is always sent here, so no omitempty.
-query AppKeysScopesHostUses($appRef: ID!, $first: Int!, $limit: Int!, $offset: Int!) {
+# host uses (cor:agt:070:07), read through hostUsesPage (cli#3134) so total and
+# hasMore come with them. N is always sent here, so no omitempty.
+query AppKeysScopesHostUses($appRef: ID!, $usesLimit: Int!, $limit: Int!, $offset: Int!) {
   appKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {
     hasMore
     total
@@ -380,13 +381,17 @@ query AppKeysScopesHostUses($appRef: ID!, $first: Int!, $limit: Int!, $offset: I
         grantedAt
         grantedBy
       }
-      hostUses(first: $first) {
-        hostId
-        action
-        count
-        operationId
-        refusedCode
-        usedAt
+      hostUsesPage(limit: $usesLimit) {
+        items {
+          hostId
+          action
+          count
+          operationId
+          refusedCode
+          usedAt
+        }
+        total
+        hasMore
       }
     }
   }
@@ -450,7 +455,7 @@ query AppKeysScopesInstructed($appRef: ID!, $instruction: ActInstructionInput!, 
   }
 }
 
-query AppKeysScopesHostUsesInstructed($appRef: ID!, $first: Int!, $instruction: ActInstructionInput!, $limit: Int!, $offset: Int!) {
+query AppKeysScopesHostUsesInstructed($appRef: ID!, $usesLimit: Int!, $instruction: ActInstructionInput!, $limit: Int!, $offset: Int!) {
   appKeysPage(appRef: $appRef, instruction: $instruction, limit: $limit, offset: $offset) {
     hasMore
     total
@@ -468,13 +473,17 @@ query AppKeysScopesHostUsesInstructed($appRef: ID!, $first: Int!, $instruction: 
         grantedAt
         grantedBy
       }
-      hostUses(first: $first) {
-        hostId
-        action
-        count
-        operationId
-        refusedCode
-        usedAt
+      hostUsesPage(limit: $usesLimit) {
+        items {
+          hostId
+          action
+          count
+          operationId
+          refusedCode
+          usedAt
+        }
+        total
+        hasMore
       }
     }
   }
@@ -487,7 +496,7 @@ mutation RevokeAppKeyInstructed($id: ID!, $instruction: ActInstructionInput!) {
 # cli#1626: one deliberate page over the App's authoritative node scope.
 # Repeat FindNodes' per-field omission directives on every shared-input operation;
 # otherwise code generation can serialize unset selectors as null.
-# @genqlient(for: "NodeFilter.memoryIds", omitempty: true)
+# @genqlient(for: "NodeFilter.memoryRefs", omitempty: true)
 # @genqlient(for: "NodeFilter.approvalState", omitempty: true)
 # @genqlient(for: "NodeFilter.minted", omitempty: true)
 # @genqlient(for: "NodeFilter.memoryClasses", omitempty: true)

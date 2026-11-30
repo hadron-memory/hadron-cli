@@ -148,10 +148,10 @@ func TestTaskAppQualify1831RefusalsSendNothing(t *testing.T) {
 		msg  string
 	}{
 		{"app id with a bare handle", []string{"team", "task", "get", "AT0.5", "--app", "capp100000000000000000000"}, "hrn:app:"},
-		{"qualified ref names another App", []string{"team", "task", "get", "hrn:agenttask:r:other:AT0.5", "--app", app1831}, "hrn:app:r:s"},
-		{"server-form qualified ref names another App", []string{"team", "task", "get", "hrn:agenttask:hrn:app:x.com:s:AT0.5", "--app", app1831}, "hrn:app:r:s"},
-		{"blocker names another App", []string{"team", "task", "add-blocker", "AT0.5", "hrn:agenttask:r:other:AT0.6", "--app", app1831}, "hrn:app:r:s"},
-		{"--parent names another App", []string{"team", "task", "list", "--parent", "hrn:agenttask:r:other:AT0.5", "--app", app1831}, "hrn:app:r:s"},
+		{"qualified ref names another App", []string{"team", "task", "get", "hrn:agenttask:r:other:AT0.5", "--app", app1831}, "names a task in another App"},
+		{"server-form qualified ref names another App", []string{"team", "task", "get", "hrn:agenttask:hrn:app:x.com:s:AT0.5", "--app", app1831}, "names a task in another App"},
+		{"blocker names another App", []string{"team", "task", "add-blocker", "AT0.5", "hrn:agenttask:r:other:AT0.6", "--app", app1831}, "names a task in another App"},
+		{"--parent names another App", []string{"team", "task", "list", "--parent", "hrn:agenttask:r:other:AT0.5", "--app", app1831}, "names a task in another App"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls, out, err := run1831(t, nil, tc.argv...)
@@ -213,9 +213,9 @@ func TestTaskAppQualify1831EverySite(t *testing.T) {
 		{"set-priority", []string{"set-priority", "AT0.5", "2"}, "AgentTaskSetPriority", map[string]string{"taskRef": at5}},
 		{"add-blocker", []string{"add-blocker", "AT0.5", "AT0.6"}, "AgentTaskAddBlocker", map[string]string{"taskRef": at5, "blockerTaskRef": at6}},
 		{"remove-blocker", []string{"remove-blocker", "AT0.5", "AT0.6"}, "AgentTaskRemoveBlocker", map[string]string{"taskRef": at5, "blockerTaskRef": at6}},
-		{"create --parent", []string{"create", "child", "--parent", "AT0.5"}, "AgentTaskCreate", map[string]string{"input.parentTaskId": at5}},
+		{"create --parent", []string{"create", "child", "--parent", "AT0.5"}, "AgentTaskCreate", map[string]string{"input.parentTaskRef": at5}},
 		{"create --blocked-by", []string{"create", "blocked", "--blocked-by", "AT0.5", "--blocked-by", "AT0.6"}, "AgentTaskCreate", map[string]string{"input.blockedBy.0": at5, "input.blockedBy.1": at6}},
-		{"clone --parent", []string{"clone", "AT0.9", "--parent", "AT0.5"}, "AgentTaskClone", map[string]string{"taskId": at9, "input.parentTaskId": at5}},
+		{"clone --parent", []string{"clone", "AT0.9", "--parent", "AT0.5"}, "AgentTaskClone", map[string]string{"taskId": at9, "input.parentTaskRef": at5}},
 		{"list --parent", []string{"list", "--parent", "AT0.5"}, "AgentTaskList", map[string]string{"parentTaskId": at5}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

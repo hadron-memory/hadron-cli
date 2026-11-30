@@ -145,10 +145,11 @@ func TestAgentRevisionRmRefusalsKeepTheirClassAndSendOnce(t *testing.T) {
 		code string
 		want int
 	}{
-		{"REVISION_PUBLISHED", exitcode.Conflict}, // publish another first
-		{"REVISION_ONLY", exitcode.Conflict},      // the Agent's only revision
-		{"BAD_USER_INPUT", exitcode.Usage},        // "Revision not found: <loc>"
-		{"FORBIDDEN", exitcode.Forbidden},         // not the Agent's manager
+		{"REVISION_PUBLISHED", exitcode.Conflict},         // publish another first
+		{"REVISION_ONLY", exitcode.Conflict},              // the Agent's only revision
+		{"AGENT_HAS_NO_SYSTEM_MEMORY", exitcode.Conflict}, // no system memory at all (server#5142; refresh #3324)
+		{"BAD_USER_INPUT", exitcode.Usage},                // "Revision not found: <loc>"
+		{"FORBIDDEN", exitcode.Forbidden},                 // not the Agent's manager
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			calls, out, err := runAgentSub(t, map[string]string{
@@ -169,7 +170,7 @@ func TestAgentRevisionRmAnAmbiguousFailureIsSentOnceAndNamesTheCheckOnItsLastLin
 		t.Fatalf("err=%v ops=%v", err, calls.ops)
 	}
 	lines := strings.Split(err.Error(), "\n")
-	if last := strings.TrimSpace(lines[len(lines)-1]); last != "hadron agent revision list hrn:agent:acme.com:bot" {
+	if last := strings.TrimSpace(lines[len(lines)-1]); last != "hadron agent revision list <agent>" {
 		t.Fatalf("the check command is alone on the last line, got %q (full: %q)", last, err.Error())
 	}
 }
@@ -360,7 +361,7 @@ func TestAgentRevisionRmKeepsAnInternalFaultsTypedRequestID(t *testing.T) {
 		t.Fatalf("the guidance is added and the server's raw text stays out: %q", msg)
 	}
 	lines := strings.Split(msg, "\n")
-	if last := strings.TrimSpace(lines[len(lines)-1]); last != "hadron agent revision list hrn:agent:acme.com:bot" {
+	if last := strings.TrimSpace(lines[len(lines)-1]); last != "hadron agent revision list <agent>" {
 		t.Fatalf("the check command is still alone on the last line: %q", last)
 	}
 	// Text mode keeps the id in prose too.

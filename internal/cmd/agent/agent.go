@@ -71,6 +71,9 @@ type agentDTO struct {
 	// ContextCap (#2162) is present only when the server reported it: a write
 	// that sent a cap flag. A number, or null when the Agent has no cap.
 	ContextCap json.RawMessage `json:"contextCap,omitempty"`
+	// DefaultChatHome (#3335) is present only when the server reported it: a write
+	// that sent a default-chat-home flag. A string, or null when the Agent has none.
+	DefaultChatHome json.RawMessage `json:"defaultChatHome,omitempty"`
 }
 
 type registerDefaultsDTO struct {
@@ -149,7 +152,7 @@ func parseAgentType(s string) (*gen.AgentType, error) {
 		t := gen.AgentTypeChatbot
 		return &t, nil
 	default:
-		return nil, exitcode.Newf(exitcode.Usage, "invalid --type %q (want ASSISTANT or CHATBOT)", s)
+		return nil, exitcode.Newf(exitcode.Usage, "invalid --type (want ASSISTANT or CHATBOT)")
 	}
 }
 
@@ -170,7 +173,7 @@ func ParseVisibility(s string) (*gen.AgentVisibility, error) {
 		v := gen.AgentVisibilityPublic
 		return &v, nil
 	default:
-		return nil, exitcode.Newf(exitcode.Usage, "invalid --visibility %q (want ORGANIZATION, PERSONAL, or PUBLIC)", s)
+		return nil, exitcode.Newf(exitcode.Usage, "invalid --visibility (want ORGANIZATION, PERSONAL, or PUBLIC)")
 	}
 }
 
@@ -192,6 +195,7 @@ func NewCmdAgent(f *cmdutil.Factory) *cobra.Command {
 	cmd.AddCommand(newCmdAgentImport(f))
 	cmd.AddCommand(newCmdAgentRepairSystemMemory(f))
 	cmd.AddCommand(newCmdAgentTasks(f))
+	cmd.AddCommand(newCmdAgentInstructions(f))
 	cmd.AddCommand(newCmdAgentTickerTemplates(f))
 	cmd.AddCommand(newCmdAgentProcesses(f))
 	cmd.AddCommand(newCmdAgentRevision(f), newCmdAgentLock(f))
@@ -593,7 +597,7 @@ func registerRetiredPersonaPromptFlags(cmd *cobra.Command) {
 
 func newCmdCreate(f *cmdutil.Factory) *cobra.Command {
 	var org, name, description, typ, vis, systemMemory string
-	var personaRole, installInto, lifecycle string
+	var personaRole, installInto, lifecycle, slug string
 	var surfaces, memberRoles []string
 	var ownerMe, createUsesTasks, createReset bool
 	var createContextCap int
@@ -631,6 +635,13 @@ app agent list" instead of retrying blind into a duplicate. Installing needs
 CONTRIBUTOR or higher on the App's owning organization (or ownership of a
 user-owned App), which is stricter than creating the Agent, so it can refuse
 after the create succeeded.
+
+--slug chooses the Agent's URN slug (bare, e.g. support-bot) instead of deriving
+it from --name, and is sent with the create: a taken or reserved slug is refused
+and nothing is created. Without it, once the server iterates derived slugs, a
+name already in use creates the Agent under a suffixed slug instead of being
+refused as AGENT_URN_TAKEN, so read the URN the output shows. --slug needs a
+server from 2026-11-26 or later; a create without it still works on an older one.
 
 Settings, all optional (left out, the server's default stands):
   --description, --persona-role  free text, and the role the Agent presents as.
@@ -724,6 +735,13 @@ upgrade that server first, including self-hosted or staging ones.`,
 			if err != nil {
 				return err
 			}
+			// cli#3223: pure, so a bad slug is a usage error even offline. Gated on
+			// Changed so an explicit --slug "" is refused, not read as "no slug".
+			if cmd.Flags().Changed("slug") {
+				if err := cmdutil.ValidateURNSlug("--slug", slug); err != nil {
+					return err
+				}
+			}
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
@@ -738,7 +756,30 @@ upgrade that server first, including self-hosted or staging ones.`,
 			var createdFields *gen.AgentFields
 			var lifecycleValue *string
 			var capValue json.RawMessage
-			if capArg != nil {
+			// cli#3223: a --slug rides in the create call (hadron-server#5203 S1),
+			// in its own document variant so a create without --slug keeps
+			// validating on a server that lacks the argument. Without it a
+			// duplicate name creates under a suffixed slug on a server with S3,
+			// where it used to be refused as AGENT_URN_TAKEN.
+			withSlug := slug != ""
+			switch {
+			case capArg != nil && withSlug:
+				resp, err := gen.CreateAgentWithContextCapSlug(cmd.Context(), client, name, slug, lifecycleArg, optStr(org),
+					optStr(description), at, av, optStr(systemMemory), surfaces,
+					optStr(personaRole), rolesArg, usesTasksArg, resetArg, capArg)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp.CreateAgent == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no agent")
+				}
+				createdFields = &resp.CreateAgent.AgentFields
+				if lifecycleArg != nil {
+					value := string(resp.CreateAgent.Lifecycle)
+					lifecycleValue = &value
+				}
+				capValue = contextCapRaw(resp.CreateAgent.ContextCap)
+			case capArg != nil:
 				// The cap rides in its own document (#2162): the legacy ones stay
 				// valid on a server older than hadron-server#4258.
 				resp, err := gen.CreateAgentWithContextCap(cmd.Context(), client, name, lifecycleArg, optStr(org),
@@ -756,7 +797,18 @@ upgrade that server first, including self-hosted or staging ones.`,
 					lifecycleValue = &value
 				}
 				capValue = contextCapRaw(resp.CreateAgent.ContextCap)
-			} else if lifecycleArg == nil {
+			case lifecycleArg == nil && withSlug:
+				resp, err := gen.CreateAgentSlug(cmd.Context(), client, name, slug, optStr(org),
+					optStr(description), at, av, optStr(systemMemory), surfaces,
+					optStr(personaRole), rolesArg, usesTasksArg, resetArg)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp.CreateAgent == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no agent")
+				}
+				createdFields = &resp.CreateAgent.AgentFields
+			case lifecycleArg == nil:
 				resp, err := gen.CreateAgent(cmd.Context(), client, name, optStr(org),
 					optStr(description), at, av, optStr(systemMemory), surfaces,
 					optStr(personaRole), rolesArg, usesTasksArg, resetArg)
@@ -767,7 +819,20 @@ upgrade that server first, including self-hosted or staging ones.`,
 					return exitcode.Newf(exitcode.Error, "server returned no agent")
 				}
 				createdFields = &resp.CreateAgent.AgentFields
-			} else {
+			case withSlug:
+				resp, err := gen.CreateAgentWithLifecycleSlug(cmd.Context(), client, name, slug, lifecycleArg, optStr(org),
+					optStr(description), at, av, optStr(systemMemory), surfaces,
+					optStr(personaRole), rolesArg, usesTasksArg, resetArg)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp.CreateAgent == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no agent")
+				}
+				createdFields = &resp.CreateAgent.AgentFields
+				value := string(resp.CreateAgent.Lifecycle)
+				lifecycleValue = &value
+			default:
 				resp, err := gen.CreateAgentWithLifecycle(cmd.Context(), client, name, lifecycleArg, optStr(org),
 					optStr(description), at, av, optStr(systemMemory), surfaces,
 					optStr(personaRole), rolesArg, usesTasksArg, resetArg)
@@ -781,6 +846,7 @@ upgrade that server first, including self-hosted or staging ones.`,
 				value := string(resp.CreateAgent.Lifecycle)
 				lifecycleValue = &value
 			}
+
 			created := agentCreateDTO{agentDTO: agentDTOFromFields(*createdFields)}
 			created.Lifecycle = lifecycleValue
 			created.ContextCap = capValue
@@ -819,6 +885,7 @@ upgrade that server first, including self-hosted or staging ones.`,
 	cmd.Flags().StringSliceVar(&memberRoles, "member-roles", nil, "roles the agent offers an App's members, comma-separated (default owner,member; the server validates them)")
 	cmd.Flags().StringVar(&installInto, "install-into", "", "App (ID or URN) to install the new agent into, so it is castable in one run")
 	cmd.Flags().StringVar(&lifecycle, "lifecycle", "", "worker process lifecycle: LONG_LIVED or SHORT_LIVED (omitted: LONG_LIVED; needs a newer server)")
+	cmd.Flags().StringVar(&slug, "slug", "", "the Agent's URN slug (bare, e.g. support-bot), chosen instead of derived from --name; a taken or reserved slug is refused (needs a server from 2026-11-26 or later)")
 	cmd.Flags().BoolVar(&createUsesTasks, "uses-tasks", false, "Whether workers from this Agent use assigned tasks (server default true when left out; =false is sent as false)")
 	cmd.Flags().IntVar(&createContextCap, "context-cap", 0, contextCapFlagUsage)
 	cmd.Flags().BoolVar(&createReset, "reset-context-after-task", false, "Record that this Agent's workers should get a fresh context after each task (server default false when left out). Recorded only: it takes effect where the workers' host supports it")
@@ -849,6 +916,8 @@ func newCmdUpdate(f *cmdutil.Factory) *cobra.Command {
 	var tasksIndex, processesIndex string
 	var updateContextCap int
 	var noContextCap bool
+	var defaultChatHome string
+	var clearDefaultChatHome, homeWritten bool
 	var surfaces, memberRoles []string
 	cmd := &cobra.Command{
 		Use:   "update <ref>",
@@ -907,10 +976,23 @@ starts with; --clear-register-defaults returns the defaults to the platform's.
 Pass at most one of them; left out, the defaults are unchanged. Both together,
 or --clear-register-defaults=false, are refused before anything is sent.
 
-Server compatibility: --lifecycle and --context-cap need a newer server than the
-other flags. Against an older server the write is refused as a schema mismatch
-(exit 2) and every other agent command is unaffected.`,
+Default home for new chats:
+  --default-chat-home APP_SHARED|PERSONAL|PRIVATE sets the default home for new
+  chats: the home a chat takes when it names neither a memory nor a scope.
+  APP_SHARED is the App's shared memory; PERSONAL and PRIVATE are the caller's own
+  personal-class and private-class memory in the App. There is no GROUP value: a
+  group chat names its host memory when it starts. --clear-default-chat-home
+  removes the default; omitted keeps the current one; not both. Whoever manages
+  the Agent may set it; the server refuses anyone else. It is a separate request:
+  sent first, so an older server's refusal leaves every other field unchanged, and
+  a refusal of the other fields leaves the home already set.
+
+Server compatibility: --lifecycle, --context-cap and --default-chat-home need a
+newer server than the other flags. Against an older server the write is refused
+as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 		Example: `  hadron agent update hrn:agent:acme.com:support-bot --name "Support Bot v2" --visibility PUBLIC
+  hadron agent update agt_123 --default-chat-home PERSONAL
+  hadron agent update agt_123 --clear-default-chat-home
   hadron agent update agt_123 --description "…"
   hadron agent update agt_123 --reset-context-after-task
   hadron agent update agt_123 --listed-on-marketplace
@@ -931,7 +1013,8 @@ other flags. Against an older server the write is refused as a schema mismatch
 				!changed("lifecycle") && !changed("persona-role") && !changed("uses-tasks") && !changed("reset-context-after-task") &&
 				!changed("tasks-index") && !changed("processes-index") && !changed("member-roles") &&
 				!changed("listed-on-marketplace") && !changed("register-mention-only") && !changed("clear-register-defaults") &&
-				!changed("context-cap") && !changed("no-context-cap") {
+				!changed("context-cap") && !changed("no-context-cap") &&
+				!changed("default-chat-home") && !changed("clear-default-chat-home") {
 				return exitcode.Newf(exitcode.Usage, "nothing to update — pass at least one field flag")
 			}
 			registerArg, err := registerDefaultsArg(cmd, registerMentionOnly, clearRegisterDefaults)
@@ -939,6 +1022,10 @@ other flags. Against an older server the write is refused as a schema mismatch
 				return err
 			}
 			capArg, err := contextCapArg(cmd, updateContextCap, true)
+			if err != nil {
+				return err
+			}
+			homeArg, err := chatHomeArg(cmd, defaultChatHome)
 			if err != nil {
 				return err
 			}
@@ -972,7 +1059,21 @@ other flags. Against an older server the write is refused as a schema mismatch
 			}
 			var updated *gen.AgentFields
 			var lifecycleValue *string
-			var capValue json.RawMessage
+			var capValue, homeValue json.RawMessage
+			// The default chat home is its own request, sent before the rest so a
+			// server that predates the field refuses before anything else is written.
+			if homeArg != nil {
+				resp, err := gen.SetAgentDefaultChatHome(cmd.Context(), client, args[0], homeArg)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp.UpdateAgent == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no agent")
+				}
+				updated = &resp.UpdateAgent.AgentFields
+				homeValue = chatHomeRaw(resp.UpdateAgent.DefaultChatHome)
+				homeWritten = true
+			}
 			if changed("name") || changed("description") || changed("type") || changed("visibility") ||
 				changed("system-memory") || changed("surface") || changed("urn") ||
 				changed("lifecycle") || changed("persona-role") || changed("uses-tasks") || changed("reset-context-after-task") || changed("member-roles") ||
@@ -1051,8 +1152,19 @@ other flags. Against an older server the write is refused as a schema mismatch
 			dto := agentDTOFromFields(*fields)
 			dto.Lifecycle = lifecycleValue
 			dto.ContextCap = capValue
+			dto.DefaultChatHome = homeValue
 			return emitAgent(f, dto, "✓ updated")
 		},
+	}
+	// The home is its own request, sent first: when a later request fails, say the
+	// home was already set, so a failed command is not read as "nothing changed".
+	runUpdate := cmd.RunE
+	cmd.RunE = func(c *cobra.Command, args []string) error {
+		err := runUpdate(c, args)
+		if err != nil && homeWritten {
+			fmt.Fprintln(f.IOStreams.ErrOut, "note: the default chat home was already set before this failure; the remaining changes may not have been applied")
+		}
+		return err
 	}
 	cmd.Flags().StringVar(&lifecycle, "lifecycle", "", "worker process lifecycle: LONG_LIVED or SHORT_LIVED (omitted keeps the current value; needs a newer server)")
 	cmd.Flags().StringVar(&name, "name", "", "agent name")
@@ -1069,6 +1181,8 @@ other flags. Against an older server the write is refused as a schema mismatch
 	cmd.Flags().BoolVar(&usesTasks, "uses-tasks", false, "Whether workers from this Agent use assigned tasks; false keeps them expected to check the team channel without a task (omitted preserves)")
 	cmd.Flags().BoolVar(&resetContextAfterTask, "reset-context-after-task", false, "Record that this Agent's workers should get a fresh context after each task (default false; =false clears it; omitted keeps the current value). Recorded only: it takes effect where the workers' host supports it")
 	cmd.Flags().IntVar(&updateContextCap, "context-cap", 0, contextCapFlagUsage+" (omitted keeps the current cap)")
+	cmd.Flags().StringVar(&defaultChatHome, "default-chat-home", "", "default home for new chats: APP_SHARED, PERSONAL or PRIVATE (omitted keeps the current default; needs a newer server). Not with --clear-default-chat-home")
+	cmd.Flags().BoolVar(&clearDefaultChatHome, "clear-default-chat-home", false, "remove the Agent's default home for new chats (omitted keeps the current default). Not with --default-chat-home")
 	cmd.Flags().BoolVar(&noContextCap, "no-context-cap", false, "remove the Agent's context cap (no cap; omitted keeps the current cap). Not with --context-cap")
 	cmd.Flags().BoolVar(&listedOnMarketplace, "listed-on-marketplace", false, "list the Agent in the marketplace catalogue (=false unlists it; omitted keeps the current value). Catalogue discovery only: it does not change visibility or who can reach the Agent")
 	cmd.Flags().BoolVar(&registerMentionOnly, "register-mention-only", false, "set the Agent's register default mentionOnly to this value (=false sets false; omitted keeps the current defaults). Not with --clear-register-defaults")
@@ -1164,7 +1278,10 @@ func emitAgent(f *cmdutil.Factory, dto agentDTO, verb string) error {
 		if err := writeLifecycleLine(w, dto.Lifecycle); err != nil {
 			return err
 		}
-		return writeContextCapLine(w, dto.ContextCap)
+		if err := writeContextCapLine(w, dto.ContextCap); err != nil {
+			return err
+		}
+		return writeDefaultChatHomeLine(w, dto.DefaultChatHome)
 	})
 }
 
@@ -1201,7 +1318,7 @@ func contextCapArg(cmd *cobra.Command, tokens int, allowClear bool) (*gqltypes.C
 	}
 	if setFlag {
 		if tokens < 1 {
-			return nil, exitcode.Newf(exitcode.Usage, "--context-cap takes a whole number of tokens from 1, not %d", tokens)
+			return nil, exitcode.Newf(exitcode.Usage, "--context-cap takes a whole number of tokens from 1")
 		}
 		return &gqltypes.ContextCapInput{Tokens: tokens}, nil
 	}
@@ -1281,23 +1398,23 @@ func installCreatedAgent(ctx context.Context, client graphql.Client, appRef, age
 	resp, err := gen.InstallAgentIntoApp(ctx, client, appRef, agentID, nil)
 	if err != nil {
 		mapped := cmdutil.InstallForbiddenGuidance(err)
-		incomplete := installIncompleteError(mapped, appRef, agentID)
+		incomplete := installIncompleteError(mapped, agentID)
 		// #681 (PR #683 review, @copilot): `app agent add` fails the same way
 		// until the MCP-only key is replaced, so it is the SECOND step here, not
 		// the finishing one. MapError has already named the credential fix.
 		if api.OAuthScopeRefusal(err) != "" {
 			incomplete = exitcode.Newf(exitcode.FromError(mapped),
-				"agent was CREATED but NOT installed into %s: %v\n"+
+				"agent was CREATED but NOT installed into the --install-into App (the ref given is not shown): %v\n"+
 					"The agent exists — do not re-run `agent create`, it would make a second one.\n"+
-					"Once the key is replaced, finish with: hadron app agent add %s %s",
-				appRef, mapped, appRef, agentID)
+					"Once the key is replaced, finish with: hadron app agent add <app-ref> %s",
+				mapped, agentID)
 		}
 		return &agentInstallDTO{AppRef: appRef, Status: installStatusFor(mapped), Error: mapped.Error()}, incomplete
 	}
 	if resp.InstallAgentIntoApp == nil || resp.InstallAgentIntoApp.AppAgent == nil {
 		err := exitcode.Newf(exitcode.Error, "server returned no AppAgent row")
 		return &agentInstallDTO{AppRef: appRef, Status: "failed", Error: err.Error()},
-			installIncompleteError(err, appRef, agentID)
+			installIncompleteError(err, agentID)
 	}
 	dto := &agentInstallDTO{AppRef: appRef, Status: "installed"}
 	if app := resp.InstallAgentIntoApp.AppAgent.App; app != nil {
@@ -1318,20 +1435,20 @@ func installCreatedAgent(ctx context.Context, client graphql.Client, appRef, age
 // the caller to run `app agent add` would invite a Conflict (exit 5, "duplicate
 // install") on an install that actually succeeded. There, the honest
 // instruction is to look before acting.
-func installIncompleteError(cause error, appRef, agentID string) error {
+func installIncompleteError(cause error, agentID string) error {
 	if exitcode.FromError(cause) == exitcode.Unavailable {
 		return exitcode.Newf(exitcode.Unavailable,
-			"agent was CREATED; whether it was installed into %s is UNKNOWN: %v\n"+
+			"agent was CREATED; whether it was installed into the --install-into App (the ref given is not shown) is UNKNOWN: %v\n"+
 				"The agent exists — do not re-run `agent create`, it would make a second one.\n"+
-				"Check before retrying: hadron app agent list %s\n"+
-				"If it is not there: hadron app agent add %s %s",
-			appRef, cause, appRef, appRef, agentID)
+				"Check before retrying: hadron app agent list <app-ref>\n"+
+				"If it is not there: hadron app agent add <app-ref> %s",
+			cause, agentID)
 	}
 	return exitcode.Newf(exitcode.FromError(cause),
-		"agent was CREATED but NOT installed into %s: %v\n"+
+		"agent was CREATED but NOT installed into the --install-into App (the ref given is not shown): %v\n"+
 			"The agent exists — do not re-run `agent create`, it would make a second one.\n"+
-			"Finish with: hadron app agent add %s %s",
-		appRef, cause, appRef, agentID)
+			"Finish with: hadron app agent add <app-ref> %s",
+		cause, agentID)
 }
 
 // emitCreatedAgent renders the create+install result: the agent line first
@@ -1390,13 +1507,31 @@ type listedNodeDTO struct {
 	InheritedFrom *inheritedFromDTO `json:"inheritedFrom"`
 }
 
-// listedTaskDTO is one `agent tasks list` row: the server shape unchanged.
-// matchedBy appears only on a --symptom search (the unfiltered list's JSON is
-// unchanged) and carries the server's VECTOR/KEYWORD/BOTH as given.
+// listedTaskDTO is one plain `agent tasks list` row: the server shape unchanged.
 type listedTaskDTO struct {
+	Node    listedNodeDTO `json:"node"`
+	Trigger *string       `json:"trigger"`
+}
+
+// phraseTaskDTO is one ranked row (`agent tasks list --phrase`, and the
+// candidates of `agent instructions`). matchedBy carries the server's
+// VECTOR/KEYWORD/BOTH as given; score is the server's vector similarity and is
+// null, never 0, when the server has none (the keyword fallback).
+type phraseTaskDTO struct {
 	Node      listedNodeDTO `json:"node"`
 	Trigger   *string       `json:"trigger"`
-	MatchedBy string        `json:"matchedBy,omitempty"`
+	MatchedBy *string       `json:"matchedBy"`
+	Score     *float64      `json:"score"`
+}
+
+// scoreCell renders a score for a table or a line: the number as given, or
+// "no score". A missing score is never shown as 0 and a rank is never shown as
+// a score.
+func scoreCell(score *float64) string {
+	if score == nil {
+		return "no score"
+	}
+	return fmt.Sprintf("%.2f", *score)
 }
 
 // listedProcessDTO is one `agent processes list` row; kind keeps the server's
@@ -1436,8 +1571,8 @@ func newCmdAgentTasks(f *cmdutil.Factory) *cobra.Command {
 
 func newCmdAgentTasksList(f *cmdutil.Factory) *cobra.Command {
 	var (
-		symptomFlag string
-		limitFlag   int
+		phraseFlag string
+		limitFlag  int
 	)
 	cmd := &cobra.Command{
 		Use:     "list <agentRef>",
@@ -1453,15 +1588,22 @@ Columns: NAME and URN identify the task node. TRIGGER is the name of the entry i
 the tasks index that lists the task (blank when no entry does). INHERITED FROM
 names the base Agent a task comes from (blank for the Agent's own tasks).
 
---symptom is experimental and may change: it returns up to 3 tasks from the
-Agent's effective system memory, matched on the abstract against the symptom
-text (the effective memory is the Agent's own plus its base Agents'), and adds
-a MATCHED BY column (VECTOR, KEYWORD or BOTH).
---limit applies only with --symptom (without it the flag is ignored and the
-request is unchanged); the server owns its rules (default 3, larger values clamp
-to 3, below 1 is refused) and the CLI sends the value as given.`,
+--phrase ranks the tasks instead: it returns the best-fitting tasks from the
+Agent's effective system memory (the Agent's own plus its base Agents'), matched
+on the abstract against the phrase, up to 3 tasks by default, best first. It adds
+a SCORE column (the vector similarity, higher is closer) and a MATCHED BY column
+(VECTOR, KEYWORD or BOTH). With no embedding available the server falls back to
+keyword matching and a task has no score: the column says "no score", never 0.
+To get the one task to follow, with its body, use "hadron agent instructions".
+--limit applies only with --phrase (without it the flag is ignored and the
+request is unchanged); the server owns its rules (default 3, at most 10, outside
+1 to 10 is refused) and the CLI sends the value as given.
+
+--phrase replaces the experimental --symptom flag, which was removed, not
+aliased: --symptom is now an unknown flag. --phrase needs a server at 0.48.0 or later;
+an older server refuses it, and the plain list keeps working against any server.`,
 		Example: `  hadron agent tasks list hrn:agent:acme.com:support-bot
-  hadron agent tasks list hrn:agent:acme.com:support-bot --symptom "build fails on windows" --limit 2`,
+  hadron agent tasks list hrn:agent:acme.com:support-bot --phrase "build fails on windows" --limit 2`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref := strings.TrimSpace(args[0])
@@ -1472,70 +1614,75 @@ to 3, below 1 is refused) and the CLI sends the value as given.`,
 			if err != nil {
 				return err
 			}
-			// --symptom is a separate document on the same server field, so a
+			// --phrase is a separate document on the same server field, so a
 			// plain list never sends the new arguments to an older server. The
 			// limit is sent as given (cor:api:240:01): the server validates it.
-			searching := cmd.Flags().Changed("symptom")
-			rows := []listedTaskDTO{}
-			if searching {
+			if cmd.Flags().Changed("phrase") {
 				var limit *int
 				if cmd.Flags().Changed("limit") {
 					limit = &limitFlag
 				}
-				resp, err := gen.AgentTaskSymptomSearch(cmd.Context(), client, ref, symptomFlag, limit)
+				resp, err := gen.AgentTaskPhraseSearch(cmd.Context(), client, ref, phraseFlag, limit)
 				if err != nil {
 					return api.MapError(err)
 				}
+				rows := []phraseTaskDTO{}
 				for _, row := range resp.AgentTaskList {
-					dto := listedTaskDTO{
+					dto := phraseTaskDTO{
 						Node: listedNodeDTO{
 							ID:            row.Node.Id,
 							URN:           row.Node.Urn,
 							Name:          row.Node.Name,
-							InheritedFrom: symptomInheritedFromDTO(row.Node.InheritedFrom),
+							InheritedFrom: phraseInheritedFromDTO(row.Node.InheritedFrom),
 						},
 						Trigger: row.Trigger,
+						Score:   row.Score,
 					}
 					if row.MatchedBy != nil {
-						dto.MatchedBy = string(*row.MatchedBy)
+						m := string(*row.MatchedBy)
+						dto.MatchedBy = &m
 					}
 					rows = append(rows, dto)
 				}
-			} else {
-				resp, err := gen.AgentTaskIndexList(cmd.Context(), client, ref)
-				if err != nil {
-					return api.MapError(err)
-				}
-				for _, row := range resp.AgentTaskList {
-					rows = append(rows, listedTaskDTO{
-						Node: listedNodeDTO{
-							ID:            row.Node.Id,
-							URN:           row.Node.Urn,
-							Name:          row.Node.Name,
-							InheritedFrom: taskInheritedFromDTO(row.Node.InheritedFrom),
-						},
-						Trigger: row.Trigger,
-					})
-				}
-			}
-			return output.Write(f.IOStreams, f.JSON, rows, func(w io.Writer) error {
-				if !searching {
-					t := output.NewTable(w, "TRIGGER", "NAME", "URN", "INHERITED FROM")
+				return output.Write(f.IOStreams, f.JSON, rows, func(w io.Writer) error {
+					t := output.NewTable(w, "TRIGGER", "NAME", "URN", "INHERITED FROM", "SCORE", "MATCHED BY")
 					for _, row := range rows {
-						t.Row(output.SafeCell(triggerCell(row.Trigger)), output.SafeCell(row.Node.Name), output.SafeCell(row.Node.URN), output.SafeCell(inheritedCell(row.Node)))
+						matched := ""
+						if row.MatchedBy != nil {
+							matched = *row.MatchedBy
+						}
+						t.Row(output.SafeCell(triggerCell(row.Trigger)), output.SafeCell(row.Node.Name), output.SafeCell(row.Node.URN), output.SafeCell(inheritedCell(row.Node)), scoreCell(row.Score), output.SafeCell(matched))
 					}
 					return t.Flush()
-				}
-				t := output.NewTable(w, "TRIGGER", "NAME", "URN", "INHERITED FROM", "MATCHED BY")
+				})
+			}
+			resp, err := gen.AgentTaskIndexList(cmd.Context(), client, ref)
+			if err != nil {
+				return api.MapError(err)
+			}
+			rows := []listedTaskDTO{}
+			for _, row := range resp.AgentTaskList {
+				rows = append(rows, listedTaskDTO{
+					Node: listedNodeDTO{
+						ID:            row.Node.Id,
+						URN:           row.Node.Urn,
+						Name:          row.Node.Name,
+						InheritedFrom: taskInheritedFromDTO(row.Node.InheritedFrom),
+					},
+					Trigger: row.Trigger,
+				})
+			}
+			return output.Write(f.IOStreams, f.JSON, rows, func(w io.Writer) error {
+				t := output.NewTable(w, "TRIGGER", "NAME", "URN", "INHERITED FROM")
 				for _, row := range rows {
-					t.Row(output.SafeCell(triggerCell(row.Trigger)), output.SafeCell(row.Node.Name), output.SafeCell(row.Node.URN), output.SafeCell(inheritedCell(row.Node)), output.SafeCell(row.MatchedBy))
+					t.Row(output.SafeCell(triggerCell(row.Trigger)), output.SafeCell(row.Node.Name), output.SafeCell(row.Node.URN), output.SafeCell(inheritedCell(row.Node)))
 				}
 				return t.Flush()
 			})
 		},
 	}
-	cmd.Flags().StringVar(&symptomFlag, "symptom", "", "experimental: find tasks matching this symptom (up to 3, matched on the abstract)")
-	cmd.Flags().IntVar(&limitFlag, "limit", 0, "with --symptom only: how many results to ask for (server default and maximum 3); ignored without --symptom")
+	cmd.Flags().StringVar(&phraseFlag, "phrase", "", "rank the tasks that fit this phrase (up to 3 by default, matched on the abstract; adds SCORE and MATCHED BY)")
+	cmd.Flags().IntVar(&limitFlag, "limit", 0, "with --phrase only: how many results to ask for (server default 3, at most 10); ignored without --phrase")
 	return cmd
 }
 
@@ -1608,7 +1755,7 @@ names the base Agent a row comes from, where it applies.`,
 
 // The generated row types are deeply nested; alias the ones reused here.
 type taskListedInherited = gen.AgentTaskIndexListAgentTaskListAgentListedTaskNodeInheritedFrom
-type symptomListedInherited = gen.AgentTaskSymptomSearchAgentTaskListAgentListedTaskNodeInheritedFrom
+type phraseListedInherited = gen.AgentTaskPhraseSearchAgentTaskListAgentListedTaskNodeInheritedFrom
 type processListedInherited = gen.AgentProcessIndexListAgentProcessListAgentListedProcessNodeInheritedFrom
 
 func taskInheritedFromDTO(inherited *taskListedInherited) *inheritedFromDTO {
@@ -1618,7 +1765,7 @@ func taskInheritedFromDTO(inherited *taskListedInherited) *inheritedFromDTO {
 	return &inheritedFromDTO{AgentID: inherited.AgentId, AgentUrn: inherited.AgentUrn}
 }
 
-func symptomInheritedFromDTO(inherited *symptomListedInherited) *inheritedFromDTO {
+func phraseInheritedFromDTO(inherited *phraseListedInherited) *inheritedFromDTO {
 	if inherited == nil {
 		return nil
 	}
@@ -1812,4 +1959,60 @@ func listPages(lim, off *int, fetch func(limit, offset *int) ([]*agentRow, int, 
 		return rows, err
 	}
 	return api.CollectAll(func(l, o int) ([]*agentRow, int, error) { return fetch(&l, &o) })
+}
+
+// chatHomeArg turns --default-chat-home / --clear-default-chat-home into the
+// three-state wire value (#3335): nil when neither was passed (the variable is
+// omitted: preserved), the enum value for --default-chat-home, an explicit null
+// for --clear-default-chat-home. The value set is exactly the server's ChatHome
+// enum; there is no GROUP, and an empty value is not a way to clear. The server
+// stays the judge: this only gives a clean usage error before any request.
+func chatHomeArg(cmd *cobra.Command, raw string) (*gqltypes.ChatHomeInput, error) {
+	setFlag := cmd.Flags().Changed("default-chat-home")
+	clearFlag := cmd.Flags().Changed("clear-default-chat-home")
+	if setFlag && clearFlag {
+		return nil, exitcode.Newf(exitcode.Usage, "--default-chat-home and --clear-default-chat-home cannot be combined: set a default home or remove it, never both")
+	}
+	if clearFlag {
+		if v, _ := cmd.Flags().GetBool("clear-default-chat-home"); !v {
+			return nil, exitcode.Newf(exitcode.Usage, "--clear-default-chat-home=false is not a choice: pass --clear-default-chat-home to remove the default, or leave the flag out to keep it")
+		}
+		return &gqltypes.ChatHomeInput{Clear: true}, nil
+	}
+	if setFlag {
+		switch raw {
+		case "APP_SHARED", "PERSONAL", "PRIVATE":
+			return &gqltypes.ChatHomeInput{Value: raw}, nil
+		}
+		return nil, exitcode.Newf(exitcode.Usage, "--default-chat-home must be APP_SHARED, PERSONAL or PRIVATE (to remove the default, pass --clear-default-chat-home)")
+	}
+	return nil, nil
+}
+
+// chatHomeRaw is the default home the server returned, as the --json value: a
+// string, or null when the Agent has none.
+func chatHomeRaw(h *gen.ChatHome) json.RawMessage {
+	if h == nil {
+		return json.RawMessage("null")
+	}
+	b, _ := json.Marshal(string(*h))
+	return b
+}
+
+// writeDefaultChatHomeLine confirms the default home the SERVER returned for a
+// write that sent a default-chat-home flag; any other write prints nothing.
+func writeDefaultChatHomeLine(w io.Writer, raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	label := "none"
+	if string(raw) != "null" {
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return fmt.Errorf("the server returned a default chat home that is not a string: %s", output.SafeCell(string(raw)))
+		}
+		label = output.SafeCell(s)
+	}
+	_, err := fmt.Fprintf(w, "  default chat home: %s\n", label)
+	return err
 }

@@ -67,6 +67,19 @@ jobs:
           git fetch --no-tags origin main ${{ github.event.pull_request.head.sha }}
           make help-inventory-revert-check BASE=origin/main HEAD=${{ github.event.pull_request.head.sha }}
 
+      # hadron-cli#3351 (and #3371: a changed SOURCE must carry a well-formed server_sha even
+      # when the schema is untouched): schema/SOURCE's server_sha names the one hadron-server commit the
+      # snapshot is the export of, so a PR that changes schema/schema.graphql must move
+      # it too (cli#3336 did not, and the nightly snapshot-reproduces job failed on every
+      # run until cli#3347). Reads git only: no secret, so it also runs on fork PRs. The
+      # full export-and-compare stays in the nightly schema-drift workflow.
+      - name: Schema snapshot pin moves with the snapshot
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --unshallow origin 2>/dev/null || git fetch --no-tags origin
+          git fetch --no-tags origin main ${{ github.event.pull_request.head.sha }}
+          bash scripts/check-schema-source-moves.sh origin/main ${{ github.event.pull_request.head.sha }}
+
   # #1325: the key file's owner-only DACL on windows is a security claim, so it
   # is pinned by tests that read the DACL back through the Windows API. Only
   # this package runs here: the cost is one runner, and unrelated packages'
@@ -80,6 +93,20 @@ jobs:
           go-version-file: go.mod
       - name: Test secretfile
         run: go test -v ./internal/secretfile/...
+      # cli#3239 (ruling RC5): the host credential store's owner-only DACL,
+      # read back the same way, beside the package that sets it. This job is
+      # windows-secretfile (runs-on: windows-latest), so the step runs
+      # internal/hostcred/dacl_windows_test.go (TestPutWritesAnOwnerOnlyDACL).
+      - name: Test the host credential store
+        run: go test -v ./internal/hostcred/...
+      # cli#3288 M1: the DACL pin by name, and its PASS line required, so a
+      # rename or a build tag that drops it fails here instead of passing as
+      # "no tests to run".
+      - name: Test the host credential store's DACL (TestPutWritesAnOwnerOnlyDACL)
+        shell: bash
+        run: |
+          go test -v -count=1 -run '^TestPutWritesAnOwnerOnlyDACL$' ./internal/hostcred/ | tee dacl.log
+          grep -q -- '--- PASS: TestPutWritesAnOwnerOnlyDACL' dacl.log
       - name: Build all packages
         run: go build ./...
 

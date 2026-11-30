@@ -357,10 +357,16 @@ func newCmdTeamHost(f *cmdutil.Factory) *cobra.Command {
 running this CLI as a poller: it registers which workers it can run, as
 which model family and in which worktree, collects the operations queued
 for it, carries them out and reports the outcome. A host has an id (shown
-by ` + "`list`" + `) and a configuration file, host.yaml, kept on that machine.
+by ` + "`list`" + `) and, until the host commands read the credential store, a
+configuration file, host.yaml, kept on that machine.
 
-By goal: see which hosts exist (` + "`list`" + `) and who runs what (` + "`setup`" + `); check
-one host's configuration and registration (` + "`status`" + `); read or issue queued
+By goal: make this machine a host and store its key, or give it up
+(` + "`join`" + `, ` + "`leave`" + `); read or change the platform's record of the hosts and
+their settings (` + "`hosts`" + `, ` + "`show`" + `, ` + "`set`" + `); see which hosts registered
+(` + "`list`" + `) and who runs what (` + "`setup`" + `); check
+one host's configuration and registration (` + "`status`" + `); check that its workers'
+idle compaction is off (` + "`settings-check`" + `); check what this machine has for hosting
+workers, and whether it can run the ones assigned to a host (` + "`doctor`" + `); read or issue queued
 operations (` + "`ops`" + `, ` + "`issue`" + `); record who runs what
 (` + "`assign`" + `, ` + "`unassign`" + `, ` + "`setup`" + `, ` + "`import`" + `); reconcile workers to that
 record (` + "`up`" + `, ` + "`sweep`" + `, and the recorded outcomes in ` + "`sweep-runs`" + `); keep one
@@ -373,7 +379,8 @@ host's registered id and host.yaml — the form its installed timer runs.
 
 Prerequisites: sign in (` + "`hadron auth login`" + `), a team App context (pass ` + "`--app`" + `
 or run from a bound worktree), and for the host-local commands (` + "`run`" + `,
-` + "`sweep`" + `, ` + "`availability`" + `, ` + "`report-stops`" + `) a host.yaml — its shape is
+` + "`sweep`" + `, ` + "`availability`" + `, ` + "`report-stops`" + `,
+` + "`settings-check`" + `, which needs no sign-in) a host.yaml — its shape is
 documented by ` + "`hadron team host run --help`" + `. ` + "`up`" + ` needs none: its --config is
 only an optional reporting key. A host's server key is granted
 with ` + "`hadron app key scope grant <key-id> host:operate --host-id <host>`" + `.`,
@@ -384,6 +391,7 @@ with ` + "`hadron app key scope grant <key-id> host:operate --host-id <host>`" +
 	cmd.AddCommand(newCmdTeamHostRun(f))
 	cmd.AddCommand(newCmdTeamHostAvailability(f))
 	cmd.AddCommand(newCmdTeamHostStatus(f))
+	cmd.AddCommand(newCmdTeamHostSettingsCheck(f))
 	cmd.AddCommand(newCmdTeamHostReportStops(f))
 	cmd.AddCommand(newCmdTeamHostUp(f))
 	cmd.AddCommand(newCmdTeamHostSweepRuns(f))
@@ -392,6 +400,13 @@ with ` + "`hadron app key scope grant <key-id> host:operate --host-id <host>`" +
 	cmd.AddCommand(newCmdTeamHostUnassign(f))
 	cmd.AddCommand(newCmdTeamHostSetup(f))
 	cmd.AddCommand(newCmdTeamHostImport(f))
+	cmd.AddCommand(newCmdTeamHostJoin(f))
+	cmd.AddCommand(newCmdTeamHostLeave(f))
+	cmd.AddCommand(newCmdTeamHostRemove(f))
+	cmd.AddCommand(newCmdTeamHostSet(f))
+	cmd.AddCommand(newCmdTeamHostHosts(f))
+	cmd.AddCommand(newCmdTeamHostShow(f))
+	cmd.AddCommand(newCmdTeamHostDoctor(f))
 	return cmd
 }
 
@@ -400,11 +415,13 @@ func newCmdTeamHostLs(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   "List the App's host registrations",
+		Short:   "List the App's host registrations: which hosts check in, whether live, and their workers",
 		Long: `List the App's host registrations: each host's id and label, how often it
 checks in, whether it is live now (refreshed within the App's host-lapse
 count of its check-ins), and the workers it can launch with
 their family and worktrees. Whoever reads the App's tasks and events may.
+A registration is what a running host reports; ` + "`hosts`" + ` lists the platform's
+record of the hosts made by ` + "`join`" + `, with their settings, whether or not they run.
 
 By default the whole list is read, 20 rows at a time, until the App holds no
 more. --limit or --offset asks for ONE page instead: --limit N rows, starting
@@ -643,13 +660,13 @@ the original cursor from --json.`,
 				}
 			}
 			if limit < 1 || limit > hostOpsPageCap {
-				return exitcode.Newf(exitcode.Usage, "--limit takes 1 to %d (the server's page cap) — %d would be clamped silently", hostOpsPageCap, limit)
+				return exitcode.Newf(exitcode.Usage, "--limit takes 1 to %d (the server's page cap) — another value would be clamped silently", hostOpsPageCap)
 			}
 			var statusArg *gen.HostOperationStatus
 			if status != "" {
 				s := strings.ToUpper(strings.TrimSpace(status))
 				if !containsString(hostOperationStatuses, s) {
-					return exitcode.Newf(exitcode.Usage, "--status takes issued, collected, succeeded or failed, got %q", status)
+					return exitcode.Newf(exitcode.Usage, "--status takes issued, collected, succeeded or failed")
 				}
 				st := gen.HostOperationStatus(s)
 				statusArg = &st
@@ -743,10 +760,10 @@ func parseHostOpArgs(pairs []string) (*json.RawMessage, error) {
 		k, v, ok := strings.Cut(p, "=")
 		k = strings.TrimSpace(k)
 		if !ok || k == "" {
-			return nil, exitcode.Newf(exitcode.Usage, "--arg takes key=value, got %q", p)
+			return nil, exitcode.Newf(exitcode.Usage, "--arg takes key=value (the value given is not shown)")
 		}
 		if _, dup := m[k]; dup {
-			return nil, exitcode.Newf(exitcode.Usage, "--arg %s is given twice", k)
+			return nil, exitcode.Newf(exitcode.Usage, "an --arg key is given twice (the key given is not shown)")
 		}
 		m[k] = v
 	}

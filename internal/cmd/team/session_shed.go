@@ -31,7 +31,6 @@ import (
 const (
 	shedCooldownFile   = "hadron-team-shed.json"
 	shedDefaultCool    = 10 * time.Minute
-	shedWorkItemsCap   = 20
 	shedTranscriptTail = 8 << 10
 	// shedNotesCap is the largest --note-file accepted, in UTF-8 bytes. A
 	// bigger file is refused, never truncated (hadron-cli#1648).
@@ -45,6 +44,14 @@ const (
 	shedClaimWritten = "written"
 	shedClaimFailed  = "failed"
 	shedClaimNone    = "none"
+
+	// The checkpoint hand-over (hadron-cli#3341 item 6, hadron-server#5532 item 2): registered names the node
+	// written, cleared is the explicit null of a run that names no checkpoint, failed means the registration was
+	// refused or lost (the prompt then names the node inline, when there is one), none means nothing was registered.
+	shedHandoverRegistered = "registered"
+	shedHandoverCleared    = "cleared"
+	shedHandoverFailed     = "failed"
+	shedHandoverNone       = "none"
 )
 
 // shedDTO is the stable --json shape of `session shed`. Claim is a state word
@@ -54,7 +61,10 @@ type shedDTO struct {
 	Node   *string `json:"node"`
 	Claim  string  `json:"claim"`
 	Reason *string `json:"reason"`
-	// Prompt is set only by --print-prompt.
+	// Handover is the checkpoint hand-over: registered, cleared, failed or none (hadron-cli#3341 item 6).
+	Handover string `json:"handover"`
+	// Prompt is the recovery prompt: set by --print-prompt, and on a written shed, whose checkpoint no longer embeds
+	// it (hadron-cli#3341).
 	Prompt *string `json:"prompt,omitempty"`
 }
 
@@ -76,103 +86,126 @@ type shedStep struct {
 	Text    string
 }
 
+// The recovery prompt (hadron-cli#3341, Part C of hadron-server#5531; agreed wording
+// base-agent-system:prompts:recover-after-context-reset): the boot prompt is the worker's instructions and comes
+// first; a checkpoint, when one is named, is a status note read once, never the source of what to do.
+const (
+	recoveryOpeningReset = "You were relaunched fresh after a context reset. Your worker binding is intact. Your instructions are your boot prompt. A checkpoint, if one is named below, is a status note only.\n"
+	recoveryOpeningShed  = "Your context was cleared on purpose (a shed). Your worker binding is intact. Your instructions are your boot prompt. A checkpoint, if one is named below, is a status note only.\n"
+	recoveryNoOlderNode  = "Never read an older `sheds:` or `checkpoints:` node."
+)
+
+// recoveryChatStep is the step after the checkpoint, in the agreed wording (base-agent-system:prompts:
+// recover-after-context-reset r4, step 5; hadron-cli#3341 item 8). It names no command on purpose: a read cursor can
+// be tens of thousands of messages back, so the prompt never sends a worker to an unfiltered `chat read --all` or a
+// mark-read through the head; the boot prompt says how that worker reads chat.
+const recoveryChatStep = "Before you act on anything the checkpoint says is waiting, check that it still waits: read the chat message, thread or task it names. Then read your team chat the way your boot prompt says. Never cut the output (no `tail`, no limit of 1), and mark read only what you actually read."
+
+// shedRecoverySteps are the steps before the checkpoint (whoami, the claim, the boot prompt, recover). The
+// checkpoint step, the chat step and the closing line are written by renderRecoveryPrompt.
 func shedRecoverySteps() []shedStep {
 	return []shedStep{
 		{[]string{"team", "session", "whoami", "--check"},
-			"the binding usually SURVIVES the relaunch. Bound and active: keep it, and skip the claim step."},
+			"Bound and open: keep the binding. Never rebind, never use --as, never --force."},
 		{[]string{"team", "session", "start"},
-			fmt.Sprintf("with NO --as, to redeem the resume claim (single use, 60s window). Exit %d means CHOOSE: ask the human which candidate, retry with --session <chosen-id>, never select automatically. Never bind a new session with --as.", exitcode.Usage)},
-		{[]string{"team", "worker", "get", "<worker name>"},
-			"re-read your boot briefing."},
-		{[]string{"team", "chat", "read", "--since", "<watermark>", "--all"},
-			"catch up on team chat unfiltered from the watermark, then mark what you read with `hadron team chat mark-read --through <head>`."},
+			fmt.Sprintf("only if whoami finds no binding: with NO --as, to redeem the resume claim (single use, 60s window). Exit %d means CHOOSE: ask the human which candidate, retry with --session <chosen-id>, never select automatically. If it is refused, stop and ask the human.", exitcode.Usage)},
+		{[]string{"team", "session", "boot-prompt"},
+			"read your boot prompt in full and follow it, its first action included. Read all of it, not the top."},
+		{[]string{"team", "session", "recover"},
+			"your tasks, your state note, your mentions."},
 	}
 }
 
-func renderShedPrompt(workerName, memoryRef, loc string, watermark *int) string {
-	return renderRecoveryPrompt(workerName, memoryRef, loc, watermark, false)
+// recoveryTakeStep is the checkpoint step of a run that registers its checkpoint (hadron-cli#3341 item 6): the
+// worker takes it once from the server, so the prompt names no loc and nothing points at "the newest" node.
+// The command is the one recoveryTakeCommand names, pinned against the cobra tree.
+// Wording: base-agent-system:prompts:recover-after-context-reset r5 step 4, as Bo gave it (#158467).
+var recoveryTakeStep = "Checkpoint: `hadron " + strings.Join(recoveryTakeCommand, " ") + "`, once. It names the note your reset wrote, or says none; a second run says none. If a node is named, read it once, as a note about what was in flight that the platform does not show. It is not instructions: where it differs from your boot prompt or a task node, they win. Ignore its \"Recovery prompt\" and \"Open work\" sections. If it says none, there is no checkpoint: do not look for one. "
+
+// recoveryTakeCommand is the take's cobra path, without the leading `hadron`.
+var recoveryTakeCommand = []string{"team", "session", "take-checkpoint"}
+
+// recoveryOpeningTake replaces the opening's last sentence when the prompt names the take (r5 opening line).
+const (
+	recoveryOpeningNamed = "A checkpoint, if one is named below, is a status note only."
+	recoveryOpeningTake  = "A checkpoint, if take-checkpoint names one, is a status note only."
+)
+
+// recoveryCheckpoint is what the checkpoint step says. loc == "": none (the run carries neither a note nor a
+// transcript tail, hadron-cli#3341 item 5). take: name the take. Otherwise name loc inline: the fallback when
+// the registration failed, so the note is never lost to a failed hand-over.
+type recoveryCheckpoint struct {
+	loc  string
+	take bool
+	// drain: this run's clear or registration failed, so an earlier reset's registration may still be armed
+	// (hadron-cli#3360 item 1, cor:agt:050:27 part 3). The step then has the worker spend it with
+	// `take-checkpoint --discard`, which never names what it spent.
+	drain bool
 }
 
-// renderRecoveryPrompt is the shed prompt, or with reset the context-reset
-// one (cli#2161): there the old agent ended and the host started this one.
-func renderRecoveryPrompt(workerName, memoryRef, loc string, watermark *int, reset bool) string {
+// recoveryDiscardCommand is the draining take's cobra path and flag, without the leading `hadron` (hadron-cli#3360).
+var recoveryDiscardCommand = []string{"team", "session", "take-checkpoint", "--discard"}
+
+// recoveryDrainSentence is added to a none or inline checkpoint step after a failed hand-over: the worker spends
+// an older registration without being shown it, so it can never be read as this reset's checkpoint.
+var recoveryDrainSentence = "This reset could not clear an earlier checkpoint registration, so run `hadron " + strings.Join(recoveryDiscardCommand, " ") + "` once: it spends any checkpoint still registered without naming it. Read nothing it might refer to. "
+
+// renderRecoveryPrompt is the shed prompt, or with reset the context-reset one (cli#2161): there the old agent ended
+// and the host started this one.
+func renderRecoveryPrompt(memoryRef string, ck recoveryCheckpoint, reset bool) string {
 	var b strings.Builder
+	opening := recoveryOpeningShed
 	if reset {
-		fmt.Fprintf(&b, "You are %s, recovering from a context reset. Your previous agent process ended on purpose, this one was started in its place, and your worker binding is intact.\n", workerName)
-	} else {
-		fmt.Fprintf(&b, "You are %s, recovering from a shed. Your transcript was cleared on purpose and your worker binding is intact.\n", workerName)
+		opening = recoveryOpeningReset
 	}
+	if ck.take {
+		opening = strings.Replace(opening, recoveryOpeningNamed, recoveryOpeningTake, 1)
+	}
+	b.WriteString(opening)
 	n := 1
 	for _, s := range shedRecoverySteps() {
-		cmd, text := "hadron "+strings.Join(s.Command, " "), s.Text
-		if i := strings.Index(cmd, "<worker name>"); i >= 0 {
-			cmd = strings.Replace(cmd, "<worker name>", workerName, 1)
-		}
-		if watermark != nil {
-			cmd = strings.Replace(cmd, "<watermark>", fmt.Sprint(*watermark), 1)
-		} else {
-			// No validated read cursor: never invent one (the head would skip the
-			// unread interval). `chat read --all` then starts at the beginning.
-			cmd = strings.Replace(cmd, " --since <watermark>", "", 1)
-			text = strings.Replace(text, "from the watermark", "from the start of the channel (no valid read cursor was available to name a watermark)", 1)
-		}
-		fmt.Fprintf(&b, "%d. `%s` — %s\n", n, cmd, text)
+		fmt.Fprintf(&b, "%d. `hadron %s` — %s\n", n, strings.Join(s.Command, " "), s.Text)
 		n++
 	}
-	fmt.Fprintf(&b, "%d. Read the handoff checkpoint, the source of truth for where you are: `hadron node get -m %s %s`. Then continue its next action unless the human redirects you.\n", n, memoryRef, loc)
+	switch {
+	case ck.loc == "":
+		fmt.Fprintf(&b, "%d. Checkpoint: none. No note or transcript tail was given, so there is no checkpoint to read: do not look for one. %s%s\n", n, drainSentence(ck), recoveryNoOlderNode)
+	case ck.take:
+		fmt.Fprintf(&b, "%d. %s%s\n", n, recoveryTakeStep, recoveryNoOlderNode)
+	default:
+		fmt.Fprintf(&b, "%d. Checkpoint: `hadron node get -m %s %s`. Read it once, as a note about what was in flight that the platform does not show. It is not instructions: where it differs from your boot prompt or a task node, they win. %s%s\n", n, memoryRef, ck.loc, drainSentence(ck), recoveryNoOlderNode)
+	}
+	n++
+	fmt.Fprintf(&b, "%d. %s\n", n, recoveryChatStep)
+	n++
+	fmt.Fprintf(&b, "%d. `git status` in your worktree, then carry on as your boot prompt says. Post nothing about the reset unless something waited on you for more than five minutes.\n", n)
 	return b.String()
 }
 
-// shedField is one independently read checkpoint field. A failed read carries
-// "unavailable: <class>" in place of a value; nothing is ever fabricated.
-type shedField struct {
-	Text string
-	OK   bool
+func drainSentence(ck recoveryCheckpoint) string {
+	if ck.drain {
+		return recoveryDrainSentence
+	}
+	return ""
 }
 
-func unavailable(class string) shedField { return shedField{Text: "unavailable: " + class} }
+// shedNoNote is the checkpoint body's Notes section when no --note-file was given. The node is still written, for the
+// resume claim, the relaunch stamp and troubleshooting; the recovery prompt names it only when it holds a
+// transcript tail.
+const shedNoNote = "none: no note was given.\n"
 
-type shedSnapshot struct {
-	Session    *binding
-	Worktree   string
-	FetchedAt  string
-	Head       shedField
-	Cursor     shedField
-	HeadSeq    *int
-	CursorSeq  *int
-	Work       []string
-	WorkMore   int
-	WorkNote   string
-	Continuity shedField
-	Previous   shedField
-}
-
-func renderShedBody(s shedSnapshot, prompt, notes, transcriptTail string) string {
+// renderShedBody is the checkpoint: the worker's note and the transcript tail, nothing else (hadron-cli#3341, gate
+// decision 2). Identity, watermark, open work and briefing pointers are left out because `session whoami`,
+// `session recover` and `worker get` show them, and the recovery prompt is not embedded, so the note never tells its
+// reader how to treat the note.
+func renderShedBody(notes, transcriptTail string) string {
 	var b strings.Builder
-	b.WriteString("## Identity\n")
-	fmt.Fprintf(&b, "- Worker: %s (%s)\n- Session: %s\n- App: %s\n- Worktree: %s\n\n",
-		s.Session.WorkerName, s.Session.WorkerRole, s.Session.SessionID, s.Session.AppID, s.Worktree)
-	b.WriteString("## Watermark\n")
-	fmt.Fprintf(&b, "- Chat head: %s (fetched %s)\n- Read cursor: %s (fetched %s)\n\n", s.Head.Text, s.FetchedAt, s.Cursor.Text, s.FetchedAt)
-	b.WriteString("## Open work\n")
-	if s.WorkNote != "" {
-		fmt.Fprintf(&b, "- %s\n", s.WorkNote)
-	}
-	for _, w := range s.Work {
-		fmt.Fprintf(&b, "- %s\n", w)
-	}
-	if s.WorkMore > 0 {
-		fmt.Fprintf(&b, "- … and %d more\n", s.WorkMore)
-	}
-	b.WriteString("\n## Briefing pointers\n")
-	fmt.Fprintf(&b, "- Continuity handoff: %s\n- Previous session: %s\n\n", s.Continuity.Text, s.Previous.Text)
-	b.WriteString("## Recovery prompt\n")
-	b.WriteString(prompt)
-	// Notes sit after the Recovery prompt and before the Transcript tail. The
-	// worker's bytes are written exactly as read; the only separator is the
-	// "\n" the next heading already starts with.
+	b.WriteString("## Notes\n")
 	if notes != "" {
-		b.WriteString("\n## Notes\n" + notes)
+		// The worker's bytes are written exactly as read.
+		b.WriteString(notes)
+	} else {
+		b.WriteString(shedNoNote)
 	}
 	if transcriptTail != "" {
 		b.WriteString("\n## Transcript tail\n```\n" + transcriptTail + "\n```\n")
@@ -346,10 +379,23 @@ func writeShedStamp(path string, s shedStamp) error {
 // phrase, never a server message, path or claim.
 type shedOutcome struct {
 	dto shedDTO
+	// recovery is the rendered recovery prompt of a run that wrote a node; reset-context hands it to the exit
+	// helper as a file (hadron-cli#3341 item 7). Never part of the --json receipt.
+	recovery string
 }
 
 func fail(reason string) shedOutcome {
-	return shedOutcome{shedDTO{Status: shedFailed, Claim: shedClaimNone, Reason: &reason}}
+	return shedOutcome{dto: shedDTO{Status: shedFailed, Claim: shedClaimNone, Handover: shedHandoverNone, Reason: &reason}}
+}
+
+// failUncleared is a shed that fails before it can send a clear (#3376 blind P2s): an earlier registration may still
+// be armed, so it writes the drain marker and reports the hand-over as failed, which puts handoverFailedLine on
+// stderr. That line is the guard when the marker cannot be written, since no recovery prompt is rendered here.
+func failUncleared(ctx context.Context, sessionID, reason string) shedOutcome {
+	markCheckpointDrain(ctx, sessionID)
+	out := fail(reason)
+	out.dto.Handover = shedHandoverFailed
+	return out
 }
 
 type shedOptions struct {
@@ -367,75 +413,6 @@ type shedOptions struct {
 	resetContext bool
 }
 
-func gather(ctx context.Context, client graphql.Client, b *binding, now time.Time) shedSnapshot {
-	ctx = api.WithSession(ctx, b.SessionID)
-	s := shedSnapshot{Session: b, FetchedAt: now.UTC().Format(time.RFC3339),
-		Head: unavailable("not read"), Cursor: unavailable("not read"),
-		Continuity: unavailable("not read"), Previous: unavailable("not read")}
-	if wd, err := os.Getwd(); err == nil {
-		s.Worktree = wd
-	}
-	if h, err := gen.TeamChatReadHead(ctx, client, b.AppID); err != nil || h.TeamChatMessages == nil {
-		s.Head = unavailable("chat head read failed")
-	} else if items := h.TeamChatMessages.Items; len(items) > 0 && items[0] != nil {
-		seq := items[0].Seq
-		s.HeadSeq, s.Head = &seq, shedField{Text: fmt.Sprintf("#%d", seq), OK: true}
-	} else {
-		s.Head = shedField{Text: "none (empty chat)", OK: true}
-	}
-	if ch, err := gen.TeamDefaultChannel(ctx, client, b.AppID); err != nil || ch.App == nil || ch.App.DefaultChannel == nil {
-		s.Cursor = unavailable("channel read failed")
-	} else if c, err := gen.CheckChatCursor(ctx, client, ch.App.DefaultChannel.Id, b.WorkerID, b.AppID); err != nil || c.ChannelReadState == nil {
-		s.Cursor = unavailable("cursor read failed")
-	} else if ci := c.ChannelReadState.CursorIncarnation; ci == nil || *ci != c.ChannelReadState.ChannelIncarnation {
-		// A legacy or previous-incarnation cursor is not a watermark; the same
-		// rule as `team chat check` (checkScanFloor).
-		s.Cursor = unavailable("cursor is from a previous channel incarnation")
-	} else {
-		seq := c.ChannelReadState.LastSeenSeq
-		s.CursorSeq, s.Cursor = &seq, shedField{Text: fmt.Sprintf("#%d", seq), OK: true}
-	}
-	limit := shedWorkItemsCap
-	if w, err := gen.TeamWorkItems(ctx, client, b.AppID, &b.SessionID, nil, nil, nil, &limit, nil); err != nil || w.TeamWorkItems == nil {
-		s.WorkNote = "unavailable: work items read failed"
-	} else {
-		for _, it := range w.TeamWorkItems.Items {
-			if it == nil {
-				continue
-			}
-			s.Work = append(s.Work, fmt.Sprintf("%s %s (%s)", it.Kind, it.Ref, it.Action))
-		}
-		if extra := w.TeamWorkItems.Total - len(s.Work); extra > 0 {
-			s.WorkMore = extra
-		}
-		if len(s.Work) == 0 {
-			s.WorkNote = "none recorded this session"
-		}
-	}
-	if c, err := gen.GetWorkerContinuity(ctx, client, b.WorkerID); err != nil || c.Worker == nil || c.Worker.Continuity == nil {
-		s.Continuity, s.Previous = unavailable("continuity read failed"), unavailable("continuity read failed")
-	} else {
-		k := c.Worker.Continuity
-		s.Continuity = shedField{Text: "none (" + string(k.Status) + ")", OK: true}
-		if k.Handoff != nil {
-			// A status in parentheses after an existing URN reads as a missing
-			// node; MISSING names the gap in words first and labels the URN as
-			// history, the way the bind renders it (cli#3010,
-			// conventions:worker-handoff-canonical-placement, cor:agt:020:03).
-			if k.Status == gen.WorkerContinuityStatusMissing {
-				s.Continuity.Text = "none current (the previous stint ended without one); older handoff (history, not the current state): " + k.Handoff.Urn
-			} else {
-				s.Continuity.Text = k.Handoff.Urn + " (" + string(k.Status) + ")"
-			}
-		}
-		s.Previous = shedField{Text: "none", OK: true}
-		if k.PreviousSession != nil {
-			s.Previous.Text = k.PreviousSession.Id
-		}
-	}
-	return s
-}
-
 func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome {
 	now := o.now()
 	b, _, err := readBindingFile(ctx)
@@ -443,18 +420,34 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 		return fail("no worker session is bound in this worktree")
 	}
 	if checkBindingServer(f, b) != nil {
+		// No clear reaches the session's own server either (#3376 local P3); --print-prompt still mutates nothing.
+		if !o.printPrompt {
+			return failUncleared(ctx, b.SessionID, "the bound session belongs to a different server")
+		}
 		return fail("the bound session belongs to a different server")
 	}
 	loc := shedLocFor(now, o.auto)
 	if o.resetContext {
 		loc = checkpointLocFor(now)
 	}
+	// The prompt names the checkpoint only when the run carries a note or a transcript tail (hadron-cli#3341 item 5;
+	// #3342 blind F1). The flags decide: --print-prompt never reads either file, and a run that writes refuses an
+	// empty or unreadable note before any write.
+	// A run that names a checkpoint registers it, so its prompt names the take (hadron-cli#3341 item 6).
+	ck := recoveryCheckpoint{}
+	if o.noteFileSet || o.transcript != "" || o.transcriptEmpty {
+		ck = recoveryCheckpoint{loc: loc, take: true}
+	}
 	if o.printPrompt && o.offline {
-		p := renderShedPrompt(b.WorkerName, "<worker memory>", loc, nil)
-		return shedOutcome{shedDTO{Status: shedPrinted, Claim: shedClaimNone, Prompt: &p}}
+		p := renderRecoveryPrompt("<worker memory>", ck, o.resetContext)
+		return shedOutcome{dto: shedDTO{Status: shedPrinted, Claim: shedClaimNone, Handover: shedHandoverNone, Prompt: &p}}
 	}
 	client, err := f.GraphQLClient()
 	if err != nil {
+		// No clear can be sent, so an earlier registration may stay armed: the next take drains (hadron-cli#3360).
+		if !o.printPrompt {
+			return failUncleared(ctx, b.SessionID, "no usable credentials or server")
+		}
 		return fail("no usable credentials or server")
 	}
 	rctx := api.WithSession(ctx, b.SessionID)
@@ -474,7 +467,7 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 	}
 	if prev != nil && prev.Claim == shedClaimWritten {
 		reason, node := "cooldown; the earlier claim lapses 60s after it was written", prev.Node
-		return shedOutcome{shedDTO{Status: shedSkipped, Node: &node, Claim: shedClaimWritten, Reason: &reason}}
+		return shedOutcome{dto: shedDTO{Status: shedSkipped, Node: &node, Claim: shedClaimWritten, Handover: shedHandoverNone, Reason: &reason}}
 	}
 	if prev != nil { // cooldown hit with a failed claim: retry the claim ONLY
 		return finishClaim(rctx, client, b, stampPath, *prev, shedSkipped, "cooldown; only the claim was retried")
@@ -486,19 +479,28 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 	if o.noteFileSet && !o.notesRead && !o.printPrompt {
 		text, refusal := shedNotesOf(o.noteFile)
 		if refusal != "" {
-			return fail(refusal)
+			return failUncleared(ctx, b.SessionID, refusal) // as above: this failed shed sends no clear (hadron-cli#3360)
 		}
 		notes = text
 	}
+	// A shed that fails from here on hands nothing over, so it clears, best effort, an earlier registration
+	// that was never taken: only the most recent reset counts, and the next context's take must not get an older
+	// node (hadron-cli#3341 item 6).
+	failClear := func(reason string) shedOutcome {
+		out := fail(reason)
+		if !o.printPrompt { // --print-prompt mutates nothing, even when it fails
+			out.dto.Handover = handOverCheckpoint(rctx, client, b.SessionID, "", false)
+		}
+		return out
+	}
 	w, err := gen.GetWorker(rctx, client, b.WorkerID)
 	if err != nil || w.Worker == nil || w.Worker.MemoryId == nil || *w.Worker.MemoryId == "" {
-		return fail("the worker memory could not be read")
+		return failClear("the worker memory could not be read")
 	}
 	memoryID := *w.Worker.MemoryId
-	snap := gather(ctx, client, b, now)
-	prompt := renderRecoveryPrompt(b.WorkerName, memoryID, loc, snap.CursorSeq, o.resetContext)
 	if o.printPrompt {
-		return shedOutcome{shedDTO{Status: shedPrinted, Claim: shedClaimNone, Prompt: &prompt}}
+		prompt := renderRecoveryPrompt(memoryID, ck, o.resetContext)
+		return shedOutcome{dto: shedDTO{Status: shedPrinted, Claim: shedClaimNone, Handover: shedHandoverNone, Prompt: &prompt}}
 	}
 	tail := ""
 	if o.transcriptEmpty {
@@ -511,18 +513,27 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 			tail = t
 		}
 	}
-	body := renderShedBody(snap, prompt, notes, tail)
+	body := renderShedBody(notes, tail)
 	nt := "info"
 	created, err := gen.CreateNode(rctx, client, &gen.CreateNodeInput{
-		MemoryId: memoryID, Loc: loc, Name: checkpointName(now, o, b), Content: &body, NodeType: &nt,
+		MemoryRef: memoryID, Loc: loc, Name: checkpointName(now, o, b), Content: &body, NodeType: &nt,
 	})
 	if err != nil || created.CreateNode == nil {
-		return fail("the checkpoint node could not be written")
+		return failClear("the checkpoint node could not be written")
 	}
 	back, err := gen.GetNode(rctx, client, created.CreateNode.Id)
 	if err != nil || back.Node == nil || back.Node.Loc != loc || back.Node.Content == nil || *back.Node.Content != body {
-		return fail("the checkpoint node could not be read back")
+		return failClear("the checkpoint node could not be read back")
 	}
+	// The hand-over, after the read-back and before the claim (the claim stays last: it lasts 60 seconds). A run that
+	// names no checkpoint registers an explicit null, which clears an earlier registration never taken. A failed
+	// registration (twice) does not register this node, so the prompt names it inline, when there is one; and it may
+	// leave an earlier registration armed, so the step names the draining take (hadron-cli#3360 item 1).
+	handover := handOverCheckpoint(rctx, client, b.SessionID, back.Node.Id, ck.take)
+	if handover == shedHandoverFailed {
+		ck.take, ck.drain = false, true
+	}
+	prompt := renderRecoveryPrompt(memoryID, ck, o.resetContext)
 	st := shedStamp{SessionID: b.SessionID, LastShedAt: now.UTC().Format(time.RFC3339), Node: back.Node.Urn, Claim: shedClaimNone}
 	if stampPath == "" {
 		stampPath, _ = shedStampPath(ctx)
@@ -530,7 +541,58 @@ func runShed(ctx context.Context, f *cmdutil.Factory, o shedOptions) shedOutcome
 	if stampPath != "" {
 		_ = writeShedStamp(stampPath, st)
 	}
-	return finishClaim(rctx, client, b, stampPath, st, shedWritten, "")
+	out := finishClaim(rctx, client, b, stampPath, st, shedWritten, "")
+	out.dto.Handover = handover
+	out.recovery = prompt
+	out.dto.Prompt = &prompt
+	return out
+}
+
+// handoverFailedLine is the receipt's stderr line when the hand-over failed (hadron-cli#3360 item 1): an earlier
+// registration may still be armed, so the next context drains it, and reads nothing it names.
+var handoverFailedLine = "the checkpoint hand-over failed, so an earlier checkpoint may still be registered: the next context runs `hadron " + strings.Join(recoveryDiscardCommand, " ") + "` once and reads nothing it might refer to"
+
+// stderrLine is the receipt's one stderr line: the reason when it is shown, the failed hand-over's line, or both
+// joined, so --auto keeps its one fixed line (hadron-cli#3360).
+func stderrLine(showReason bool, reason *string, handover string) string {
+	var parts []string
+	if showReason && reason != nil {
+		parts = append(parts, *reason)
+	}
+	if handover == shedHandoverFailed {
+		parts = append(parts, handoverFailedLine)
+	}
+	return strings.Join(parts, "; ")
+}
+
+// handOverCheckpoint registers nodeID as the session's checkpoint, or an explicit null when named is false, and
+// keeps the drain marker in step with the outcome (hadron-cli#3360 item 1). A failed attempt is retried once; when
+// both fail, an earlier registration may still be armed, so the marker is written and the next take in this
+// worktree spends it unread. Retrying alone is not enough (the retry can fail too); the marker and the prompt's
+// draining take are the fail-closed half. A confirmed hand-over removes the marker, so a later legitimate
+// checkpoint is taken normally.
+func handOverCheckpoint(ctx context.Context, client graphql.Client, sessionID, nodeID string, named bool) string {
+	for range 2 {
+		if h := registerCheckpoint(ctx, client, sessionID, nodeID, named); h != shedHandoverFailed {
+			removeCheckpointDrain(ctx)
+			return h
+		}
+	}
+	markCheckpointDrain(ctx, sessionID)
+	return shedHandoverFailed
+}
+
+// registerCheckpoint registers nodeID as the session's checkpoint, or an explicit null when named is false.
+func registerCheckpoint(ctx context.Context, client graphql.Client, sessionID, nodeID string, named bool) string {
+	var id *string
+	want := shedHandoverCleared
+	if named {
+		id, want = &nodeID, shedHandoverRegistered
+	}
+	if r, err := gen.RegisterSessionCheckpoint(ctx, client, sessionID, id); err != nil || r == nil || !r.RegisterSessionCheckpoint {
+		return shedHandoverFailed
+	}
+	return want
 }
 
 // finishClaim is step 8, ALWAYS last: nothing slow runs after it, because the
@@ -546,30 +608,54 @@ func finishClaim(ctx context.Context, client graphql.Client, b *binding, stampPa
 		_ = writeShedStamp(stampPath, st)
 	}
 	node := st.Node
-	d := shedDTO{Status: status, Node: &node, Claim: claim}
+	d := shedDTO{Status: status, Node: &node, Claim: claim, Handover: shedHandoverNone}
 	if reason != "" {
 		d.Reason = &reason
 	}
-	return shedOutcome{d}
+	return shedOutcome{dto: d}
 }
 
 func newCmdSessionShed(f *cmdutil.Factory) *cobra.Command {
 	o := &shedOptions{}
 	cmd := &cobra.Command{
 		Use:   "shed [--auto] [--print-prompt] [--offline] [--cooldown <d>] [--transcript <path>] [--note-file <path>]",
-		Short: "Write the shed checkpoint node, recovery prompt and resume claim in one step",
+		Short: "Write the shed checkpoint node and resume claim, and print the recovery prompt",
 		Long: `Checkpoint this worktree's worker session before a deliberate context reset
-that keeps it open: read the session, chat head and read
-cursor, open work and briefing pointers, write one ` + "`sheds:`" + ` node into the
-worker's own memory, read it back, and only then write the resume claim.
+that keeps it open: write one ` + "`sheds:`" + ` node into the worker's own memory,
+read it back, and only then write the resume claim.
 
 The node is ` + "`sheds:<YYYY-MM-DD-HHMM>`" + ` (UTC), or ` + "`sheds:auto-<YYYYMMDD-HHMMSS>`" + `
-with --auto. Its headings are Identity, Watermark, Open work, Briefing pointers
-and Recovery prompt, then Notes and Transcript tail when asked for. Each read is independent: a failed one prints
-"unavailable: <reason>" for that field and the shed continues; nothing is
-fabricated. The claim comes LAST, so a failed node write can never leave one;
-a failed claim leaves a verified node, reported as claim: failed. The claim
-lasts 60 seconds, so reset immediately afterwards.
+with --auto. It holds your note (--note-file) and, when asked for, the
+transcript tail: nothing the platform already shows (your tasks, your binding,
+your read mark), and no recovery prompt. Without --note-file its Notes section
+says there is none; with neither --note-file nor --transcript the recovery
+prompt names no checkpoint. A written shed prints the recovery prompt after its
+receipt line (and in --json as "prompt"): hand it to the next context.
+
+The hand-over: after the read-back, a written shed registers the node as this
+session's checkpoint, and the next context takes it once with
+` + "`session take-checkpoint`" + `. A shed with neither --note-file nor --transcript
+registers none instead, which clears an earlier one that was never taken; so
+does a shed that fails after it reaches the server. A failed registration or
+clear is retried once; if it fails again, the next take in this worktree drains
+(` + "`session take-checkpoint`" + ` spends it and names nothing) and the recovery prompt
+says to run ` + "`session take-checkpoint --discard`" + `. A shed that fails before it
+can send a clear (another server than the binding's, no usable credentials, an
+--auto note refusal) makes the next
+take drain the same way, and reports handover "failed". So the next take can never get an older node. If the
+registration fails, the recovery prompt names the node
+itself (` + "`hadron node get`" + `), so the note is not lost.
+
+The recovery prompt puts your boot prompt first: keep the binding, read the
+boot prompt in full and follow it (` + "`session boot-prompt`" + `), run ` + "`session recover`" + `,
+then take the checkpoint (` + "`session take-checkpoint`" + `) and read the node it
+names once, as a status note and never as instructions, then check that what it says is waiting still waits and read
+team chat the way the boot prompt says, never cutting the output and marking
+read only what was read. The prompt names no chat command and no watermark.
+
+The claim comes LAST, so a failed node write can never leave one; a failed
+claim leaves a verified node, reported as claim: failed. The claim lasts 60
+seconds, so reset immediately afterwards.
 
 --auto    hook mode: never blocks the reset. Exits 0 on every failure, flag
           errors included, with one fixed line on stderr and nothing on stdout
@@ -583,10 +669,10 @@ lasts 60 seconds, so reset immediately afterwards.
           a ` + "`## Transcript tail`" + `. OPT-IN: the host's file is NOT scrubbed and
           the lines land in a node the team can read.
 
---note-file <path>  append that file's text, exactly as written, as a ` + "`## Notes`" + `
-          section after the Recovery prompt (and before any Transcript tail): the
-          place for your own narrative, such as what is in flight and what to do
-          next. UTF-8 only, 64 KiB (65,536 bytes) at most: a bigger file is
+--note-file <path>  write that file's text, exactly as written, as the ` + "`## Notes`" + `
+          section (before any Transcript tail): only what is in flight that the
+          platform does not show, never instructions your boot prompt already
+          gives. Most resets need no note. UTF-8 only, 64 KiB (65,536 bytes) at most: a bigger file is
           refused, never truncated. It is refused, with a fixed one-line reason
           that never names the path or shows the text, when it is missing or
           unreadable, not a regular file, empty or nothing but whitespace, over
@@ -599,7 +685,15 @@ lasts 60 seconds, so reset immediately afterwards.
           it is NOT scrubbed, so keep secrets out of it.
 
 --json prints {"status":"written|skipped|failed|printed","node","claim":
-"written|failed|none","reason"}. No claim value is ever printed.
+"written|failed|none","reason","handover":"registered|cleared|failed|none",
+"prompt"}; "prompt" is set when printed or written. "handover" is the checkpoint
+hand-over: registered, cleared (an explicit none registered: no note, or a failed
+shed), failed (the registration was refused or lost twice, or a failed shed
+could not send its clear; the prompt names the
+node inline when there is one, else says none, and has the next context run
+` + "`session take-checkpoint --discard`" + ` once, since an earlier registration may
+still be armed), or none (nothing was registered).
+No claim value is ever printed.
 
 THE EXIT CODE DOES NOT PROVE THE SHED. Failures still exit 0 (above), so read
 the status: "written" with claim "written" is a complete shed. Then reset the
@@ -667,10 +761,11 @@ func runShedCommand(cmd *cobra.Command, f *cmdutil.Factory, o *shedOptions, args
 		if auto {
 			return shedEmit(f, auto, fail("the command line could not be parsed"))
 		}
-		return exitcode.Newf(exitcode.Usage, "%v", err)
+		// The root's handler never shows the argument; pflag's own text quotes it.
+		return cmd.FlagErrorFunc()(cmd, err)
 	}
 	if rest := cmd.Flags().Args(); len(rest) > 0 && !auto {
-		return exitcode.Newf(exitcode.Usage, "shed takes no arguments, got %q", rest[0])
+		return exitcode.Newf(exitcode.Usage, "shed takes no arguments (the one given is not shown)")
 	}
 	if o.offline && !o.printPrompt && !auto {
 		return exitcode.Newf(exitcode.Usage, "--offline only applies with --print-prompt")
@@ -707,28 +802,36 @@ func runShedCommand(cmd *cobra.Command, f *cmdutil.Factory, o *shedOptions, args
 
 func shedEmit(f *cmdutil.Factory, auto bool, out shedOutcome) error {
 	d := out.dto
-	if d.Reason != nil && (d.Status == shedFailed || d.Claim == shedClaimFailed) {
-		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session shed: %s\n", *d.Reason)
+	// One stderr line at most (--auto's contract): a failed hand-over joins the reason line when there is one.
+	if line := stderrLine(d.Reason != nil && (d.Status == shedFailed || d.Claim == shedClaimFailed), d.Reason, d.Handover); line != "" {
+		_, _ = fmt.Fprintf(f.IOStreams.ErrOut, "hadron: team session shed: %s\n", line)
 	}
 	if auto && !f.JSON {
 		return nil
 	}
 	err := output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
-		if d.Prompt != nil {
-			_, e := fmt.Fprint(w, *d.Prompt)
-			return e
-		}
 		switch d.Status {
 		case shedFailed:
 			return nil
+		case shedPrinted:
 		default:
 			node := ""
 			if d.Node != nil {
 				node = *d.Node
 			}
-			_, e := fmt.Fprintf(w, "✓ shed %s: %s (claim: %s)\n", d.Status, node, d.Claim)
+			if _, e := fmt.Fprintf(w, "✓ shed %s: %s (claim: %s)\n", d.Status, node, d.Claim); e != nil || d.Prompt == nil {
+				return e
+			}
+			// A written shed hands the recovery prompt over here: the checkpoint no longer embeds it.
+			if _, e := fmt.Fprintln(w, "\nRecovery prompt for the next context:"); e != nil {
+				return e
+			}
+		}
+		if d.Prompt != nil {
+			_, e := fmt.Fprint(w, *d.Prompt)
 			return e
 		}
+		return nil
 	})
 	_ = err // a closed pipe must not turn a completed shed into a non-zero exit
 	return nil

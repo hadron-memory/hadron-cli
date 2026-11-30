@@ -80,7 +80,7 @@ func ResolveUnlock(ios *output.IOStreams, u UnlockFlags) ([]api.MemoryKey, error
 		}
 		ref := CanonicalMemoryRef(m)
 		if seen[ref] {
-			return nil, exitcode.Newf(exitcode.Usage, "--unlock names %s twice. Nothing was sent", ref)
+			return nil, exitcode.Newf(exitcode.Usage, "--unlock names the same memory twice (the ref given is not shown). Nothing was sent")
 		}
 		seen[ref] = true
 		refs = append(refs, ref)
@@ -93,6 +93,9 @@ func ResolveUnlock(ios *output.IOStreams, u UnlockFlags) ([]api.MemoryKey, error
 	case u.Stdin:
 		if len(refs) != 1 {
 			return nil, exitcode.Newf(exitcode.Usage, "--unlock-passphrase-stdin supplies ONE memory's passphrase (got %d --unlock); use one --unlock-passphrase-file per memory, or the prompt. Nothing was sent", len(refs))
+		}
+		if err := RefuseSecretStdinOnTerminal(ios, "--unlock-passphrase-stdin", "drop the flag to be prompted with no echo, or pass --unlock-passphrase-file"); err != nil {
+			return nil, err
 		}
 		data, err := io.ReadAll(ios.In)
 		if err != nil {
@@ -125,7 +128,7 @@ func ResolveUnlock(ios *output.IOStreams, u UnlockFlags) ([]api.MemoryKey, error
 	keys := make([]api.MemoryKey, len(refs))
 	for i, ref := range refs {
 		if passes[i] == "" {
-			return nil, exitcode.Newf(exitcode.Usage, "the passphrase for --unlock %s is empty. Nothing was sent", ref)
+			return nil, exitcode.Newf(exitcode.Usage, "the passphrase for --unlock number %d is empty (the ref given is not shown). Nothing was sent", i+1)
 		}
 		keys[i] = api.MemoryKey{Memory: ref, Passphrase: passes[i]}
 	}

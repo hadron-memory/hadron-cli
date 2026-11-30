@@ -80,7 +80,7 @@ scatters hundreds of files among your own, and the overwrite is silent. Pass
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if format != "markdown" && format != "md" {
-				return exitcode.Newf(exitcode.Usage, "unsupported --format %q (only markdown is supported)", format)
+				return exitcode.Newf(exitcode.Usage, "unsupported --format (only markdown is supported)")
 			}
 			// --out is optional and defaults to "." (current directory); an
 			// explicit empty value falls back to "." rather than a bare path.
@@ -204,7 +204,7 @@ scatters hundreds of files among your own, and the overwrite is silent. Pass
 // ref (id, loc, nodeType) for every node in the memory. The scan stops only on an
 // empty page — a short page may be a server clamp, not the tail (cli#967).
 func listAllNodeRefs(ctx context.Context, client graphql.Client, memID string) ([]*api.ListNode, error) {
-	filter := &gen.NodeFilter{MemoryIds: []string{memID}}
+	filter := &gen.NodeFilter{MemoryRefs: []string{memID}}
 	sort := gen.NodeSortLoc
 	var all []*api.ListNode
 	err := api.PageNodes(nodesPageSize, func(limit, offset int) ([]*api.ListNode, error) {

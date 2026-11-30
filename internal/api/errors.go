@@ -587,6 +587,22 @@ func OnlyErrorCodesAtRoot(err error, codes ...string) bool {
 	return true
 }
 
+// OnlyErrorCodesAtField is OnlyErrorCodes that also requires every error's path to START at the named top-level
+// field. A request that reads two fields (hadron-cli#3372 G2: sessionBootPrompt and worker(ref:)) can fail in
+// either, and a code is only that field's answer when its own path says so; an error with no path, or one
+// that starts elsewhere, is false.
+func OnlyErrorCodesAtField(err error, field string, codes ...string) bool {
+	if !OnlyErrorCodes(err, codes...) {
+		return false
+	}
+	for _, e := range graphQLErrors(err) {
+		if e == nil || len(e.Path) == 0 || e.Path[0] != ast.PathName(field) {
+			return false
+		}
+	}
+	return true
+}
+
 // ErrorCodeExtension reads a named string extension off the GraphQL error
 // carrying code — the typed-error contract: a client reads extensions,
 // never the message text. ok is false when no error carries the code, or
@@ -829,6 +845,35 @@ func IsUnknownInputFieldOnly(err error, inputType string, fields ...string) bool
 			}
 		}
 		if !matched {
+			return false
+		}
+	}
+	return true
+}
+
+// concealedVariableInputMessage is the fixed text hadron-server's
+// formatGraphQLError (#2087/#2091) puts on EVERY execution-time variable-coercion
+// failure. The concealment is deliberate and the server names no field, so a
+// compat path cannot key on an input field's name for an input that travels in a
+// variable (hadron-cli#3352).
+const concealedVariableInputMessage = "Invalid GraphQL variable input."
+
+// IsConcealedVariableInput reports whether err is a GraphQL envelope in which
+// EVERY error is the server's concealed variable-coercion answer: the fixed
+// message, extensions.code BAD_USER_INPUT, and no path. Coercion runs before any
+// resolver, so nothing was written. It says only that an INPUT was refused, never
+// which field: callers use it where the operation's only skew-prone part is a
+// known optional input field, and must not claim a field it cannot see. Transport
+// failures, an error with a path, another code or message, and a mixed envelope
+// are not this.
+func IsConcealedVariableInput(err error) bool {
+	list := graphQLErrors(err)
+	if len(list) == 0 {
+		return false
+	}
+	for _, e := range list {
+		if e == nil || len(e.Path) > 0 || extensionCode(e) != "BAD_USER_INPUT" ||
+			strings.TrimSpace(e.Message) != concealedVariableInputMessage {
 			return false
 		}
 	}
@@ -1299,6 +1344,25 @@ func codeForExtension(code string) int {
 	case code == "GITHUB_NOT_INSTALLED" || code == "GITHUB_TOKEN_SCOPE_MISMATCH" ||
 		code == "TASK_INTEGRATION_ORG_REQUIRED" || code == "APP_PROPERTIES_CONFLICT":
 		return exitcode.Conflict
+	// cli#3209: finishAgentTask refuses a review-seat task that has no verdict
+	// recorded (hadron-server seatVerdictGate, before any write). It is the
+	// task's state, fixed by recording the verdict and finishing again, like
+	// TASK_ENDED: 5. A literal row, ahead of the _REQUIRED suffix rule's usage
+	// exit below.
+	case code == "SEAT_VERDICT_REQUIRED":
+		return exitcode.Conflict
+	// cli#3184 (ruling in the gate comment): a memory create whose derived name kept colliding
+	// until the server's bounded retry ran out answers MEMORY_URN_CONFLICT with NO URN for the
+	// App personal and private classes. It is a state conflict, like the *_ALREADY_EXISTS codes:
+	// 5. The caller is never shown a URN the server did not send.
+	case code == "MEMORY_URN_CONFLICT":
+		return exitcode.Conflict
+	// cli#3280 (hadron-server#5184): updateMemory with a `urn` on an App personal or private
+	// memory answers APP_MEMORY_SLUG_FIXED (extension memoryClass) and applies nothing. The
+	// slug of such a memory is fixed and there is no rename (hadron-cli#3186 was closed not
+	// planned), so it is a request the server will not honour, whatever the caller does: 2.
+	case code == "APP_MEMORY_SLUG_FIXED":
+		return exitcode.Usage
 	case code == "GITHUB_UNAVAILABLE":
 		return exitcode.Unavailable
 	// S12b defect links (hadron-cli#2189, hadron-server#4280): a caller who may
@@ -1409,6 +1473,13 @@ func codeForExtension(code string) int {
 	// would sweep in codes that don't belong.
 	case code == "MODEL_GROUP_LIMIT_REACHED" || code == "AGENT_OWNERSHIP_CHANGED":
 		return exitcode.Conflict
+	// An owner's limit on what it may hold (hadron-server#5009, A7a; the nodes,
+	// memories, Agents, Apps and asset-bytes doors, #5015, #5017): the owner's state,
+	// not the argument, so a same-call retry cannot succeed until it frees room or
+	// the limit is raised (hadron-cli#3072). A literal row, for the same reason as
+	// above: there is no _LIMIT_REACHED suffix rule.
+	case code == "OWNER_LIMIT_REACHED":
+		return exitcode.Conflict
 	// App member writes (cli#956, cor:dmo:050:04): a role the primary Agent's
 	// policy does not list is an argument the caller fixes; the member cap and
 	// the last-owner guard hold until the App's membership changes.
@@ -1460,6 +1531,24 @@ func codeForExtension(code string) int {
 	// _REQUIRED rule below and exits the same way.
 	// #1669: invalid App action code/current slug is caller-correctable input.
 	case code == "APP_ACTION_CODE_INVALID":
+		return exitcode.Usage
+	// A filter or sort naming a field a strict collection does not declare
+	// (hadron-server#5196, cor:api:170:03, cli#3200): the path can only be a
+	// mistake in the caller's input. A literal row, since no suffix rule
+	// matches. The server's message passes through; the CLI checks no schema.
+	case code == "FIELD_NOT_DECLARED":
+		return exitcode.Usage
+	// startChat does not identify the App (hadron-server#5394, cor:cht:010:02, cli#3310): the
+	// caller has neither an App credential nor the optional appRef (the CLI's global --app),
+	// or names another App than the credential's. The caller fixes the call by naming the
+	// right App, so it is a usage error (this also sets `hadron api`'s exit code), and the
+	// server's message, which says how, passes through. A literal row: no suffix rule matches.
+	case code == "CHAT_APP_NOT_IDENTIFIED":
+		return exitcode.Usage
+	// cli#3319: hadron-server#5404 retired the per-automation read-grant and App write-grant doors; each answers
+	// DOOR_RETIRED with extensions.replacement naming the signed grant action. Nothing was sent that a retry could
+	// change and the caller fixes it by using the replacement, so it is a usage error with the server's message.
+	case code == "DOOR_RETIRED":
 		return exitcode.Usage
 	// Bulk template target cap is caller-correctable input, never truncation (#1701).
 	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" ||
@@ -1577,6 +1666,12 @@ func codeForExtension(code string) int {
 	case code == "TEAM_CHAT_SEARCH_QUERY_LENGTH" || code == "TEAM_CHAT_SEARCH_CURSOR_INVALID":
 		return exitcode.Usage
 	case code == "TEAM_CHAT_SEARCH_ENCRYPTED":
+		return exitcode.Conflict
+	// A ledger source pair already recorded with a different account, amount or
+	// kind (hadron-server#5007, cli#3071): no retry of the same call can succeed.
+	// A literal row: there is no _CONFLICT suffix rule, because some _CONFLICT
+	// codes are the caller's own arguments (exit 2, above).
+	case code == "IDEMPOTENCY_CONFLICT":
 		return exitcode.Conflict
 	// Transfer state refusals require a fresh preview or a change to the
 	// source/destination state; retrying the same apply cannot help.
@@ -1767,6 +1862,19 @@ func codeForExtension(code string) int {
 		return exitcode.Conflict
 	case code == "APP_KEY_SCOPE_HOST_CONFLICT":
 		return exitcode.Conflict
+	// A team App's hosts (hadron-cli#3239 over hadron-server#5259, V1). A host
+	// that is joined (or a live key that operates as it) needs --replace, and a
+	// host whose worker has an open session cannot be removed (no force in C1,
+	// ruling RC4): both are the host's state. Who may change a host's settings
+	// is a permission; a malformed host id, label or interval is an input the
+	// caller changes. join and remove refuse a caller who may not as FORBIDDEN,
+	// createAppKey's gate; HOST_NOT_FOUND rides the _NOT_FOUND rule (4).
+	case code == "AGENT_TEAM_HOST_EXISTS" || code == "AGENT_TEAM_HOST_HAS_OPEN_SESSIONS":
+		return exitcode.Conflict
+	case code == "AGENT_TEAM_HOST_NOT_PERMITTED":
+		return exitcode.Forbidden
+	case code == "BAD_AGENT_TEAM_HOST_ARGS":
+		return exitcode.Usage
 	// The poller's half (hadron-cli#831, #1709 slices 1-3). A malformed
 	// registration and a session sent on a host call are inputs the caller
 	// changes. A report the operation's state refuses (not collected yet,
@@ -1813,8 +1921,15 @@ func codeForExtension(code string) int {
 	// the caller drops the flag), or an eventId that is not an alarm — all
 	// inputs the caller fixes. NOT_AN_ALARM is spelled without the _NOT_FOUND
 	// shape because the event EXISTS; only its kind is wrong.
+	// ALARM_NOT_ACKNOWLEDGEABLE (cli#3099 over server#4531, cor:agt:050:34)
+	// is the same shape one step in: the alarm exists, but a team.dark alarm
+	// has no chain and is never acknowledged — not a permission (nobody is in
+	// a chain to be granted) and not a state that can change (it will never
+	// become acknowledgeable). Like NOT_AN_ALARM, the caller fixes it by
+	// naming a different event.
 	case code == "TASK_OWNER_INVALID" || code == "TASK_ASSIGNEE_INVALID" ||
-		code == "TASK_CHILD_OWNER_MISMATCH" || code == "NOT_AN_ALARM":
+		code == "TASK_CHILD_OWNER_MISMATCH" || code == "NOT_AN_ALARM" ||
+		code == "ALARM_NOT_ACKNOWLEDGEABLE":
 		return exitcode.Usage
 	// Task properties (hadron-cli#1118, server#2420): a value that is not an
 	// object, over the 16 KiB bound, or against the team's task-properties schema
@@ -1892,7 +2007,20 @@ func codeForExtension(code string) int {
 		// An Agent's revision delete (hadron-server#4488, cli#2533): the published
 		// (pinned) revision and the Agent's only revision refuse, before any write,
 		// as state conflicts (publish another first / there is nothing else to keep).
-		code == "REVISION_PUBLISHED" || code == "REVISION_ONLY":
+		// AGENT_HAS_NO_SYSTEM_MEMORY (hadron-server#5142/#5110, cor:dmo:050:01):
+		// the Agent's system_memory_id is NULL — a broken invariant, not a product
+		// path — typed so the wire does not mask it as INTERNAL_SERVER_ERROR. The
+		// server refuses with it after admission and before any write, in
+		// agentRevisions, revision create/publish/restore/delete, chat start and
+		// repairAgentSystemMemory. Why 5 and not 7 or 1: the server answered (not
+		// Unavailable) with a named, stable refusal an agent can branch on (not
+		// the unnamed Error) — the Agent's state refuses, like its REVISION_*
+		// siblings, and no argument the caller passes changes it. (Until the
+		// schema refresh #3324 this rode the unmapped default, exit 1 — including
+		// repair-system-memory, whose pass-through exit this moves to 5: same
+		// state, same exit.)
+		code == "REVISION_PUBLISHED" || code == "REVISION_ONLY" ||
+		code == "AGENT_HAS_NO_SYSTEM_MEMORY":
 		return exitcode.Conflict
 	case code == "SEARCH_REPLACE_MAX_NODES_CHANGED":
 		return exitcode.Usage
@@ -1929,12 +2057,19 @@ func codeForExtension(code string) int {
 	//     caller's own input, which it fixes: 2.
 	//   - GRANT_NOT_PENDING, GRANT_EXPIRED, GRANT_TERMS_UNREPRESENTABLE: the
 	//     grant's (or its stored terms') state, which no retry changes: 5.
-	case code == "GRANT_REQUESTER_NOT_WORKER" || code == "GRANT_HOLDER_NOT_ALLOWED" || code == "GRANT_NOT_MANAGER":
+	//   - GRANT_NOT_REQUESTER (withdrawGrant, cli#1846): only the recorded
+	//     requester may withdraw a grant: 8.
+	case code == "GRANT_REQUESTER_NOT_WORKER" || code == "GRANT_HOLDER_NOT_ALLOWED" || code == "GRANT_NOT_MANAGER" || code == "GRANT_NOT_REQUESTER":
 		return exitcode.Forbidden
 	case code == "GRANT_ACTION_UNKNOWN" || code == "GRANT_VALUES_INVALID" || code == "GRANT_TERMS_INVALID":
 		return exitcode.Usage
 	case code == "GRANT_NOT_PENDING" || code == "GRANT_EXPIRED" || code == "GRANT_TERMS_UNREPRESENTABLE":
 		return exitcode.Conflict
+	// A selection of grants (requestGrantSelectionSignature, cor:acl:140:07;
+	// cli#3197): the list itself is the caller's input, which it fixes: 2. The
+	// per-grant codes are the one-grant request's, mapped above.
+	case code == "SELECTION_EMPTY" || code == "SELECTION_TOO_LARGE" || code == "SELECTION_DUPLICATE_GRANT" || code == "SELECTION_MIXED_APPS":
+		return exitcode.Usage
 	// cli#2631 (issuing a secret read client): auto-delete needs a window or read
 	// budget: the caller's own input (2). cli#2720: SECRET_AUTO_DELETE_NOT_ALLOWED
 	// (the caller neither manages the App nor wrote the secret's current version) is
@@ -1954,7 +2089,17 @@ func codeForExtension(code string) int {
 	// protected secret is STAGED for a person's passkey instead of applied, and
 	// too many open requests on one secret is refused. Both are the secret's
 	// state, which no retry changes: 5. Unmapped they would fall to exit 1.
-	case code == "SECRET_PROTECTED_NEEDS_PASSKEY" || code == "SECRET_CHANGE_REQUEST_LIMIT":
+	//
+	// cli#3280: so is the App's own cap on open staged changes (SECRET_CHANGE_APP_LIMIT; the number is the server's):
+	// the App's state, which no retry changes until some
+	// are completed or expire.
+	//
+	// cli#3305: and so is the per-requester share of open staged changes
+	// (SECRET_CHANGE_REQUESTER_LIMIT, "Too many open secret changes for this
+	// requester."; cor:sec:070:02): the requester's own open requests, which no
+	// retry changes. It is a sibling of the two caps above and shares their class.
+	case code == "SECRET_PROTECTED_NEEDS_PASSKEY" || code == "SECRET_CHANGE_REQUEST_LIMIT" || code == "SECRET_CHANGE_APP_LIMIT" ||
+		code == "SECRET_CHANGE_REQUESTER_LIMIT":
 		return exitcode.Conflict
 	// cli#2664 (revealing a value): a known client that is not live now (spent,
 	// pending, not started, expired, revoked, its issuer gone) or whose secret was

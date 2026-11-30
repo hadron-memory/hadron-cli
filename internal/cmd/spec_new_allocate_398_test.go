@@ -155,8 +155,8 @@ func TestSpecNewAllocatesOnceThenFillsOnceGuarded398(t *testing.T) {
 		t.Errorf("without --rule-after the floor must be OMITTED, got %v", a["after"])
 	}
 	in, _ := fk.first(t, "UpdateSpecNode")["input"].(map[string]any)
-	if in["id"] != "new1" || in["expectedRevision"] != float64(3) {
-		t.Errorf("fill must carry the allocated id and revision, got id=%v rev=%v", in["id"], in["expectedRevision"])
+	if in["ref"] != "new1" || in["expectedRevision"] != float64(3) {
+		t.Errorf("fill must carry the allocated id and revision, got id=%v rev=%v", in["ref"], in["expectedRevision"])
 	}
 	if in["name"] != "msg:010:07 — Test" {
 		t.Errorf("fill name = %v, want the SERVER's loc composed with the title", in["name"])
@@ -347,7 +347,7 @@ func TestSpecNewLostAllocationAnswer398(t *testing.T) {
 			t.Errorf("%s was sent although nothing was allocated for certain", op)
 		}
 	}
-	for _, s := range []string{"outcome unknown", "spec ls -m", "--prefix msg:010", `"Test"`, "rerunning allocates another number"} {
+	for _, s := range []string{"outcome unknown", "spec ls -m", "--prefix <parent>", "with your title", "rerunning allocates another number"} {
 		if !strings.Contains(errText, s) {
 			t.Errorf("message missing %q: %s", s, errText)
 		}

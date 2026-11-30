@@ -25,6 +25,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+	"github.com/hadron-memory/hadron-cli/internal/hostid"
 	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
@@ -33,7 +34,7 @@ import (
 // The server's refusal is still mapped when it disagrees.
 var (
 	hostSetupTokenRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/@+-]{0,255}$`)
-	hostSetupHostIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	hostSetupHostIDRe = hostid.Pattern
 	hostSetupFamilyRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 )
 
@@ -167,7 +168,8 @@ cleared (the model included). Pass every value you want kept.
 it that is refused HOST_ASSIGNMENT_EXISTS (exit 5). The worker is an id, URN
 or name within the App (--app, the App context or the worktree binding). A
 retired worker is refused WORKER_RETIRED (5), an unknown one
-WORKER_NOT_FOUND (4), a field that is not its token shape
+WORKER_NOT_FOUND (4), a host the App has not joined (` + "`team host join`" + `) or
+has removed HOST_NOT_FOUND (4), a field that is not its token shape
 BAD_HOST_ASSIGNMENT_ARGS (2), a profile value or a family with no launcher
 BAD_LAUNCHER_PROFILE (2), and a caller who does not manage the App
 HOST_ASSIGNMENT_NOT_PERMITTED (8). A refusal writes nothing. On success the
@@ -188,22 +190,22 @@ assignment prints as one line (or as an object with --json).
 				return exitcode.Newf(exitcode.Usage, "--host, --workdir and --family are required")
 			}
 			if !hostSetupHostIDRe.MatchString(hostID) {
-				return exitcode.Newf(exitcode.Usage, "--host is a host id: letters, digits, \".\", \"_\", \":\" or \"-\", up to 128 characters; got %q", hostID)
+				return exitcode.Newf(exitcode.Usage, "--host is a host id: letters, digits, \".\", \"_\", \":\" or \"-\", up to 128 characters; the value given is not shown")
 			}
 			if !hostSetupToken(workdir) {
-				return exitcode.Newf(exitcode.Usage, "--workdir is %s, the name the host knows the directory by, never a path; got %q", hostSetupTokenRule, workdir)
+				return exitcode.Newf(exitcode.Usage, "--workdir is %s, the name the host knows the directory by, never a path; the value given is not shown", hostSetupTokenRule)
 			}
 			// The server's family is a lowercase token (it normalizes case); send
 			// exactly the value that was validated.
 			family = strings.ToLower(family)
 			if !hostSetupFamilyRe.MatchString(family) {
-				return exitcode.Newf(exitcode.Usage, "--family is a model family token such as claude or codex; got %q", family)
+				return exitcode.Newf(exitcode.Usage, "--family is a model family token such as claude or codex")
 			}
 			input := gen.AssignHostWorkerInput{HostId: hostID, Workdir: workdir, Family: family, Worker: worker}
 			if cmd.Flags().Changed("model") {
 				model = strings.TrimSpace(model)
 				if !hostSetupProfileTokenRe.MatchString(model) {
-					return exitcode.Newf(exitcode.Usage, "--model is %s; got %q", hostSetupProfileTokenRule, model)
+					return exitcode.Newf(exitcode.Usage, "--model is %s; the value given is not shown", hostSetupProfileTokenRule)
 				}
 				input.Model = &model
 			}
@@ -219,7 +221,7 @@ assignment prints as one line (or as an object with --json).
 				}
 				v := strings.TrimSpace(*p.val)
 				if !hostSetupProfileTokenRe.MatchString(v) {
-					return exitcode.Newf(exitcode.Usage, "--%s is %s; got %q", p.flag, hostSetupProfileTokenRule, v)
+					return exitcode.Newf(exitcode.Usage, "--%s is %s; the value given is not shown", p.flag, hostSetupProfileTokenRule)
 				}
 				*p.dst = &v
 			}
@@ -281,6 +283,13 @@ assignment prints as one line (or as an object with --json).
 				if wantsProfile && serverLacksProfile(callErr) {
 					return exitcode.Newf(exitcode.Usage, "--effort and --account-profile need a server with the S1b launcher profile (hadron-server#4230); this server predates it. Nothing was written. Assign without them, or ask for the server to be upgraded")
 				}
+				if wantsProfile && api.IsConcealedVariableInput(callErr) {
+					// The real server hides which input it refused (#2087), so the
+					// profile fields cannot be named as the cause: they are this
+					// request's only skew-prone part, so say what is known
+					// (cli#3352). Coercion runs before any write.
+					return exitcode.Newf(exitcode.Usage, "the server refused this assignment's input as invalid, naming no field. %s --effort and --account-profile need a server with the S1b launcher profile (hadron-server#4230), the likely cause if this server predates it. Nothing was written. Assign without them, or upgrade `hadron` or the server so they agree", versionSkewClause())
+				}
 				return api.MapErrorKeepingCode(callErr)
 			}
 			if a == nil {
@@ -336,7 +345,7 @@ assignment is removable. --json prints {appRef, hostId, worker, removed}.
 				return exitcode.Newf(exitcode.Usage, "--host is required")
 			}
 			if !hostSetupHostIDRe.MatchString(hostID) {
-				return exitcode.Newf(exitcode.Usage, "--host is a host id: letters, digits, \".\", \"_\", \":\" or \"-\", up to 128 characters; got %q", hostID)
+				return exitcode.Newf(exitcode.Usage, "--host is a host id: letters, digits, \".\", \"_\", \":\" or \"-\", up to 128 characters; the value given is not shown")
 			}
 			claim, instructed, err := staffingInstruction(cmd, f, instructionRaw)
 			if err != nil {
@@ -436,7 +445,7 @@ empty assignment list leaves every worker unstarted. --json prints
 			hostID = strings.TrimSpace(hostID)
 			writing := cmd.Flags().Changed("source")
 			if cmd.Flags().Changed("host") && !hostSetupHostIDRe.MatchString(hostID) {
-				return exitcode.Newf(exitcode.Usage, "--host is a host id: letters, digits, \".\", \"_\", \":\" or \"-\", up to 128 characters; got %q", hostID)
+				return exitcode.Newf(exitcode.Usage, "--host is a host id: letters, digits, \".\", \"_\", \":\" or \"-\", up to 128 characters; the value given is not shown")
 			}
 			if !writing {
 				if cmd.Flags().Changed("instruction") {
@@ -449,7 +458,7 @@ empty assignment list leaves every worker unstarted. --json prints
 			}
 			src := gen.HostSetupSource(strings.ToUpper(strings.TrimSpace(source)))
 			if src != gen.HostSetupSourceHost && src != gen.HostSetupSourceServer {
-				return exitcode.Newf(exitcode.Usage, "--source is HOST or SERVER; got %q", source)
+				return exitcode.Newf(exitcode.Usage, "--source is HOST or SERVER")
 			}
 			claim, instructed, err := staffingInstruction(cmd, f, instructionRaw)
 			if err != nil {
@@ -499,9 +508,22 @@ empty assignment list leaves every worker unstarted. --json prints
 }
 
 func runHostSetupRead(cmd *cobra.Command, f *cmdutil.Factory, hostID string) error {
-	scope, client, err := hostSetupScope(cmd, f)
+	d, scope, err := fetchHostSetup(cmd, f, hostID)
 	if err != nil {
 		return err
+	}
+	label := lazyAppLabel(cmd.Context(), f, scope)
+	return output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
+		return renderHostSetup(w, d, label())
+	})
+}
+
+// fetchHostSetup is the assignments read `team host setup` and `team host doctor` share: the signed-in person's
+// read (or the worktree binding's), never a host file's key. It returns the DTO and the App scope it read.
+func fetchHostSetup(cmd *cobra.Command, f *cmdutil.Factory, hostID string) (hostSetupDTO, appScope, error) {
+	scope, client, err := hostSetupScope(cmd, f)
+	if err != nil {
+		return hostSetupDTO{}, scope, err
 	}
 	// A read never carries the worker session: api.WithSession is opt-in.
 	// The profile-bearing document first; a server that predates S1b refuses it
@@ -509,7 +531,7 @@ func runHostSetupRead(cmd *cobra.Command, f *cmdutil.Factory, hostID string) err
 	var d hostSetupDTO
 	if presp, perr := gen.TeamHostSetupWithProfile(cmd.Context(), client, scope.Ref, optStr(hostID)); perr == nil {
 		if presp == nil || presp.HostSetup == nil {
-			return exitcode.Newf(exitcode.Error, "server returned no host setup")
+			return hostSetupDTO{}, scope, exitcode.Newf(exitcode.Error, "server returned no host setup")
 		}
 		d = hostSetupDTO{AppRef: scope.Ref, Source: string(presp.HostSetup.Source), Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{}}
 		for _, a := range presp.HostSetup.Assignments {
@@ -523,10 +545,10 @@ func runHostSetupRead(cmd *cobra.Command, f *cmdutil.Factory, hostID string) err
 	} else if serverLacksProfile(perr) {
 		resp, err := gen.TeamHostSetup(cmd.Context(), client, scope.Ref, optStr(hostID))
 		if err != nil {
-			return api.MapErrorKeepingCode(err)
+			return hostSetupDTO{}, scope, api.MapErrorKeepingCode(err)
 		}
 		if resp == nil || resp.HostSetup == nil {
-			return exitcode.Newf(exitcode.Error, "server returned no host setup")
+			return hostSetupDTO{}, scope, exitcode.Newf(exitcode.Error, "server returned no host setup")
 		}
 		d = hostSetupDTO{AppRef: scope.Ref, Source: string(resp.HostSetup.Source), Profile: hostProfileUnavailable, Assignments: []hostAssignmentDTO{}}
 		for _, a := range resp.HostSetup.Assignments {
@@ -543,38 +565,40 @@ func runHostSetupRead(cmd *cobra.Command, f *cmdutil.Factory, hostID string) err
 			}
 		}
 	} else {
-		return api.MapErrorKeepingCode(perr)
+		return hostSetupDTO{}, scope, api.MapErrorKeepingCode(perr)
 	}
 	if hostID != "" {
 		d.HostID = &hostID
 	}
-	label := lazyAppLabel(cmd.Context(), f, scope)
-	return output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
-		if _, err := fmt.Fprintf(w, "app: %s\nsource: %s\n", label(), output.SafeCell(d.Source)); err != nil {
+	return d, scope, nil
+}
+
+// renderHostSetup is `team host setup`'s text form of a read.
+func renderHostSetup(w io.Writer, d hostSetupDTO, label string) error {
+	if _, err := fmt.Fprintf(w, "app: %s\nsource: %s\n", label, output.SafeCell(d.Source)); err != nil {
+		return err
+	}
+	if d.Profile == hostProfileUnavailable {
+		if _, err := fmt.Fprintln(w, "launcher profile: unavailable (this server predates S1b, hadron-server#4230); effort and account profile are unknown, not unset"); err != nil {
 			return err
 		}
-		if d.Profile == hostProfileUnavailable {
-			if _, err := fmt.Fprintln(w, "launcher profile: unavailable (this server predates S1b, hadron-server#4230); effort and account profile are unknown, not unset"); err != nil {
-				return err
-			}
-		}
-		if len(d.Assignments) == 0 {
-			_, err := fmt.Fprintln(w, "no assignments")
-			return err
-		}
-		if d.Profile == hostProfileUnavailable {
-			t := output.NewTable(w, "HOST", "WORKER", "WORKDIR", "FAMILY", "MODEL")
-			for _, a := range d.Assignments {
-				t.Row(output.SafeCell(a.HostID), assignmentWho(a), output.SafeCell(a.Workdir), output.SafeCell(a.Family), output.SafeCell(stopValue(a.Model)))
-			}
-			return t.Flush()
-		}
-		t := output.NewTable(w, "HOST", "WORKER", "WORKDIR", "FAMILY", "MODEL", "EFFORT", "ACCOUNT")
+	}
+	if len(d.Assignments) == 0 {
+		_, err := fmt.Fprintln(w, "no assignments")
+		return err
+	}
+	if d.Profile == hostProfileUnavailable {
+		t := output.NewTable(w, "HOST", "WORKER", "WORKDIR", "FAMILY", "MODEL")
 		for _, a := range d.Assignments {
-			t.Row(output.SafeCell(a.HostID), assignmentWho(a), output.SafeCell(a.Workdir), output.SafeCell(a.Family), output.SafeCell(stopValue(a.Model)), output.SafeCell(stopValue(a.Effort)), output.SafeCell(stopValue(a.AccountProfile)))
+			t.Row(output.SafeCell(a.HostID), assignmentWho(a), output.SafeCell(a.Workdir), output.SafeCell(a.Family), output.SafeCell(stopValue(a.Model)))
 		}
 		return t.Flush()
-	})
+	}
+	t := output.NewTable(w, "HOST", "WORKER", "WORKDIR", "FAMILY", "MODEL", "EFFORT", "ACCOUNT")
+	for _, a := range d.Assignments {
+		t.Row(output.SafeCell(a.HostID), assignmentWho(a), output.SafeCell(a.Workdir), output.SafeCell(a.Family), output.SafeCell(stopValue(a.Model)), output.SafeCell(stopValue(a.Effort)), output.SafeCell(stopValue(a.AccountProfile)))
+	}
+	return t.Flush()
 }
 
 func hostSetupScope(cmd *cobra.Command, f *cmdutil.Factory) (appScope, graphql.Client, error) {
