@@ -115,7 +115,7 @@ func TestLastTurnDuration1390(t *testing.T) {
 		"the newest stamp wins":      {[]string{"  Worked for 9s • 11:18 PM", "› x", "  Worked for 3s • 11:19 PM"}, "codex", 3, true},
 		"no stamp":                   {[]string{"⏺ Done.", probeRule, "❯ ", probeRule}, "claude", 0, false},
 		// The lower stamp draws no valid time, so LastTurnAt reads the upper
-		// one: the duration must come from that same line (Gino's P2).
+		// one: the duration must come from that same line.
 		"the line LastTurnAt reads": {[]string{"✻ Worked for 9s · done 3:50 PM", "✻ Worked for 3s · done 13:99 PM"}, "claude", 9, true},
 		"the other family's stamp":  {[]string{"✻ Worked for 1m 10s · done 3:54 PM"}, "codex", 0, false},
 		"unknown family":            {[]string{"✻ Worked for 1m 10s · done 3:54 PM"}, "", 0, false},

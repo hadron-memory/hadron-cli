@@ -356,9 +356,10 @@ terminal's last output as Orca reports it, else not after now. The time of
 day is exact; the date can be wrong by whole days. It is right when nothing
 printed after the turn ended. It is late by one day per full day that output
 went on after the turn (a background shell), and, when Orca reports no last
-output, by one day per full day the terminal has been idle. durationSeconds is how long the turn ran, read from the same
-line; it is null when that line draws no duration. Both are null unless the
-turn is finished. With --json the keys are: contract, worker, terminal, turn,
+output, by one day per full day the terminal has been idle.
+
+durationSeconds is how long the turn ran, read from the same line; it is null
+when that line draws no duration. Both are null unless the turn is finished. With --json the keys are: contract, worker, terminal, turn,
 endedAt, durationSeconds, reason, checkedAt.
 
   {"contract":"terminal-last-turn@1","worker":"Joshua","terminal":"term_50a6","turn":"finished","endedAt":"2026-10-29T15:54:00Z","durationSeconds":70,"reason":null,"checkedAt":"2026-10-29T16:31:40Z"}
