@@ -23,6 +23,7 @@ fragment AppRunFields on AppRun {
   budgetActionsInitial
   budgetTokensInitial
   costMicroCents
+  correctedCostMicroCents
   timeoutMs
   policy
   eventData

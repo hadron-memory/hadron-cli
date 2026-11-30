@@ -436,9 +436,9 @@ section between the markers.
 | `mcp-server update` |  |  | y | #1053 | 609743691dda | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6996165263) |
 | `run` |  |  | n | #1053 | ed4433b2e90b |  | unread |  |
 | `run cancel` |  |  | y | #1053 | 9e1ebf19ca9b |  | unread |  |
-| `run get` |  |  | y | #1053 | d268f2d5c422 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
+| `run get` |  |  | y | #1053 | 174fee99e08e |  | unread |  |
 | `run latest` |  |  | y | #1053 | f3fae5389764 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
-| `run list` | ls |  | y | #1053 | 5bf5ae1997b6 |  | unread |  |
+| `run list` | ls |  | y | #1053 | 41a1dde4e8f2 |  | unread |  |
 | `run served-prompt` |  |  | y | #1053 | 64d3b7b56365 |  | unread |  |
 | `run trigger` |  |  | y | #1053 | 75e6d9928870 |  | unread |  |
 | `schedule` |  |  | n | #1053 | e659cb6453d5 |  | unread |  |
@@ -772,7 +772,7 @@ section between the markers.
 <!-- group:1056 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `(root)` |  |  | n | #1056 | e34729a5d7a6 |  | unread |  |
+| `(root)` |  |  | n | #1056 | 195ebdb75ec3 |  | unread |  |
 | `agentic-usage` |  |  | y | #1056 | a77cfb7385c1 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `api` |  |  | y | #1056 | 8caf974b6904 | Cedric | pass | [re-read at the #3338 head](https://github.com/hadron-memory/hadron-cli/pull/3338#issuecomment-7252496824) |
 | `completion` |  | generated | n | #1056 | 532ef0768ca4 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
@@ -805,9 +805,10 @@ section between the markers.
 | `automation team-snapshot-grant list` | ls |  | y | #1184 | b698c2bc6e37 |  | unread |  |
 | `automation team-snapshot-grant revoke` |  |  | y | #1184 | 649541714120 |  | unread |  |
 | `automation team-snapshot-grant set` |  |  | y | #1184 | 58877c715061 |  | unread |  |
-| `billing` |  |  | y | #1184 | 83e4b2207580 |  | unread |  |
+| `billing` |  |  | y | #1184 | d0f9720a11e5 |  | unread |  |
 | `billing adjust` |  |  | y | #1184 | 15cc9be09bb3 |  | unread |  |
 | `billing balance` |  |  | y | #1184 | aabd5defe60e |  | unread |  |
+| `billing correct-costs` |  |  | y | #1184 | 03ff94fb40e5 |  | unread |  |
 | `billing grant` |  |  | y | #1184 | c402103524bd |  | unread |  |
 | `billing ledger` |  |  | y | #1184 | 2135705362a5 |  | unread |  |
 | `billing limits` |  |  | y | #1184 | 38aa68c29a9d |  | unread |  |
@@ -816,7 +817,7 @@ section between the markers.
 | `billing prices` |  |  | y | #1184 | fb30acdcaf4f |  | unread |  |
 | `billing prices get` |  |  | y | #1184 | 52487a9bf12e |  | unread |  |
 | `billing prices set` |  |  | y | #1184 | 2536a8d852b8 |  | unread |  |
-| `billing spend` |  |  | y | #1184 | 0cb6dc2f4609 |  | unread |  |
+| `billing spend` |  |  | y | #1184 | 35bb94bbaf5c |  | unread |  |
 | `calendar` |  |  | y | #1184 | c2849191f7cd | Caspian | pass | [reassess](https://github.com/hadron-memory/hadron-cli/issues/1184#issuecomment-6506359240) [#1201](https://github.com/hadron-memory/hadron-cli/issues/1201) [#2782](https://github.com/hadron-memory/hadron-server/issues/2782) |
 | `calendar event` |  |  | n | #1184 | eda97ca71e1c | Caspian | pass | [reassess](https://github.com/hadron-memory/hadron-cli/issues/1184#issuecomment-6506359240) |
 | `calendar event create` |  |  | y | #1184 | e91f48331fa3 | Gemma | pass | [reassess](https://github.com/hadron-memory/hadron-cli/issues/1184#issuecomment-6999201725) |
@@ -864,7 +865,7 @@ section between the markers.
 | `quota set` |  |  | y | #1184 | c6926333e3f7 |  | unread |  |
 | `usage` |  |  | y | #1184 | 1eadd264c3ec |  | unread |  |
 | `usage activity` |  |  | y | #1184 | f84e38744981 |  | unread |  |
-| `usage events` |  |  | y | #1184 | 5f78bab249d6 |  | unread |  |
+| `usage events` |  |  | y | #1184 | d26bf7903f7f |  | unread |  |
 | `usage record` |  |  | y | #1184 | caf3d83dee8f |  | unread |  |
 <!-- group:1184 end -->
 

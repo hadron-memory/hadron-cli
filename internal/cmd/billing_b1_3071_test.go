@@ -15,8 +15,8 @@ import (
 // `user set-roles --role billing`.
 
 const spendRowsJSON = `{"key":"HADRON_SERVER","events":3,"tokensIn":"` + bigMicroCents + `","tokensOut":"20",
-	"costMicroCents":"` + bigMicroCents + `","unpricedEvents":1,"chargedMicroCents":"1250"},
-	{"key":"","events":2,"tokensIn":"5","tokensOut":"6","costMicroCents":"0","unpricedEvents":2,"chargedMicroCents":"0"}`
+	"costMicroCents":"` + bigMicroCents + `","correctionMicroCents":"-5","unpricedEvents":1,"chargedMicroCents":"1250"},
+	{"key":"","events":2,"tokensIn":"5","tokensOut":"6","costMicroCents":"0","correctionMicroCents":"0","unpricedEvents":2,"chargedMicroCents":"0"}`
 
 func spendResponse(rows string, truncated string, total string) map[string]string {
 	return map[string]string{"AiSpend": `{"data":{"aiSpend":{"from":"2026-11-01T00:00:00.000Z","to":"2026-12-01T00:00:00.000Z",
@@ -40,8 +40,8 @@ func TestBillingSpendJSONGolden(t *testing.T) {
 		}
 	}
 	want := `{"from":"2026-11-01T00:00:00.000Z","to":"2026-12-01T00:00:00.000Z","groupBy":"key-owner","truncated":false,"totalGroups":2,"rows":[` +
-		`{"key":"HADRON_SERVER","events":3,"tokensIn":"9007199254740993","tokensOut":"20","costMicroCents":"9007199254740993","unpricedEvents":1,"chargedMicroCents":"1250"},` +
-		`{"key":"","events":2,"tokensIn":"5","tokensOut":"6","costMicroCents":"0","unpricedEvents":2,"chargedMicroCents":"0"}]}`
+		`{"key":"HADRON_SERVER","events":3,"tokensIn":"9007199254740993","tokensOut":"20","costMicroCents":"9007199254740993","correctionMicroCents":"-5","unpricedEvents":1,"chargedMicroCents":"1250"},` +
+		`{"key":"","events":2,"tokensIn":"5","tokensOut":"6","costMicroCents":"0","correctionMicroCents":"0","unpricedEvents":2,"chargedMicroCents":"0"}]}`
 	if got := compactJSON3071(t, out); got != want {
 		t.Errorf("golden --json\nwant %s\ngot  %s", want, got)
 	}
@@ -129,11 +129,11 @@ func TestBillingSpendTableKeepsCostAndChargedApart(t *testing.T) {
 	if !slices.Contains(header, "COST") || !slices.Contains(header, "CHARGED") || !slices.Contains(header, "UNPRICED") {
 		t.Errorf("header must carry COST, UNPRICED and CHARGED: %v\n%s", header, out)
 	}
-	if want := []string{"HADRON_SERVER", "3", bigMicroCents, "20", bigMicroCents, "1", "1250"}; !slices.Equal(priced, want) {
+	if want := []string{"HADRON_SERVER", "3", bigMicroCents, "20", bigMicroCents, "-5", "1", "1250"}; !slices.Equal(priced, want) {
 		t.Errorf("priced row: want %v, got %v", want, priced)
 	}
 	// An all-unpriced row is never a cost of 0 (cor:dmo:170:04).
-	if want := []string{"(none)", "2", "5", "6", "unpriced", "2", "0"}; !slices.Equal(unpriced, want) {
+	if want := []string{"(none)", "2", "5", "6", "unpriced", "0", "2", "0"}; !slices.Equal(unpriced, want) {
 		t.Errorf("unpriced row: want %v, got %v", want, unpriced)
 	}
 	if m := owedOrDue3207.FindString(out); m != "" {

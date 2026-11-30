@@ -286,7 +286,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 382: 355 command, 10 gap, 17 excluded
+[Mutation] 382: 356 command, 9 gap, 17 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -340,7 +340,7 @@ compileAgentBootPrompt  command agent compile
 compileAppAgentBootPrompt  command app agent compile
 compileWorkerBootPrompt  command team worker compile
 completeAssetUpload  command asset upload
-correctUsageCosts  gap #3073: platform-admin cost correction of units a wrong price row priced (server #5587)
+correctUsageCosts  command billing correct-costs
 createAgent  command agent create
 createAgentOrgGrant  command agent subscription add
 createAgentSchedule  command schedule create

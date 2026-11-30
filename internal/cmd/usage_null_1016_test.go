@@ -96,7 +96,7 @@ func TestUsage1016ValidPagesKeepSemantics(t *testing.T) {
 						t.Fatalf("array: %s", out)
 					}
 					for _, row := range rows {
-						if len(row) != 11 || row["costMicroCents"] != nil || row["tokensIn"] != nil {
+						if len(row) != 12 || row["costMicroCents"] != nil || row["tokensIn"] != nil {
 							t.Fatalf("projection: %s", out)
 						}
 					}
