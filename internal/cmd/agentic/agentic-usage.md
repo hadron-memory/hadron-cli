@@ -1276,8 +1276,8 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   organization) too, for its owner and each member (cli#3187, hadron-server#5186), and
   each member creates their own. The caller must be a member of the App, with one exception:
   the owner of a user-owned App needs no membership row to create their own memory
-  there, but does need one to attach a memory (`memory attach`). The memory is the caller's own: the App's owner cannot read a
-  member's private memory, and reads a personal one only if you share it with them
+  there, but does need one to attach a memory. The memory is the caller's own: the
+  App's owner cannot read a member's private memory, and reads a personal one only if you share it with them
   (`memory share`). An older server refuses the create in a user-owned App:
   a member gets BAD_USER_INPUT (exit 2), an owner without a membership row gets
   FORBIDDEN (exit 8).
