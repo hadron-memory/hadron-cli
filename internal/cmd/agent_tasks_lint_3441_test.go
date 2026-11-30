@@ -194,6 +194,10 @@ func TestAgentTasksLint3441HelpStatesFloorExitsTrimAndDeep(t *testing.T) {
 	if got := strings.Count(long, "exit 2"); got != len(exit2Clauses) {
 		t.Errorf("agent tasks lint Long states exit 2 %d times, want %d (one per pinned clause):\n%s", got, len(exit2Clauses), cmd.Long)
 	}
+	// The --deep flag's own usage line restates the refusal, outside Long (cli#3469 LOCAL P3).
+	if usage := cmd.Flag("deep").Usage; !strings.Contains(usage, "refused in every form (--deep=false too) with exit 2") {
+		t.Errorf("--deep usage must state its refusal and exit 2: %q", usage)
+	}
 }
 
 // The agentic-usage entry states the same floor and the exit 1 path.
