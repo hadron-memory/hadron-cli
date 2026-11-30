@@ -631,6 +631,7 @@ hadron agent ticker-templates list <agent-ref> | create <agent-ref> --name <n> -
 hadron agent clone <source> --to <org> [--name N] [--slug S]   # one server clone mutation, sent once and never retried, into an organization you administer; new PERSONAL draft with its own system-memory copy, links/imports retained; linked memories stay links. Source must be PUBLIC or managed in its own org. Text prints the returned NEW URN; --json prints the normal Agent DTO (no origin field). No install/subscription second step or manual-copy fallback. **Exit codes:** a typed refusal is a definite answer, nothing was created, so fix the cause and rerun: exit 8 for AGENT_NOT_PUBLIC and unreadable/unusable linked-memory, base or import; exit 2 for an unsupported target or encrypted content; a source-changed conflict (exit 5) carries retryable=true but is never retried for you, rerun by hand. Exit 3 is rejected credentials: nothing was created. Exit 1 with `(clone server error: …)` is a server fault whose effect on the clone is not known: verify as for exit 7 before rerunning. **UNKNOWN (exit 7, never success)** means the answer was lost, or a success reply carried no Agent (null/missing `cloneAgent`): the clone may exist. Verify before cloning again: `hadron agent list --org <org> --visibility PERSONAL` (`--org` takes the same id, slug or URN as `--to`; a new clone is a PERSONAL draft and is listed for org members); with `--name` look for that name, without it the server copies the SOURCE's name, so look for a PERSONAL agent bearing it. Refusal details are the first GraphQL error's own `code`/`reason`/`retryable` and blocker counts, positions and supplied names only (a hidden subject never gets a name); an empty-details first error yields none, never a later error's. The text suffix (stderr, human mode only) names the answer: `(clone refusal: …)`, `(clone authentication: …)` or `(clone server error: …)`, followed by the code, `reason <R>` and, when retryable is true, `retryable: rerun by hand`; each blocker then gets its own indented line, `blocker <CODE>  count <N>  "<name>" (position <P>), position <P>`, with positions as received and a quoted name only where the server supplied one. Server strings are made one-line and control-free; a name is backslash-escaped for `\` and `"` inside its quotes, and a reason containing a comma, quote or backslash is quoted the same way; parse `--json`, not this text. Requires server cloneAgent S1; older providers reject as schema skew.
 hadron team app sweep-mode [OFF|OBSERVE|APPLY] [--instruction <kind>:<ref>] (uses --app, the context, or the binding)
 hadron team review-stats --month YYYY-MM [--app <ref>] [--json] (read only; uses --app, else the App context or binding, else exit 2)
+hadron team external-tasks report (--exist | --none) [--app <ref>] [--json] (App manager only; one request; see the external-tasks note below)
 hadron team worker leave-alone <worker> [--on|--off] [--reason <text>] [--instruction <kind>:<ref>] (names use App scope; ids/URNs resolve server-side)
 hadron team init [--app <ref> | -m <team-memory>] (uses --app, the context, or the binding)
 hadron team channel [--app <ref>]
@@ -7619,6 +7620,18 @@ budget>=0; server also checks existing ticker/delivery conflicts. The CLI parses
 GraphQL whole-number shape only. JSON: {minCadenceSeconds,liveCap,
 selfSubscribeCadenceSeconds,dailyWakeBudget,dailyWakeBudgetDerived}.
 App scope is --app, configured context or worktree binding for these App controls.
+
+`hadron team external-tasks report` reports to the App whether
+tasks exist outside Hadron (cli#3039, server#4937). Pass exactly one flag; none or
+both is a usage refusal (exit 2) before any request. The lead cadence alarm does not
+exist for the App until its first report; once the latest report says `--exist` it does.
+`--none` only stops NEW alarms (an open one stays open until its lead assigns). The latest
+report counts however old it is: the CLI adds no schedule, retry or staleness handling
+(re-run it from your own script).
+Only whoever manages the App may report (APP_MANAGER_REQUIRED, exit 8). One mutation,
+no retry. Text prints an `app:` line then `external tasks: exist|none (answer last changed <time>)`.
+JSON: {appId,exist,reportedAt}; reportedAt is when the latest report that changed the answer
+was made (null until then). A response with no report or no answer exits 1.
 
 `team worker held --user <id|handle|URN|email> [--include-retired] [--limit N]
 [--offset N]` reads across all readable Apps, oldest casting first. Default 20,

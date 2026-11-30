@@ -500,7 +500,7 @@ section between the markers.
 | `conversation` |  |  | n | #1054 | c71d23434b0c |  | unread |  |
 | `conversation history` |  |  | y | #1054 | 4d3106ca064a |  | unread |  |
 | `conversation list` | ls |  | y | #1054 | b8756089f217 |  | unread |  |
-| `team` |  |  | n | #1054 | 7793845b93a3 |  | unread |  |
+| `team` |  |  | n | #1054 | cc4c82e20209 |  | unread |  |
 | `team alarm` |  |  | y | #1054 | 2baf6938f908 |  | unread |  |
 | `team alarm ack` |  |  | y | #1054 | 95a04dc98dac |  | unread |  |
 | `team alarms` |  |  | y | #1054 | 03a80d11ee74 |  | unread |  |
@@ -526,6 +526,8 @@ section between the markers.
 | `team delivery-settings get` |  |  | n | #1054 | 6960f5393bbf | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team delivery-settings set` |  |  | y | #1054 | 3c1f5a386a3f | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team events` |  |  | n | #1054 | de8a2c0fa357 |  | unread |  |
+| `team external-tasks` |  |  | n | #1054 | 524804e05036 |  | unread |  |
+| `team external-tasks report` |  |  | y | #1054 | 93c4ed08f746 |  | unread |  |
 | `team grant` |  |  | n | #1054 | 242d865776b5 |  | unread |  |
 | `team grant action` |  |  | y | #1054 | 4ebe021a5c38 |  | unread |  |
 | `team grant actions` |  |  | y | #1054 | 9cd0bacf4e53 |  | unread |  |
