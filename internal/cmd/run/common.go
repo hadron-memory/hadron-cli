@@ -247,7 +247,7 @@ func costCell(r appRunDTO) string {
 // cost, which the COST column already says.
 func correctedCostCell(r appRunDTO) string {
 	if r.CorrectedCostMicroCents == nil {
-		return "—"
+		return output.Dash(nil)
 	}
 	return compactCost(r.CorrectedCostMicroCents)
 }

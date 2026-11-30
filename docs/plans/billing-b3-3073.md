@@ -28,7 +28,12 @@ The loop ends because the server selects only units whose current row is the
 wrong one, so each corrected unit leaves the selection; the no-progress stop
 covers an answer that breaks that. Re-running finishes an interrupted run.
 There is no call cap: usage still being priced from a wrong row that is in
-effect is more work, which the per-call stderr lines show.
+effect is more work, which the per-call stderr lines show; Ctrl-C ends the run.
+
+Each call has the CLI's usual 30 second request timeout, while the server allows
+a correction call longer. A call that outlasts it exits 7 like any lost answer,
+though the server may apply it; the help says to re-run, with a smaller
+`--batch` if it repeats.
 
 Ruling 5: the server's answer carries only `corrected` and `remaining`, so the
 CLI cannot tell "nothing used the row" from "only unselectable units did"; the

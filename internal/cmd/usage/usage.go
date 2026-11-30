@@ -90,7 +90,7 @@ CORRECTED COST, in micro-cents too, is what a cost correction set for an event
 priced from a wrong rate; "—" means it was never corrected. COST stays the
 original figure.
 "unpriced" means the event has no price recorded; it does not mean free.
-"unknown" under TOKENS IN or TOKENS OUT means the count was not recorded; a "-"
+"unknown" under TOKENS IN or TOKENS OUT means the count was not recorded; a "—"
 under MEMORY ID, LOC, PROVIDER or MODEL means the event has none.
 
 What you see depends on what you name. With no --memory, --node or --loc you

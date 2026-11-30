@@ -56,10 +56,19 @@ corrections.
 --reason says why. It is kept for good, so it must not hold personal data: use
 codes and ids. The server limits its length and says so if it refuses.
 
+Usage keeps being priced from the wrong row for as long as that row is the one in
+effect, and a row added with "prices set" applies only from its effective time.
+Run this command once the wrong row is no longer in effect, or run it again
+afterwards.
+
 The server corrects a bounded batch per call, and the command calls it again
 until nothing remains, reporting each call on stderr. --batch sets the most units
 per call; leave it off for the server's default. The server decides the allowed
-range.
+range. The command sets no limit on the number of calls; Ctrl-C ends it.
+
+A call that outlasts the 30 second request timeout counts as a lost answer (exit
+7), although the server may still apply it. Run the command again, with a smaller
+--batch if that keeps happening.
 
 The command never retries a failed call. It stops, prints on stderr what was
 confirmed corrected so far, and exits with the failure's code. A call whose
