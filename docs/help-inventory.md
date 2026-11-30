@@ -264,7 +264,7 @@ section between the markers.
 | `secret` | secrets |  | y | #1052 | 0cad569d155c |  | unread |  |
 | `secret change` |  |  | n | #1052 | ce80877aa0c4 |  | unread |  |
 | `secret change get` |  |  | y | #1052 | 8b86ef8c679d |  | unread |  |
-| `secret change list` |  |  | y | #1052 | edc792b370ee |  | unread |  |
+| `secret change list` | ls |  | y | #1052 | 6a1be8010fe4 |  | unread |  |
 | `secret change withdraw` |  |  | y | #1052 | ef6db9541a93 |  | unread |  |
 | `secret client` |  |  | n | #1052 | 79a8437f4a50 |  | unread |  |
 | `secret client issue` |  |  | y | #1052 | 10be1d5b4534 |  | unread |  |

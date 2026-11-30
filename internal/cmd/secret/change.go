@@ -251,8 +251,9 @@ server that does not offer protected-secret changes.`,
 
 func newCmdChangeList(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List your own open change requests",
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Short:   "List your own open change requests",
 		Long: `List your own OPEN change requests, newest first, so a request whose id you
 lost after staging can be found and withdrawn. One row each: the request id, its
 state, the operation, and when it was created and expires. A request that has
