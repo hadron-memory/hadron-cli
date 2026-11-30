@@ -41430,6 +41430,69 @@ var AllContentValidator = []ContentValidator{
 	ContentValidatorPlatform,
 }
 
+// ConversationHistoryChatHistoryChatMessage includes the requested fields of the GraphQL type ChatMessage.
+// The GraphQL type's documentation follows.
+//
+// One chat message in history, as returned by chatHistory.
+type ConversationHistoryChatHistoryChatMessage struct {
+	Seq       *int   `json:"seq"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// GetSeq returns ConversationHistoryChatHistoryChatMessage.Seq, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetSeq() *int { return v.Seq }
+
+// GetRole returns ConversationHistoryChatHistoryChatMessage.Role, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetRole() string { return v.Role }
+
+// GetContent returns ConversationHistoryChatHistoryChatMessage.Content, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetContent() string { return v.Content }
+
+// GetCreatedAt returns ConversationHistoryChatHistoryChatMessage.CreatedAt, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetCreatedAt() string { return v.CreatedAt }
+
+// ConversationHistoryResponse is returned by ConversationHistory on success.
+type ConversationHistoryResponse struct {
+	// Message history for a saved chat. Returns plain role/content pairs
+	// suitable for feeding back into an LLM.
+	//
+	// limit bounds the transcript to its MOST RECENT messages (default 20),
+	// and they are returned oldest-first. Stated because it was not: the window
+	// used to be taken from the other end, so a chat longer than the limit
+	// returned its opening forever (#1111), and a client author had no written
+	// contract to check that against. Contract: cor:cht:050:01.
+	//
+	// beforeSeq (#1116) pages BACKWARD: only messages with seq strictly LESS
+	// than it are considered, and the window then returns the newest "limit"
+	// of those -- the page immediately preceding the cursor, still oldest-first.
+	// It is the mirror of teamChatMessages' sinceSeq: pass the OLDEST seq you
+	// hold, as you would pass the newest to page forward. Omit it for the tail.
+	//
+	// There is no total -- the field returns the page and nothing else. A
+	// page SHORTER than the limit is a truthful end-of-data under that cursor,
+	// and only here: this resolver applies every filter inside the query and
+	// never drops a row after the database take, so the take IS the page. Do
+	// not carry the same-looking inference to reads that overfetch and
+	// post-filter; there a short page can still mean rows were removed.
+	// Two boundaries worth knowing before you build on it:
+	// - A message with NO seq is older than every numbered one
+	// (cor:cht:050:02), so every cursor includes such messages. They are
+	// reachable, but they cannot themselves BE a cursor -- a legacy chat
+	// holding more counterless messages than one page cannot be paged
+	// through them. Only pre-#919 transcripts are affected.
+	// - seq is unique going forward but NOT on pre-#919 rows. Where two
+	// legacy messages share a seq, a cursor at that value excludes both,
+	// so paging can skip the sibling. See #992 for the underlying gap.
+	ChatHistory []*ConversationHistoryChatHistoryChatMessage `json:"chatHistory"`
+}
+
+// GetChatHistory returns ConversationHistoryResponse.ChatHistory, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryResponse) GetChatHistory() []*ConversationHistoryChatHistoryChatMessage {
+	return v.ChatHistory
+}
+
 // #1447 — a spec corpus's state, derived from its nodes since #1591: DRAFT while no live node is minted, MINTED once any is.
 type CorpusState string
 
@@ -74655,6 +74718,119 @@ type MyAppResponse struct {
 
 // GetMyApp returns MyAppResponse.MyApp, and is useful for accessing the field via an interface.
 func (v *MyAppResponse) GetMyApp() *MyAppMyApp { return v.MyApp }
+
+// MyConversationsPageMyChatsPageChatPage includes the requested fields of the GraphQL type ChatPage.
+// The GraphQL type's documentation follows.
+//
+// #2212 A3 — one page of the caller's chats with an Agent, counted over the same chats.
+type MyConversationsPageMyChatsPageChatPage struct {
+	Total   int                                                `json:"total"`
+	HasMore bool                                               `json:"hasMore"`
+	Items   []*MyConversationsPageMyChatsPageChatPageItemsChat `json:"items"`
+}
+
+// GetTotal returns MyConversationsPageMyChatsPageChatPage.Total, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetTotal() int { return v.Total }
+
+// GetHasMore returns MyConversationsPageMyChatsPageChatPage.HasMore, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetHasMore() bool { return v.HasMore }
+
+// GetItems returns MyConversationsPageMyChatsPageChatPage.Items, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetItems() []*MyConversationsPageMyChatsPageChatPageItemsChat {
+	return v.Items
+}
+
+// MyConversationsPageMyChatsPageChatPageItemsChat includes the requested fields of the GraphQL type Chat.
+// The GraphQL type's documentation follows.
+//
+// A saved chat in one of the chat-scope tiers.
+//
+// Per spec 017, scope is set at chat creation and immutable
+// thereafter. private chats live in the author's personal-class
+// memory; shared chats live in the App's app-class memory and are
+// readable by every AppMember of that App.
+type MyConversationsPageMyChatsPageChatPageItemsChat struct {
+	Id               string  `json:"id"`
+	Loc              string  `json:"loc"`
+	Title            string  `json:"title"`
+	ConversationName *string `json:"conversationName"`
+	StageName        *string `json:"stageName"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01): the URN of the memory this chat lives in, in the same form Memory.urn returns (hrn:mem:...).
+	HomeMemoryUrn string `json:"homeMemoryUrn"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01, R2: every surface shows the host memory's own kind plus its URN): the class of the memory this chat lives in. scope is kept for installed clients and is a label derived from this class.
+	HomeMemoryClass MemoryClass `json:"homeMemoryClass"`
+	// The chat's author (chat-root node's createdBy). Null for legacy
+	// chats predating createdBy persistence. Surfaces who started a
+	// shared chat so the portal can distinguish own vs other-member
+	// shared chats in the list.
+	CreatedBy     *string `json:"createdBy"`
+	CreatedAt     string  `json:"createdAt"`
+	LastMessageAt *string `json:"lastMessageAt"`
+	MessageCount  int     `json:"messageCount"`
+}
+
+// GetId returns MyConversationsPageMyChatsPageChatPageItemsChat.Id, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetId() string { return v.Id }
+
+// GetLoc returns MyConversationsPageMyChatsPageChatPageItemsChat.Loc, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetLoc() string { return v.Loc }
+
+// GetTitle returns MyConversationsPageMyChatsPageChatPageItemsChat.Title, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetTitle() string { return v.Title }
+
+// GetConversationName returns MyConversationsPageMyChatsPageChatPageItemsChat.ConversationName, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetConversationName() *string {
+	return v.ConversationName
+}
+
+// GetStageName returns MyConversationsPageMyChatsPageChatPageItemsChat.StageName, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetStageName() *string { return v.StageName }
+
+// GetHomeMemoryUrn returns MyConversationsPageMyChatsPageChatPageItemsChat.HomeMemoryUrn, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetHomeMemoryUrn() string {
+	return v.HomeMemoryUrn
+}
+
+// GetHomeMemoryClass returns MyConversationsPageMyChatsPageChatPageItemsChat.HomeMemoryClass, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetHomeMemoryClass() MemoryClass {
+	return v.HomeMemoryClass
+}
+
+// GetCreatedBy returns MyConversationsPageMyChatsPageChatPageItemsChat.CreatedBy, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetCreatedBy() *string { return v.CreatedBy }
+
+// GetCreatedAt returns MyConversationsPageMyChatsPageChatPageItemsChat.CreatedAt, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetCreatedAt() string { return v.CreatedAt }
+
+// GetLastMessageAt returns MyConversationsPageMyChatsPageChatPageItemsChat.LastMessageAt, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetLastMessageAt() *string {
+	return v.LastMessageAt
+}
+
+// GetMessageCount returns MyConversationsPageMyChatsPageChatPageItemsChat.MessageCount, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetMessageCount() int {
+	return v.MessageCount
+}
+
+// MyConversationsPageResponse is returned by MyConversationsPage on success.
+type MyConversationsPageResponse struct {
+	// #2212 A3 (hrn:node:hadronmemory.com:specs:cor:api:120:04): myChats as a page. Same gate and refusals as
+	// myChats (unauthenticated and impersonated callers are refused; an unknown Agent and a caller with no
+	// readable memory get the empty page), and the same chats: the caller's own for the Agent plus the shared
+	// chats of Apps the caller is a member of. total counts exactly those chats and hasMore says whether rows
+	// remain past this page. Newest first by last update, then by id, so the order is stable across pages while
+	// the chats do not change; a chat updated between requests can move pages.
+	// Default page 20, limit: 0 is count-only, a negative limit is 0, a limit over 200 is served as 200, a
+	// negative offset is 0.
+	//
+	// Accepts the Agent's ID or URN.
+	MyChatsPage *MyConversationsPageMyChatsPageChatPage `json:"myChatsPage"`
+}
+
+// GetMyChatsPage returns MyConversationsPageResponse.MyChatsPage, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageResponse) GetMyChatsPage() *MyConversationsPageMyChatsPageChatPage {
+	return v.MyChatsPage
+}
 
 // MyGrantsMyGrantsGrantsPage includes the requested fields of the GraphQL type GrantsPage.
 type MyGrantsMyGrantsGrantsPage struct {
@@ -142409,6 +142585,22 @@ type __ContentValidationNodeInput struct {
 // GetRef returns __ContentValidationNodeInput.Ref, and is useful for accessing the field via an interface.
 func (v *__ContentValidationNodeInput) GetRef() string { return v.Ref }
 
+// __ConversationHistoryInput is used internally by genqlient
+type __ConversationHistoryInput struct {
+	ChatId    string `json:"chatId"`
+	Limit     int    `json:"limit"`
+	BeforeSeq *int   `json:"beforeSeq,omitempty"`
+}
+
+// GetChatId returns __ConversationHistoryInput.ChatId, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetChatId() string { return v.ChatId }
+
+// GetLimit returns __ConversationHistoryInput.Limit, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetLimit() int { return v.Limit }
+
+// GetBeforeSeq returns __ConversationHistoryInput.BeforeSeq, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetBeforeSeq() *int { return v.BeforeSeq }
+
 // __CreateAgentInput is used internally by genqlient
 type __CreateAgentInput struct {
 	Name                  string           `json:"name"`
@@ -146740,6 +146932,22 @@ func (v *__MyAgentSubscriptionsPageInput) GetLimit() *int { return v.Limit }
 
 // GetOffset returns __MyAgentSubscriptionsPageInput.Offset, and is useful for accessing the field via an interface.
 func (v *__MyAgentSubscriptionsPageInput) GetOffset() *int { return v.Offset }
+
+// __MyConversationsPageInput is used internally by genqlient
+type __MyConversationsPageInput struct {
+	AgentRef string `json:"agentRef"`
+	Limit    int    `json:"limit"`
+	Offset   int    `json:"offset"`
+}
+
+// GetAgentRef returns __MyConversationsPageInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetAgentRef() string { return v.AgentRef }
+
+// GetLimit returns __MyConversationsPageInput.Limit, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetLimit() int { return v.Limit }
+
+// GetOffset returns __MyConversationsPageInput.Offset, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetOffset() int { return v.Offset }
 
 // __MyGrantsInput is used internally by genqlient
 type __MyGrantsInput struct {
@@ -168583,6 +168791,47 @@ func ContentValidationNode(
 	return data_, err_
 }
 
+// The query executed by ConversationHistory.
+const ConversationHistory_Operation = `
+query ConversationHistory ($chatId: String!, $limit: Int!, $beforeSeq: Int) {
+	chatHistory(chatId: $chatId, limit: $limit, beforeSeq: $beforeSeq) {
+		seq
+		role
+		content
+		createdAt
+	}
+}
+`
+
+func ConversationHistory(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	chatId string,
+	limit int,
+	beforeSeq *int,
+) (data_ *ConversationHistoryResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ConversationHistory",
+		Query:  ConversationHistory_Operation,
+		Variables: &__ConversationHistoryInput{
+			ChatId:    chatId,
+			Limit:     limit,
+			BeforeSeq: beforeSeq,
+		},
+	}
+
+	data_ = &ConversationHistoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by CreateAgent.
 const CreateAgent_Operation = `
 mutation CreateAgent ($name: String!, $orgRef: ID, $description: String, $agentType: AgentType, $visibility: AgentVisibility, $systemMemoryRef: ID, $surfaces: [String!], $personaRole: String, $memberRoles: [String!], $usesTasks: Boolean, $resetContextAfterTask: Boolean) {
@@ -183096,6 +183345,62 @@ func MyApp(
 	}
 
 	data_ = &MyAppResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by MyConversationsPage.
+const MyConversationsPage_Operation = `
+query MyConversationsPage ($agentRef: ID!, $limit: Int!, $offset: Int!) {
+	myChatsPage(agentRef: $agentRef, limit: $limit, offset: $offset) {
+		total
+		hasMore
+		items {
+			id
+			loc
+			title
+			conversationName
+			stageName
+			homeMemoryUrn
+			homeMemoryClass
+			createdBy
+			createdAt
+			lastMessageAt
+			messageCount
+		}
+	}
+}
+`
+
+// Read-only App conversations (cli#3326, a slice of #64): queries only, no
+// mutation. myChatsPage (not myChats) so the list carries total/hasMore
+// (cor:api:120:04). chatHistory's limit is a window over the NEWEST messages,
+// not a page size (cor:cht:050:01); beforeSeq is omitted unless given.
+func MyConversationsPage(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+	limit int,
+	offset int,
+) (data_ *MyConversationsPageResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "MyConversationsPage",
+		Query:  MyConversationsPage_Operation,
+		Variables: &__MyConversationsPageInput{
+			AgentRef: agentRef,
+			Limit:    limit,
+			Offset:   offset,
+		},
+	}
+
+	data_ = &MyConversationsPageResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
