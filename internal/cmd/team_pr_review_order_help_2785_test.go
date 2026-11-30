@@ -28,16 +28,31 @@ func TestTeamPRSeatVerdictHelpStatesReviewOrder2785(t *testing.T) {
 				"only a verdict recorded with pr verdict counts",
 				"create a fresh seat task and bind it with --supersedes at the same head",
 				"A signed PR receipt at the exact head is evidence, not the record",
+				// cli#3471: --receipt is pr verdict's flag, so the remedy names it.
+				"evidence, not the record: pass it to pr verdict with --receipt.",
 			} {
 				if !strings.Contains(help, s) {
 					t.Errorf("%s help missing %q:\n%s", leaf, s, help)
 				}
 			}
-			for _, bad := range []string{"is the record", "names the refusal code", "binds only while", "team process", "team's practice"} {
+			for _, bad := range []string{"pass it with --receipt", "is the record", "names the refusal code", "binds only while", "team process", "team's practice"} {
 				if strings.Contains(help, bad) {
 					t.Errorf("%s help must not say %q:\n%s", leaf, bad, help)
 				}
 			}
 		})
+	}
+}
+
+// cli#3471: naming pr verdict in the shared help adds no flag to pr seat.
+func TestTeamPRSeatRefusesReceiptFlag3471(t *testing.T) {
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"team", "pr", "seat", "AT0.1.1", "--slot", "qa",
+		"--head", "0123456789abcdef0123456789abcdef01234567",
+		"--receipt", "https://github.com/acme/app/pull/9#issuecomment-1"})
+	err := root.Execute()
+	if err == nil || !strings.Contains(err.Error(), "unknown flag") {
+		t.Fatalf("pr seat --receipt: want an unknown-flag refusal, got %v", err)
 	}
 }
