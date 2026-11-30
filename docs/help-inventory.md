@@ -487,7 +487,7 @@ section between the markers.
 | `channel rm` | delete |  | y | #1054 | 66618b484d58 | Cameron | pass | [pass 3](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1054:cameron-pass3) |
 | `channel search` |  |  | y | #1054 | 722cd354945a |  | unread |  |
 | `channel update` |  |  | y | #1054 | 697ce8e14556 | Cameron | pass | [pass 3](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1054:cameron-pass3) |
-| `chat` |  |  | n | #1054 | d9abe16946f6 | Cameron | pass | [pass 3](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1054:cameron-pass3) |
+| `chat` |  |  | n | #1054 | 3555df54916b |  | unread |  |
 | `chat config` |  |  | n | #1054 | 783cd97e4067 | Cameron | pass | [pass 3](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1054:cameron-pass3) |
 | `chat config set` |  |  | y | #1054 | e7fc39fb2dc9 |  | unread |  |
 | `chat config show` |  |  | y | #1054 | 2763619e2223 | Cameron | pass | [pass 3](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-2:reviews:hadron-cli-1054:cameron-pass3) |
@@ -496,6 +496,9 @@ section between the markers.
 | `chat read` | pull |  | y | #1054 | 837e2e5a8bcb |  | unread |  |
 | `chat served-prompts` |  |  | y | #1054 | b76c874719e7 |  | unread |  |
 | `chat tool-choice` |  |  | y | #1054 | 7579a9d1656b |  | unread |  |
+| `conversation` |  |  | n | #1054 | 677a83597900 |  | unread |  |
+| `conversation history` |  |  | y | #1054 | 4d3106ca064a |  | unread |  |
+| `conversation list` | ls |  | y | #1054 | b8756089f217 |  | unread |  |
 | `team` |  |  | n | #1054 | 7793845b93a3 |  | unread |  |
 | `team alarm` |  |  | y | #1054 | 2baf6938f908 |  | unread |  |
 | `team alarm ack` |  |  | y | #1054 | 95a04dc98dac |  | unread |  |
@@ -764,7 +767,7 @@ section between the markers.
 <!-- group:1056 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `(root)` |  |  | n | #1056 | a21bf43508e1 |  | unread |  |
+| `(root)` |  |  | n | #1056 | e74ca57d5225 |  | unread |  |
 | `agentic-usage` |  |  | y | #1056 | a77cfb7385c1 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `api` |  |  | y | #1056 | 8caf974b6904 | Cedric | pass | [re-read at the #3338 head](https://github.com/hadron-memory/hadron-cli/pull/3338#issuecomment-7252496824) |
 | `completion` |  | generated | n | #1056 | 532ef0768ca4 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |

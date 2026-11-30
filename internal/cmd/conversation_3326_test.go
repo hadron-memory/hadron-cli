@@ -13,17 +13,17 @@ import (
 )
 
 // cli#3326 (slice of #64): a read-only surface over the App conversation
-// runtime. `hadron conversation ls <agent>` wraps myChatsPage and
+// runtime. `hadron conversation list <agent>` wraps myChatsPage and
 // `hadron conversation history <chat-id>` wraps chatHistory. Neither calls a
 // mutation, neither acts as the bound worker.
 
-const conv3326Agent = "01HZ0000000000000000000AGT"
-const conv3326Chat = "01HZ0000000000000000000CHT"
+const conv3326Agent = "01a1de5478427698b7f177702d1751c0"
+const conv3326Chat = "01a1de5478427698b7f177702d1751c1"
 
 const conv3326Item = `{"id":"` + conv3326Chat + `","loc":"chats:c1","title":"Plan the launch","conversationName":"intake","stageName":"ask","homeMemoryUrn":"hrn:mem:example.com:app-shared","homeMemoryClass":"APP_SHARED","createdBy":"u1","createdAt":"2026-11-01T00:00:00Z","lastMessageAt":"2026-11-02T00:00:00Z","messageCount":4}`
 
 func TestConversationLsSendsOnePageReadAsThePerson3326(t *testing.T) {
-	calls, out, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"data":{"myChatsPage":{"total":45,"hasMore":true,"items":[` + conv3326Item + `]}}}`}, "conversation", "ls", conv3326Agent, "--json")
+	calls, out, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"data":{"myChatsPage":{"total":45,"hasMore":true,"items":[` + conv3326Item + `]}}}`}, "conversation", "list", conv3326Agent, "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,17 +55,15 @@ func TestConversationLsSendsOnePageReadAsThePerson3326(t *testing.T) {
 }
 
 func TestConversationLsEmptyIsASuccessWithAnEmptyArray3326(t *testing.T) {
-	_, out, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"data":{"myChatsPage":{"total":0,"hasMore":false,"items":[]}}}`}, "conversation", "ls", conv3326Agent, "--json")
+	_, out, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"data":{"myChatsPage":{"total":0,"hasMore":false,"items":[]}}}`}, "conversation", "list", conv3326Agent, "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `"items":[]`) || strings.Contains(out, `"items":null`) {
-		t.Fatalf("items must render as []: %s", out)
-	}
+	assertEmptyArray3326(t, out, "items")
 }
 
 func TestConversationLsPassesLimitAndOffset3326(t *testing.T) {
-	calls, _, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"data":{"myChatsPage":{"total":0,"hasMore":false,"items":[]}}}`}, "conversation", "ls", conv3326Agent, "--limit", "5", "--offset", "10", "--json")
+	calls, _, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"data":{"myChatsPage":{"total":0,"hasMore":false,"items":[]}}}`}, "conversation", "list", conv3326Agent, "--limit", "5", "--offset", "10", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +75,7 @@ func TestConversationLsPassesLimitAndOffset3326(t *testing.T) {
 // Acceptance 1: the server's one refusal (unreadable or unknown agent) is
 // passed through verbatim; the CLI adds no "own only" check of its own.
 func TestConversationLsPassesTheServerRefusalThrough3326(t *testing.T) {
-	_, _, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"errors":[{"message":"Agent not found or not readable","extensions":{"code":"NOT_FOUND"}}],"data":null}`}, "conversation", "ls", conv3326Agent)
+	_, _, err := runTeamTask(t, map[string]string{"MyConversationsPage": `{"errors":[{"message":"Agent not found or not readable","extensions":{"code":"NOT_FOUND"}}],"data":null}`}, "conversation", "list", conv3326Agent)
 	if err == nil || exitCodeFor(err) != exitcode.NotFound || !strings.Contains(err.Error(), "Agent not found or not readable") {
 		t.Fatalf("want the server's refusal verbatim at exit 4, got %v", err)
 	}
@@ -85,12 +83,15 @@ func TestConversationLsPassesTheServerRefusalThrough3326(t *testing.T) {
 
 func TestConversationBadInputIsRefusedBeforeAnyRequest3326(t *testing.T) {
 	for _, argv := range [][]string{
-		{"conversation", "ls"},
-		{"conversation", "ls", "not/a-ref"},
-		{"conversation", "ls", conv3326Agent, "--limit", "201"},
-		{"conversation", "ls", conv3326Agent, "--limit", "-1"},
-		{"conversation", "ls", conv3326Agent, "--offset", "-1"},
+		{"conversation", "list"},
+		{"conversation", "list", "not/a-ref"},
+		{"conversation", "list", conv3326Agent, "--limit", "201"},
+		{"conversation", "list", conv3326Agent, "--limit", "-1"},
+		{"conversation", "list", conv3326Agent, "--offset", "-1"},
 		{"conversation", "history"},
+		{"conversation", "history", ""},
+		{"conversation", "history", "  "},
+		{"conversation", "list", ""},
 		{"conversation", "history", conv3326Chat, "--limit", "0"},
 		{"conversation", "history", conv3326Chat, "--limit", "201"},
 		{"conversation", "history", conv3326Chat, "--before-seq", "0"},
@@ -160,8 +161,8 @@ func TestConversationHistoryEmptyPageIsASuccess3326(t *testing.T) {
 		if err != nil {
 			t.Fatalf("json=%v: %v", jsonOut, err)
 		}
-		if jsonOut && (!strings.Contains(out, `"messages":[]`) || strings.Contains(out, `"messages":null`)) {
-			t.Fatalf("messages must render as []: %s", out)
+		if jsonOut {
+			assertEmptyArray3326(t, out, "messages")
 		}
 	}
 }
@@ -238,7 +239,7 @@ func TestConversationHelpSeparatesTheSurfacesAndStatesTheContract3326(t *testing
 			t.Fatalf("history help lacks %q:\n%s", want, history)
 		}
 	}
-	for _, h := range []string{group, history, helpOf3326(t, "conversation", "ls")} {
+	for _, h := range []string{group, history, helpOf3326(t, "conversation", "list")} {
 		if strings.Contains(strings.ToLower(h), "private") {
 			t.Fatalf("conversations are gated by the host memory, not private:\n%s", h)
 		}
@@ -258,4 +259,15 @@ func helpOf3326(t *testing.T, argv ...string) string {
 		t.Fatal(err)
 	}
 	return out.String()
+}
+
+func assertEmptyArray3326(t *testing.T, out, field string) {
+	t.Helper()
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &m); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if string(m[field]) != "[]" {
+		t.Fatalf("%s must render as []: %s", field, out)
+	}
 }
