@@ -29,7 +29,7 @@
 #     unrelated diff in schema.graphql and generated.go, and say so in the PR.
 #
 # PRE-MERGE PIN (hadron-cli#3332, the CLI half of hadron-server#5611): server_sha is the head
-# 05d7048de of hadron-server PR #5620 (Query.secretChangeRequests), which is not on main yet. The export also
+# 89bd92fd of hadron-server PR #5620 (Query.secretChangeRequests; moved from 05d7048de with no SDL change), which is not on main yet. The export also
 # carries main's SDL drift since the previous pin ce9dcff45 (the compileAgentBootPrompt description from #5453).
 # Exit: once #5620 merges, re-export at the server main SHA carrying it, set server_sha to that and delete
 # this block, before the ready call. If the PR head moves first, re-pin to the new head.
@@ -37,6 +37,6 @@
 # tsx= and graphql= are the exporter's tool versions, the single place they live: the
 # schema-drift workflow installs exactly these (scripts/read-tool-pins.sh reads them),
 # because a floating graphql minor can change printSchema bytes. Bump deliberately.
-server_sha=05d7048de0bf955002c9b0f8ae7d12837a4959b1
+server_sha=89bd92fd6c93ec0da7acf3a9bb0f934f72cef880
 tsx=4.23.15
 graphql=16.15.0
