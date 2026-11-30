@@ -1,13 +1,18 @@
 # Worker-own grant read, scoped by the bound person-driven session.
+# requestedByAgentId (cli#3377, hadron-server#5526 / #4175): the agent whose
+# grant request an install copied into this grant — null on every person,
+# worker, session or run request. Display-only provenance, never merged with
+# the manager-side requestedBy* fields; selecting it needs a server that
+# carries #5526.
 query TeamGrant($ref: ID!) {
-  grant(ref: $ref) { id action values holderKind holderId startsAt expiresAt maxUses useCount reason createdAt activatedAt revokedAt allows state }
+  grant(ref: $ref) { id action values holderKind holderId startsAt expiresAt maxUses useCount reason createdAt activatedAt revokedAt allows state requestedByAgentId }
 }
 
 # One explicit page of the bound worker's grants; zero limit counts only.
 query TeamGrants($limit: Int!, $offset: Int!) {
   grants(limit: $limit, offset: $offset) {
     total
-    items { id action values holderKind holderId startsAt expiresAt maxUses useCount reason createdAt activatedAt revokedAt allows state }
+    items { id action values holderKind holderId startsAt expiresAt maxUses useCount reason createdAt activatedAt revokedAt allows state requestedByAgentId }
   }
 }
 

@@ -36,6 +36,7 @@ import (
 	commentcmd "github.com/hadron-memory/hadron-cli/internal/cmd/comment"
 	"github.com/hadron-memory/hadron-cli/internal/cmd/configcmd"
 	connectioncmd "github.com/hadron-memory/hadron-cli/internal/cmd/connection"
+	conversationcmd "github.com/hadron-memory/hadron-cli/internal/cmd/conversation"
 	discoverycmd "github.com/hadron-memory/hadron-cli/internal/cmd/discovery"
 	drivecmd "github.com/hadron-memory/hadron-cli/internal/cmd/drive"
 	edgecmd "github.com/hadron-memory/hadron-cli/internal/cmd/edge"
@@ -98,7 +99,7 @@ agents and settings for a team or product.
 
 Getting started:
   hadron auth login          sign in (opens your browser)
-  hadron auth status         check that you are signed in
+  hadron auth status         check that you are signed in (needs the network)
   hadron server-info         check the server answers (works signed out)
   hadron memory list         see the memories you can read
   hadron search "<words>"    find notes across them
@@ -185,6 +186,7 @@ never ran that command, this does not apply to you.`,
 	root.AddCommand(commentcmd.NewCmd(f, commentcmd.ConnectGraphQL(f)))
 	root.AddCommand(taskcmd.NewCmdTask(f))
 	root.AddCommand(chatcmd.NewCmdChat(f))
+	root.AddCommand(conversationcmd.NewCmdConversation(f))
 	root.AddCommand(channelcmd.NewCmdChannel(f))
 	root.AddCommand(replacecmd.NewCmdReplace(f))
 	root.AddCommand(speccmd.NewCmdSpec(f))
@@ -259,6 +261,7 @@ when you press Tab. It only prints the script; nothing changes until you load
 it. Run 'hadron completion <shell> --help' for how to install it in bash, zsh,
 fish or powershell. 'echo $SHELL' tells you which shell you use.`
 			describeBashCompletion(c)
+			describeZshCompletion(c)
 		}
 	}
 }
@@ -282,7 +285,7 @@ To load completions in your current shell session:
 
 To load them in every new session, do one of the following once.
 
-Linux, for your user only (no root needed; bash-completion 2 or later):
+Linux, for your user only (no root needed; bash-completion 2.11 or later):
 
 	mkdir -p ~/.local/share/bash-completion/completions
 	hadron completion bash > ~/.local/share/bash-completion/completions/hadron
@@ -295,6 +298,51 @@ plain '>' redirect there is refused; write the file through sudo:
 macOS:
 
 	hadron completion bash > $(brew --prefix)/etc/bash_completion.d/hadron
+
+With an older version of bash-completion, the per-user path is not searched:
+use the root-owned /etc line above, or add 'source <(hadron completion bash)'
+to your ~/.bashrc.
+
+Then start a new shell.`
+	}
+}
+
+// describeZshCompletion replaces cobra's zsh steps, whose Linux line writes to
+// the first fpath directory without saying that this is usually a system
+// directory only root can write (#2539).
+func describeZshCompletion(completion *cobra.Command) {
+	for _, c := range completion.Commands() {
+		if c.Name() != "zsh" {
+			continue
+		}
+		c.Long = `Print the zsh completion script for hadron.
+
+If shell completion is not already enabled in your environment, enable it once:
+
+	echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+To load completions in your current shell session:
+
+	source <(hadron completion zsh)
+
+To load them in every new session, do one of the following once.
+
+Linux, for your user only (no root needed). Put the script in a directory of
+your own and add that directory to fpath in ~/.zshrc, before the compinit line:
+
+	mkdir -p ~/.zfunc
+	hadron completion zsh > ~/.zfunc/_hadron
+	fpath=(~/.zfunc $fpath)
+
+Linux, for every user. The first fpath directory is often a system
+directory that usually needs root, so a plain '>' redirect there can be refused;
+write the file through sudo:
+
+	hadron completion zsh | sudo tee "${fpath[1]}/_hadron" > /dev/null
+
+macOS:
+
+	hadron completion zsh > $(brew --prefix)/share/zsh/site-functions/_hadron
 
 Then start a new shell.`
 	}

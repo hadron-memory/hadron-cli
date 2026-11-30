@@ -1,0 +1,10 @@
+# cli#3039 (server hadron-server#4937): report to the App whether work exists
+# outside Hadron. The instruction argument is deliberately not selected: the
+# command is a thin client and the report carries no holder's claim.
+mutation TeamExternalTasksReport($appRef: ID!, $exist: Boolean!) {
+  reportExternalTasks(appRef: $appRef, exist: $exist) {
+    appId
+    exist
+    reportedAt
+  }
+}

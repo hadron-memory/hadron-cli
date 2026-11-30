@@ -78,6 +78,13 @@ type document struct {
 	Entries []Entry `json:"entries"`
 }
 
+// linkedLock reports a mode that is the lock file being a link or something irregular (a reparse point), which
+// the lock is never taken through. It is the predicate of Windows' refuseSymlinkedLock, kept here so it is
+// tested on every platform (hadron-cli#3321 F7).
+func linkedLock(m os.FileMode) bool {
+	return m&os.ModeSymlink != 0 || m&os.ModeIrregular != 0
+}
+
 // Error is a refusal of the store's file or directory. Its text names the path
 // and a fixed reason, never content.
 type Error struct {

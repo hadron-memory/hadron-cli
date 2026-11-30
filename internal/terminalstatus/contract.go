@@ -101,9 +101,9 @@ type Result struct {
 	// marshalled as "resetAt", RFC 3339 UTC, null when not known. An additive
 	// key, so the contract stays @1.
 	ResetAt *time.Time
-	// ResetAssumedLocal: the screen's reset time carried no UTC offset, so
-	// ResetAt reads it as the host's local time. Text output says so; never
-	// marshalled.
+	// ResetAssumedLocal: the screen's reset time carried no UTC offset and no
+	// banner with a known zone (cli#3090), so ResetAt reads it as the host's
+	// local time. Text output says so; never marshalled.
 	ResetAssumedLocal bool
 }
 

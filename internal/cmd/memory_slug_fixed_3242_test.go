@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -169,15 +170,83 @@ func TestAgenticUsageStatesTheSlugRefusalAppliesNothing3242(t *testing.T) {
 }
 
 // Only APP_MEMORY_SLUG_FIXED gets the note, the code and the class: any other failure of the update (another server
-// refusal, an unreachable server) is reported as before, so it never claims nothing was applied or carries this code.
+// refusal, an internal fault) is reported as before, so it never claims nothing was applied or carries this code.
+// Each case also asserts the failure itself (cli#3333), so absence checks cannot pass on an empty output. The fake's
+// GetMemory answers, so the caller can read the memory: FORBIDDEN is then the server's answer to a refused write (an
+// unreadable memory answers as a missing one, cor:api:140:03).
 func TestOtherUpdateFailuresGetNoSlugFixedNote3242(t *testing.T) {
-	for name, reply := range map[string]string{
-		"another refusal": `{"errors":[{"message":"not allowed","extensions":{"code":"FORBIDDEN","memoryClass":"personal"}}],"data":null}`,
-		"a gateway fault": `{"errors":[{"message":"upstream","extensions":{"code":"INTERNAL_SERVER_ERROR"}}],"data":null}`,
+	for _, tc := range []struct {
+		name, reply string
+		exit        int
+		// want is every envelope field but message, exactly.
+		want map[string]any
+		// message is asserted when set. An internal fault's text is not the cause (cor:api:260:01), so it is not.
+		message string
+	}{
+		{
+			name:    "another refusal",
+			reply:   `{"errors":[{"message":"not allowed","extensions":{"code":"FORBIDDEN","memoryClass":"personal"}}],"data":null}`,
+			exit:    exitcode.Forbidden,
+			want:    map[string]any{"code": float64(exitcode.Forbidden), "serverCode": "FORBIDDEN"},
+			message: "not allowed",
+		},
+		// cli#3400: the update path keeps the server's code on every refusal, as the create path does.
+		{
+			name:    "bad input",
+			reply:   `{"errors":[{"message":"urn is not valid","extensions":{"code":"BAD_USER_INPUT"}}],"data":null}`,
+			exit:    exitcode.Usage,
+			want:    map[string]any{"code": float64(exitcode.Usage), "serverCode": "BAD_USER_INPUT"},
+			message: "urn is not valid",
+		},
+		{
+			name:    "a conflict",
+			reply:   `{"errors":[{"message":"urn taken","extensions":{"code":"CONFLICT"}}],"data":null}`,
+			exit:    exitcode.Conflict,
+			want:    map[string]any{"code": float64(exitcode.Conflict), "serverCode": "CONFLICT"},
+			message: "urn taken",
+		},
+		{
+			name:    "a missing memory",
+			reply:   `{"errors":[{"message":"gone","extensions":{"code":"MEMORY_NOT_FOUND"}}],"data":null}`,
+			exit:    exitcode.NotFound,
+			want:    map[string]any{"code": float64(exitcode.NotFound), "serverCode": "MEMORY_NOT_FOUND"},
+			message: "gone",
+		},
+		{
+			name:  "an internal fault",
+			reply: `{"errors":[{"message":"Internal server error","extensions":{"code":"INTERNAL_SERVER_ERROR","requestId":"req-3333"}}],"data":null}`,
+			exit:  exitcode.Error,
+			want:  map[string]any{"code": float64(exitcode.Error), "serverCode": "INTERNAL_SERVER_ERROR", "requestId": "req-3333"},
+		},
 	} {
-		code, seen, _ := runSlugFixedWith3242(t, reply, "hrn:mem:acme.com:coach-ada-personal", "--slug", "other", "--json")
-		if strings.Contains(seen, "Nothing in this call was applied") || strings.Contains(seen, "APP_MEMORY_SLUG_FIXED") || strings.Contains(seen, `"memoryClass"`) {
-			t.Errorf("%s: no slug-fixed note, code or class for another failure (exit %d):\n%s", name, code, seen)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			code, seen, vars := runSlugFixedWith3242(t, tc.reply, "hrn:mem:acme.com:coach-ada-personal", "--slug", "other", "--json")
+			if code != tc.exit {
+				t.Errorf("exit %d, want %d\n%s", code, tc.exit, seen)
+			}
+			if vars["urn"] != "other" {
+				t.Errorf("the failure must be the update's own: %v", vars)
+			}
+			var env struct {
+				Error map[string]any `json:"error"`
+			}
+			if err := json.Unmarshal([]byte(strings.TrimSpace(seen)), &env); err != nil {
+				t.Fatalf("not one JSON envelope: %v\n%s", err, seen)
+			}
+			if env.Error == nil {
+				t.Fatalf("no error object in the envelope:\n%s", seen)
+			}
+			message, _ := env.Error["message"].(string)
+			if message == "" || (tc.message != "" && message != tc.message) {
+				t.Errorf("message %q, want %q\n%s", message, tc.message, seen)
+			}
+			delete(env.Error, "message")
+			if !reflect.DeepEqual(env.Error, tc.want) {
+				t.Errorf("envelope %v, want %v\n%s", env.Error, tc.want, seen)
+			}
+			if strings.Contains(seen, "Nothing in this call was applied") || strings.Contains(seen, "APP_MEMORY_SLUG_FIXED") || strings.Contains(seen, `"memoryClass"`) {
+				t.Errorf("no slug-fixed note, code or class for another failure:\n%s", seen)
+			}
+		})
 	}
 }

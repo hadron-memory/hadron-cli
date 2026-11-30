@@ -527,7 +527,7 @@ func (d *Deliverer) typeLineOn(ctx context.Context, l line, r *Recipient, stillO
 	if term.Identity() == "" {
 		r.resolvedBy = "screen"
 	}
-	state, leftover := orcaterm.ReadComposer(sc, family, OwnPrefixes...)
+	state, leftover := orcaterm.ReadComposerAt(sc, family, d.Now(), OwnPrefixes...)
 	enterOnly := false
 	switch state {
 	case orcaterm.ComposerEmpty:
@@ -553,7 +553,7 @@ func (d *Deliverer) typeLineOn(ctx context.Context, l line, r *Recipient, stillO
 		return "", l.hold(HoldScreenUnknown, term.Handle), false
 	}
 
-	if live, _ := orcaterm.IdleProof(sc.Tail, family); live != orcaterm.Idle {
+	if live, _ := orcaterm.IdleProofAt(sc, family, d.Now()); live != orcaterm.Idle {
 		// A working (or unproven) agent defers the line, but never past the
 		// busy-delay cap: at the deadline a proven-empty composer is typed
 		// into, as both agents queue input during a turn.
