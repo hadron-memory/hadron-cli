@@ -137,9 +137,9 @@ func withholdServerText(err error, what string) error {
 	mapped := api.MapErrorKeepingCode(err)
 	switch {
 	case api.HasErrorCode(err, codeAppChangeLimit) && !api.HasErrorCode(err, codeNeedsPasskey):
-		return &withheld{"too many change requests are already open in this App, so " + what + " was not staged; the cap counts every requester's open requests, so wait for a person to sign or decline some, or for them to expire (hadron secret change get shows only your own, and you can withdraw one of those with hadron secret change withdraw <request-id>)", mapped}
+		return &withheld{"too many change requests are already open in this App, so " + what + " was not staged; the cap counts every requester's open requests, so wait for a person to sign or decline some, or for them to expire (hadron secret change get shows only your own, and you can withdraw one of those with hadron secret change withdraw <request-id>, the id printed when it was staged)", mapped}
 	case api.HasErrorCode(err, codeChangeLimit) && !api.HasErrorCode(err, codeNeedsPasskey):
-		return &withheld{"too many change requests are already open on this secret, so " + what + " was not staged; withdraw one (hadron secret change withdraw <request-id>) or wait for a person to sign or decline them", mapped}
+		return &withheld{"too many change requests are already open on this secret, so " + what + " was not staged; withdraw one (hadron secret change withdraw <request-id>, the id printed when it was staged) or wait for a person to sign or decline them", mapped}
 	case api.HasErrorCode(err, codeNeedsPasskey) || api.HasErrorCode(err, codeChangeLimit) || api.HasErrorCode(err, codeAppChangeLimit):
 		return &withheld{what + ": the server answered with a protected-secret refusal inside an answer that does not prove what was staged (several errors, an error below the mutation, or an HTTP 5xx), so a change request may or may not have been opened. The server's message is withheld because it can repeat a submitted value; read --json for the server code, and check any request id you were given with hadron secret change get", mapped}
 	case api.OnlyErrorCodesAtRoot(err, codeRequesterChangeLimit):
@@ -152,7 +152,7 @@ func withholdServerText(err error, what string) error {
 // is the one printed when the request was staged: no command lists a caller's open requests.
 func requesterLimitText(server string) string {
 	server = strings.TrimSpace(server)
-	if server != "" && !strings.HasSuffix(server, ".") {
+	if server != "" && !strings.HasSuffix(server, ".") && !strings.HasSuffix(server, "!") && !strings.HasSuffix(server, "?") {
 		server += "."
 	}
 	return server + " Withdraw one of your open requests with hadron secret change withdraw <request-id> (the id printed when it was staged), or wait for one to expire."
