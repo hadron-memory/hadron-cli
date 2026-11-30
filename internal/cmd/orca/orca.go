@@ -46,11 +46,21 @@ func newCmdTerminal(f *cmdutil.Factory) *cobra.Command {
 its terminals on this host. This group reads only: it types nothing into a
 terminal and acknowledges nothing.
 
-  status   classify a worker's terminal as busy, idle, locked or dark, and print
-           the terminal-status@1 contract (--json for scripts)
+  status        classify a worker's terminal as busy, idle, locked or dark, and
+                print the terminal-status@1 contract (--json for scripts)
+  input         what sits in the prompt box (terminal-input@1)
+  last-turn     whether a turn runs, and when the last one ended
+                (terminal-last-turn@1)
+  context       how much context the agent says is left (terminal-context@1)
+  model-family  which agent and model family the screen shows
+                (terminal-model-family@1)
+
+Each reads one screen and reports only what it positively shows: a fact the
+screen does not show is "unknown" with a reason, never a guess.
 
 Orca must be running on this host with its CLI on PATH; otherwise exit 10.`,
 	}
-	cmd.AddCommand(newCmdStatus(f, defaultEnv(f)))
+	env := defaultEnv(f)
+	cmd.AddCommand(newCmdStatus(f, env), newCmdInput(f, env), newCmdLastTurn(f, env), newCmdContext(f, env), newCmdModelFamily(f, env))
 	return cmd
 }
