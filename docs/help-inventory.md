@@ -770,17 +770,17 @@ section between the markers.
 <!-- group:1056 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `(root)` |  |  | n | #1056 | e74ca57d5225 |  | unread |  |
+| `(root)` |  |  | n | #1056 | e34729a5d7a6 |  | unread |  |
 | `agentic-usage` |  |  | y | #1056 | a77cfb7385c1 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `api` |  |  | y | #1056 | 8caf974b6904 | Cedric | pass | [re-read at the #3338 head](https://github.com/hadron-memory/hadron-cli/pull/3338#issuecomment-7252496824) |
 | `completion` |  | generated | n | #1056 | 532ef0768ca4 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `config` |  |  | n | #1056 | b45cd824b251 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `config get` |  |  | y | #1056 | ee0d0b072cb2 |  | unread |  |
 | `config list` | ls |  | y | #1056 | 0b827a3e5ab0 |  | unread |  |
-| `config set` |  |  | y | #1056 | cd59e51ad9ab |  | unread |  |
+| `config set` |  |  | y | #1056 | 9765c07e9ce8 |  | unread |  |
 | `help` |  | generated | y | #1056 | c86d29522fe2 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `server-info` | serverinfo |  | y | #1056 | b1f183027128 |  | unread |  |
-| `version` |  |  | y | #1056 | 61ced850740d |  | unread |  |
+| `version` |  |  | y | #1056 | fbbe0dc458e9 |  | unread |  |
 <!-- group:1056 end -->
 
 ## Group: integration and account commands (#1184)
