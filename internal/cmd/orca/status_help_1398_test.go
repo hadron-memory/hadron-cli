@@ -335,3 +335,16 @@ func TestAgenticUsageAllArrayNeedsJSON(t *testing.T) {
 		"`--all` (with `--json` one JSON array",
 	)
 }
+
+// cli#1400 M1 (Holger R9): no new reach-check command; `status --all` is the
+// documented check of every active worker's terminal, named beside the cheaper
+// no-such-worker probe, with the cost of --all stated.
+func TestHelpNamesStatusAllAsTheReachCheck(t *testing.T) {
+	root := NewCmdOrca(&cmdutil.Factory{})
+	for where, long := range map[string]string{"orca": root.Long, "status": statusLong(t)} {
+		mustContain(t, where, long,
+			"hadron orca terminal status --all",
+			"reads every active worker's terminal",
+		)
+	}
+}

@@ -86,8 +86,8 @@ func TestOpenTasksUnknownIsNeverNoOpenTask2980(t *testing.T) {
 		body   string
 		want   string
 	}{
-		"refused":        {200, `{"errors":[{"message":"no","extensions":{"code":"APP_NOT_FOUND"}}],"data":null}`, "no"},
-		"server error":   {500, `{"errors":[{"message":"boom"}]}`, ""},
+		"refused":        {200, `{"errors":[{"message":"the app is not shown to this key","extensions":{"code":"APP_NOT_FOUND"}}],"data":null}`, "the app is not shown to this key"},
+		"server error":   {500, `{"errors":[{"message":"boom"}]}`, "returned error 500"},
 		"null page":      {200, `{"data":{"agentTasksPage":null}}`, "no page"},
 		"count, no item": {200, `{"data":{"agentTasksPage":{"total":1,"items":[]}}}`, "disagree"},
 		"item, no count": {200, `{"data":{"agentTasksPage":{"total":0,"items":[{"id":"t1","status":"PENDING"}]}}}`, "disagree"},
@@ -103,6 +103,10 @@ func TestOpenTasksUnknownIsNeverNoOpenTask2980(t *testing.T) {
 		}
 		if tc.want != "" && !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: refused by the wrong branch: %v (want %q)", name, err, tc.want)
+		}
+		// cli#3449: the server's refusal is told apart by its code too.
+		if code := api.ServerCodeOf(err); (name == "refused") != (code == "APP_NOT_FOUND") {
+			t.Errorf("%s: server code %q", name, code)
 		}
 	}
 	s := openTasksServer(t, 200, `{"data":{"agentTasksPage":{"total":0,"items":[]}}}`, nil)

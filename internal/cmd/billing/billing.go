@@ -26,7 +26,7 @@ import (
 func NewCmdBilling(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "billing <command>",
-		Short: "Read AI-credit rates, balances, spend and owner limits; set rates and limits, grant and adjust credit",
+		Short: "Read AI-credit rates, balances, spend and owner limits; set rates and limits, grant and adjust credit, correct costs",
 		Long: `See an organization's or a person's AI credit: what the models cost
 ("prices"), how much credit is left ("balance"), what AI use cost and was charged
 ("spend") and every grant, charge and adjustment ("ledger"), and the limits on
@@ -38,9 +38,10 @@ Money is shown in micro-cents, never converted to dollars: 100000000
 micro-cents = 1 USD, so 5000000 is 5 cents and 1000000 is 1 cent.
 
 prices, balance, spend, ledger and limits are reads. "prices set", "grant",
-"adjust", "limits set" and "limits clear" change records and ask before they send
-(--yes to skip). "prices set" is for platform admins; the others also for the
-billing role.
+"adjust", "correct-costs", "limits set" and "limits clear" change records and ask
+before they send (--yes to skip). "prices set" and "correct-costs" (which
+corrects usage priced from a wrong rate row) are for platform admins; the others
+also for the billing role.
 
 Details:
   Amounts are base-10 integers exactly as the server keeps them, signed on the
@@ -54,7 +55,8 @@ Details:
   hadron billing limits hrn:org:acme.com
   hadron billing prices set --provider anthropic --model claude-opus-5-5 --input 1500000000 --output 7500000000 --yes
   hadron billing grant hrn:org:acme.com --amount 500000000 --source-type trial --source-id t-1 --yes
-  hadron billing adjust hrn:org:acme.com --amount -300 --source-type refund --source-id r-1 --note "refund r-1" --yes`,
+  hadron billing adjust hrn:org:acme.com --amount -300 --source-type refund --source-id r-1 --note "refund r-1" --yes
+  hadron billing correct-costs --wrong <price-row-id> --corrected <price-row-id> --reason "mistyped input rate" --yes`,
 	}
 	cmd.AddCommand(newCmdPrices(f))
 	cmd.AddCommand(newCmdBalance(f))
@@ -62,6 +64,7 @@ Details:
 	cmd.AddCommand(newCmdSpend(f))
 	cmd.AddCommand(newCmdGrant(f))
 	cmd.AddCommand(newCmdAdjust(f))
+	cmd.AddCommand(newCmdCorrectCosts(f))
 	cmd.AddCommand(newCmdLimits(f))
 	return cmd
 }

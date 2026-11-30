@@ -436,9 +436,9 @@ section between the markers.
 | `mcp-server update` |  |  | y | #1053 | 609743691dda | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6996165263) |
 | `run` |  |  | n | #1053 | ed4433b2e90b |  | unread |  |
 | `run cancel` |  |  | y | #1053 | 9e1ebf19ca9b |  | unread |  |
-| `run get` |  |  | y | #1053 | d268f2d5c422 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
+| `run get` |  |  | y | #1053 | 174fee99e08e |  | unread |  |
 | `run latest` |  |  | y | #1053 | f3fae5389764 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
-| `run list` | ls |  | y | #1053 | 5bf5ae1997b6 |  | unread |  |
+| `run list` | ls |  | y | #1053 | 41a1dde4e8f2 |  | unread |  |
 | `run served-prompt` |  |  | y | #1053 | 64d3b7b56365 |  | unread |  |
 | `run trigger` |  |  | y | #1053 | 75e6d9928870 |  | unread |  |
 | `schedule` |  |  | n | #1053 | e659cb6453d5 |  | unread |  |
@@ -567,7 +567,7 @@ section between the markers.
 | `team host ops` |  |  | y | #1054 | a435002b8aa7 |  | unread |  |
 | `team host remove` |  |  | y | #1054 | 6525d7a84314 |  | unread |  |
 | `team host report-stops` |  |  | y | #1054 | 0c5db1f2f9f3 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7013649393) |
-| `team host run` |  |  | y | #1054 | 88cc09d3ed75 |  | unread |  |
+| `team host run` |  |  | y | #1054 | 7c606e1e70ef |  | unread |  |
 | `team host set` |  |  | y | #1054 | 82ac123115a2 |  | unread |  |
 | `team host settings-check` |  |  | y | #1054 | c97a82cc9f78 |  | unread |  |
 | `team host setup` |  |  | y | #1054 | ced4dce47e88 |  | unread |  |
@@ -772,7 +772,7 @@ section between the markers.
 <!-- group:1056 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `(root)` |  |  | n | #1056 | e34729a5d7a6 |  | unread |  |
+| `(root)` |  |  | n | #1056 | 195ebdb75ec3 |  | unread |  |
 | `agentic-usage` |  |  | y | #1056 | a77cfb7385c1 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `api` |  |  | y | #1056 | 8caf974b6904 | Cedric | pass | [re-read at the #3338 head](https://github.com/hadron-memory/hadron-cli/pull/3338#issuecomment-7252496824) |
 | `completion` |  | generated | n | #1056 | 532ef0768ca4 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
@@ -805,9 +805,10 @@ section between the markers.
 | `automation team-snapshot-grant list` | ls |  | y | #1184 | b698c2bc6e37 |  | unread |  |
 | `automation team-snapshot-grant revoke` |  |  | y | #1184 | 649541714120 |  | unread |  |
 | `automation team-snapshot-grant set` |  |  | y | #1184 | 58877c715061 |  | unread |  |
-| `billing` |  |  | y | #1184 | 83e4b2207580 |  | unread |  |
+| `billing` |  |  | y | #1184 | d0f9720a11e5 |  | unread |  |
 | `billing adjust` |  |  | y | #1184 | 15cc9be09bb3 |  | unread |  |
 | `billing balance` |  |  | y | #1184 | aabd5defe60e |  | unread |  |
+| `billing correct-costs` |  |  | y | #1184 | 03ff94fb40e5 |  | unread |  |
 | `billing grant` |  |  | y | #1184 | c402103524bd |  | unread |  |
 | `billing ledger` |  |  | y | #1184 | 2135705362a5 |  | unread |  |
 | `billing limits` |  |  | y | #1184 | 38aa68c29a9d |  | unread |  |
@@ -816,7 +817,7 @@ section between the markers.
 | `billing prices` |  |  | y | #1184 | fb30acdcaf4f |  | unread |  |
 | `billing prices get` |  |  | y | #1184 | 52487a9bf12e |  | unread |  |
 | `billing prices set` |  |  | y | #1184 | 2536a8d852b8 |  | unread |  |
-| `billing spend` |  |  | y | #1184 | 0cb6dc2f4609 |  | unread |  |
+| `billing spend` |  |  | y | #1184 | 35bb94bbaf5c |  | unread |  |
 | `calendar` |  |  | y | #1184 | c2849191f7cd | Caspian | pass | [reassess](https://github.com/hadron-memory/hadron-cli/issues/1184#issuecomment-6506359240) [#1201](https://github.com/hadron-memory/hadron-cli/issues/1201) [#2782](https://github.com/hadron-memory/hadron-server/issues/2782) |
 | `calendar event` |  |  | n | #1184 | eda97ca71e1c | Caspian | pass | [reassess](https://github.com/hadron-memory/hadron-cli/issues/1184#issuecomment-6506359240) |
 | `calendar event create` |  |  | y | #1184 | e91f48331fa3 | Gemma | pass | [reassess](https://github.com/hadron-memory/hadron-cli/issues/1184#issuecomment-6999201725) |
@@ -864,7 +865,7 @@ section between the markers.
 | `quota set` |  |  | y | #1184 | c6926333e3f7 |  | unread |  |
 | `usage` |  |  | y | #1184 | 1eadd264c3ec |  | unread |  |
 | `usage activity` |  |  | y | #1184 | f84e38744981 |  | unread |  |
-| `usage events` |  |  | y | #1184 | 5f78bab249d6 |  | unread |  |
+| `usage events` |  |  | y | #1184 | d26bf7903f7f |  | unread |  |
 | `usage record` |  |  | y | #1184 | caf3d83dee8f |  | unread |  |
 <!-- group:1184 end -->
 
@@ -873,16 +874,16 @@ section between the markers.
 <!-- group:1396 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `orca` |  |  | n | #1396 | 0162b0bdb325 |  | unread |  |
+| `orca` |  |  | n | #1396 | f848919373c1 |  | unread |  |
 | `orca host` |  |  | n | #1396 | e77c3c207ec4 |  | unread |  |
 | `orca host plan` |  |  | n | #1396 | 262800770765 |  | unread |  |
 | `orca terminal` |  |  | n | #1396 | 9f0590b640a8 |  | unread |  |
-| `orca terminal context` |  |  | y | #1396 | ec4c46faa074 |  | unread |  |
-| `orca terminal context reset` |  |  | y | #1396 | 3a4e2249c776 |  | unread |  |
-| `orca terminal input` |  |  | y | #1396 | 85f778f8b0c4 |  | unread |  |
-| `orca terminal last-turn` |  |  | y | #1396 | b186a30f6541 |  | unread |  |
-| `orca terminal model-family` |  |  | y | #1396 | bc7402bbe609 |  | unread |  |
-| `orca terminal status` |  |  | y | #1396 | a9878bb7fee8 |  | unread |  |
+| `orca terminal context` |  |  | y | #1396 | 7ac4ab609ffe |  | unread |  |
+| `orca terminal context reset` |  |  | y | #1396 | 66e59831d4a6 |  | unread |  |
+| `orca terminal input` |  |  | y | #1396 | 8ccc1bd060cc |  | unread |  |
+| `orca terminal last-turn` |  |  | y | #1396 | 1a27c6903c3e |  | unread |  |
+| `orca terminal model-family` |  |  | y | #1396 | 76fb8ca4420a |  | unread |  |
+| `orca terminal status` |  |  | y | #1396 | ad8d66f7983b |  | unread |  |
 | `slack` |  |  | y | #1396 | baba7964884b | Cooper | pass | [reassessment](https://github.com/hadron-memory/hadron-cli/issues/1399#issuecomment-7056901601) |
 | `slack connect` |  |  | y | #1396 | 38c56732986c |  | unread |  |
 | `slack disconnect` |  |  | y | #1396 | 9bb536305e5c |  | unread |  |

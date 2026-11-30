@@ -31,6 +31,34 @@ func errNoTarget() error {
 	return exitcode.Newf(exitcode.NotFound, "no such worker or terminal on this host (the name given is not shown)")
 }
 
+// pickWorker is the one worker arg names, in order of certainty: a worker id,
+// then a name spelled exactly, then a name differing only in case. The first
+// tier with a match decides; two matches in it are ambiguous (exit 2, the
+// name not repeated), never a silent pick. No match is errNoTarget.
+func pickWorker(ws []Worker, arg string) (*Worker, error) {
+	tiers := []func(Worker) bool{
+		func(w Worker) bool { return w.ID == arg },
+		func(w Worker) bool { return w.Name == arg },
+		func(w Worker) bool { return strings.EqualFold(w.Name, arg) },
+	}
+	for _, match := range tiers {
+		var found []*Worker
+		for i := range ws {
+			if match(ws[i]) {
+				found = append(found, &ws[i])
+			}
+		}
+		switch len(found) {
+		case 0:
+			continue
+		case 1:
+			return found[0], nil
+		}
+		return nil, exitcode.Newf(exitcode.Usage, "the name given matches more than one of the App's workers: pass the worker id or the terminal id (the name given is not shown)")
+	}
+	return nil, errNoTarget()
+}
+
 // probed is one terminal, read once, as every probe needs it.
 type probed struct {
 	worker   *string
@@ -82,17 +110,14 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, client *orca
 		}
 		ws, err := reads.Workers(ctx)
 		if err != nil {
-			return probed{}, err
+			// MapError keeps an already-coded error as it is, so this also
+			// covers a Reads that returns a raw transport error.
+			return probed{}, api.MapError(err)
 		}
 		p.scope = "App " + app + " (" + source + ")"
-		var found *Worker
-		for i := range ws {
-			if strings.EqualFold(ws[i].Name, arg) || ws[i].ID == arg {
-				found = &ws[i]
-			}
-		}
-		if found == nil {
-			return probed{}, errNoTarget()
+		found, err := pickWorker(ws, arg)
+		if err != nil {
+			return probed{}, err
 		}
 		for _, t := range terms {
 			if b, ok := bound[t.Handle]; ok && b.WorkerID == found.ID {
@@ -232,7 +257,9 @@ server. A name is looked up among the App's workers, so it needs your usual
 sign-in; the App is --app, else the App context, else the one App the
 bindings on this host name (several: pass --app). A name that is no worker, a
 worker the App does not show, and a worker with no terminal on this host all
-exit 4 with the same message, which does not repeat the name.
+exit 4 with the same message, which does not repeat the name. A worker id
+matches first, then an exact name, then a name in another case; two workers
+matching at the same step exit 2 (pass the id).
 `
 
 // probeCommon is the help every read probe shares: how a name is found, what
@@ -322,10 +349,16 @@ terminal-last-turn@1 contract:
         finished  no turn runs, and the screen shows when the last one ended
         unknown   the screen shows neither (see reason)
 
-For a finished turn, endedAt is the time the agent drew under it (a time of
-day only, so it is the latest such time not in the future, in this host's
-zone, printed in UTC) and durationSeconds how long it ran; both are null
-otherwise. With --json the keys are: contract, worker, terminal, turn,
+For a finished turn, endedAt is the time the agent drew under it, in UTC.
+The agent draws a time of day only, so its date is inferred, never read: it
+is the latest date, in this host's zone, at which that time is not after the
+terminal's last output as Orca reports it, else not after now. The time of
+day is exact; the date can be wrong by whole days. It is right when nothing
+printed after the turn ended. It is late by one day per full day that output
+went on after the turn (a background shell), and, when Orca reports no last
+output, by one day per full day the terminal has been idle. durationSeconds is how long the turn ran, read from the same
+line; it is null when that line draws no duration. Both are null unless the
+turn is finished. With --json the keys are: contract, worker, terminal, turn,
 endedAt, durationSeconds, reason, checkedAt.
 
   {"contract":"terminal-last-turn@1","worker":"Joshua","terminal":"term_50a6","turn":"finished","endedAt":"2026-10-29T15:54:00Z","durationSeconds":70,"reason":null,"checkedAt":"2026-10-29T16:31:40Z"}
@@ -363,14 +396,15 @@ func buildLastTurn(p probed) tp.LastTurnResult {
 		res.Reason = reason(tp.Unrecognized)
 		return res
 	}
-	at := orcaterm.LastTurnAt(p.sc, p.family, p.now)
+	anchor := p.lastOutput()
+	at := orcaterm.LastTurnAt(p.sc, p.family, anchor)
 	if at == nil {
 		res.Reason = reason(tp.NotShown)
 		return res
 	}
 	utc := at.UTC()
 	res.Turn, res.EndedAt = tp.TurnFinished, &utc
-	if d, ok := orcaterm.LastTurnDuration(p.sc, p.family); ok {
+	if d, ok := orcaterm.LastTurnDuration(p.sc, p.family, anchor); ok {
 		res.DurationSeconds = &d
 	}
 	return res
@@ -440,7 +474,8 @@ terminal-model-family@1 contract:
                                     scrolls away
   family  claude | codex | glm | kimi
 
-A Codex terminal is the codex family whatever its model. A Claude Code
+A Codex terminal is the codex family whatever its model, so family can be
+set while model is null (its footer not drawn) and reason is null. A Claude Code
 terminal also runs GLM and Kimi models, so its family is known only while
 its banner shows the model; otherwise family is null with reason not_shown,
 and a model name on no list is null with reason unrecognized. Nothing is
@@ -499,6 +534,22 @@ func buildModelFamily(p probed) tp.ModelFamilyResult {
 		res.Reason = reason(tp.Unrecognized)
 	}
 	return res
+}
+
+// lastOutput is the latest moment a turn stamp on this screen can name: the
+// terminal's last output as Orca reports it (a turn ends before its stamp is
+// drawn), else, with no such report or one in the future, the read time. A
+// stamp draws a time of day only; this bounds the date it gets.
+func (p probed) lastOutput() time.Time {
+	ms, err := strconv.ParseInt(p.t.LastOutputAt, 10, 64)
+	if err != nil || ms <= 0 {
+		return p.now
+	}
+	at := time.UnixMilli(ms).In(p.now.Location())
+	if at.After(p.now) {
+		return p.now
+	}
+	return at
 }
 
 // term is the terminal key: null when no single terminal was read.

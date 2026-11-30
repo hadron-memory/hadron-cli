@@ -91,7 +91,7 @@ func (e *AgentlessRefusal) Error() string { return "the server refused the agent
 // NO_OPEN_TASK) whose session is still open. Leave-alone and every stop
 // reason carry another reason (or no desired state) and never match.
 func agentlessCandidate(row RelaunchWorker) bool {
-	return row.Desired == "STOPPED" && row.Reason == "NO_OPEN_TASK" && row.SessionID != ""
+	return row.Desired == desiredStopped && row.Reason == reasonNoOpenTask && row.SessionID != ""
 }
 
 // The sweep's closed line codes for an agentless end, beside AgentAbsent.
