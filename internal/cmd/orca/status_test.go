@@ -74,7 +74,10 @@ type fakeReads struct {
 	due     map[string][]ts.DueTick
 	dueErr  error
 	subsErr error
-	calls   map[string]int
+	// workersErr is returned as is, unmapped, as a Reads other than
+	// graphReads might.
+	workersErr error
+	calls      map[string]int
 }
 
 func (r *fakeReads) count(k string) {
@@ -85,7 +88,7 @@ func (r *fakeReads) count(k string) {
 }
 func (r *fakeReads) Workers(context.Context) ([]Worker, error) {
 	r.count("workers")
-	return r.workers, nil
+	return r.workers, r.workersErr
 }
 func (r *fakeReads) Subscriptions(context.Context) (map[string][]ts.Ticker, error) {
 	r.count("subs")

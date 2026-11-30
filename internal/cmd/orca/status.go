@@ -291,38 +291,9 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 			reads, scope = r, "App "+host.cfg.App+" (from --config "+host.path+")"
 			return r, nil
 		}
-		app, err := f.App()
+		app, source, err := resolveApp(f, bound, pinnedApp)
 		if err != nil {
 			return nil, err
-		}
-		source := "from the App context"
-		if f.AppFlag != "" {
-			source = "from --app"
-		}
-		if pinnedApp != "" {
-			app, source = pinnedApp, "from the terminal's worker-session binding"
-		}
-		if app == "" {
-			// Terminals bound to several Apps make the fallback ambiguous:
-			// never pick one by map order.
-			apps := map[string]bool{}
-			for _, b := range bound {
-				if b.AppID != "" {
-					apps[b.AppID] = true
-				}
-			}
-			switch len(apps) {
-			case 0:
-			case 1:
-				for a := range apps {
-					app, source = a, "from a worker-session binding"
-				}
-			default:
-				return nil, exitcode.Newf(exitcode.Usage, "terminals on this host are bound to more than one App: pass --app")
-			}
-		}
-		if app == "" {
-			return nil, exitcode.Newf(exitcode.Usage, "no App: pass --app, or run where a worker-session binding names one")
 		}
 		r, err := env.Reads(ctx, app)
 		if err != nil {
@@ -411,6 +382,46 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 	})
 }
 
+// resolveApp is the App a read without --config answers in: the terminal's own
+// binding when one was chosen by id (pinned), else --app or the App context,
+// else the one App the host's bindings name. source says which, for text mode.
+func resolveApp(f *cmdutil.Factory, bound map[string]Bound, pinned string) (app, source string, err error) {
+	app, err = f.App()
+	if err != nil {
+		return "", "", err
+	}
+	source = "from the App context"
+	if f.AppFlag != "" {
+		source = "from --app"
+	}
+	if pinned != "" {
+		app, source = pinned, "from the terminal's worker-session binding"
+	}
+	if app == "" {
+		// Terminals bound to several Apps make the fallback ambiguous:
+		// never pick one by map order.
+		apps := map[string]bool{}
+		for _, b := range bound {
+			if b.AppID != "" {
+				apps[b.AppID] = true
+			}
+		}
+		switch len(apps) {
+		case 0:
+		case 1:
+			for a := range apps {
+				app, source = a, "from a worker-session binding"
+			}
+		default:
+			return "", "", exitcode.Newf(exitcode.Usage, "terminals on this host are bound to more than one App: pass --app")
+		}
+	}
+	if app == "" {
+		return "", "", exitcode.Newf(exitcode.Usage, "no App: pass --app, or run where a worker-session binding names one")
+	}
+	return app, source, nil
+}
+
 func terminalByHandle(terms []orcaterm.Terminal, arg string) *orcaterm.Terminal {
 	for i := range terms {
 		if terms[i].Handle == arg {
@@ -465,30 +476,12 @@ func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orca
 		res.Status, res.Reason = ts.Dark, reasonPtr(ts.NoTerminal)
 		return res
 	}
-	type seen struct {
-		t   orcaterm.Terminal
-		obs orcaterm.Observation
-	}
-	var all []seen
-	for _, t := range own {
-		all = append(all, seen{t, orcaterm.Classify(t, client.ReadScreen(ctx, t.Handle), now)})
-	}
-	// Agents outrank shells: a worktree may also hold a plain shell.
-	var agents []seen
-	for _, s := range all {
-		if s.obs.Reason != ts.BareShell {
-			agents = append(agents, s)
-		}
-	}
-	pick := all[0]
-	switch {
-	case len(agents) > 1:
+	pick, multiple := readOwn(ctx, client, now, own)
+	if multiple {
 		res.Terminal = "" // ambiguous: no single terminal to name
 		res.Status, res.Prompt, res.Reason = ts.Locked, ts.PromptUnknown, reasonPtr(ts.MultipleTerminals)
 		res.Detail = "more than one agent terminal is bound to this worker"
 		return res
-	case len(agents) == 1:
-		pick = agents[0]
 	}
 	res.Terminal = pick.t.Handle
 	res.Status, res.Prompt, res.LastTurnAt = pick.obs.Status, pick.obs.Prompt, pick.obs.LastTurnAt
@@ -498,6 +491,38 @@ func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orca
 	}
 	res.Detail = pick.obs.Detail
 	return res
+}
+
+// seen is one terminal as read: its screen and how it classifies.
+type seen struct {
+	t   orcaterm.Terminal
+	sc  *orcaterm.Screen
+	obs orcaterm.Observation
+}
+
+// readOwn reads and classifies each of a worker's terminals (own is never
+// empty) and picks the one to report. Agents outrank shells, since a worktree
+// may also hold a plain shell; more than one agent terminal is ambiguous
+// (multiple), and then no pick is meaningful.
+func readOwn(ctx context.Context, client *orcaterm.Client, now time.Time, own []orcaterm.Terminal) (pick seen, multiple bool) {
+	var all []seen
+	for _, t := range own {
+		sc := client.ReadScreen(ctx, t.Handle)
+		all = append(all, seen{t, sc, orcaterm.Classify(t, sc, now)})
+	}
+	var agents []seen
+	for _, s := range all {
+		if s.obs.Reason != ts.BareShell {
+			agents = append(agents, s)
+		}
+	}
+	switch {
+	case len(agents) > 1:
+		return seen{}, true
+	case len(agents) == 1:
+		return agents[0], false
+	}
+	return all[0], false
 }
 
 func reasonPtr(r ts.Reason) *ts.Reason { return &r }
