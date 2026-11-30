@@ -535,8 +535,8 @@ section between the markers.
 | `team grant add` |  |  | y | #1054 | cb7210e017cc |  | unread |  |
 | `team grant app-list` |  |  | y | #1054 | 8c968f1a651f |  | unread |  |
 | `team grant create` |  |  | y | #1054 | 40a902bc65b5 |  | unread |  |
-| `team grant get` |  |  | y | #1054 | 12f53fcd2d7c |  | unread |  |
-| `team grant list` | ls |  | y | #1054 | 787d817f67d3 |  | unread |  |
+| `team grant get` |  |  | y | #1054 | 7f30fbce173c |  | unread |  |
+| `team grant list` | ls |  | y | #1054 | 5af2dbb4c7d9 |  | unread |  |
 | `team grant request` |  |  | y | #1054 | 0287605e77dc |  | unread |  |
 | `team grant request-selection-signature` |  |  | y | #1054 | 4ca92c639882 |  | unread |  |
 | `team grant request-signature` |  |  | y | #1054 | ef8db04fc545 |  | unread |  |
