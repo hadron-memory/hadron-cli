@@ -3538,7 +3538,9 @@ says `working state: not visible to you` and omits the holder, driven, check,
 reporting and boot-pointer lines. The two names come from a separate
 operation, so a server that predates them still serves `worker get` as before
 (the fallback is only for that documented schema absence; an auth, transport or
-server error fails the command).
+server error fails the command). `worker get` also prints the agent URN next to
+its id when served; `--json` adds `agentUrn`, a present null when the Agent is
+withheld or deleted. The URN is read from `Worker.agent.urn`, never composed.
   **`worker list` now carries the hold too, alongside liveness** (#487,
   hadron-server#1086): the table gains `HELD BY` and `LAST RECORDED ACTIVITY` after
   `ROLE`, and `--json` gains `heldByUserId`/`heldAt`/`hasLiveSession`/
