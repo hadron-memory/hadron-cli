@@ -420,6 +420,8 @@ func newCmdContext(f *cmdutil.Factory, env Env) *cobra.Command {
 terminal-context@1 contract. The agents draw different figures, so measure says
 which one percentLeft is:
 
+A worker named reset must be addressed by its terminal id.
+
   context_window      Codex: "62% context left", a share of the whole window
   until_auto_compact  Claude Code: "Context left until auto-compact: 7%", what
                       is left before it compacts the conversation. Claude Code
