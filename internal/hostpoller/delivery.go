@@ -353,12 +353,13 @@ const accountHeldDetail = "Delivery held: the assigned account tool is unavailab
 // The detail is fixed: it names no account, path or message text.
 func (p *Poller) accountHeld(workerID string) {
 	p.mu.Lock()
-	said := p.accountHolds[workerID]
+	_, said := p.accountHolds[workerID]
 	if !said {
 		if p.accountHolds == nil {
-			p.accountHolds = map[string]bool{}
+			p.accountHolds = map[string]string{}
 		}
-		p.accountHolds[workerID] = true
+		// The configured ref, kept so the episode outlives a registration that omits the worker for a poll.
+		p.accountHolds[workerID] = p.workerRefs[workerID]
 	}
 	p.mu.Unlock()
 	if !said && p.emit != nil {
@@ -368,22 +369,27 @@ func (p *Poller) accountHeld(workerID string) {
 }
 
 // endAccountEpisodes ends the held episode of every worker that is no longer held for its account tool:
-// it resolves again, or it was removed. Such a worker that is held again later is said again. It and
+// it resolves again, or its assignment was removed from the configuration. Such a worker that is held again later is said again. It and
 // accountHeld run only on the poll's own goroutine (deliverStep, then its batch and wake steps, in turn;
 // the enqueued deliveries never call them), so a mark cannot be set between its snapshot and its delete.
 func (p *Poller) endAccountEpisodes() {
 	p.mu.Lock()
-	held := make([]string, 0, len(p.accountHolds))
-	for id := range p.accountHolds {
-		held = append(held, id)
+	held := make(map[string]string, len(p.accountHolds))
+	for id, ref := range p.accountHolds {
+		held[id] = ref
 	}
 	p.mu.Unlock()
-	for _, id := range held {
-		if _, miss := p.resolveRecipient(id); miss != missAccountTool {
-			p.mu.Lock()
-			delete(p.accountHolds, id)
-			p.mu.Unlock()
+	c := p.config()
+	for id, ref := range held {
+		// Judged from the configuration, never from this poll's registration: a registration that leaves a
+		// still-assigned, still-unresolved worker out for a poll does not end its episode (LOCAL F1).
+		w, ok := c.Worker(ref)
+		if ok && w.accountUnavailable && p.state.agentTool(id) == "" {
+			continue
 		}
+		p.mu.Lock()
+		delete(p.accountHolds, id)
+		p.mu.Unlock()
 	}
 }
 

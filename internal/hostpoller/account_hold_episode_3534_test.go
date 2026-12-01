@@ -1,6 +1,7 @@
 package hostpoller
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -184,5 +185,58 @@ func TestEpisodeEndsWhileDeliveryIsOff3534(t *testing.T) {
 	step(t, fx.p)
 	if n := heldFor3534(fx, "id-w-iris"); n != 2 {
 		t.Fatalf("resolved while delivery was off, then held again: want 2 events, got %d", n)
+	}
+}
+
+// omittingServer3534 registers like fakeServer but leaves out the worker named in omit while it is set.
+type omittingServer3534 struct {
+	*fakeServer
+	omit *string
+}
+
+func (s omittingServer3534) Register(ctx context.Context, r Registration) (RegisteredHost, error) {
+	ans, err := s.fakeServer.Register(ctx, r)
+	kept := ans.Workers[:0]
+	for _, w := range ans.Workers {
+		if w.Name != *s.omit {
+			kept = append(kept, w)
+		}
+	}
+	ans.Workers = kept
+	return ans, err
+}
+
+// LOCAL F1: a registration that leaves a still-assigned, still-unresolved worker out for a poll does not
+// end its episode, so its return is not said again.
+func TestRegistrationOmissionKeepsTheEpisode3534(t *testing.T) {
+	fx, _, _ := episodeFixture3534(t)
+	omit := ""
+	fx.p.server = omittingServer3534{fakeServer: fx.srv, omit: &omit}
+	step(t, fx.p)
+	omit = "w-ada"
+	step(t, fx.p)
+	omit = ""
+	step(t, fx.p)
+	if n := heldFor3534(fx, "id-w-ada"); n != 1 {
+		t.Fatalf("Ada left out of one registration, still assigned and unresolved: want 1 event, got %d", n)
+	}
+}
+
+// QA P3: the wake path says the hold on its own, with no batch due; it never logs delivery-skipped for a
+// registered worker held for its account tool.
+func TestWakeOnlyHoldIsSaid3534(t *testing.T) {
+	fx := newPlatform3237(t, iris3237())
+	fx.tree("r1", "/orca/hadron-cli/iris")
+	wd := &fakeWakeDeliverer{}
+	fx.p.EnableDelivery(&fakeBatches{}, &fakeDeliverer{})
+	fx.p.EnableWakes(&fakeWakes{page: WakePage{Wakes: []delivery.Wake{wakeFor("id-w-iris")}}}, wd)
+	for i := 0; i < 3; i++ {
+		step(t, fx.p)
+	}
+	if n := heldFor3534(fx, "id-w-iris"); n != 1 {
+		t.Fatalf("wakes only: want 1 held event, got %d", n)
+	}
+	if n := len(fx.events3534("delivery-skipped")); n != 0 || len(wd.deliveries()) != 0 {
+		t.Fatalf("a held wake is neither skipped as unregistered (%d) nor delivered (%d)", n, len(wd.deliveries()))
 	}
 }
