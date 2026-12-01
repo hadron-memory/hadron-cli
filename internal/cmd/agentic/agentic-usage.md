@@ -4596,6 +4596,9 @@ hadron node update hrn:node:acme.com:research:competitors:acme --properties '{"t
 # find returns 20 per page by default (--limit up to 200). "shown" is THIS
 # page's count, never cumulative: advance --offset by each page's shown and
 # stop when offset + shown >= total (or a page shows 0; total can be null).
+# A degraded find prints a note on stderr after the count in text mode; JSON
+# adds non-empty degraded and encryptedLeftOut fields instead. Older servers
+# without those fields return the prior output.
 # A strict collection refuses --match/--where/--sort on a field it does not
 # declare: exit 2 with the server's message (FIELD_NOT_DECLARED). Elsewhere an
 # undeclared field stays queryable; the CLI sends it unchecked.

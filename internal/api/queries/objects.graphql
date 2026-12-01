@@ -50,7 +50,7 @@ mutation DeleteObject(
 
 # Query a collection; returns { objects, total }. match/where/sort/limit/offset
 # are optional — nil pointers omitted so an unset filter applies no constraint.
-query FindObjects(
+query FindObjectsWithNotice(
   $memoryRef: String!
   $objectType: String!
   # @genqlient(omitempty: true)
@@ -81,7 +81,7 @@ query FindObjects(
 }
 
 # Older servers do not expose the notice fields.
-query FindObjectsLegacy(
+query FindObjects(
   $memoryRef: String!
   $objectType: String!
   # @genqlient(omitempty: true)

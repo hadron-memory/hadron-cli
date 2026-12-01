@@ -55760,12 +55760,6 @@ func (v *FindNodesWithCommentSummaryResponse) GetFindNodes() *FindNodesWithComme
 type FindObjectsFindObjectsObjectList struct {
 	Objects []json.RawMessage `json:"objects"`
 	Total   *int              `json:"total"`
-	// #5650, hrn:node:hadronmemory.com:specs:cor:sec:040:05: encrypted_data_left_out when a `where` on the `data` field was asked of an
-	// encrypted memory, whose data is ciphertext, so the memory was left out and the list is empty (the same notice findNodes gives;
-	// `match`, `sort` and a `where` on properties never trigger it). Null otherwise.
-	Degraded *string `json:"degraded"`
-	// #5650: the URNs of the encrypted memories (here at most the one named) a `where` on `data` left out (a memory you can read); set with the degraded code, null otherwise.
-	EncryptedLeftOut []string `json:"encryptedLeftOut"`
 }
 
 // GetObjects returns FindObjectsFindObjectsObjectList.Objects, and is useful for accessing the field via an interface.
@@ -55773,54 +55767,6 @@ func (v *FindObjectsFindObjectsObjectList) GetObjects() []json.RawMessage { retu
 
 // GetTotal returns FindObjectsFindObjectsObjectList.Total, and is useful for accessing the field via an interface.
 func (v *FindObjectsFindObjectsObjectList) GetTotal() *int { return v.Total }
-
-// GetDegraded returns FindObjectsFindObjectsObjectList.Degraded, and is useful for accessing the field via an interface.
-func (v *FindObjectsFindObjectsObjectList) GetDegraded() *string { return v.Degraded }
-
-// GetEncryptedLeftOut returns FindObjectsFindObjectsObjectList.EncryptedLeftOut, and is useful for accessing the field via an interface.
-func (v *FindObjectsFindObjectsObjectList) GetEncryptedLeftOut() []string { return v.EncryptedLeftOut }
-
-// FindObjectsLegacyFindObjectsObjectList includes the requested fields of the GraphQL type ObjectList.
-// The GraphQL type's documentation follows.
-//
-// #745 — a page of objects from the object store. Each object is a flat JSON
-// record { id, type, ...fields } (the projection of a node). 'total' is the full
-// match count (null when unbounded).
-type FindObjectsLegacyFindObjectsObjectList struct {
-	Objects []json.RawMessage `json:"objects"`
-	Total   *int              `json:"total"`
-}
-
-// GetObjects returns FindObjectsLegacyFindObjectsObjectList.Objects, and is useful for accessing the field via an interface.
-func (v *FindObjectsLegacyFindObjectsObjectList) GetObjects() []json.RawMessage { return v.Objects }
-
-// GetTotal returns FindObjectsLegacyFindObjectsObjectList.Total, and is useful for accessing the field via an interface.
-func (v *FindObjectsLegacyFindObjectsObjectList) GetTotal() *int { return v.Total }
-
-// FindObjectsLegacyResponse is returned by FindObjectsLegacy on success.
-type FindObjectsLegacyResponse struct {
-	// #745 — query a collection. Returns objects of the given type (the collection
-	// / node objectType) in the memory, projected flat. 'match' is an equality
-	// shorthand ({ field: value }) desugared to a where predicate with each field's
-	// cast inferred from the memory schema; 'where' is the full #719 predicate
-	// (ANDed with match); 'sort' is a single-field shorthand desugared to a
-	// property-path sort.
-	// In a STRICT collection (the memory's schema declares the type with strict:
-	// true) a field the query names that the collection does not declare is refused
-	// with FIELD_NOT_DECLARED (extensions: field, objectType), before any row is read
-	// (hrn:node:hadronmemory.com:specs:cor:api:170:03): the first segment of each
-	// properties path in match, where and sort; where on data, and exports, are never
-	// refused. A non-strict collection, a memory with no schema and a type the schema
-	// does not declare are unchanged, and a caller who cannot read the memory gets the
-	// answer it always got. Malformed input is still BAD_USER_INPUT. The declared
-	// fields are discovered through Memory.schema.
-	FindObjects *FindObjectsLegacyFindObjectsObjectList `json:"findObjects"`
-}
-
-// GetFindObjects returns FindObjectsLegacyResponse.FindObjects, and is useful for accessing the field via an interface.
-func (v *FindObjectsLegacyResponse) GetFindObjects() *FindObjectsLegacyFindObjectsObjectList {
-	return v.FindObjects
-}
 
 // FindObjectsResponse is returned by FindObjects on success.
 type FindObjectsResponse struct {
@@ -55844,6 +55790,62 @@ type FindObjectsResponse struct {
 
 // GetFindObjects returns FindObjectsResponse.FindObjects, and is useful for accessing the field via an interface.
 func (v *FindObjectsResponse) GetFindObjects() *FindObjectsFindObjectsObjectList {
+	return v.FindObjects
+}
+
+// FindObjectsWithNoticeFindObjectsObjectList includes the requested fields of the GraphQL type ObjectList.
+// The GraphQL type's documentation follows.
+//
+// #745 — a page of objects from the object store. Each object is a flat JSON
+// record { id, type, ...fields } (the projection of a node). 'total' is the full
+// match count (null when unbounded).
+type FindObjectsWithNoticeFindObjectsObjectList struct {
+	Objects []json.RawMessage `json:"objects"`
+	Total   *int              `json:"total"`
+	// #5650, hrn:node:hadronmemory.com:specs:cor:sec:040:05: encrypted_data_left_out when a `where` on the `data` field was asked of an
+	// encrypted memory, whose data is ciphertext, so the memory was left out and the list is empty (the same notice findNodes gives;
+	// `match`, `sort` and a `where` on properties never trigger it). Null otherwise.
+	Degraded *string `json:"degraded"`
+	// #5650: the URNs of the encrypted memories (here at most the one named) a `where` on `data` left out (a memory you can read); set with the degraded code, null otherwise.
+	EncryptedLeftOut []string `json:"encryptedLeftOut"`
+}
+
+// GetObjects returns FindObjectsWithNoticeFindObjectsObjectList.Objects, and is useful for accessing the field via an interface.
+func (v *FindObjectsWithNoticeFindObjectsObjectList) GetObjects() []json.RawMessage { return v.Objects }
+
+// GetTotal returns FindObjectsWithNoticeFindObjectsObjectList.Total, and is useful for accessing the field via an interface.
+func (v *FindObjectsWithNoticeFindObjectsObjectList) GetTotal() *int { return v.Total }
+
+// GetDegraded returns FindObjectsWithNoticeFindObjectsObjectList.Degraded, and is useful for accessing the field via an interface.
+func (v *FindObjectsWithNoticeFindObjectsObjectList) GetDegraded() *string { return v.Degraded }
+
+// GetEncryptedLeftOut returns FindObjectsWithNoticeFindObjectsObjectList.EncryptedLeftOut, and is useful for accessing the field via an interface.
+func (v *FindObjectsWithNoticeFindObjectsObjectList) GetEncryptedLeftOut() []string {
+	return v.EncryptedLeftOut
+}
+
+// FindObjectsWithNoticeResponse is returned by FindObjectsWithNotice on success.
+type FindObjectsWithNoticeResponse struct {
+	// #745 — query a collection. Returns objects of the given type (the collection
+	// / node objectType) in the memory, projected flat. 'match' is an equality
+	// shorthand ({ field: value }) desugared to a where predicate with each field's
+	// cast inferred from the memory schema; 'where' is the full #719 predicate
+	// (ANDed with match); 'sort' is a single-field shorthand desugared to a
+	// property-path sort.
+	// In a STRICT collection (the memory's schema declares the type with strict:
+	// true) a field the query names that the collection does not declare is refused
+	// with FIELD_NOT_DECLARED (extensions: field, objectType), before any row is read
+	// (hrn:node:hadronmemory.com:specs:cor:api:170:03): the first segment of each
+	// properties path in match, where and sort; where on data, and exports, are never
+	// refused. A non-strict collection, a memory with no schema and a type the schema
+	// does not declare are unchanged, and a caller who cannot read the memory gets the
+	// answer it always got. Malformed input is still BAD_USER_INPUT. The declared
+	// fields are discovered through Memory.schema.
+	FindObjects *FindObjectsWithNoticeFindObjectsObjectList `json:"findObjects"`
+}
+
+// GetFindObjects returns FindObjectsWithNoticeResponse.FindObjects, and is useful for accessing the field via an interface.
+func (v *FindObjectsWithNoticeResponse) GetFindObjects() *FindObjectsWithNoticeFindObjectsObjectList {
 	return v.FindObjects
 }
 
@@ -144920,8 +144922,8 @@ func (v *__FindObjectsInput) GetLimit() *int { return v.Limit }
 // GetOffset returns __FindObjectsInput.Offset, and is useful for accessing the field via an interface.
 func (v *__FindObjectsInput) GetOffset() *int { return v.Offset }
 
-// __FindObjectsLegacyInput is used internally by genqlient
-type __FindObjectsLegacyInput struct {
+// __FindObjectsWithNoticeInput is used internally by genqlient
+type __FindObjectsWithNoticeInput struct {
 	MemoryRef  string           `json:"memoryRef"`
 	ObjectType string           `json:"objectType"`
 	Match      *json.RawMessage `json:"match,omitempty"`
@@ -144931,26 +144933,26 @@ type __FindObjectsLegacyInput struct {
 	Offset     *int             `json:"offset,omitempty"`
 }
 
-// GetMemoryRef returns __FindObjectsLegacyInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetMemoryRef() string { return v.MemoryRef }
+// GetMemoryRef returns __FindObjectsWithNoticeInput.MemoryRef, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetMemoryRef() string { return v.MemoryRef }
 
-// GetObjectType returns __FindObjectsLegacyInput.ObjectType, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetObjectType() string { return v.ObjectType }
+// GetObjectType returns __FindObjectsWithNoticeInput.ObjectType, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetObjectType() string { return v.ObjectType }
 
-// GetMatch returns __FindObjectsLegacyInput.Match, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetMatch() *json.RawMessage { return v.Match }
+// GetMatch returns __FindObjectsWithNoticeInput.Match, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetMatch() *json.RawMessage { return v.Match }
 
-// GetWhere returns __FindObjectsLegacyInput.Where, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetWhere() *json.RawMessage { return v.Where }
+// GetWhere returns __FindObjectsWithNoticeInput.Where, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetWhere() *json.RawMessage { return v.Where }
 
-// GetSort returns __FindObjectsLegacyInput.Sort, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetSort() *json.RawMessage { return v.Sort }
+// GetSort returns __FindObjectsWithNoticeInput.Sort, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetSort() *json.RawMessage { return v.Sort }
 
-// GetLimit returns __FindObjectsLegacyInput.Limit, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetLimit() *int { return v.Limit }
+// GetLimit returns __FindObjectsWithNoticeInput.Limit, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetLimit() *int { return v.Limit }
 
-// GetOffset returns __FindObjectsLegacyInput.Offset, and is useful for accessing the field via an interface.
-func (v *__FindObjectsLegacyInput) GetOffset() *int { return v.Offset }
+// GetOffset returns __FindObjectsWithNoticeInput.Offset, and is useful for accessing the field via an interface.
+func (v *__FindObjectsWithNoticeInput) GetOffset() *int { return v.Offset }
 
 // __GetAgentContextCapInput is used internally by genqlient
 type __GetAgentContextCapInput struct {
@@ -175379,14 +175381,11 @@ query FindObjects ($memoryRef: String!, $objectType: String!, $match: JSON, $whe
 	findObjects(memoryRef: $memoryRef, type: $objectType, match: $match, where: $where, sort: $sort, limit: $limit, offset: $offset) {
 		objects
 		total
-		degraded
-		encryptedLeftOut
 	}
 }
 `
 
-// Query a collection; returns { objects, total }. match/where/sort/limit/offset
-// are optional — nil pointers omitted so an unset filter applies no constraint.
+// Older servers do not expose the notice fields.
 func FindObjects(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -175424,18 +175423,21 @@ func FindObjects(
 	return data_, err_
 }
 
-// The query executed by FindObjectsLegacy.
-const FindObjectsLegacy_Operation = `
-query FindObjectsLegacy ($memoryRef: String!, $objectType: String!, $match: JSON, $where: JSON, $sort: JSON, $limit: Int, $offset: Int) {
+// The query executed by FindObjectsWithNotice.
+const FindObjectsWithNotice_Operation = `
+query FindObjectsWithNotice ($memoryRef: String!, $objectType: String!, $match: JSON, $where: JSON, $sort: JSON, $limit: Int, $offset: Int) {
 	findObjects(memoryRef: $memoryRef, type: $objectType, match: $match, where: $where, sort: $sort, limit: $limit, offset: $offset) {
 		objects
 		total
+		degraded
+		encryptedLeftOut
 	}
 }
 `
 
-// Older servers do not expose the notice fields.
-func FindObjectsLegacy(
+// Query a collection; returns { objects, total }. match/where/sort/limit/offset
+// are optional — nil pointers omitted so an unset filter applies no constraint.
+func FindObjectsWithNotice(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	memoryRef string,
@@ -175445,11 +175447,11 @@ func FindObjectsLegacy(
 	sort *json.RawMessage,
 	limit *int,
 	offset *int,
-) (data_ *FindObjectsLegacyResponse, err_ error) {
+) (data_ *FindObjectsWithNoticeResponse, err_ error) {
 	req_ := &graphql.Request{
-		OpName: "FindObjectsLegacy",
-		Query:  FindObjectsLegacy_Operation,
-		Variables: &__FindObjectsLegacyInput{
+		OpName: "FindObjectsWithNotice",
+		Query:  FindObjectsWithNotice_Operation,
+		Variables: &__FindObjectsWithNoticeInput{
 			MemoryRef:  memoryRef,
 			ObjectType: objectType,
 			Match:      match,
@@ -175460,7 +175462,7 @@ func FindObjectsLegacy(
 		},
 	}
 
-	data_ = &FindObjectsLegacyResponse{}
+	data_ = &FindObjectsWithNoticeResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

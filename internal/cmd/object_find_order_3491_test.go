@@ -21,7 +21,7 @@ func TestObjectFindNoticeOrderAndQueries3491(t *testing.T) {
 			}
 			return false
 		}
-		if !selected(gen.FindObjects_Operation) || selected(gen.FindObjectsLegacy_Operation) {
+		if !selected(gen.FindObjectsWithNotice_Operation) || selected(gen.FindObjects_Operation) {
 			t.Fatalf("selection of %s is wrong in current or legacy operation", field)
 		}
 	}

@@ -51,7 +51,11 @@ fundingUsd over 10,000,000. --where and --match can be combined (both must hold)
 At most 20 records are returned per page unless --limit says otherwise (at
 most 200). "shown" counts this page only. To page, add each page's "shown" to
 --offset and run again; stop when --offset plus "shown" reaches "total", or
-when a page shows 0.`,
+when a page shows 0.
+
+When the server reports a degraded result, text adds a note on stderr after
+this count; --json instead includes non-empty degraded and encryptedLeftOut
+fields. Older servers without these fields return the prior output.`,
 		Example: `  hadron object find -m hrn:mem:acme.com:market --type competitor --match '{"stage":"series-a"}'
   hadron object find -m hrn:mem:acme.com:market --type competitor \
     --where '{"path":["fundingUsd"],"as":"number","gt":10000000}' \
@@ -88,10 +92,10 @@ when a page shows 0.`,
 				offsetArg = &offset
 			}
 			memoryRef := cmdutil.CanonicalMemoryRef(memory)
-			resp, err := gen.FindObjects(cmd.Context(), client, memoryRef, objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
+			resp, err := gen.FindObjectsWithNotice(cmd.Context(), client, memoryRef, objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
 			dto := findDTO{Objects: []json.RawMessage{}}
 			if api.IsFrameworkValidationOnlyFor(err, "degraded", "encryptedLeftOut") {
-				legacy, legacyErr := gen.FindObjectsLegacy(cmd.Context(), client, memoryRef, objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
+				legacy, legacyErr := gen.FindObjects(cmd.Context(), client, memoryRef, objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
 				if legacyErr != nil {
 					return api.MapError(legacyErr)
 				}

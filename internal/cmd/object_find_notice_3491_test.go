@@ -30,7 +30,7 @@ func runObjectNotice3491(t *testing.T, response func(string, json.RawMessage) st
 	f, out := testFactory(t)
 	stderr := &strings.Builder{}
 	f.IOStreams.ErrOut = stderr
-	args := []string{"object", "find", "-m", "acme.com::market", "--type", "thing", "--where", `{"path":["x"],"eq":1}`, "--limit", "3", "--server", srv.URL}
+	args := []string{"object", "find", "-m", "acme.com::market", "--type", "thing", "--where", `{"path":["x"],"eq":1}`, "--match", `{"kind":"demo"}`, "--sort", `{"name":"asc"}`, "--limit", "3", "--offset", "2", "--server", srv.URL}
 	if asJSON {
 		args = append(args, "--json")
 	}
@@ -101,7 +101,7 @@ func TestObjectFindOldServer3491(t *testing.T) {
 					}
 					return `{"errors":[{"message":"Cannot query field \"degraded\" on type \"ObjectList\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}` + extra + `]}`
 				}
-				return `{"data":{"findObjects":{"objects":[],"total":0}}}`
+				return `{"data":{"findObjects":{"objects":[{"id":"obj-1"}],"total":1}}}`
 			}
 			out, stderr, req, err := runObjectNotice3491(t, response, false)
 			if mixed {
@@ -110,15 +110,23 @@ func TestObjectFindOldServer3491(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || out != "\n0 shown, 0 total\n" || stderr != "" {
+			if err != nil || out != "{\"id\":\"obj-1\"}\n\n1 shown, 1 total\n" || stderr != "" {
 				t.Fatalf("fallback output %q stderr %q err %v", out, stderr, err)
-			}
-			// The old head uses one request; once the new selection is added the retry must preserve variables.
-			if len(req) == 2 && !reflect.DeepEqual(req[0], req[1]) {
-				t.Fatalf("fallback variables differ: %s vs %s", req[0], req[1])
 			}
 			if len(req) != 2 {
 				t.Fatalf("requests=%d, want initial selection plus one retry", len(req))
+			}
+			if !reflect.DeepEqual(req[0], req[1]) {
+				t.Fatalf("fallback variables differ: %s vs %s", req[0], req[1])
+			}
+			var vars map[string]json.RawMessage
+			if err := json.Unmarshal(req[1], &vars); err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"memoryRef", "objectType", "where", "match", "sort", "limit", "offset"} {
+				if len(vars[key]) == 0 {
+					t.Errorf("fallback omitted %s: %s", key, req[1])
+				}
 			}
 		})
 	}
