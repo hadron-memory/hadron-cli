@@ -99,3 +99,24 @@ func TestMixedCrashAndResetBudgets3482(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+// A stale, mismatched or otherwise unproven exit pass is followed by the
+// ordinary two-sweep path, which charges the crash budget.
+func TestUnprovenExitFallsBackToCrashBudget3482(t *testing.T) {
+	f := newFixture(t)
+	f.runner.ExitProof = func(context.Context, Target) (bool, error) { return false, nil }
+	if r := f.run(t, 1); r.Reason != NoExitProof {
+		t.Fatal(r)
+	}
+	f.runner.ExitProof = nil
+	if r := f.run(t, 1); r.Reason != Pending {
+		t.Fatal(r)
+	}
+	if r := f.run(t, 2); r.Status != Applied {
+		t.Fatal(r)
+	}
+	rec := f.store.rows[f.target.WorkerID]
+	if len(rec.Attempts) != 1 || len(rec.Resets) != 0 {
+		t.Fatalf("unproven exit: %+v", rec)
+	}
+}
