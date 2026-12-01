@@ -117,7 +117,7 @@ none to show); COST stays the original.`,
 			items, err := api.CollectAll(func(limit, offset int) ([]*gen.AppRunsAppRunsAppRunsPageItemsAppRun, int, error) {
 				resp, err := gen.AppRuns(cmd.Context(), client, appPtr, orgPtr, statusEnum, many, parentPtr, sortPtr, dirPtr, &limit, &offset)
 				if err != nil {
-					return nil, 0, api.MapError(err)
+					return nil, 0, api.MapRunReadError(err)
 				}
 				if resp == nil || resp.AppRuns == nil {
 					return nil, 0, nil

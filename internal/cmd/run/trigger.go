@@ -98,7 +98,7 @@ server. Needs a server version that supports budgets.`,
 
 			resp, err := gen.TriggerAppRun(cmd.Context(), client, input)
 			if err != nil {
-				return api.MapError(err)
+				return api.MapRunReadError(err)
 			}
 			if resp.TriggerAppRun == nil {
 				return exitcode.Newf(exitcode.Error, "server returned no run")
@@ -178,7 +178,7 @@ func pollToTerminal(cmd *cobra.Command, client graphql.Client, runID string, tim
 			if ctx.Err() != nil { // the deadline cancelled an in-flight poll
 				return last, timedOut()
 			}
-			return last, api.MapError(err)
+			return last, api.MapRunReadError(err)
 		}
 		if resp.AppRun == nil {
 			return last, exitcode.Newf(exitcode.NotFound, "run %q not found", runID)

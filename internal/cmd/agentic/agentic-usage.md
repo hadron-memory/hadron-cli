@@ -4695,6 +4695,12 @@ hadron schedule create --app acme.com:ops --name nightly-digest \
 # Inspect what ran and why (the audit surface)
 hadron run list --app acme.com:ops --status FAILED --json
 hadron run get <run-id> --json
+# Server compatibility (cli#1428): every `run` command (trigger, list, get, latest, cancel)
+# selects the failure-reason and per-run cost fields of hadron-server#2439, so a
+# server older than that is not supported: its validator rejects the document and
+# the command exits 1 saying the server is older than the CLI supports for runs
+# (naming hadron-server#2439), with nothing on stdout. There is no fallback
+# document; upgrade the server or use an older hadron CLI against it.
 
 # Mint an outbound-comms budget the runs consume
 hadron ticket mint --org acme.com --action comm.outbound --count 100 --note 'digest sends'

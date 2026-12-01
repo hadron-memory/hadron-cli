@@ -34,7 +34,7 @@ show next to the remaining ones when recorded.`,
 			}
 			resp, err := gen.AppRun(cmd.Context(), client, args[0])
 			if err != nil {
-				return api.MapError(err)
+				return api.MapRunReadError(err)
 			}
 			if resp.AppRun == nil {
 				return exitcode.Newf(exitcode.NotFound, "run not found (the id given is not shown)")
