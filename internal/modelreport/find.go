@@ -64,6 +64,10 @@ func OwnTranscript(tool string) (string, bool) {
 	return abs, err == nil
 }
 
+// beforeDescend runs between finding a directory and opening it. A variable so
+// a test can replace the directory at that point.
+var beforeDescend = func(path string) {}
+
 // matchingFiles lists the regular files match accepts exactly depth
 // directories below dir. complete is false when a directory could not be
 // read: a second match might be there.
@@ -76,6 +80,7 @@ func matchingFiles(dir string, depth int, match func(string) bool) (found []stri
 		path := filepath.Join(dir, e.Name())
 		switch {
 		case depth > 0 && e.IsDir():
+			beforeDescend(path)
 			sub, ok := matchingFiles(path, depth-1, match)
 			if !ok {
 				return nil, false

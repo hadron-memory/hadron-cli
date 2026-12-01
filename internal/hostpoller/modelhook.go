@@ -80,6 +80,10 @@ var modelHookMu sync.Mutex
 // hook and not the launch. A variable so a test need not wait it out.
 var modelHookTimeout = 30 * time.Second
 
+// beforeHookReplace runs just before a rewritten file replaces the old one. A
+// variable so a test can edit the old one at that point.
+var beforeHookReplace = func(rel string) {}
+
 // writeModelHook installs the hook and logs what happened.
 func (p *Poller) writeModelHook(ctx context.Context, opID, opType string, t modelHookTarget) {
 	if t.skip != "" {
@@ -259,6 +263,7 @@ func replaceFile(root *os.Root, rel string, b []byte, mode fs.FileMode) (err err
 	if err != nil {
 		return err
 	}
+	beforeHookReplace(rel)
 	return root.Rename(tmp, rel)
 }
 

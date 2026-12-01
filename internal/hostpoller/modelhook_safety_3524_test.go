@@ -1,0 +1,152 @@
+package hostpoller
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// cli#3524 review fixes: what the install may not touch, and what it leaves
+// behind when it writes nothing.
+
+func read3524(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// A blank file is not JSON: only an absent one is created.
+func TestStartLeavesABlankSettingsFile3524(t *testing.T) {
+	for _, blank := range []string{"", "  \n"} {
+		r, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) { writeFile3524(t, claudeHookFile(dir), blank) })
+		if r.outcome != Succeeded {
+			t.Fatalf("%+v", r)
+		}
+		if got := read3524(t, claudeHookFile(dir)); got != blank {
+			t.Fatalf("a blank file %q was rewritten:\n%s", blank, got)
+		}
+	}
+}
+
+// A Codex home inside a Git worktree gets nothing: writing there could dirty
+// the tree or edit a tracked file.
+func TestStartWritesNoCodexHookInsideAGitWorktree3524(t *testing.T) {
+	for _, name := range []string{"direct", "through a symlink"} {
+		t.Run(name, func(t *testing.T) {
+			repo := t.TempDir()
+			gitInit3524(t, repo)
+			home := filepath.Join(repo, "nested", "codexhome")
+			if err := os.MkdirAll(home, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			configured := home
+			if name == "through a symlink" {
+				configured = filepath.Join(t.TempDir(), "link")
+				if err := os.Symlink(home, configured); err != nil {
+					t.Skip(err)
+				}
+			}
+			prof := LauncherProfile{Family: "codex", Mode: ModeLong, Account: "a"}
+			r, rec, _ := hookStart(t, prof, AccountProfile{Bin: "codex", CodexHome: configured}, map[string]any{"family": "codex"}, nil)
+			if r.outcome != Succeeded || len(rec.specs) != 1 {
+				t.Fatalf("%+v", r)
+			}
+			if _, err := os.Stat(filepath.Join(home, "hooks.json")); !os.IsNotExist(err) {
+				t.Fatalf("written inside a worktree: %v", err)
+			}
+		})
+	}
+}
+
+// excludeOf is the repository's info/exclude as it stands.
+func excludeOf(t *testing.T, dir string) string {
+	t.Helper()
+	return read3524(t, filepath.Join(dir, ".git", "info", "exclude"))
+}
+
+// An install that writes no hook leaves info/exclude as it found it, however
+// often it is tried.
+func TestInstallThatCannotIgnoreTheFileLeavesExcludeAlone3524(t *testing.T) {
+	dir := t.TempDir()
+	gitInit3524(t, dir)
+	writeFile3524(t, filepath.Join(dir, ".gitignore"), "!.claude/settings.local.json\n")
+	before := excludeOf(t, dir)
+	for range 2 {
+		if wrote, err := installModelHook(t.Context(), modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}); wrote || err == nil {
+			t.Fatalf("wrote %v, err %v", wrote, err)
+		}
+		if got := excludeOf(t, dir); got != before {
+			t.Fatalf("info/exclude changed:\n%q\nwas\n%q", got, before)
+		}
+	}
+}
+
+func TestInstallWhoseWriteFailsTakesItsExcludeLineBack3524(t *testing.T) {
+	dir := t.TempDir()
+	gitInit3524(t, dir)
+	closed := filepath.Join(dir, ".claude")
+	if err := os.Mkdir(closed, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	if probe, err := os.Create(filepath.Join(closed, "probe")); err == nil {
+		_ = probe.Close()
+		t.Skip("this user writes to a read-only directory")
+	}
+	before := excludeOf(t, dir)
+	if wrote, err := installModelHook(t.Context(), modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}); wrote || err == nil {
+		t.Fatalf("wrote %v, err %v", wrote, err)
+	}
+	if got := excludeOf(t, dir); got != before {
+		t.Fatalf("info/exclude changed:\n%q\nwas\n%q", got, before)
+	}
+}
+
+// Settings saved while the hook was being added are never replaced by the
+// earlier snapshot.
+func TestInstallKeepsAnEditMadeWhileItRan3524(t *testing.T) {
+	for name, seed := range map[string]string{"an existing file": `{"a":1}`, "a new file": ""} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			file := filepath.Join(home, codexHookRel)
+			if seed != "" {
+				writeFile3524(t, file, seed)
+			}
+			const edit = `{"saved":"meanwhile"}`
+			old := beforeHookReplace
+			t.Cleanup(func() { beforeHookReplace = old })
+			beforeHookReplace = func(string) { writeFile3524(t, file, edit) }
+			if wrote, err := installModelHook(t.Context(), modelHookTarget{root: home, rel: codexHookRel}); wrote || err == nil {
+				t.Fatalf("wrote %v, err %v", wrote, err)
+			}
+			if got := read3524(t, file); got != edit {
+				t.Fatalf("the edit was replaced:\n%s", got)
+			}
+			if left, _ := filepath.Glob(filepath.Join(home, "*.tmp")); len(left) != 0 {
+				t.Fatalf("temporary files left: %v", left)
+			}
+		})
+	}
+}
+
+func TestInstallKeepsAnExcludeEditMadeWhileItRan3524(t *testing.T) {
+	dir := t.TempDir()
+	gitInit3524(t, dir)
+	exclude := filepath.Join(dir, ".git", "info", "exclude")
+	old := beforeHookReplace
+	t.Cleanup(func() { beforeHookReplace = old })
+	beforeHookReplace = func(rel string) {
+		if rel == "exclude" {
+			writeFile3524(t, exclude, "/mine\n")
+		}
+	}
+	if wrote, err := installModelHook(t.Context(), modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}); wrote || err == nil {
+		t.Fatalf("wrote %v, err %v", wrote, err)
+	}
+	if got := excludeOf(t, dir); got != "/mine\n" {
+		t.Fatalf("the edit was replaced: %q", got)
+	}
+}
