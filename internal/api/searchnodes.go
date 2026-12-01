@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Khan/genqlient/graphql"
 
@@ -38,12 +39,13 @@ type SearchPassage = gen.SearchNodesFindNodesFindNodesResultPassagesPassage
 // per-hit scores rather than flattening to bare nodes. Passages carries the
 // chunk results a granularity: chunk search returns; it is never nil.
 type SearchPage struct {
-	Hits     []*SearchHit
-	Passages []*SearchPassage
-	Total    *int
-	Degraded *string
-	Reason   *string
-	Scope    *SearchScope
+	Hits             []*SearchHit
+	Passages         []*SearchPassage
+	Total            *int
+	Degraded         *string
+	EncryptedLeftOut []string
+	Reason           *string
+	Scope            *SearchScope
 }
 
 // SearchRanking is findNodes' optional ranking arguments (cli#1341). The zero
@@ -111,7 +113,7 @@ func SearchNodesProjected(
 	// variable order (scope, appRef, orgId), and both context arguments are
 	// *string — so transposing them COMPILES and silently sends each as the
 	// other. Caught by a test asserting the pair on the wire, not by the build.
-	resp, err := gen.SearchNodes(ctx, client, query, mode, filter, sortProperty, limit, offset, scope, appRef, orgID, withProperties, withData,
+	resp, err := gen.SearchNodes(ctx, searchNodesFallbackClient{client}, query, mode, filter, sortProperty, limit, offset, scope, appRef, orgID, withProperties, withData,
 		ranking.Expand, ranking.Fields, ranking.Granularity, ranking.MinScore)
 	if err != nil {
 		return nil, err
@@ -125,6 +127,7 @@ func SearchNodesProjected(
 		}
 		page.Total = r.Total
 		page.Degraded = r.Degraded
+		page.EncryptedLeftOut = r.EncryptedLeftOut
 		page.Reason = r.Reason
 		page.Scope = r.Scope
 		for _, h := range r.Hits {
@@ -139,4 +142,31 @@ func SearchNodesProjected(
 		}
 	}
 	return page, nil
+}
+
+// searchNodesFallbackClient retries only the framework's exact missing-field
+// refusal. The old document is the generated search document with this one
+// selection removed: its operation, variables and all other selections stay
+// identical. Servers before hadron-server#5632 reject the new field.
+type searchNodesFallbackClient struct{ graphql.Client }
+
+func (c searchNodesFallbackClient) MakeRequest(ctx context.Context, req *graphql.Request, resp *graphql.Response) error {
+	observedCtx, shape := WithGraphQLErrorShape(ctx)
+	err := c.Client.MakeRequest(observedCtx, req, resp)
+	if err == nil || shape.HadNullEntry() || !IsFrameworkValidationOnlyFor(err, "encryptedLeftOut") {
+		return err
+	}
+	const field = "\n\t\tencryptedLeftOut"
+	if strings.Count(req.Query, field) != 1 {
+		return err
+	}
+	legacy := *req
+	legacy.Query = strings.Replace(req.Query, field, "", 1)
+	// A failed request may have populated partial data; never reuse it on retry.
+	data := &gen.SearchNodesResponse{}
+	if retryErr := c.Client.MakeRequest(ctx, &legacy, &graphql.Response{Data: data}); retryErr != nil {
+		return retryErr
+	}
+	*resp.Data.(*gen.SearchNodesResponse) = *data
+	return nil
 }
