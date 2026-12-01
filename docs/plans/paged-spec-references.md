@@ -1,5 +1,19 @@
 # Paged spec-reference reads
 
+> **cli#1766 (as built): the legacy fallback below is retired.** hadron-server#5711
+> removes the unbounded `specBacklinks` / `specUnresolvedReferences` fields
+> (Holger's ruling R1 = A, 2026-12-01, which is also this CLI's
+> supported-provider compatibility decision). The CLI no longer has those
+> operations, the first-request unknown-field fallback, or the
+> `legacyUnresolvedUnsupported` marker. A server without the page fields is
+> schema skew: one request, `api.MapError`'s version-mismatch line, exit 2, no
+> output. Draft `spec lint` fails the same way instead of keeping only its
+> ordinary rules, so a draft is never reported clean with its references
+> unchecked. Everything else below stands: 20-row requests, offsets by rows
+> served, order and duplicates kept, failed-read/no-partial semantics, and no
+> snapshot promise. Paragraphs that describe the legacy twin, legacy
+> diagnostics or legacy presence bindings are history.
+
 `spec backlinks`, `spec unresolved`, and draft `spec lint` reference enrichment
 consume the existing `specBacklinksPage` / `specUnresolvedReferencesPage` fields.
 The typed operations select the existing item projections plus `total` and

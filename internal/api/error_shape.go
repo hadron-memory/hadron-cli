@@ -19,7 +19,7 @@ type graphQLErrorShapeKey struct{}
 
 // WithGraphQLErrorShape observes requests using only the returned context.
 // Install a fresh observer for each initial read whose fallback depends on the
-// original envelope; do not reuse it for the legacy read or unrelated calls.
+// original envelope; do not reuse it for unrelated calls.
 func WithGraphQLErrorShape(ctx context.Context) (context.Context, *GraphQLErrorShape) {
 	shape := &GraphQLErrorShape{}
 	return context.WithValue(ctx, graphQLErrorShapeKey{}, shape), shape
