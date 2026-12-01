@@ -129,7 +129,15 @@ func TestSyncModelHookReportsTheModelOfANativeCodexStopHook3523(t *testing.T) {
 		r := strings.NewReplacer(`"@CWD@"`, jsonString(cwd), `"@TRANSCRIPT@"`, jsonString(rollout))
 		return r.Replace(string(raw))
 	}
-	if err := os.WriteFile(rollout, []byte(fixture("rollout.jsonl")), 0o600); err != nil {
+	// The hook payload carries its own "model" too, equal to the rollout's in
+	// the real run. The rollout's turn_context is given a distinct id here, so
+	// the pin shows the model is read from the recorded transcript, never
+	// taken from the hook's claim.
+	body := strings.Replace(fixture("rollout.jsonl"), `"model":"gpt-6.1-terra"`, `"model":"gpt-6.1-terra-rollout"`, 1)
+	if !strings.Contains(body, "gpt-6.1-terra-rollout") {
+		t.Fatal("fixture: no turn_context model to replace")
+	}
+	if err := os.WriteFile(rollout, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	gql, captured := captureGraphQL(t, map[string]string{
@@ -149,7 +157,7 @@ func TestSyncModelHookReportsTheModelOfANativeCodexStopHook3523(t *testing.T) {
 	if v == nil {
 		t.Fatalf("a native Codex hook must reach updateSession (stderr %q)", stderr)
 	}
-	if v["id"] != "s-new" || v["llmModel"] != "gpt-6.1-terra" {
+	if v["id"] != "s-new" || v["llmModel"] != "gpt-6.1-terra-rollout" {
 		t.Errorf("vars = %v", v)
 	}
 }
