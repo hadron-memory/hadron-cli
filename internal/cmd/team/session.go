@@ -1025,9 +1025,6 @@ ends the recovered session: run start again to pick it up.`,
 			if cmd.Flags().Changed("session") {
 				return exitcode.Newf(exitcode.Usage, "--session picks a candidate of a resume (start with no worker named); it does not apply with --as or a launch grant")
 			}
-			// hadron-cli#3523: report only a full model id, and never the
-			// start's requested model when the host could not apply it.
-			model = bindModel(f.IOStreams.ErrOut, model, startSettingsNotApplied(grant, os.Getenv(hostpoller.StartSettingsAppliedEnvVar)) != nil)
 			if grant != "" && force {
 				return exitcode.Newf(exitcode.Usage, "--force does not apply to a launch grant: a refused launch is not overridable (cor:agt:070:08)")
 			}
@@ -1310,6 +1307,11 @@ ends the recovered session: run start again to pick it up.`,
 			if host == "" {
 				host, _ = os.Hostname()
 			}
+			// hadron-cli#3523: report only a full model id, and never the
+			// start's requested model when the host could not apply it. Judged
+			// here, after every refusal above, so a rejected command never
+			// prints the note.
+			model = bindModel(f.IOStreams.ErrOut, model, startSettingsNotApplied(grant, os.Getenv(hostpoller.StartSettingsAppliedEnvVar)) != nil)
 			input := &gen.SessionInput{
 				Id:          newSessionID(),
 				ReportsTo:   optStr(reportsTo),
@@ -1511,7 +1513,7 @@ ends the recovered session: run start again to pick it up.`,
 	cmd.Flags().StringVar(&transcript, "transcript", "", "path of the driving tool's transcript on this host")
 	cmd.Flags().StringVar(&host, "host", "", "machine identifier (defaults to this hostname)")
 	cmd.Flags().StringVar(&tool, "tool", "", "driving tool, e.g. claude-code or codex")
-	cmd.Flags().StringVar(&model, "model", "", "full model id driving the session (claude-opus-5-5); an alias such as sonnet is not reported")
+	cmd.Flags().StringVar(&model, "model", "", "full model id driving the session, e.g. claude-opus-5-5; an alias such as sonnet is not reported")
 	cmd.Flags().StringVar(&reportsTo, "reports-to", "", "worker to report to at bind (name, URN or id); omit to preserve")
 	cmd.Flags().StringVarP(&teamMemory, "memory", "m", "", "explicit team memory (optional: the worker's App is recorded as the worklog home; -m also cross-checks the App at start)")
 	cmd.Flags().StringVar(&pick, "session", "", "resume only: pick this candidate (a session id a resume listed)")

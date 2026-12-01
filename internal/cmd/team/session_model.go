@@ -83,8 +83,8 @@ command to the tool's hook settings. For Claude Code, a Stop hook in
 .claude/settings.json:
   {"hooks":{"Stop":[{"hooks":[{"type":"command",
     "command":"hadron team session sync-model --hook"}]}]}}
-For Codex, the same Stop hook in $CODEX_HOME/hooks.json (or [hooks] in
-config.toml); Codex runs it only once you trust it (/hooks). Codex passes
+For Codex, the same Stop hook in $CODEX_HOME/hooks.json; Codex runs it
+only once you trust it (/hooks). Codex passes
 session_id, transcript_path and cwd, and the recorded transcript is the
 session's rollout file under $CODEX_HOME/sessions.`,
 		Example: `  # try it by hand: pipe in the JSON a hook would send. No --hook here, so

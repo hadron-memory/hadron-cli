@@ -13,10 +13,10 @@ import (
 // line; a launch whose run settings were not applied never reports its
 // --model, which may be the start's requested one; a full id still rides.
 
-func bindModelStart(t *testing.T, grant, applied string, args ...string) (map[string]any, string) {
+func bindModelStart(t *testing.T, applied string, args ...string) (map[string]any, string) {
 	t.Helper()
 	teamGitDir(t)
-	t.Setenv("HADRON_LAUNCH_GRANT", grant)
+	t.Setenv("HADRON_LAUNCH_GRANT", "hlg_abc")
 	t.Setenv("HADRON_START_SETTINGS_APPLIED", applied)
 	gql, captured := captureGraphQL(t, launchGrantStubs())
 	f, _ := testFactory(t)
@@ -30,53 +30,126 @@ func bindModelStart(t *testing.T, grant, applied string, args ...string) (map[st
 	return startInput(t, captured["StartTeamSession"]), errOut.String()
 }
 
+const (
+	noteAlias3523      = "note: --model not reported: it is a model alias (such as sonnet or fable), not a full model id; the running model is recorded only once `hadron team session sync-model` or `set-model` reports it\n"
+	noteNotApplied3523 = "note: --model not reported: this launch's run settings were not applied, so it may name the model the start asked for rather than the one running; the running model is recorded only once `hadron team session sync-model` or `set-model` reports it\n"
+)
+
+// Claude Code's own alias table (2.1.333: sonnet, opus, haiku, fable, best,
+// opusplan and the [1m] forms), plus default and the tier name mythos. The
+// exact stderr comparison proves one line and no echo of the value at once.
 func TestSessionStartDropsAModelAlias3523(t *testing.T) {
-	for _, alias := range []string{"sonnet", "opus", "haiku", "Opus", "sonnet[1m]"} {
-		in, stderr := bindModelStart(t, "hlg_abc", "", "--model", alias)
+	for _, alias := range []string{
+		"sonnet", "opus", "haiku", "fable", "best", "opusplan", "default", "mythos",
+		"Opus", " sonnet ", "sonnet[1m]", "opus[1m]", "fable[1m]", "sonnet [1m]",
+	} {
+		in, stderr := bindModelStart(t, "", "--model", alias)
 		if v, sent := in["llmModel"]; sent {
-			t.Errorf("--model %s: an alias must not be sent, got llmModel=%#v", alias, v)
+			t.Errorf("--model %q: an alias must not be sent, got llmModel=%#v", alias, v)
 		}
-		if strings.Count(stderr, "--model not reported") != 1 || !strings.Contains(stderr, "alias") {
-			t.Errorf("--model %s: want one stderr line naming the alias drop, got %q", alias, stderr)
+		if stderr != noteAlias3523 {
+			t.Errorf("--model %q: stderr = %q, want exactly %q", alias, stderr, noteAlias3523)
 		}
-		if strings.Contains(stderr, alias) && alias != "opus" && alias != "sonnet" && alias != "haiku" {
-			t.Errorf("--model %s: the value must not be echoed, got %q", alias, stderr)
+	}
+}
+
+// A blank value (--model "$M" with M unset) is an omitted one: nothing sent,
+// nothing noted.
+func TestSessionStartTreatsABlankModelAsOmitted3523(t *testing.T) {
+	for _, m := range []string{"", "   "} {
+		in, stderr := bindModelStart(t, "", "--model", m)
+		if v, sent := in["llmModel"]; sent {
+			t.Errorf("--model %q: a blank model must not be sent, got %#v", m, v)
+		}
+		if stderr != "" {
+			t.Errorf("--model %q: nothing to note, got %q", m, stderr)
 		}
 	}
 }
 
 func TestSessionStartSendsAFullModelID3523(t *testing.T) {
 	for _, id := range []string{"claude-opus-5-5", "gpt-6.1-terra", "deepseek/deepseek-v4-pro-0813", "claude-sonnet-5-5[1m]"} {
-		in, stderr := bindModelStart(t, "hlg_abc", "", "--model", id)
-		if in["llmModel"] != id {
-			t.Errorf("--model %s: a full id must be sent, got %#v", id, in["llmModel"])
-		}
-		if strings.Contains(stderr, "--model not reported") {
-			t.Errorf("--model %s: nothing to note, got %q", id, stderr)
+		for _, applied := range []string{"", "true"} {
+			in, stderr := bindModelStart(t, applied, "--model", id)
+			if in["llmModel"] != id {
+				t.Errorf("--model %s (applied %q): a full id must be sent, got %#v", id, applied, in["llmModel"])
+			}
+			if stderr != "" {
+				t.Errorf("--model %s (applied %q): nothing to note, got %q", id, applied, stderr)
+			}
 		}
 	}
 }
 
 // HADRON_START_SETTINGS_APPLIED=false with a grant: the server keeps only what
-// the bind reports (resolvers.mutation.session.ts:331-353), so a --model here
-// would be recorded as run. It is dropped, even a full id: the bind cannot
-// tell it from the start's request.
+// the bind reports (hadron-server#5791 R14), so a --model here would be
+// recorded as run. It is dropped, even a full id: the bind cannot tell it from
+// the start's request.
 func TestSessionStartNeverReportsTheRequestedModelWhenSettingsNotApplied3523(t *testing.T) {
 	for _, m := range []string{"claude-opus-5-5", "sonnet"} {
-		in, stderr := bindModelStart(t, "hlg_abc", "false", "--model", m)
+		in, stderr := bindModelStart(t, "false", "--model", m)
 		if in["startSettingsApplied"] != false {
 			t.Fatalf("precondition: startSettingsApplied must be false, input %#v", in)
 		}
 		if v, sent := in["llmModel"]; sent {
 			t.Errorf("--model %s with settings not applied must not be sent, got %#v", m, v)
 		}
-		if strings.Count(stderr, "--model not reported") != 1 || !strings.Contains(stderr, "not applied") {
-			t.Errorf("--model %s: want one stderr line naming the not-applied drop, got %q", m, stderr)
+		if stderr != noteNotApplied3523 {
+			t.Errorf("--model %s: stderr = %q, want exactly %q", m, stderr, noteNotApplied3523)
 		}
 	}
 }
 
-func TestSessionResumeDropsAModelAlias3523(t *testing.T) {
+// Without a grant the not-applied signal does not apply (the server refuses
+// false without one, #2209), so a full id still rides.
+func TestSessionStartWithoutAGrantSendsAFullIDEvenWhenNotApplied3523(t *testing.T) {
+	teamGitDir(t)
+	t.Setenv("HADRON_LAUNCH_GRANT", "")
+	t.Setenv("HADRON_START_SETTINGS_APPLIED", "false")
+	gql, captured := captureGraphQL(t, map[string]string{
+		"GetWorker":        `{"data":{"worker":` + irisWorkerJSON + `}}`,
+		"TeamSessionsPage": `{"data":{"sessionsPage":{"total":0,"hasMore":false,"items":[]}}}`,
+		"StartTeamSession": `{"data":{"startSession":` + startedSessionJSON + `}}`,
+	})
+	f, _ := testFactory(t)
+	var errOut bytes.Buffer
+	f.IOStreams.ErrOut = &errOut
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"team", "session", "start", "--as", "wkr1", "--tool", "claude-code", "--model", "claude-opus-5-5", "--server", gql.URL})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	in, stderr := startInput(t, captured["StartTeamSession"]), errOut.String()
+	if in["llmModel"] != "claude-opus-5-5" {
+		t.Errorf("a grantless bind must send a full id, got %#v (input %#v)", in["llmModel"], in)
+	}
+	if strings.Contains(stderr, "--model not reported") {
+		t.Errorf("nothing to note, got %q", stderr)
+	}
+}
+
+// A refused command prints no model note: the note is judged after every
+// refusal, just before the bind.
+func TestSessionStartRefusalPrintsNoModelNote3523(t *testing.T) {
+	teamGitDir(t)
+	t.Setenv("HADRON_LAUNCH_GRANT", "hlg_abc")
+	t.Setenv("HADRON_START_SETTINGS_APPLIED", "")
+	gql, _ := captureGraphQL(t, launchGrantStubs())
+	f, _ := testFactory(t)
+	var errOut bytes.Buffer
+	f.IOStreams.ErrOut = &errOut
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"team", "session", "start", "--tool", "claude-code", "--force", "--model", "sonnet", "--server", gql.URL})
+	if err := root.Execute(); err == nil {
+		t.Fatal("--force with a launch grant must be refused")
+	}
+	if strings.Contains(errOut.String(), "--model not reported") {
+		t.Errorf("a refused command must not print the model note, got %q", errOut.String())
+	}
+}
+
+func resumeWithModel(t *testing.T, model string) (map[string]any, string) {
+	t.Helper()
 	teamGitDir(t)
 	t.Setenv("HADRON_LAUNCH_GRANT", "")
 	gql, captured := captureGraphQL(t, resumeStubs("STARTED"))
@@ -84,16 +157,32 @@ func TestSessionResumeDropsAModelAlias3523(t *testing.T) {
 	var errOut bytes.Buffer
 	f.IOStreams.ErrOut = &errOut
 	root := NewRootCmd(f)
-	root.SetArgs([]string{"team", "session", "start", "--tool", "claude-code", "--model", "sonnet", "--json", "--server", gql.URL})
+	root.SetArgs([]string{"team", "session", "start", "--tool", "claude-code", "--model", model, "--json", "--server", gql.URL})
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	in := resumeInput(t, captured["ResumeTeamSession"])
-	if v, sent := in["llmModel"]; sent {
-		t.Errorf("a resume must not send an alias, got llmModel=%#v", v)
+	return resumeInput(t, captured["ResumeTeamSession"]), errOut.String()
+}
+
+func TestSessionResumeDropsAModelAlias3523(t *testing.T) {
+	for _, alias := range []string{"sonnet", "fable[1m]"} {
+		in, stderr := resumeWithModel(t, alias)
+		if v, sent := in["llmModel"]; sent {
+			t.Errorf("--model %s: a resume must not send an alias, got llmModel=%#v", alias, v)
+		}
+		if stderr != noteAlias3523 {
+			t.Errorf("--model %s: stderr = %q, want exactly %q", alias, stderr, noteAlias3523)
+		}
 	}
-	if strings.Count(errOut.String(), "--model not reported") != 1 {
-		t.Errorf("want one stderr line, got %q", errOut.String())
+}
+
+func TestSessionResumeSendsAFullModelID3523(t *testing.T) {
+	in, stderr := resumeWithModel(t, "claude-opus-5-5")
+	if in["llmModel"] != "claude-opus-5-5" {
+		t.Errorf("a resume must send a full id, got %#v", in["llmModel"])
+	}
+	if stderr != "" {
+		t.Errorf("nothing to note, got %q", stderr)
 	}
 }
 
