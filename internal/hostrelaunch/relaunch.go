@@ -143,11 +143,16 @@ type Runner struct {
 	Notice      func(context.Context, Target, Result) error
 	Log         func(Target, Result)
 	// ExitProof, when set, makes this an exit pass (cli#2161, C12): it is
-	// asked under the lock, after every guard and before selecting the cap, in place of the
-	// two-consecutive-sweep absence rule and nothing else. True means the
-	// agent this host launched has exited for a context reset of this exact
-	// session. An exit pass never records an absence observation: it saw one
-	// worker, not a sweep.
+	// asked under the lock, after the pre-claim guards and before the cap is
+	// chosen, in place of the two-consecutive-sweep absence rule and nothing
+	// else. The final revalidation guard still runs after the attempt is
+	// claimed, so a refusal there spends the budget it was charged to.
+	// True means the agent this host launched has exited for a context reset
+	// of this exact session, and the attempt is then charged to the reset
+	// budget (Resets, 12 an hour) instead of the crash budget (Attempts,
+	// 3 an hour). False or an error ends the pass as NoExitProof and leaves
+	// the worker to the ordinary sweep. An exit pass never records an absence
+	// observation: it saw one worker, not a sweep.
 	ExitProof func(context.Context, Target) (bool, error)
 }
 

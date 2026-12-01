@@ -135,6 +135,9 @@ func runSessionResume(cmd *cobra.Command, f *cmdutil.Factory, rf resumeFlags) er
 	if host == "" {
 		host, _ = os.Hostname()
 	}
+	// hadron-cli#3523: a bare alias is not a model id. A resume carries no
+	// launch grant, so the not-applied case never reaches here.
+	rf.model = bindModel(f.IOStreams.ErrOut, rf.model, false)
 	resp, err := gen.ResumeTeamSession(ctx, client, &gen.ResumeSessionInput{
 		Session:     pick,
 		Description: rf.description, Family: rf.family,
