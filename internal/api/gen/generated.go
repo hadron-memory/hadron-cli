@@ -178114,8 +178114,9 @@ fragment ResendSenderFields on ResendSender {
 }
 `
 
-// domainVerified is selected HERE and nowhere else: the server reads it live from Resend, one tool call per
-// sender, every time it is selected (hadron-server#4865), so list/create/update must not ask for it (cli#2588).
+// domainVerified is selected HERE and nowhere else: a selection can cost the server a Resend lookup, one tool
+// call per sender whose answer it has not kept from the last 60 seconds (hadron-server#4865, #4886), so
+// list/create/update must not ask for it (cli#2588, cli#3487).
 func GetResendSender(
 	ctx_ context.Context,
 	client_ graphql.Client,
