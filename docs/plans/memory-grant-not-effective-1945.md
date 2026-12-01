@@ -1,5 +1,9 @@
 # Display server-derived memory grant effectiveness
 
+> **Superseded (cli#3489):** the `app memory-grant` commands and the
+> `AppMemoryWriteGrant` selections described here are removed
+> (hadron-server#5446). Kept as the record of what shipped then.
+
 Issue #1945 implements the CHECKED CLI companion to server #4022/#4031.
 The schema snapshot is exported from pinned server main merge
 f9429dc19a8f9a19fcc3f933e9ab515d0ae0db4a. Its only snapshot delta is the two

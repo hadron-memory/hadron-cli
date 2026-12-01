@@ -1,5 +1,9 @@
 # Instructed credential reads and revokes (#1595)
 
+> **Partly superseded (cli#3489):** `app memory-grant list` and
+> `app memory-grant rm` are removed (hadron-server#5446). The App key list, key
+> revoke and scope revoke parts stand.
+
 > Key-list transport update (cli#1547): the existing token/App-key list consumers
 > now read `myUserApiKeysPage` / `appKeysPage` through `hasMore=false`, in pages
 > of 20. Output DTOs and instruction attribution are unchanged; the unpaged
