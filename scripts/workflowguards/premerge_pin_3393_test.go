@@ -119,19 +119,10 @@ func TestPreMergePinGateFailsWhenItCannotJudge3393(t *testing.T) {
 	}
 }
 
-// main carries no block, so a tag cut from it builds, and `go test` judges it as CI does.
-func TestPreMergePinGateRepositoryIsClean3393(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("bash not on PATH")
-	}
-	root := repoFile(t, ".")
-	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
-		t.Skip("not a git checkout")
-	}
-	if out, code := check3393(t, root); code != 0 {
-		t.Fatalf("exit %d, want 0:\n%s", code, out)
-	}
-}
+// There is deliberately no test that runs the gate on this repository's own schema/SOURCE: that
+// file may legitimately carry a PRE-MERGE PIN block while a PR is a draft, and `go test` has no
+// draft exemption, so such a test would turn the draft red. The enforcement is the CI step (a pull
+// request that is not a draft) and the Release step, both pinned below.
 
 type workflow3393 struct {
 	On struct {
