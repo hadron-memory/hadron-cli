@@ -6853,7 +6853,10 @@ FORBIDDEN (exit 8, was 4); a ref the server cannot read as an Agent URN (e.g.
 `acme.com:`) is URN_NOT_QUALIFIED (exit 2). A `<root>:<slug>` ref is accepted
 by the server. `--external-user` and `--timeout-seconds` unset are omitted; a blank
 `--external-user` or a non-positive `--timeout-seconds` is refused locally
-(exit 2, nothing sent). `--json`
+(exit 2, nothing sent). An omitted `--external-user` opens an anonymous
+session; but a user-owned App has no anonymous sessions, so in a user-owned App,
+an omitted `--external-user` is refused (BAD_USER_INPUT, exit 2) and nothing is
+written (`cor:acl:010:01`, hadron-server#5648; cli#3466). `--json`
 is `{id, agentId, appId, memoryId, userId, type, state, isLive, startedAt,
 expiresAt}`; no key material is printed, and Apps that identify users by a
 secret key are not supported (no operation-key header is ever sent). `end` of
