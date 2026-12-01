@@ -205,9 +205,11 @@ func TestInstallUndoFindsItsOwnExcludeLine3524(t *testing.T) {
 		start, after, want string
 		gone               bool
 	}{
-		"first line, another writer after it": {"", "/theirs\n", "/theirs\n", false},
-		"the same rule from another writer":   {"/before\n", "/" + claudeHookRel + "\n", "/before\n/" + claudeHookRel + "\n", false},
-		"nothing else wrote":                  {"", "", "", true},
+		"first line, another writer after it":    {"", "/theirs\n", "/theirs\n", false},
+		"the same rule from another writer":      {"/before\n", "/" + claudeHookRel + "\n", "/before\n/" + claudeHookRel + "\n", false},
+		"an unterminated original, a rule after": {"/before", "/theirs\n", "/before\n/theirs\n", false},
+		"an unterminated original, nothing else": {"/before", "", "/before", false},
+		"nothing else wrote":                     {"", "", "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
