@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // ComposerText is the text typed into a recognized composer: Orca's draft
@@ -142,8 +143,9 @@ func footer(tail []string, family string) []string {
 var codexNotice = regexp.MustCompile(`^[✓✔⚠※⧉] `)
 
 // codexComposerLine is the index of Codex's composer line: the last column-0
-// `›` line, but only when every non-blank line below it is footer-shaped (the
-// shapes codexFooterOnly accepts, the context figure, or a notice). Codex
+// `›` line, but only when every non-blank line below it is an indented
+// footer-shaped line (the shapes codexFooterOnly accepts, the context figure,
+// or a notice). Codex
 // also draws transcript prompts and menu options with `›`; under those sit a
 // reply or more options, so a hidden composer is -1 (cli#3497). Orca blanks
 // a draft's text in the tail, so a multi-line draft's continuation lines are
@@ -155,7 +157,13 @@ func codexComposerLine(tail []string) int {
 	}
 	for _, l := range tail[at+1:] {
 		s := squash(l)
-		if s == "" || codexFooterOnly([]string{s}) || codexContextLeft.MatchString(s) || codexNotice.MatchString(s) {
+		if s == "" {
+			continue
+		}
+		// A footer line is indented; a transcript item ("• …") starts at
+		// column 0, whatever it quotes.
+		indented := strings.TrimLeftFunc(l, unicode.IsSpace) != l
+		if indented && (codexFooterOnly([]string{s}) || codexContextLeft.MatchString(s) || codexNotice.MatchString(s)) {
 			continue
 		}
 		return -1
