@@ -97843,7 +97843,9 @@ type SearchNodesFindNodesFindNodesResult struct {
 	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
 	// returns no hits with the same notice).
 	Degraded *string `json:"degraded"`
-	Reason   *string `json:"reason"`
+	// #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out; set with the degraded code encrypted_data_left_out, null otherwise.
+	EncryptedLeftOut []string `json:"encryptedLeftOut"`
+	Reason           *string  `json:"reason"`
 	// Spec 049 (D-2026-09-13-002): what this search was produced under. Null when no scope applied (the pre-049 accessible set, optionally org-narrowed).
 	Scope    *SearchNodesFindNodesFindNodesResultScopeSearchScopeInfo `json:"scope"`
 	Passages []*SearchNodesFindNodesFindNodesResultPassagesPassage    `json:"passages"`
@@ -97855,6 +97857,11 @@ func (v *SearchNodesFindNodesFindNodesResult) GetTotal() *int { return v.Total }
 
 // GetDegraded returns SearchNodesFindNodesFindNodesResult.Degraded, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetDegraded() *string { return v.Degraded }
+
+// GetEncryptedLeftOut returns SearchNodesFindNodesFindNodesResult.EncryptedLeftOut, and is useful for accessing the field via an interface.
+func (v *SearchNodesFindNodesFindNodesResult) GetEncryptedLeftOut() []string {
+	return v.EncryptedLeftOut
+}
 
 // GetReason returns SearchNodesFindNodesFindNodesResult.Reason, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetReason() *string { return v.Reason }
@@ -192403,6 +192410,7 @@ query SearchNodes ($query: String!, $mode: FindNodesMode, $filter: NodeFilter, $
 	findNodes(query: $query, mode: $mode, filter: $filter, sortProperty: $sortProperty, limit: $limit, offset: $offset, scope: $scope, appRef: $appRef, orgRef: $orgId, expand: $expand, fields: $fields, granularity: $granularity, minScore: $minScore) {
 		total
 		degraded
+		encryptedLeftOut
 		reason
 		scope {
 			kind
