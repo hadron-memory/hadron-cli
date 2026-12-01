@@ -390,6 +390,24 @@ reports every outcome. One poller per host or container.
                    A short run is ended by its own agent's session end, by
                    worker.end's stop, or by the host after its no-agent
                    proof
+                   MODEL REPORT. Before each launch (a relaunch too) the
+                   poller adds a Stop hook running
+                   ` + "`hadron team session sync-model --hook`" + ` to
+                   the worktree's .claude/settings.local.json (Claude
+                   family) or to hooks.json in the account's (else the
+                   worker's) codex_home. It only adds to the file: one it
+                   cannot merge (not JSON, another shape, a symlink,
+                   tracked by Git) is left as it is. A file it creates that
+                   Git does not ignore is listed in the repository's
+                   info/exclude, so the tree stays clean. A hook that cannot
+                   be installed is logged and never stops the launch. Codex
+                   runs the hook only once it is trusted (/hooks). The
+                   launch also sets HADRON_RECORD_TRANSCRIPT, so the bind
+                   records the transcript the hook reads, and the first
+                   prompt passes --model only for a full model id, never an
+                   alias such as opus. A relaunch does not bind again, so its
+                   new transcript is not recorded and its hook reports
+                   nothing.
   worker.deliver   reported failed: no delivery path yet
   worker.end       run the worker's configured end prompt, wait end_wait
                    (default 15m), and report FAILED (the server records an
