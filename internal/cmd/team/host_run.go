@@ -769,11 +769,12 @@ func hostEventPrinter(f *cmdutil.Factory) func(hostpoller.Event) {
 }
 
 type hostStatusWorkerDTO struct {
-	Worker    string   `json:"worker"`
-	Family    string   `json:"family"`
-	Launch    []string `json:"launch"`
-	End       []string `json:"end"`
-	Worktrees []string `json:"worktrees"`
+	Worker     string   `json:"worker"`
+	Family     string   `json:"family"`
+	Launch     []string `json:"launch"`
+	End        []string `json:"end"`
+	Worktrees  []string `json:"worktrees"`
+	LeaveAlone *bool    `json:"leaveAlone"`
 }
 
 type hostStatusDTO struct {
@@ -1013,6 +1014,10 @@ and the host's registration as the server holds it, found by the host id
 saved at the poller's last registration (a label is not unique). It changes
 nothing.
 
+Each configured worker's leave-alone marker is read from the server: true
+means the poller leaves it alone, false means unmarked, and unknown (null in
+JSON) means the marker could not be read. Unknown is never treated as false.
+
 Displayed host/app labels, worker rows, registration metadata and read errors
 replace controls with spaces and cap each value at 256 runes. Use --json for
 original values. This does not describe kept-worktree diagnostics.
@@ -1047,15 +1052,38 @@ proof.`,
 				App: cfg.App, Label: cfg.Label, PollIntervalSeconds: cfg.PollIntervalSeconds,
 				StateFile: cfg.StateFile, Workers: []hostStatusWorkerDTO{}, Kept: kept,
 			}
-			for _, ref := range cfg.WorkerRefs() {
+			// Read markers in a bounded pool under one deadline, so large hosts
+			// are not starved by serial round trips and failures remain unknown.
+			refs := cfg.WorkerRefs()
+			dto.Workers = make([]hostStatusWorkerDTO, len(refs))
+			markerCtx, cancelMarkers := context.WithTimeout(api.WithoutSession(cmd.Context()), 5*time.Second)
+			defer cancelMarkers()
+			jobs := make(chan int, len(refs))
+			for i, ref := range refs {
 				w := cfg.Workers[ref]
 				trees := append(append([]string{}, w.Worktrees...), created[ref]...)
 				sort.Strings(trees)
-				dto.Workers = append(dto.Workers, hostStatusWorkerDTO{
-					Worker: ref, Family: w.Family, Launch: append([]string{}, w.Launch...),
-					End: append([]string{}, w.End...), Worktrees: dedupe(trees),
-				})
+				dto.Workers[i] = hostStatusWorkerDTO{Worker: ref, Family: w.Family, Launch: append([]string{}, w.Launch...), End: append([]string{}, w.End...), Worktrees: dedupe(trees)}
+				jobs <- i
 			}
+			close(jobs)
+			var markerReads sync.WaitGroup
+			for i := 0; i < 16 && i < len(refs); i++ {
+				markerReads.Add(1)
+				go func() {
+					defer markerReads.Done()
+					for index := range jobs {
+						if markerCtx.Err() != nil {
+							return
+						}
+						marker, markerErr := gen.HostStatusLeaveAlone(markerCtx, srv.client, refs[index], cfg.App)
+						if markerErr == nil && marker != nil && marker.Worker != nil && marker.Worker.Id != "" {
+							dto.Workers[index].LeaveAlone = marker.Worker.LeaveAlone
+						}
+					}
+				}()
+			}
+			markerReads.Wait()
 			resp, err := gen.HostRegistrations(cmd.Context(), srv.client, cfg.App)
 			if err != nil {
 				msg := api.MapError(err).Error()
@@ -1088,9 +1116,13 @@ proof.`,
 			dto.Delivery = hostDeliveryStatus(cfg, time.Now())
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				fmt.Fprintf(w, "host %s for %s, checking in every %ds\n", output.SafeCell(dto.Label), output.SafeCell(dto.App), dto.PollIntervalSeconds)
-				t := output.NewTable(w, "WORKER", "FAMILY", "LAUNCH", "WORKTREES")
+				t := output.NewTable(w, "WORKER", "FAMILY", "LAUNCH", "WORKTREES", "LEAVE ALONE")
 				for _, wk := range dto.Workers {
-					t.Row(output.SafeCell(wk.Worker), output.SafeCell(wk.Family), output.SafeCell(strings.Join(wk.Launch, " ")), output.SafeCell(strings.Join(wk.Worktrees, ",")))
+					marker := "unknown"
+					if wk.LeaveAlone != nil {
+						marker = fmt.Sprint(*wk.LeaveAlone)
+					}
+					t.Row(output.SafeCell(wk.Worker), output.SafeCell(wk.Family), output.SafeCell(strings.Join(wk.Launch, " ")), output.SafeCell(strings.Join(wk.Worktrees, ",")), marker)
 				}
 				if err := t.Flush(); err != nil {
 					return err

@@ -113,8 +113,49 @@ type hostUpItemDTO struct {
 	Reason string            `json:"reason"`
 	Args   map[string]string `json:"args"`
 	// OperationID is the host operation an applied or failed step reached.
-	OperationID *string `json:"operationId"`
-	Detail      *string `json:"detail"`
+	OperationID *string          `json:"operationId"`
+	Detail      *string          `json:"detail"`
+	Repair      *hostUpRepairDTO `json:"repair"`
+}
+
+type hostUpRepairDTO struct {
+	Repair     string  `json:"repair"`
+	Reason     string  `json:"repairReason"`
+	Attempt    int     `json:"repairAttempt"`
+	HostID     *string `json:"hostId"`
+	CheckedAt  string  `json:"checkedAt"`
+	ReportedAt string  `json:"reportedAt"`
+}
+
+// The terminal report is optional, masked to some readers, and replaced by
+// the next report. An absent or unreadable record is not a poller verdict.
+func hostUpRepair(ctx context.Context, client graphql.Client, app, worker string) *hostUpRepairDTO {
+	r, err := gen.HostUpWorkerRepair(ctx, client, worker, app)
+	if err != nil || r == nil || r.Worker == nil || r.Worker.Id != worker || r.Worker.Terminal == nil {
+		return nil
+	}
+	t := r.Worker.Terminal
+	if t.Repair == nil || t.RepairReason == nil || t.RepairAttempt == nil || *t.RepairAttempt < 1 {
+		return nil
+	}
+	if *t.Repair != gen.WorkerTerminalRepairRelaunchRefused && *t.Repair != gen.WorkerTerminalRepairRelaunchFailed {
+		return nil
+	}
+	valid := false
+	for _, reason := range gen.AllWorkerTerminalRepairReason {
+		if reason == *t.RepairReason {
+			valid = true
+			break
+		}
+	}
+	if !valid {
+		return nil
+	}
+	var hostID *string
+	if t.Host != nil {
+		hostID = &t.Host.Id
+	}
+	return &hostUpRepairDTO{Repair: string(*t.Repair), Reason: string(*t.RepairReason), Attempt: *t.RepairAttempt, HostID: hostID, CheckedAt: t.CheckedAt, ReportedAt: t.ReportedAt}
 }
 
 func newCmdTeamHostUp(f *cmdutil.Factory) *cobra.Command {
@@ -186,6 +227,9 @@ WHAT IT NEVER DOES:
   (RELAUNCH_UNPROVEN). This CLI has no adapter proving a live connection to
   the poller, and does not report RELAUNCH_PENDING_POLLER. Only the periodic
   poller relaunches an agent; this command does not trigger it.
+  When readable, the latest server terminal report's recorded refusal or
+  failure is shown with its reason and attempt. A missing record may mean it
+  was replaced or withheld; it is not evidence that no refusal happened.
   A worker it could not observe is reported as failed and not acted on.
   An unidentified terminal counts as a possible agent unless the strict Linux
   process census proves no agent beyond those already accounted for by
@@ -327,6 +371,16 @@ func runHostUp(cmd *cobra.Command, f *cmdutil.Factory, o hostUpOptions) error {
 	record := recordSweepRun(ctx, f, o.configPath, scope.Ref, o.host, o.runID, started, o.apply, res)
 	dto := hostUpDTO{SweepRun: record, AppRef: scope.Ref, HostID: o.host, DryRun: !o.apply, Source: sourceName,
 		Planned: hostUpItems(res.Planned), Applied: hostUpItems(res.Applied), Skipped: hostUpItems(res.Skipped), Failed: hostUpItems(res.Failed)}
+	// This is diagnostic only. One budget for the entire sweep prevents a
+	// slow server from multiplying a timeout by the number of skipped workers.
+	repairCtx, cancelRepair := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelRepair()
+	for i := range dto.Skipped {
+		item := &dto.Skipped[i]
+		if repairCtx.Err() == nil && item.Action != nil && *item.Action == hostup.ActionWorkerRelaunch && item.WorkerID != nil {
+			item.Repair = hostUpRepair(repairCtx, client, scope.Ref, *item.WorkerID)
+		}
+	}
 	if res.SetupSource != "" {
 		dto.SetupSource = &res.SetupSource
 	}
@@ -398,7 +452,11 @@ func writeHostUp(f *cmdutil.Factory, dto hostUpDTO, appLabel func() string) erro
 			items []hostUpItemDTO
 		}{{"planned", dto.Planned}, {"applied", dto.Applied}, {"failed", dto.Failed}, {"skipped", dto.Skipped}} {
 			for _, it := range group.items {
-				t.Row(group.state, output.SafeCell(it.Worker), output.SafeCell(output.Dash(it.Action)), output.SafeCell(it.Reason), output.SafeCell(output.Dash(it.OperationID)), output.SafeCell(output.Dash(it.Detail)))
+				detail := output.Dash(it.Detail)
+				if it.Repair != nil {
+					detail += fmt.Sprintf("; last recorded repair: %s, %s, attempt %d, reporting host %s, checked %s, reported %s", it.Repair.Repair, it.Repair.Reason, it.Repair.Attempt, output.Dash(it.Repair.HostID), it.Repair.CheckedAt, it.Repair.ReportedAt)
+				}
+				t.Row(group.state, output.SafeCell(it.Worker), output.SafeCell(output.Dash(it.Action)), output.SafeCell(it.Reason), output.SafeCell(output.Dash(it.OperationID)), output.SafeCell(detail))
 			}
 		}
 		if err := t.Flush(); err != nil {

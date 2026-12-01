@@ -11,6 +11,7 @@ import (
 
 	"github.com/hadron-memory/hadron-cli/internal/hostpoller"
 	"github.com/hadron-memory/hadron-cli/internal/orcaterm"
+	"github.com/hadron-memory/hadron-cli/internal/testagentpid"
 )
 
 // The real entry point uses os.Executable. Re-enter this test binary as the
@@ -28,6 +29,13 @@ import (
 // PATH executable too, without changing that client's credential scrubbing.
 // Explicit delivery.orca_bin fixtures still execute normally.
 func TestMain(m *testing.M) {
+	// cli#3516: no test may signal the agent running the suite (this package
+	// holds reset-context's read of HADRON_AGENT_PID). Refuse to run rather
+	// than run with the agent's pid in reach.
+	if err := testagentpid.Clear(); err != nil {
+		fmt.Fprintf(os.Stderr, "agent pid sandbox: %v\n", err)
+		os.Exit(1)
+	}
 	runInertSweepOrca2404()
 	failIfPrivateOrca2786()
 	runAmbientTrap2786()
