@@ -341,7 +341,7 @@ func TestProbeMultipleTerminals1390(t *testing.T) {
 	}
 }
 
-// Gino's P2 (blind, 4b46afaf): a name never resolves to the last match. A
+// A name never resolves to the last match. A
 // worker id wins, then an exact name, then a case-folded one; two at one step
 // is ambiguous, exit 2, without the name.
 func TestProbeWorkerMatchOrder1390(t *testing.T) {
@@ -370,7 +370,7 @@ func TestProbeWorkerMatchOrder1390(t *testing.T) {
 	}
 }
 
-// Gino's P2: endedAt's date is bounded by the terminal's last output, so a
+// endedAt's date is bounded by the terminal's last output, so a
 // terminal silent for two days does not read as finished today.
 func TestProbeLastTurnDateFromLastOutput1390(t *testing.T) {
 	r := newRig(t)
@@ -435,7 +435,7 @@ func TestProbeModelFamilyReadsThrough1390(t *testing.T) {
 	}
 }
 
-// Gino's P2 (blind delta): an error from the worker lookup leaves through
+// An error from the worker lookup leaves through
 // api.MapError, like the env.Reads one before it, so a raw server refusal
 // keeps its exit code instead of collapsing to 1.
 func TestProbeWorkersErrorIsMapped1390(t *testing.T) {

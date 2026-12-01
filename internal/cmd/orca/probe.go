@@ -77,10 +77,9 @@ type probed struct {
 }
 
 // resolveProbe finds the one terminal arg names (a terminal id, or a worker
-// name or id of the App) and reads it. Orca is listed first, so off the host
-// every probe exits 10 before anything else is asked.
-func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) (probed, error) {
-	client := orcaterm.NewReadOnlyClient(env.Orca)
+// name or id of the App) and reads it through client. Orca is listed first, so
+// off the host every probe exits 10 before anything else is asked.
+func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, client *orcaterm.Client, arg string) (probed, error) {
 	terms, err := client.List(ctx)
 	if err != nil {
 		return probed{}, exitcode.Newf(exitcode.OrcaUnreachable, "Orca is not reachable on this host: `hadron orca` reads Orca terminals and needs the Orca CLI and app here")
@@ -136,9 +135,15 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) 
 		p.multiple = true
 		return p, nil
 	}
-	p.t, p.terminal, p.sc, p.obs = pick.t, pick.t.Handle, pick.sc, pick.obs
-	shown, id := orcaterm.ScreenAgentFamily(pick.sc), pick.t.Identity()
-	p.shown = shown
+	p.read(pick.t, pick.sc, pick.obs)
+	return p, nil
+}
+
+// read records one terminal's screen and the family it shows.
+func (p *probed) read(t orcaterm.Terminal, sc *orcaterm.Screen, obs orcaterm.Observation) {
+	p.t, p.terminal, p.sc, p.obs = t, t.Handle, sc, obs
+	shown, id := orcaterm.ScreenAgentFamily(sc), t.Identity()
+	p.shown, p.family = shown, ""
 	switch {
 	case shown != "" && id != "" && shown != id:
 		// Two disagreeing signals: no family, so every probe answers unknown.
@@ -147,7 +152,6 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, arg string) 
 	default:
 		p.family = id
 	}
-	return p, nil
 }
 
 // unreadable is why the screen cannot answer at all, or nil when the family is
@@ -193,17 +197,19 @@ type probeSpec struct {
 	use, short, long, example string
 	build                     func(p probed) any
 	text                      func(dto any) string
+	subs                      []*cobra.Command
 }
 
 func newProbeCmd(f *cmdutil.Factory, env Env, s probeSpec) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:     s.use,
 		Short:   s.short,
 		Long:    s.long,
 		Example: s.example,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, err := resolveProbe(cmd.Context(), f, env, args[0])
+			// Read probes get a client that can only list and read.
+			p, err := resolveProbe(cmd.Context(), f, env, orcaterm.NewReadOnlyClient(env.Orca), args[0])
 			if err != nil {
 				return err
 			}
@@ -219,6 +225,8 @@ func newProbeCmd(f *cmdutil.Factory, env Env, s probeSpec) *cobra.Command {
 			})
 		},
 	}
+	cmd.AddCommand(s.subs...)
+	return cmd
 }
 
 // label is how a text line names the terminal: the worker, else the handle.
@@ -232,16 +240,15 @@ func label(worker, terminal *string) string {
 	return output.SafeCell(*terminal)
 }
 
-func unknownNote(r *tp.Reason) string {
+func reasonNote(r *tp.Reason) string {
 	if r == nil {
 		return ""
 	}
 	return " (" + string(*r) + ")"
 }
 
-// probeCommon is the help every probe shares: how a name is found, what it
-// never does, the exits.
-const probeCommon = `
+// probeArgs is how every command here finds its terminal, and its exits.
+const probeArgs = `
 Orca is the terminal app this team runs its workers in. <worker|terminal-id>
 is an Orca terminal id, or the name or id of one of the App's active workers,
 whose terminal is the one in a worktree whose worker-session binding (written
@@ -253,7 +260,11 @@ worker the App does not show, and a worker with no terminal on this host all
 exit 4 with the same message, which does not repeat the name. A worker id
 matches first, then an exact name, then a name in another case; two workers
 matching at the same step exit 2 (pass the id).
+`
 
+// probeCommon is the help every read probe shares: how a name is found, what
+// it never does, the keys and the exits.
+const probeCommon = probeArgs + `
 It reads one screen and never types into a terminal: its Orca client can only
 list and read. Orca must be running on this host with its CLI on PATH;
 otherwise exit 10, before anything else is asked.
@@ -291,7 +302,7 @@ the screen shows it, and text mode makes it safe for a terminal.
 		build: func(p probed) any { return buildInput(p) },
 		text: func(dto any) string {
 			r := dto.(tp.InputResult)
-			line := label(r.Worker, r.Terminal) + " " + string(r.Input) + unknownNote(r.Reason)
+			line := label(r.Worker, r.Terminal) + " " + string(r.Input) + reasonNote(r.Reason)
 			if r.Text != nil {
 				line += ": " + output.SafeCell(*r.Text)
 			}
@@ -345,10 +356,12 @@ terminal's last output as Orca reports it, else not after now. The time of
 day is exact; the date can be wrong by whole days. It is right when nothing
 printed after the turn ended. It is late by one day per full day that output
 went on after the turn (a background shell), and, when Orca reports no last
-output, by one day per full day the terminal has been idle. durationSeconds is how long the turn ran, read from the same
-line; it is null when that line draws no duration. Both are null unless the
-turn is finished. With --json the keys are: contract, worker, terminal, turn,
-endedAt, durationSeconds, reason, checkedAt.
+output, by one day per full day the terminal has been idle.
+
+durationSeconds is how long the turn ran, read from the same line; it is null
+when that line draws no duration. Both are null unless the turn is finished.
+With --json the keys are: contract, worker, terminal, turn, endedAt,
+durationSeconds, reason, checkedAt.
 
   {"contract":"terminal-last-turn@1","worker":"Joshua","terminal":"term_50a6","turn":"finished","endedAt":"2026-10-29T15:54:00Z","durationSeconds":70,"reason":null,"checkedAt":"2026-10-29T16:31:40Z"}
 ` + probeCommon,
@@ -357,7 +370,7 @@ endedAt, durationSeconds, reason, checkedAt.
 		build: func(p probed) any { return buildLastTurn(p) },
 		text: func(dto any) string {
 			r := dto.(tp.LastTurnResult)
-			line := label(r.Worker, r.Terminal) + " " + string(r.Turn) + unknownNote(r.Reason)
+			line := label(r.Worker, r.Terminal) + " " + string(r.Turn) + reasonNote(r.Reason)
 			if r.EndedAt != nil {
 				line += ", ended " + r.EndedAt.UTC().Format(time.RFC3339)
 			}
@@ -423,10 +436,11 @@ measure, reason, checkedAt.
 		example: `  hadron orca terminal context Jibril
   hadron orca terminal context term_80ae --json`,
 		build: func(p probed) any { return buildContext(p) },
+		subs:  []*cobra.Command{newCmdContextReset(f, env)},
 		text: func(dto any) string {
 			r := dto.(tp.ContextResult)
 			if r.PercentLeft == nil || r.Measure == nil {
-				return label(r.Worker, r.Terminal) + " unknown" + unknownNote(r.Reason)
+				return label(r.Worker, r.Terminal) + " unknown" + reasonNote(r.Reason)
 			}
 			return fmt.Sprintf("%s %d%% left (%s)", label(r.Worker, r.Terminal), *r.PercentLeft, *r.Measure)
 		},
@@ -484,7 +498,7 @@ worker, terminal, agent, family, model, reason, checkedAt.
 			if r.Family != nil {
 				line += " " + *r.Family
 			} else {
-				line += " unknown" + unknownNote(r.Reason)
+				line += " unknown" + reasonNote(r.Reason)
 			}
 			if r.Model != nil {
 				line += ": " + output.SafeCell(*r.Model)
