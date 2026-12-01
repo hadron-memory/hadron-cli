@@ -66,7 +66,9 @@ than one agent terminal is ambiguous). The probes use both, so a probe and
   the composer counts (below Claude Code's bottom rule, below Codex's `›`
   prompt line; cli#3465), so a transcript quoting a footer is not a figure,
   and a taller or shorter footer does not move the boundary. A screen with no
-  composer has no footer to read.
+  composer has no footer to read: Claude Code's box is the last two rules
+  with the `❯` prompt opening it, so two transcript rules with no prompt
+  between them are no composer (cli#3465 blind F1).
 - **Model and family.** `model` is the display name the screen draws (Codex's
   footer, effort word dropped; Claude Code's start banner, only until it
   scrolls away). A Codex screen is the `codex` family whatever its model. A
@@ -75,7 +77,8 @@ than one agent terminal is ambiguous). The probes use both, so a probe and
   claude, glm, kimi); a name on no list is `unrecognized`. Each word counts
   only as a whole word, at the start or after a non-letter and followed by
   the end or a non-letter, digits allowed (`glm5`, `claude-opus-5-5`); a name
-  beginning `claude` is claude. `Akimi 2` is on no list (cli#3465). Nothing is guessed
+  beginning `claude` is claude whatever other family word it holds (`Claude Kimi`
+  is claude; cli#3465 blind F2). `Akimi 2` is on no list (cli#3465). Nothing is guessed
   from a worker's name, role or launcher profile.
 - **Times as `status` prints them.** `checkedAt` UTC to the second;
   `endedAt` is `LastTurnAt` (time of day on screen, the latest such time not in

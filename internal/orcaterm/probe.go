@@ -108,16 +108,21 @@ func ContextLeft(sc *Screen, family string) (percent int, measure ContextMeasure
 }
 
 // footer is the lines under the composer, newest first: below Claude Code's
-// bottom rule (the last of the box's two) or below Codex's `›` prompt line.
-// Both harnesses draw their context figure there, however many lines the
-// footer has; a figure higher up is transcript text (a reply quoting a
-// footer), not the harness's own. No composer on screen is no footer.
+// bottom rule (the last of the box's two, with the `❯` prompt opening the box
+// between them) or below Codex's `›` prompt line. Both harnesses draw their
+// context figure there, however many lines the footer has; a figure higher up
+// is transcript text (a reply quoting a footer), not the harness's own. No
+// composer on screen is no footer: two rules with no prompt between them are
+// transcript (cli#3465 blind F1).
 func footer(tail []string, family string) []string {
 	below := -1
 	switch family {
 	case "claude":
 		if rules := ruleIndexes(tail); len(rules) >= 2 {
-			below = rules[len(rules)-1]
+			open, closing := rules[len(rules)-2], rules[len(rules)-1]
+			if closing > open+1 && strings.HasPrefix(tail[open+1], "❯") {
+				below = closing
+			}
 		}
 	case "codex":
 		below = lastPromptLine(tail)
@@ -204,16 +209,20 @@ func familyWord(words ...string) *regexp.Regexp {
 
 // ModelFamily is the team's family name for a model name a screen draws:
 // claude for Anthropic's model names, glm and kimi for theirs, and "" for
-// a name on no list (never guessed). A Codex screen's family is codex
-// whatever its model, so it is not asked here.
+// a name on no list (never guessed). A name beginning claude is claude
+// whatever else it holds (cli#3465 blind F2); otherwise glm, then kimi, then
+// Anthropic's model words. A Codex screen's family is codex whatever its
+// model, so it is not asked here.
 func ModelFamily(model string) string {
 	m := strings.ToLower(model)
 	switch {
+	case strings.HasPrefix(m, "claude"):
+		return "claude"
 	case glmWord.MatchString(m):
 		return "glm"
 	case kimiWord.MatchString(m):
 		return "kimi"
-	case strings.HasPrefix(m, "claude") || claudeWord.MatchString(m):
+	case claudeWord.MatchString(m):
 		return "claude"
 	}
 	return ""
