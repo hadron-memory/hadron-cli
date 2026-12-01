@@ -116,12 +116,11 @@ func noCredentialFactory2564(t *testing.T) *cmdutil.Factory {
 // place. Step 1 shows it was (same service/host key, the factory dials out
 // instead of reporting no credential); step 2 shows the helper drops it.
 func TestNoCredentialFactoryDropsPlantedKeychainLogin2564(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	server.Close() // connection refused: a found credential ends in unreachable
-	host := auth.Host(server.URL)
+	// A found credential ends in unreachable (#3404): an address nothing can answer, not a
+	// closed server's freed port, which another process can rebind and answer mid-test.
+	host := auth.Host(neverOpenedServerURL)
 	run := func(f *cmdutil.Factory) error {
-		f.ServerFlag = server.URL
-		f.HTTPClient = server.Client()
+		f.ServerFlag = neverOpenedServerURL
 		_, err := findFilteredTargets(context.Background(), f, "hrn:app:test.com:team", nil)
 		return err
 	}
@@ -163,16 +162,15 @@ func TestFindFilteredTargetErrorCodes2483(t *testing.T) {
 	})
 	t.Run("transport unreachable", func(t *testing.T) {
 		t.Setenv("HADRON_TOKEN", "fake2483")
-		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-		server.Close() // connection refused from here on
+		// A transport failure the dial itself produces (#3404): port 0 is an address nothing
+		// can answer, unlike a closed server's freed port, which another process can rebind.
 		f := cmdutil.NewFactory()
-		f.ServerFlag = server.URL
-		f.HTTPClient = server.Client()
+		f.ServerFlag = neverOpenedServerURL
 		_, err := findFilteredTargets(context.Background(), f, "hrn:app:test.com:team", nil)
 		if err == nil || err.Error() != "team_roster_unreachable" || exitcode.FromError(err) != exitcode.Error {
 			t.Fatalf("got %v, want fixed team_roster_unreachable", err)
 		}
-		if strings.Contains(err.Error(), server.URL) {
+		if strings.Contains(err.Error(), neverOpenedServerURL) {
 			t.Fatal("raw transport text in the fixed code", err)
 		}
 	})

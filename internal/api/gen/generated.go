@@ -10705,6 +10705,85 @@ func (v *AgentTaskIndexListResponse) GetAgentTaskList() []*AgentTaskIndexListAge
 	return v.AgentTaskList
 }
 
+// AgentTaskLintAgentTaskLintRoleTaskLintReport includes the requested fields of the GraphQL type RoleTaskLintReport.
+// The GraphQL type's documentation follows.
+//
+// #5170 - the role-task set linter's answer for one Agent.
+type AgentTaskLintAgentTaskLintRoleTaskLintReport struct {
+	TaskCount int `json:"taskCount"`
+	// How many findings have severity ERROR; a client exits non-zero when it is above zero.
+	ErrorCount int                                                                        `json:"errorCount"`
+	Findings   []*AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding `json:"findings"`
+}
+
+// GetTaskCount returns AgentTaskLintAgentTaskLintRoleTaskLintReport.TaskCount, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetTaskCount() int { return v.TaskCount }
+
+// GetErrorCount returns AgentTaskLintAgentTaskLintRoleTaskLintReport.ErrorCount, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetErrorCount() int { return v.ErrorCount }
+
+// GetFindings returns AgentTaskLintAgentTaskLintRoleTaskLintReport.Findings, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReport) GetFindings() []*AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding {
+	return v.Findings
+}
+
+// AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding includes the requested fields of the GraphQL type RoleTaskLintFinding.
+// The GraphQL type's documentation follows.
+//
+// #5170 - one finding of the role-task set linter. The rule ids are stable once shipped.
+type AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding struct {
+	Severity RoleTaskLintSeverity `json:"severity"`
+	// Stable rule id, e.g. same-trigger, near-duplicate, dead-link, orphan, export-name-collision.
+	Rule string `json:"rule"`
+	// The task URN(s) involved, sorted. A dead-link names only the task holding the link, never its target.
+	TaskUrns []string `json:"taskUrns"`
+	// The text or edge involved, as authored; null when there is none.
+	Quote *string `json:"quote"`
+	// One line saying what to do.
+	Message string `json:"message"`
+}
+
+// GetSeverity returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Severity, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetSeverity() RoleTaskLintSeverity {
+	return v.Severity
+}
+
+// GetRule returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Rule, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetRule() string {
+	return v.Rule
+}
+
+// GetTaskUrns returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.TaskUrns, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetTaskUrns() []string {
+	return v.TaskUrns
+}
+
+// GetQuote returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Quote, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetQuote() *string {
+	return v.Quote
+}
+
+// GetMessage returns AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding.Message, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintAgentTaskLintRoleTaskLintReportFindingsRoleTaskLintFinding) GetMessage() string {
+	return v.Message
+}
+
+// AgentTaskLintResponse is returned by AgentTaskLint on success.
+type AgentTaskLintResponse struct {
+	// #5170 - lint an Agent's role tasks as a set: the same tasks agentTaskList returns (hrn:node:hadronmemory.com:specs:cor:dmo:050:15),
+	// read through the same gate, so a task or link target the caller cannot read is never named: a link into an
+	// unreadable memory answers byte-identically to a link to a missing node (hrn:node:hadronmemory.com:specs:cor:api:140:03).
+	// Deterministic and model-free; it reports and never fixes. hadron_agent_task_lint returns the same answer.
+	// An unknown or unreadable Agent is AGENT_NOT_FOUND alike. An Agent with more than 1500 tasks is refused
+	// ROLE_TASK_LINT_TOO_LARGE (extensions limit and count), judged on the count before any task is read.
+	AgentTaskLint *AgentTaskLintAgentTaskLintRoleTaskLintReport `json:"agentTaskLint"`
+}
+
+// GetAgentTaskLint returns AgentTaskLintResponse.AgentTaskLint, and is useful for accessing the field via an interface.
+func (v *AgentTaskLintResponse) GetAgentTaskLint() *AgentTaskLintAgentTaskLintRoleTaskLintReport {
+	return v.AgentTaskLint
+}
+
 // AgentTaskListAgentTasksPageAgentTaskPage includes the requested fields of the GraphQL type AgentTaskPage.
 // The GraphQL type's documentation follows.
 //
@@ -23031,9 +23110,11 @@ type AiSpendAiSpendAiSpendSummaryRowsAiSpendRow struct {
 	TokensOut string `json:"tokensOut"`
 	// Sum of the cost of the priced units, in micro-cents. Units with no price are not in it; see unpricedEvents.
 	CostMicroCents string `json:"costMicroCents"`
+	// Over the units with a cost correction, the newest corrected cost minus the original cost, in micro-cents (negative when the units were overpriced); 0 when none was corrected. costMicroCents stays the original (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	CorrectionMicroCents string `json:"correctionMicroCents"`
 	// Units with no recorded price: shown as unpriced, never as a zero cost.
 	UnpricedEvents int `json:"unpricedEvents"`
-	// The absolute sum of the debits of the units, in micro-cents. A separate figure from cost.
+	// The absolute sum of the debits of the units, less what their cost corrections returned (and plus what they took), in micro-cents: what the account actually paid. A separate figure from cost.
 	ChargedMicroCents string `json:"chargedMicroCents"`
 }
 
@@ -23052,6 +23133,11 @@ func (v *AiSpendAiSpendAiSpendSummaryRowsAiSpendRow) GetTokensOut() string { ret
 // GetCostMicroCents returns AiSpendAiSpendAiSpendSummaryRowsAiSpendRow.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *AiSpendAiSpendAiSpendSummaryRowsAiSpendRow) GetCostMicroCents() string {
 	return v.CostMicroCents
+}
+
+// GetCorrectionMicroCents returns AiSpendAiSpendAiSpendSummaryRowsAiSpendRow.CorrectionMicroCents, and is useful for accessing the field via an interface.
+func (v *AiSpendAiSpendAiSpendSummaryRowsAiSpendRow) GetCorrectionMicroCents() string {
+	return v.CorrectionMicroCents
 }
 
 // GetUnpricedEvents returns AiSpendAiSpendAiSpendSummaryRowsAiSpendRow.UnpricedEvents, and is useful for accessing the field via an interface.
@@ -24372,6 +24458,14 @@ func (v *AnswerQuestionResponse) GetAnswerQuestion() *AnswerQuestionAnswerQuesti
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppAgentEffectiveRosterApp struct {
 	AppAgentRosterData `json:"-"`
 	// Agents installed in this App, by a physical row or derived from a direct
@@ -24565,6 +24659,14 @@ func (v *AppAgentEffectiveRosterResponse) GetApp() *AppAgentEffectiveRosterApp {
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppAgentInstallationRosterApp struct {
 	AppAgentRosterData `json:"-"`
 	// Agents installed in this App, by a physical row or derived from a direct
@@ -24748,6 +24850,14 @@ func (v *AppAgentInstallationRosterResponse) GetApp() *AppAgentInstallationRoste
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppAgentRosterApp struct {
 	AppAgentRosterData `json:"-"`
 }
@@ -24835,6 +24945,14 @@ func (v *AppAgentRosterApp) __premarshalJSON() (*__premarshalAppAgentRosterApp, 
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppAgentRosterData struct {
 	Id   string `json:"id"`
 	Urn  string `json:"urn"`
@@ -25618,6 +25736,14 @@ func (v *AppKeysScopesRows1595ScopesAppKeyScope) GetGrantedBy() string { return 
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppMemberRolesApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -25655,6 +25781,14 @@ func (v *AppMemberRolesResponse) GetApp() *AppMemberRolesApp { return v.App }
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppMembersApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -25718,223 +25852,6 @@ type AppMembersResponse struct {
 
 // GetApp returns AppMembersResponse.App, and is useful for accessing the field via an interface.
 func (v *AppMembersResponse) GetApp() *AppMembersApp { return v.App }
-
-// AppMemoryGrantFields includes the GraphQL fields of AppMemoryWriteGrant requested by the fragment AppMemoryGrantFields.
-// The GraphQL type's documentation follows.
-//
-// #2484: an App's write grant on one memory under one loc prefix, for the App's userless runs only. It permits node create and update at the prefix and its colon-boundary descendants, checked live at each write; never delete, edges, memory settings or stored files, and nothing for another App's run, a user-backed run, an App key or a worker. A revoked grant stays as a terminal row. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type AppMemoryGrantFields struct {
-	Id    string `json:"id"`
-	AppId string `json:"appId"`
-	// The granted memory. Null when the grant is on someone's personal or private memory and the caller is not its owner.
-	MemoryUrn *string `json:"memoryUrn"`
-	// The loc prefix: the loc itself and its colon-boundary descendants (reports:team-progress does not cover reports:team-progressX). #4734: null whenever memoryUrn is null, because a prefix names content inside a memory the caller may not know exists; never shown without its memory URN.
-	Prefix *string `json:"prefix"`
-	// The register line this grant cites. A citation only, never evidence that the line exists. #4734: null whenever memoryUrn is null, as prefix is.
-	RegisterNodeUrn *string `json:"registerNodeUrn"`
-	// The person who set it.
-	GrantedBy string  `json:"grantedBy"`
-	CreatedAt string  `json:"createdAt"`
-	RevokedAt *string `json:"revokedAt"`
-	RevokedBy *string `json:"revokedBy"`
-	// True when this live grant can no longer take effect because its target memory is no longer one a write grant may target (for example an Agent system memory, or one later encrypted): the row is accurate but authorizes nothing, and only a revoke clears it. Derived at read by the same function the write doors call, never stored, and gone when the memory qualifies again. False on a revoked row and on an effective one. Null when memoryUrn is null (the memory is concealed from the caller). hrn:node:hadronmemory.com:specs:cor:agt:010:01
-	NotEffective *bool `json:"notEffective"`
-	// Why notEffective is true: system, encrypted, install-memory, no-owner or tenancy; null otherwise, and null whenever memoryUrn is null. Display only: a client must not branch on a value it does not know.
-	NotEffectiveReason *string `json:"notEffectiveReason"`
-}
-
-// GetId returns AppMemoryGrantFields.Id, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetId() string { return v.Id }
-
-// GetAppId returns AppMemoryGrantFields.AppId, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetAppId() string { return v.AppId }
-
-// GetMemoryUrn returns AppMemoryGrantFields.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetMemoryUrn() *string { return v.MemoryUrn }
-
-// GetPrefix returns AppMemoryGrantFields.Prefix, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetPrefix() *string { return v.Prefix }
-
-// GetRegisterNodeUrn returns AppMemoryGrantFields.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetRegisterNodeUrn() *string { return v.RegisterNodeUrn }
-
-// GetGrantedBy returns AppMemoryGrantFields.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetGrantedBy() string { return v.GrantedBy }
-
-// GetCreatedAt returns AppMemoryGrantFields.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetCreatedAt() string { return v.CreatedAt }
-
-// GetRevokedAt returns AppMemoryGrantFields.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetRevokedAt() *string { return v.RevokedAt }
-
-// GetRevokedBy returns AppMemoryGrantFields.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetRevokedBy() *string { return v.RevokedBy }
-
-// GetNotEffective returns AppMemoryGrantFields.NotEffective, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetNotEffective() *bool { return v.NotEffective }
-
-// GetNotEffectiveReason returns AppMemoryGrantFields.NotEffectiveReason, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantFields) GetNotEffectiveReason() *string { return v.NotEffectiveReason }
-
-// Pre-#4031 grant projection. These documents are used only after a complete
-// pre-execution validation refusal naming the two new fields on this type.
-type AppMemoryGrantLegacyFields struct {
-	Id    string `json:"id"`
-	AppId string `json:"appId"`
-	// The granted memory. Null when the grant is on someone's personal or private memory and the caller is not its owner.
-	MemoryUrn *string `json:"memoryUrn"`
-	// The loc prefix: the loc itself and its colon-boundary descendants (reports:team-progress does not cover reports:team-progressX). #4734: null whenever memoryUrn is null, because a prefix names content inside a memory the caller may not know exists; never shown without its memory URN.
-	Prefix *string `json:"prefix"`
-	// The register line this grant cites. A citation only, never evidence that the line exists. #4734: null whenever memoryUrn is null, as prefix is.
-	RegisterNodeUrn *string `json:"registerNodeUrn"`
-	// The person who set it.
-	GrantedBy string  `json:"grantedBy"`
-	CreatedAt string  `json:"createdAt"`
-	RevokedAt *string `json:"revokedAt"`
-	RevokedBy *string `json:"revokedBy"`
-}
-
-// GetId returns AppMemoryGrantLegacyFields.Id, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetId() string { return v.Id }
-
-// GetAppId returns AppMemoryGrantLegacyFields.AppId, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetAppId() string { return v.AppId }
-
-// GetMemoryUrn returns AppMemoryGrantLegacyFields.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetMemoryUrn() *string { return v.MemoryUrn }
-
-// GetPrefix returns AppMemoryGrantLegacyFields.Prefix, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetPrefix() *string { return v.Prefix }
-
-// GetRegisterNodeUrn returns AppMemoryGrantLegacyFields.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetRegisterNodeUrn() *string { return v.RegisterNodeUrn }
-
-// GetGrantedBy returns AppMemoryGrantLegacyFields.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetGrantedBy() string { return v.GrantedBy }
-
-// GetCreatedAt returns AppMemoryGrantLegacyFields.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetCreatedAt() string { return v.CreatedAt }
-
-// GetRevokedAt returns AppMemoryGrantLegacyFields.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetRevokedAt() *string { return v.RevokedAt }
-
-// GetRevokedBy returns AppMemoryGrantLegacyFields.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyFields) GetRevokedBy() *string { return v.RevokedBy }
-
-// AppMemoryGrantLegacyRow1946 includes the requested fields of the GraphQL type AppMemoryWriteGrant.
-// The GraphQL type's documentation follows.
-//
-// #2484: an App's write grant on one memory under one loc prefix, for the App's userless runs only. It permits node create and update at the prefix and its colon-boundary descendants, checked live at each write; never delete, edges, memory settings or stored files, and nothing for another App's run, a user-backed run, an App key or a worker. A revoked grant stays as a terminal row. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type AppMemoryGrantLegacyRow1946 struct {
-	AppMemoryGrantLegacyFields `json:"-"`
-}
-
-// GetId returns AppMemoryGrantLegacyRow1946.Id, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetId() string { return v.AppMemoryGrantLegacyFields.Id }
-
-// GetAppId returns AppMemoryGrantLegacyRow1946.AppId, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetAppId() string { return v.AppMemoryGrantLegacyFields.AppId }
-
-// GetMemoryUrn returns AppMemoryGrantLegacyRow1946.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetMemoryUrn() *string {
-	return v.AppMemoryGrantLegacyFields.MemoryUrn
-}
-
-// GetPrefix returns AppMemoryGrantLegacyRow1946.Prefix, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetPrefix() *string { return v.AppMemoryGrantLegacyFields.Prefix }
-
-// GetRegisterNodeUrn returns AppMemoryGrantLegacyRow1946.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetRegisterNodeUrn() *string {
-	return v.AppMemoryGrantLegacyFields.RegisterNodeUrn
-}
-
-// GetGrantedBy returns AppMemoryGrantLegacyRow1946.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetGrantedBy() string {
-	return v.AppMemoryGrantLegacyFields.GrantedBy
-}
-
-// GetCreatedAt returns AppMemoryGrantLegacyRow1946.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetCreatedAt() string {
-	return v.AppMemoryGrantLegacyFields.CreatedAt
-}
-
-// GetRevokedAt returns AppMemoryGrantLegacyRow1946.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetRevokedAt() *string {
-	return v.AppMemoryGrantLegacyFields.RevokedAt
-}
-
-// GetRevokedBy returns AppMemoryGrantLegacyRow1946.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryGrantLegacyRow1946) GetRevokedBy() *string {
-	return v.AppMemoryGrantLegacyFields.RevokedBy
-}
-
-func (v *AppMemoryGrantLegacyRow1946) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*AppMemoryGrantLegacyRow1946
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.AppMemoryGrantLegacyRow1946 = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AppMemoryGrantLegacyFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalAppMemoryGrantLegacyRow1946 struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	RegisterNodeUrn *string `json:"registerNodeUrn"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-}
-
-func (v *AppMemoryGrantLegacyRow1946) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *AppMemoryGrantLegacyRow1946) __premarshalJSON() (*__premarshalAppMemoryGrantLegacyRow1946, error) {
-	var retval __premarshalAppMemoryGrantLegacyRow1946
-
-	retval.Id = v.AppMemoryGrantLegacyFields.Id
-	retval.AppId = v.AppMemoryGrantLegacyFields.AppId
-	retval.MemoryUrn = v.AppMemoryGrantLegacyFields.MemoryUrn
-	retval.Prefix = v.AppMemoryGrantLegacyFields.Prefix
-	retval.RegisterNodeUrn = v.AppMemoryGrantLegacyFields.RegisterNodeUrn
-	retval.GrantedBy = v.AppMemoryGrantLegacyFields.GrantedBy
-	retval.CreatedAt = v.AppMemoryGrantLegacyFields.CreatedAt
-	retval.RevokedAt = v.AppMemoryGrantLegacyFields.RevokedAt
-	retval.RevokedBy = v.AppMemoryGrantLegacyFields.RevokedBy
-	return &retval, nil
-}
 
 // AppMemoryScopeAppMemoryScopeAppScopedMemoryPage includes the requested fields of the GraphQL type AppScopedMemoryPage.
 // The GraphQL type's documentation follows.
@@ -26068,177 +25985,6 @@ var AllAppMemorySourceKind = []AppMemorySourceKind{
 	AppMemorySourceKindTeamSpace,
 }
 
-// AppMemoryWriteGrantsInstructedLegacyResponse is returned by AppMemoryWriteGrantsInstructedLegacy on success.
-type AppMemoryWriteGrantsInstructedLegacyResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Read the App's memory.write grants from the grant listing instead.
-	AppMemoryWriteGrants []*AppMemoryGrantLegacyRow1946 `json:"appMemoryWriteGrants"`
-}
-
-// GetAppMemoryWriteGrants returns AppMemoryWriteGrantsInstructedLegacyResponse.AppMemoryWriteGrants, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsInstructedLegacyResponse) GetAppMemoryWriteGrants() []*AppMemoryGrantLegacyRow1946 {
-	return v.AppMemoryWriteGrants
-}
-
-// AppMemoryWriteGrantsInstructedResponse is returned by AppMemoryWriteGrantsInstructed on success.
-type AppMemoryWriteGrantsInstructedResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Read the App's memory.write grants from the grant listing instead.
-	AppMemoryWriteGrants []*AppMemoryWriteGrantsRows1595 `json:"appMemoryWriteGrants"`
-}
-
-// GetAppMemoryWriteGrants returns AppMemoryWriteGrantsInstructedResponse.AppMemoryWriteGrants, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsInstructedResponse) GetAppMemoryWriteGrants() []*AppMemoryWriteGrantsRows1595 {
-	return v.AppMemoryWriteGrants
-}
-
-// AppMemoryWriteGrantsLegacyResponse is returned by AppMemoryWriteGrantsLegacy on success.
-type AppMemoryWriteGrantsLegacyResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Read the App's memory.write grants from the grant listing instead.
-	AppMemoryWriteGrants []*AppMemoryGrantLegacyRow1946 `json:"appMemoryWriteGrants"`
-}
-
-// GetAppMemoryWriteGrants returns AppMemoryWriteGrantsLegacyResponse.AppMemoryWriteGrants, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsLegacyResponse) GetAppMemoryWriteGrants() []*AppMemoryGrantLegacyRow1946 {
-	return v.AppMemoryWriteGrants
-}
-
-// AppMemoryWriteGrantsResponse is returned by AppMemoryWriteGrants on success.
-type AppMemoryWriteGrantsResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Read the App's memory.write grants from the grant listing instead.
-	AppMemoryWriteGrants []*AppMemoryWriteGrantsRows1595 `json:"appMemoryWriteGrants"`
-}
-
-// GetAppMemoryWriteGrants returns AppMemoryWriteGrantsResponse.AppMemoryWriteGrants, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsResponse) GetAppMemoryWriteGrants() []*AppMemoryWriteGrantsRows1595 {
-	return v.AppMemoryWriteGrants
-}
-
-// AppMemoryWriteGrantsRows1595 includes the requested fields of the GraphQL type AppMemoryWriteGrant.
-// The GraphQL type's documentation follows.
-//
-// #2484: an App's write grant on one memory under one loc prefix, for the App's userless runs only. It permits node create and update at the prefix and its colon-boundary descendants, checked live at each write; never delete, edges, memory settings or stored files, and nothing for another App's run, a user-backed run, an App key or a worker. A revoked grant stays as a terminal row. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type AppMemoryWriteGrantsRows1595 struct {
-	AppMemoryGrantFields `json:"-"`
-}
-
-// GetId returns AppMemoryWriteGrantsRows1595.Id, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetId() string { return v.AppMemoryGrantFields.Id }
-
-// GetAppId returns AppMemoryWriteGrantsRows1595.AppId, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetAppId() string { return v.AppMemoryGrantFields.AppId }
-
-// GetMemoryUrn returns AppMemoryWriteGrantsRows1595.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetMemoryUrn() *string {
-	return v.AppMemoryGrantFields.MemoryUrn
-}
-
-// GetPrefix returns AppMemoryWriteGrantsRows1595.Prefix, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetPrefix() *string { return v.AppMemoryGrantFields.Prefix }
-
-// GetRegisterNodeUrn returns AppMemoryWriteGrantsRows1595.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetRegisterNodeUrn() *string {
-	return v.AppMemoryGrantFields.RegisterNodeUrn
-}
-
-// GetGrantedBy returns AppMemoryWriteGrantsRows1595.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetGrantedBy() string { return v.AppMemoryGrantFields.GrantedBy }
-
-// GetCreatedAt returns AppMemoryWriteGrantsRows1595.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetCreatedAt() string { return v.AppMemoryGrantFields.CreatedAt }
-
-// GetRevokedAt returns AppMemoryWriteGrantsRows1595.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetRevokedAt() *string {
-	return v.AppMemoryGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns AppMemoryWriteGrantsRows1595.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetRevokedBy() *string {
-	return v.AppMemoryGrantFields.RevokedBy
-}
-
-// GetNotEffective returns AppMemoryWriteGrantsRows1595.NotEffective, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetNotEffective() *bool {
-	return v.AppMemoryGrantFields.NotEffective
-}
-
-// GetNotEffectiveReason returns AppMemoryWriteGrantsRows1595.NotEffectiveReason, and is useful for accessing the field via an interface.
-func (v *AppMemoryWriteGrantsRows1595) GetNotEffectiveReason() *string {
-	return v.AppMemoryGrantFields.NotEffectiveReason
-}
-
-func (v *AppMemoryWriteGrantsRows1595) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*AppMemoryWriteGrantsRows1595
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.AppMemoryWriteGrantsRows1595 = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AppMemoryGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalAppMemoryWriteGrantsRows1595 struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	RegisterNodeUrn *string `json:"registerNodeUrn"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-
-	NotEffective *bool `json:"notEffective"`
-
-	NotEffectiveReason *string `json:"notEffectiveReason"`
-}
-
-func (v *AppMemoryWriteGrantsRows1595) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *AppMemoryWriteGrantsRows1595) __premarshalJSON() (*__premarshalAppMemoryWriteGrantsRows1595, error) {
-	var retval __premarshalAppMemoryWriteGrantsRows1595
-
-	retval.Id = v.AppMemoryGrantFields.Id
-	retval.AppId = v.AppMemoryGrantFields.AppId
-	retval.MemoryUrn = v.AppMemoryGrantFields.MemoryUrn
-	retval.Prefix = v.AppMemoryGrantFields.Prefix
-	retval.RegisterNodeUrn = v.AppMemoryGrantFields.RegisterNodeUrn
-	retval.GrantedBy = v.AppMemoryGrantFields.GrantedBy
-	retval.CreatedAt = v.AppMemoryGrantFields.CreatedAt
-	retval.RevokedAt = v.AppMemoryGrantFields.RevokedAt
-	retval.RevokedBy = v.AppMemoryGrantFields.RevokedBy
-	retval.NotEffective = v.AppMemoryGrantFields.NotEffective
-	retval.NotEffectiveReason = v.AppMemoryGrantFields.NotEffectiveReason
-	return &retval, nil
-}
-
 // AppNodesPageAppNodesPageNodePage includes the requested fields of the GraphQL type NodePage.
 // The GraphQL type's documentation follows.
 //
@@ -26318,6 +26064,14 @@ func (v *AppNodesPageResponse) GetAppNodesPage() *AppNodesPageAppNodesPageNodePa
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppPropertiesGetApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -26481,6 +26235,11 @@ func (v *AppRunAppRun) GetBudgetTokensInitial() *int { return v.AppRunFields.Bud
 // GetCostMicroCents returns AppRunAppRun.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *AppRunAppRun) GetCostMicroCents() *string { return v.AppRunFields.CostMicroCents }
 
+// GetCorrectedCostMicroCents returns AppRunAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *AppRunAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns AppRunAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *AppRunAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -26572,6 +26331,8 @@ type __premarshalAppRunAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -26620,6 +26381,7 @@ func (v *AppRunAppRun) __premarshalJSON() (*__premarshalAppRunAppRun, error) {
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -26667,10 +26429,14 @@ type AppRunFields struct {
 	// Priced LLM cost of this run in micro-cents (1e-8 USD), as a string (#2439):
 	// the sum of its usage events' cost. Events with no known price add nothing.
 	// NULL means UNKNOWN (a run minted before the counter existed), not zero.
-	CostMicroCents *string          `json:"costMicroCents"`
-	TimeoutMs      *int             `json:"timeoutMs"`
-	Policy         *json.RawMessage `json:"policy"`
-	EventData      *json.RawMessage `json:"eventData"`
+	CostMicroCents *string `json:"costMicroCents"`
+	// The run's cost after cost corrections, in micro-cents as a string: its recorded cost plus, for each of its units that was
+	// corrected, the newest corrected cost minus the original. Null when the run's cost is unknown or none of its units was
+	// corrected (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). costMicroCents stays the original.
+	CorrectedCostMicroCents *string          `json:"correctedCostMicroCents"`
+	TimeoutMs               *int             `json:"timeoutMs"`
+	Policy                  *json.RawMessage `json:"policy"`
+	EventData               *json.RawMessage `json:"eventData"`
 	// The run envelope (plan-multi-node D-MN-1): fields extracted by flow nodes as the walker advances. eventData stays the immutable trigger payload; on key collision the envelope wins.
 	Data    *json.RawMessage `json:"data"`
 	Failure *json.RawMessage `json:"failure"`
@@ -26738,6 +26504,9 @@ func (v *AppRunFields) GetBudgetTokensInitial() *int { return v.BudgetTokensInit
 
 // GetCostMicroCents returns AppRunFields.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *AppRunFields) GetCostMicroCents() *string { return v.CostMicroCents }
+
+// GetCorrectedCostMicroCents returns AppRunFields.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *AppRunFields) GetCorrectedCostMicroCents() *string { return v.CorrectedCostMicroCents }
 
 // GetTimeoutMs returns AppRunFields.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *AppRunFields) GetTimeoutMs() *int { return v.TimeoutMs }
@@ -26982,6 +26751,11 @@ func (v *AppRunsAppRunsAppRunsPageItemsAppRun) GetCostMicroCents() *string {
 	return v.AppRunFields.CostMicroCents
 }
 
+// GetCorrectedCostMicroCents returns AppRunsAppRunsAppRunsPageItemsAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *AppRunsAppRunsAppRunsPageItemsAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns AppRunsAppRunsAppRunsPageItemsAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *AppRunsAppRunsAppRunsPageItemsAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -27083,6 +26857,8 @@ type __premarshalAppRunsAppRunsAppRunsPageItemsAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -27131,6 +26907,7 @@ func (v *AppRunsAppRunsAppRunsPageItemsAppRun) __premarshalJSON() (*__premarshal
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -28535,6 +28312,14 @@ func (v *AppsAppsAppsPage) GetItems() []*AppsAppsAppsPageItemsApp { return v.Ite
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type AppsAppsAppsPageItemsApp struct {
 	Id      string  `json:"id"`
 	Urn     string  `json:"urn"`
@@ -29258,6 +29043,87 @@ func (v *AttachMemoryToAppResponse) GetAttachMemoryToApp() *AttachMemoryToAppAtt
 	return v.AttachMemoryToApp
 }
 
+// AttachableMemoriesAttachableMemoriesMemoriesPage includes the requested fields of the GraphQL type MemoriesPage.
+type AttachableMemoriesAttachableMemoriesMemoriesPage struct {
+	Total int                                                            `json:"total"`
+	Items []*AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory `json:"items"`
+}
+
+// GetTotal returns AttachableMemoriesAttachableMemoriesMemoriesPage.Total, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPage) GetTotal() int { return v.Total }
+
+// GetItems returns AttachableMemoriesAttachableMemoriesMemoriesPage.Items, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPage) GetItems() []*AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory {
+	return v.Items
+}
+
+// AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory includes the requested fields of the GraphQL type Memory.
+// The GraphQL type's documentation follows.
+//
+// A Hadron memory (git repo + branch settings).
+type AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory struct {
+	Id string `json:"id"`
+	// The memory's URN, grammar v2 (cor:urn:010:01): hrn:mem:<root>:<slug...>,
+	// emitted by safeCanonicalUrn/emitEntityUrnV2 from the stored urn — so a v1
+	// double-colon chain, a legacy single-colon row and an already-v2 row all read
+	// back identically here. <slug...> is one atom for a migrated memory but still
+	// several for a compound pre-Stage-3 per-user one (<root>:<agent>:app-user:<id>).
+	//
+	// The STORED column is the bare form (<root>:<slug>, no scheme prefix — the
+	// chk_memory_urn_not_prefixed guardrail rejects writing a rendered one); this
+	// field is the rendered view of it. When emission throws, the stored value is
+	// served raw and logged, so a bare, unprefixed value is a possible read.
+	Urn  string `json:"urn"`
+	Name string `json:"name"`
+	// Which memory typology this row belongs to. See MemoryClass for the
+	// members — deliberately not restated here, because the count is what
+	// went stale: this said "four-way" from 005-agent-subscription until
+	// #1232, long after `group` (023) and `private` made it six.
+	Class MemoryClass `json:"class"`
+}
+
+// GetId returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Id, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetId() string { return v.Id }
+
+// GetUrn returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Urn, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetUrn() string { return v.Urn }
+
+// GetName returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Name, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetName() string { return v.Name }
+
+// GetClass returns AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory.Class, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesAttachableMemoriesMemoriesPageItemsMemory) GetClass() MemoryClass {
+	return v.Class
+}
+
+// AttachableMemoriesResponse is returned by AttachableMemories on success.
+type AttachableMemoriesResponse struct {
+	// #5393: the attachable-memory picker's search, one page of the memories the caller could
+	// attach to this App with attachMemoryToApp (hrn:node:hadronmemory.com:specs:cor:dmo:060:22).
+	//
+	// Who may call: the callers attachMemoryToApp admits, refused the same way. No signed-in user:
+	// UNAUTHENTICATED. An App key, worker session, impersonation or run: FORBIDDEN. An unknown or
+	// deleted App, or a caller who is not a member of it: the same FORBIDDEN. A member of an
+	// uninstalled App: APP_UNINSTALLED. A call past the caller checks takes one
+	// FAN_OUT_READS rate admission before it reads anything.
+	//
+	// Candidates: the memories the caller reads in their own right (the same judgment attach applies,
+	// so never a memory reached only through an App), except deleted ones, class system, class app,
+	// and any memory already linked to this App by anyone, including a link that is inactive.
+	//
+	// query: case-insensitive "contains" on the name or the URN (a leading hrn:mem: is ignored for
+	// the URN); omitted, empty or blank applies no text filter.
+	//
+	// Paging per hrn:node:hadronmemory.com:specs:cor:api:120:02: name ascending, id tiebreak;
+	// limit default 20, cap 200; limit: 0 returns only the total. Accepts the App's ID or URN.
+	AttachableMemories *AttachableMemoriesAttachableMemoriesMemoriesPage `json:"attachableMemories"`
+}
+
+// GetAttachableMemories returns AttachableMemoriesResponse.AttachableMemories, and is useful for accessing the field via an interface.
+func (v *AttachableMemoriesResponse) GetAttachableMemories() *AttachableMemoriesAttachableMemoriesMemoriesPage {
+	return v.AttachableMemories
+}
+
 // AuthContextAuthContext includes the requested fields of the GraphQL type AuthContext.
 // The GraphQL type's documentation follows.
 //
@@ -29969,334 +29835,6 @@ type AutomationApprovalsResponse struct {
 // GetAutomationApprovals returns AutomationApprovalsResponse.AutomationApprovals, and is useful for accessing the field via an interface.
 func (v *AutomationApprovalsResponse) GetAutomationApprovals() *AutomationApprovalsAutomationApprovalsAutomationApprovalPage {
 	return v.AutomationApprovals
-}
-
-// Per-automation READ grant on one memory or loc prefix (#1566, server #2883).
-type AutomationReadGrantFields struct {
-	Id        string  `json:"id"`
-	AppId     string  `json:"appId"`
-	MemoryUrn *string `json:"memoryUrn"`
-	// The loc prefix (the loc itself and its colon-boundary descendants), or null for the whole memory.
-	Prefix *string `json:"prefix"`
-	// The AgentSchedule or AgentWebhook id.
-	TriggerId string `json:"triggerId"`
-	// SCHEDULE or WEBHOOK.
-	TriggerKind string `json:"triggerKind"`
-	// The person who gave it.
-	GrantedBy string  `json:"grantedBy"`
-	CreatedAt string  `json:"createdAt"`
-	RevokedAt *string `json:"revokedAt"`
-	RevokedBy *string `json:"revokedBy"`
-}
-
-// GetId returns AutomationReadGrantFields.Id, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetId() string { return v.Id }
-
-// GetAppId returns AutomationReadGrantFields.AppId, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetAppId() string { return v.AppId }
-
-// GetMemoryUrn returns AutomationReadGrantFields.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetMemoryUrn() *string { return v.MemoryUrn }
-
-// GetPrefix returns AutomationReadGrantFields.Prefix, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetPrefix() *string { return v.Prefix }
-
-// GetTriggerId returns AutomationReadGrantFields.TriggerId, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetTriggerId() string { return v.TriggerId }
-
-// GetTriggerKind returns AutomationReadGrantFields.TriggerKind, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetTriggerKind() string { return v.TriggerKind }
-
-// GetGrantedBy returns AutomationReadGrantFields.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetGrantedBy() string { return v.GrantedBy }
-
-// GetCreatedAt returns AutomationReadGrantFields.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetCreatedAt() string { return v.CreatedAt }
-
-// GetRevokedAt returns AutomationReadGrantFields.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetRevokedAt() *string { return v.RevokedAt }
-
-// GetRevokedBy returns AutomationReadGrantFields.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantFields) GetRevokedBy() *string { return v.RevokedBy }
-
-// AutomationReadGrantsAutomationReadGrantsAutomationReadGrant includes the requested fields of the GraphQL type AutomationReadGrant.
-// The GraphQL type's documentation follows.
-//
-// #2883: an automation's READ grant on one memory (the whole memory, or one loc prefix), held on the trigger row (a schedule or webhook) a run executes. Read-only: consulted only by the run's own node read, live at each read, never for writes, listing or search, and only for the memory's own run. It carries over an edit and a re-adoption and ends on revoke or when the trigger is deleted. Runs the trigger starts carry it; a manual run does not. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type AutomationReadGrantsAutomationReadGrantsAutomationReadGrant struct {
-	AutomationReadGrantFields `json:"-"`
-}
-
-// GetId returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.Id, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetId() string {
-	return v.AutomationReadGrantFields.Id
-}
-
-// GetAppId returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.AppId, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetAppId() string {
-	return v.AutomationReadGrantFields.AppId
-}
-
-// GetMemoryUrn returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetMemoryUrn() *string {
-	return v.AutomationReadGrantFields.MemoryUrn
-}
-
-// GetPrefix returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.Prefix, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetPrefix() *string {
-	return v.AutomationReadGrantFields.Prefix
-}
-
-// GetTriggerId returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.TriggerId, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetTriggerId() string {
-	return v.AutomationReadGrantFields.TriggerId
-}
-
-// GetTriggerKind returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.TriggerKind, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetTriggerKind() string {
-	return v.AutomationReadGrantFields.TriggerKind
-}
-
-// GetGrantedBy returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetGrantedBy() string {
-	return v.AutomationReadGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetCreatedAt() string {
-	return v.AutomationReadGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetRevokedAt() *string {
-	return v.AutomationReadGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns AutomationReadGrantsAutomationReadGrantsAutomationReadGrant.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) GetRevokedBy() *string {
-	return v.AutomationReadGrantFields.RevokedBy
-}
-
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*AutomationReadGrantsAutomationReadGrantsAutomationReadGrant
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.AutomationReadGrantsAutomationReadGrantsAutomationReadGrant = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AutomationReadGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalAutomationReadGrantsAutomationReadGrantsAutomationReadGrant struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	TriggerId string `json:"triggerId"`
-
-	TriggerKind string `json:"triggerKind"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-}
-
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *AutomationReadGrantsAutomationReadGrantsAutomationReadGrant) __premarshalJSON() (*__premarshalAutomationReadGrantsAutomationReadGrantsAutomationReadGrant, error) {
-	var retval __premarshalAutomationReadGrantsAutomationReadGrantsAutomationReadGrant
-
-	retval.Id = v.AutomationReadGrantFields.Id
-	retval.AppId = v.AutomationReadGrantFields.AppId
-	retval.MemoryUrn = v.AutomationReadGrantFields.MemoryUrn
-	retval.Prefix = v.AutomationReadGrantFields.Prefix
-	retval.TriggerId = v.AutomationReadGrantFields.TriggerId
-	retval.TriggerKind = v.AutomationReadGrantFields.TriggerKind
-	retval.GrantedBy = v.AutomationReadGrantFields.GrantedBy
-	retval.CreatedAt = v.AutomationReadGrantFields.CreatedAt
-	retval.RevokedAt = v.AutomationReadGrantFields.RevokedAt
-	retval.RevokedBy = v.AutomationReadGrantFields.RevokedBy
-	return &retval, nil
-}
-
-// AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant includes the requested fields of the GraphQL type AutomationReadGrant.
-// The GraphQL type's documentation follows.
-//
-// #2883: an automation's READ grant on one memory (the whole memory, or one loc prefix), held on the trigger row (a schedule or webhook) a run executes. Read-only: consulted only by the run's own node read, live at each read, never for writes, listing or search, and only for the memory's own run. It carries over an edit and a re-adoption and ends on revoke or when the trigger is deleted. Runs the trigger starts carry it; a manual run does not. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant struct {
-	AutomationReadGrantFields `json:"-"`
-}
-
-// GetId returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.Id, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetId() string {
-	return v.AutomationReadGrantFields.Id
-}
-
-// GetAppId returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.AppId, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetAppId() string {
-	return v.AutomationReadGrantFields.AppId
-}
-
-// GetMemoryUrn returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetMemoryUrn() *string {
-	return v.AutomationReadGrantFields.MemoryUrn
-}
-
-// GetPrefix returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.Prefix, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetPrefix() *string {
-	return v.AutomationReadGrantFields.Prefix
-}
-
-// GetTriggerId returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.TriggerId, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetTriggerId() string {
-	return v.AutomationReadGrantFields.TriggerId
-}
-
-// GetTriggerKind returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.TriggerKind, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetTriggerKind() string {
-	return v.AutomationReadGrantFields.TriggerKind
-}
-
-// GetGrantedBy returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.GrantedBy, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetGrantedBy() string {
-	return v.AutomationReadGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.CreatedAt, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetCreatedAt() string {
-	return v.AutomationReadGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.RevokedAt, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetRevokedAt() *string {
-	return v.AutomationReadGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant.RevokedBy, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) GetRevokedBy() *string {
-	return v.AutomationReadGrantFields.RevokedBy
-}
-
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AutomationReadGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalAutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	TriggerId string `json:"triggerId"`
-
-	TriggerKind string `json:"triggerKind"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-}
-
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant) __premarshalJSON() (*__premarshalAutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant, error) {
-	var retval __premarshalAutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant
-
-	retval.Id = v.AutomationReadGrantFields.Id
-	retval.AppId = v.AutomationReadGrantFields.AppId
-	retval.MemoryUrn = v.AutomationReadGrantFields.MemoryUrn
-	retval.Prefix = v.AutomationReadGrantFields.Prefix
-	retval.TriggerId = v.AutomationReadGrantFields.TriggerId
-	retval.TriggerKind = v.AutomationReadGrantFields.TriggerKind
-	retval.GrantedBy = v.AutomationReadGrantFields.GrantedBy
-	retval.CreatedAt = v.AutomationReadGrantFields.CreatedAt
-	retval.RevokedAt = v.AutomationReadGrantFields.RevokedAt
-	retval.RevokedBy = v.AutomationReadGrantFields.RevokedBy
-	return &retval, nil
-}
-
-// AutomationReadGrantsInstructedResponse is returned by AutomationReadGrantsInstructed on success.
-type AutomationReadGrantsInstructedResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Read the App's memory.read grants from the grant listing instead.
-	AutomationReadGrants []*AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant `json:"automationReadGrants"`
-}
-
-// GetAutomationReadGrants returns AutomationReadGrantsInstructedResponse.AutomationReadGrants, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsInstructedResponse) GetAutomationReadGrants() []*AutomationReadGrantsInstructedAutomationReadGrantsAutomationReadGrant {
-	return v.AutomationReadGrants
-}
-
-// AutomationReadGrantsResponse is returned by AutomationReadGrants on success.
-type AutomationReadGrantsResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Read the App's memory.read grants from the grant listing instead.
-	AutomationReadGrants []*AutomationReadGrantsAutomationReadGrantsAutomationReadGrant `json:"automationReadGrants"`
-}
-
-// GetAutomationReadGrants returns AutomationReadGrantsResponse.AutomationReadGrants, and is useful for accessing the field via an interface.
-func (v *AutomationReadGrantsResponse) GetAutomationReadGrants() []*AutomationReadGrantsAutomationReadGrantsAutomationReadGrant {
-	return v.AutomationReadGrants
 }
 
 // AutomationTeamSnapshotGrantByIdAutomationTeamSnapshotGrant includes the requested fields of the GraphQL type AutomationTeamSnapshotGrant.
@@ -32802,6 +32340,11 @@ func (v *CancelAppRunCancelAppRun) GetBudgetTokensInitial() *int {
 // GetCostMicroCents returns CancelAppRunCancelAppRun.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *CancelAppRunCancelAppRun) GetCostMicroCents() *string { return v.AppRunFields.CostMicroCents }
 
+// GetCorrectedCostMicroCents returns CancelAppRunCancelAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *CancelAppRunCancelAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns CancelAppRunCancelAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *CancelAppRunCancelAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -32893,6 +32436,8 @@ type __premarshalCancelAppRunCancelAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -32941,6 +32486,7 @@ func (v *CancelAppRunCancelAppRun) __premarshalJSON() (*__premarshalCancelAppRun
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -35783,6 +35329,24 @@ func (v *ChatEffectiveToolChoiceResponse) GetChatEffectiveToolChoice() *ChatTool
 	return v.ChatEffectiveToolChoice
 }
 
+// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01, D-2026-11-26-008): where a chat goes when its starter names no home memory. There is no GROUP value: a group home needs a named memory, so it is chosen only through startChat(memoryRef:).
+type ChatHome string
+
+const (
+	// The App's shared memory, found or created as a shared chat's is.
+	ChatHomeAppShared ChatHome = "APP_SHARED"
+	// The caller's own personal memory in the App (one per class, hrn:node:hadronmemory.com:specs:cor:dmo:060:20).
+	ChatHomePersonal ChatHome = "PERSONAL"
+	// The caller's own private memory in the App (one per class, hrn:node:hadronmemory.com:specs:cor:dmo:060:20).
+	ChatHomePrivate ChatHome = "PRIVATE"
+)
+
+var AllChatHome = []ChatHome{
+	ChatHomeAppShared,
+	ChatHomePersonal,
+	ChatHomePrivate,
+}
+
 // ChatMessagesFindNodesFindNodesResult includes the requested fields of the GraphQL type FindNodesResult.
 // The GraphQL type's documentation follows.
 //
@@ -37673,7 +37237,8 @@ func (v *ClearAgentTasksIndexSetAgentIndexRefsAgent) __premarshalJSON() (*__prem
 // ClearAiServiceConfigApiStyleResponse is returned by ClearAiServiceConfigApiStyle on success.
 type ClearAiServiceConfigApiStyleResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
-	// ref (#5280): the config's id or its hrn:aiconf: URN; one the caller may not manage answers as a missing one.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -38182,7 +37747,7 @@ type CloneAgentResponse struct {
 	// (CLONE_BASE_UNUSABLE, CLONE_IMPORT_UNUSABLE). A refusal's blocker subjects carry a name only when you can read the
 	// subject; otherwise only a position. The clone's origin is Agent.clonedFromAgentRef.
 	// #5203: an empty or omitted name keeps the source's name. With no slug, the slug is derived from the name and never
-	// refuses the clone: it skips a reserved word and any taken slug, a deleted holder's included, as base, base-2, base-3.
+	// refuses the clone: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609), as base, base-2, base-3.
 	CloneAgent *CloneAgentCloneAgent `json:"cloneAgent"`
 }
 
@@ -40183,11 +39748,18 @@ type CompileAgentBootPromptResponse struct {
 	// one, even when the text is unchanged), with its provenance and a derived 'compiled-from' edge to the source.
 	// Sets 'Agent.bootPromptRef' unless 'setPointer: false'. Never approves or signs ('approvalIssued' is always false).
 	//
-	// Whoever manages the Agent, as themselves: a request bound to a worker session, a non-manager, an App key, an
-	// impersonation, a run, and a target that does not exist are alike refused BOOT_PROMPT_COMPILE_NOT_PERMITTED. Only then: BOOT_PROMPT_TARGET_RETIRED, BOOT_PROMPT_NO_SOURCE, BOOT_PROMPT_SOURCE_INVALID, the
+	// Whoever manages the Agent, as themselves: a non-manager, an App key, an impersonation, a run, and a target that
+	// does not exist are alike refused BOOT_PROMPT_COMPILE_NOT_PERMITTED. Only then: BOOT_PROMPT_TARGET_RETIRED, BOOT_PROMPT_NO_SOURCE, BOOT_PROMPT_SOURCE_INVALID, the
 	// include refusals (BOOT_PROMPT_INCLUDE_*, _GRANT_REQUIRED, _COMPILE_LIMIT_EXCEEDED, with the tag's 'position'),
 	// and CONFLICT when the compile could not settle inside its 30-second budget (retry).
 	// A refusal changes nothing. No MCP twin.
+	//
+	// A request bound to a worker session (#5453) compiles where the session may write the memory that holds the compiled
+	// node, with no grant: a new unapproved revision of a compiled node that already exists. It never creates the compiled
+	// node, never sets or moves a pointer (setPointer is ignored, and compileAppAgentBootPrompt needs
+	// 'AppAgent.bootPromptRef' to name the node already) and never provisions an organisation grant
+	// (BOOT_PROMPT_GRANT_REQUIRED). A session that may not write that memory, and one whose compile would create the node
+	// or change a pointer, get the same BOOT_PROMPT_COMPILE_NOT_PERMITTED, decided before anything is assembled.
 	CompileAgentBootPrompt *CompileAgentBootPromptCompileAgentBootPromptCompiledBootPrompt `json:"compileAgentBootPrompt"`
 }
 
@@ -41332,6 +40904,69 @@ var AllContentValidator = []ContentValidator{
 	ContentValidatorPlatform,
 }
 
+// ConversationHistoryChatHistoryChatMessage includes the requested fields of the GraphQL type ChatMessage.
+// The GraphQL type's documentation follows.
+//
+// One chat message in history, as returned by chatHistory.
+type ConversationHistoryChatHistoryChatMessage struct {
+	Seq       *int   `json:"seq"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// GetSeq returns ConversationHistoryChatHistoryChatMessage.Seq, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetSeq() *int { return v.Seq }
+
+// GetRole returns ConversationHistoryChatHistoryChatMessage.Role, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetRole() string { return v.Role }
+
+// GetContent returns ConversationHistoryChatHistoryChatMessage.Content, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetContent() string { return v.Content }
+
+// GetCreatedAt returns ConversationHistoryChatHistoryChatMessage.CreatedAt, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryChatHistoryChatMessage) GetCreatedAt() string { return v.CreatedAt }
+
+// ConversationHistoryResponse is returned by ConversationHistory on success.
+type ConversationHistoryResponse struct {
+	// Message history for a saved chat. Returns plain role/content pairs
+	// suitable for feeding back into an LLM.
+	//
+	// limit bounds the transcript to its MOST RECENT messages (default 20),
+	// and they are returned oldest-first. Stated because it was not: the window
+	// used to be taken from the other end, so a chat longer than the limit
+	// returned its opening forever (#1111), and a client author had no written
+	// contract to check that against. Contract: cor:cht:050:01.
+	//
+	// beforeSeq (#1116) pages BACKWARD: only messages with seq strictly LESS
+	// than it are considered, and the window then returns the newest "limit"
+	// of those -- the page immediately preceding the cursor, still oldest-first.
+	// It is the mirror of teamChatMessages' sinceSeq: pass the OLDEST seq you
+	// hold, as you would pass the newest to page forward. Omit it for the tail.
+	//
+	// There is no total -- the field returns the page and nothing else. A
+	// page SHORTER than the limit is a truthful end-of-data under that cursor,
+	// and only here: this resolver applies every filter inside the query and
+	// never drops a row after the database take, so the take IS the page. Do
+	// not carry the same-looking inference to reads that overfetch and
+	// post-filter; there a short page can still mean rows were removed.
+	// Two boundaries worth knowing before you build on it:
+	// - A message with NO seq is older than every numbered one
+	// (cor:cht:050:02), so every cursor includes such messages. They are
+	// reachable, but they cannot themselves BE a cursor -- a legacy chat
+	// holding more counterless messages than one page cannot be paged
+	// through them. Only pre-#919 transcripts are affected.
+	// - seq is unique going forward but NOT on pre-#919 rows. Where two
+	// legacy messages share a seq, a cursor at that value excludes both,
+	// so paging can skip the sibling. See #992 for the underlying gap.
+	ChatHistory []*ConversationHistoryChatHistoryChatMessage `json:"chatHistory"`
+}
+
+// GetChatHistory returns ConversationHistoryResponse.ChatHistory, and is useful for accessing the field via an interface.
+func (v *ConversationHistoryResponse) GetChatHistory() []*ConversationHistoryChatHistoryChatMessage {
+	return v.ChatHistory
+}
+
 // #1447 — a spec corpus's state, derived from its nodes since #1591: DRAFT while no live node is minted, MINTED once any is.
 type CorpusState string
 
@@ -41343,6 +40978,59 @@ const (
 var AllCorpusState = []CorpusState{
 	CorpusStateDraft,
 	CorpusStateMinted,
+}
+
+// CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult includes the requested fields of the GraphQL type CorrectUsageCostsResult.
+type CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult struct {
+	// Units corrected by this call.
+	Corrected int `json:"corrected"`
+	// Units still priced from the wrong row after it: call again until this is 0.
+	Remaining int `json:"remaining"`
+}
+
+// GetCorrected returns CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult.Corrected, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult) GetCorrected() int {
+	return v.Corrected
+}
+
+// GetRemaining returns CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult.Remaining, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult) GetRemaining() int {
+	return v.Remaining
+}
+
+// Correct the units a wrong price row priced (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). Both rows must be for the same provider, model and tier and must differ.
+type CorrectUsageCostsInput struct {
+	// The row whose prices the units should have had.
+	CorrectedPriceRowId string `json:"correctedPriceRowId"`
+	// The most units this call corrects, 1 to 1000 (default 1000).
+	Limit *int `json:"limit,omitempty"`
+	// Why. Kept for good and shown to no one but operators: it must hold no personal data. At most 500 characters.
+	Reason string `json:"reason"`
+	// The price row the units were priced from.
+	WrongPriceRowId string `json:"wrongPriceRowId"`
+}
+
+// GetCorrectedPriceRowId returns CorrectUsageCostsInput.CorrectedPriceRowId, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetCorrectedPriceRowId() string { return v.CorrectedPriceRowId }
+
+// GetLimit returns CorrectUsageCostsInput.Limit, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetLimit() *int { return v.Limit }
+
+// GetReason returns CorrectUsageCostsInput.Reason, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetReason() string { return v.Reason }
+
+// GetWrongPriceRowId returns CorrectUsageCostsInput.WrongPriceRowId, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsInput) GetWrongPriceRowId() string { return v.WrongPriceRowId }
+
+// CorrectUsageCostsResponse is returned by CorrectUsageCosts on success.
+type CorrectUsageCostsResponse struct {
+	// Correct, in bounded batches, the units priced from a wrong price row (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). Platform admin only: this is a pricing act, not a payment, so the billing role is not admitted. Each unit gets a correction record (its own costMicroCents is never changed) and, where it was charged, one ledger adjustment of the difference on the account that paid, naming the correction; a charged unit whose account was deleted gets the correction and no adjustment. Units with no recorded price row cannot be corrected. The reason is kept for good and must hold no personal data. Call again until remaining is 0.
+	CorrectUsageCosts *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult `json:"correctUsageCosts"`
+}
+
+// GetCorrectUsageCosts returns CorrectUsageCostsResponse.CorrectUsageCosts, and is useful for accessing the field via an interface.
+func (v *CorrectUsageCostsResponse) GetCorrectUsageCosts() *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult {
+	return v.CorrectUsageCosts
 }
 
 // CreateAgentCreateAgent includes the requested fields of the GraphQL type Agent.
@@ -44189,6 +43877,14 @@ func (v *CreateAiServiceConfigWithEndpointResponse) GetCreateAiServiceConfig() *
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type CreateAppCreateApp struct {
 	Id      string  `json:"id"`
 	Urn     string  `json:"urn"`
@@ -44357,8 +44053,13 @@ type CreateAppMemoryResponse struct {
 	// the existing org ADMIN/OWNER gate, or as the actual owner of a user-owned
 	// App. App participants read and write it;
 	// the installed Agent's owning org gains no access. Existing memories cannot
-	// be attached through this operation. Name determines the slug as createMemory
-	// does. Refusals: FORBIDDEN, AGENT_NOT_INSTALLED,
+	// be attached through this operation. Name determines the slug (a name that
+	// yields no slug uses "untitled"). A slug another memory holds, live or
+	// deleted, is aliased to a free URN: a name-derived slug never takes over a
+	// deleted holder, which stays restorable (the #5203 gate's choice), nor an
+	// address a URN alias still forwards (#5609), and a
+	// create that loses a concurrent race for its URN takes the next alias rather
+	// than failing. Refusals: FORBIDDEN, AGENT_NOT_INSTALLED,
 	// BAD_USER_INPUT (empty name). Installation and tenant ownership/membership are checked in the
 	// inserting transaction, fenced against transfer, uninstall and revocation.
 	// See hrn:node:hadronmemory.com:specs:cor:acl:010:01.
@@ -44403,6 +44104,14 @@ func (v *CreateAppResponse) GetCreateApp() *CreateAppCreateApp { return v.Create
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type CreateAppSettingsCreateApp struct {
 	Id      string  `json:"id"`
 	Urn     string  `json:"urn"`
@@ -44458,6 +44167,14 @@ func (v *CreateAppSettingsCreateApp) GetCreatedAt() string { return v.CreatedAt 
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type CreateAppSettingsPolicyCreateApp struct {
 	Id      string  `json:"id"`
 	Urn     string  `json:"urn"`
@@ -46252,11 +45969,18 @@ type CreateMemoryInAppResponse struct {
 	// Authorization is split by class: 'app'/'knowledge' are shared data and
 	// require the App's user-owner or owning-org OWNER/ADMIN. Personal/private
 	// require the caller's actual App membership (the caller becomes the owner),
-	// with no platform-admin membership bypass; they are not yet supported for
-	// a user-owned App. Only the signed-in member acting as themselves creates
-	// one: a run principal, worker session, App key or impersonation is refused.
+	// with no platform-admin membership bypass. In a user-owned App the person who
+	// owns it needs no membership row for their own memory, and each member holds
+	// their own (hrn:node:hadronmemory.com:specs:cor:dmo:060:20). Only the signed-in
+	// member acting as themselves creates one: a run principal, worker session,
+	// App key or impersonation is refused.
 	// The install is rechecked as live and licensed in the deciding transaction.
-	// Live name collisions of an app or knowledge memory are aliased to a free URN.
+	// A name collision of an app or knowledge memory, with a live or a deleted
+	// memory, is aliased to a free URN: a name-derived slug never takes over a
+	// deleted holder, which stays restorable (the #5203 gate's choice), nor an
+	// address a URN alias still forwards (#5609), and a
+	// create that loses a concurrent race for its URN takes the next alias rather
+	// than failing. Personal and private memories follow the rule below instead.
 	//
 	// A personal or private memory is always the caller's own (owner and tenant;
 	// its URN roots on their handle). The server derives its slug and display name
@@ -48833,7 +48557,9 @@ type CreateSlackConnectionResponse struct {
 	// or URN (cor:api:140); the App must belong to the org. Both tokens are
 	// validated live by the tool and stored encrypted THERE — core keeps
 	// identity only, and no field ever returns a token. Requires org
-	// ADMIN/OWNER.
+	// ADMIN/OWNER, judged before the tool call and AGAIN at the write (#5610):
+	// an authority that ended during the call gets the same refusal, and the
+	// registration is torn down.
 	CreateSlackConnection *CreateSlackConnectionCreateSlackConnection `json:"createSlackConnection"`
 }
 
@@ -49455,7 +49181,9 @@ type CreateTelegramConnectionResponse struct {
 	// only, and no field ever returns the token. Requires ADMIN/OWNER of the
 	// App's organization; every caller who may not, and an App that does not
 	// exist or has no organization, get the same refusal. One active connection
-	// per App.
+	// per App. The role is judged before the tool call and AGAIN at the write
+	// (#5610): an authority that ended during the call gets the same refusal,
+	// and the registration is torn down.
 	CreateTelegramConnection *CreateTelegramConnectionCreateTelegramConnection `json:"createTelegramConnection"`
 }
 
@@ -51446,10 +51174,11 @@ var AllDesiredStateReason = []DesiredStateReason{
 type DetachMemoryFromAppResponse struct {
 	// #5185 — remove the link of a memory to an App; the memory is never changed. The person who attached it removes their own
 	// link (even after losing read); the memory's owner and the person who manages the App remove every link of that memory in
-	// that App. No link to remove is success. The memory is judged first. A caller who cannot read it gets MEMORY_NOT_FOUND
-	// (the same answer as an unknown memory) whatever the App, so the App side tells them nothing. A caller who can read it gets FORBIDDEN when they have no authority over the link, and the
-	// same FORBIDDEN for an unknown or deleted App. The links of a soft-deleted memory cannot be detached; they sit inert
-	// until it is restored. Person only, as 'attachMemoryToApp'.
+	// that App. No link to remove is success. The memory is judged first. A caller with authority over a link in a live App
+	// needs no read. A caller with no authority gets FORBIDDEN if they can read the memory, and MEMORY_NOT_FOUND (the same
+	// answer as an unknown memory) if they cannot. An unknown or deleted App is answered by read alone, for every caller:
+	// FORBIDDEN or that MEMORY_NOT_FOUND, so the App side tells a caller who cannot read the memory nothing. The links of a
+	// soft-deleted memory cannot be detached; they sit inert until it is restored. Person only, as 'attachMemoryToApp'.
 	DetachMemoryFromApp bool `json:"detachMemoryFromApp"`
 }
 
@@ -55526,7 +55255,11 @@ type FindNodesFindNodesFindNodesResult struct {
 	// hydration left short (or filled past the depth its ranking was certified
 	// to) was still incomplete after its one deeper re-ranking (chunk
 	// granularity flags a short page without re-ranking);
-	// `reason` is also stopped_early when the page is empty).
+	// `reason` is also stopped_early when the page is empty), encrypted_data_left_out
+	// (#5198, hrn:node:hadronmemory.com:specs:cor:sec:040:05: a `where` or `sortProperty` on the `data` field cannot be
+	// answered on an encrypted memory, because its data is ciphertext, so that memory was left
+	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
+	// returns no hits with the same notice).
 	Degraded *string                                         `json:"degraded"`
 	Reason   *string                                         `json:"reason"`
 	Hits     []*FindNodesFindNodesFindNodesResultHitsNodeHit `json:"hits"`
@@ -55766,7 +55499,11 @@ type FindNodesWithCommentSummaryFindNodesFindNodesResult struct {
 	// hydration left short (or filled past the depth its ranking was certified
 	// to) was still incomplete after its one deeper re-ranking (chunk
 	// granularity flags a short page without re-ranking);
-	// `reason` is also stopped_early when the page is empty).
+	// `reason` is also stopped_early when the page is empty), encrypted_data_left_out
+	// (#5198, hrn:node:hadronmemory.com:specs:cor:sec:040:05: a `where` or `sortProperty` on the `data` field cannot be
+	// answered on an encrypted memory, because its data is ciphertext, so that memory was left
+	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
+	// returns no hits with the same notice).
 	Degraded *string                                                           `json:"degraded"`
 	Reason   *string                                                           `json:"reason"`
 	Hits     []*FindNodesWithCommentSummaryFindNodesFindNodesResultHitsNodeHit `json:"hits"`
@@ -56444,6 +56181,14 @@ func (v *GetAgentResponse) GetAgent() *GetAgentAgent { return v.Agent }
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppChatbotAiConfigApp struct {
 	Id string `json:"id"`
 	// #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10): one of this App's OWN AI configs, used for its chats unless a chat stored its own choice. An id, never a key. Readable by an App member and by whoever manages the App; null for anyone else, and null when unset. A deleted config clears it. Set and cleared with setAppChatbotAiConfig.
@@ -56477,6 +56222,14 @@ func (v *GetAppChatbotAiConfigResponse) GetApp() *GetAppChatbotAiConfigApp { ret
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppMetadataApp struct {
 	Id          string  `json:"id"`
 	Urn         string  `json:"urn"`
@@ -56521,6 +56274,14 @@ func (v *GetAppMetadataResponse) GetApp() *GetAppMetadataApp { return v.App }
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppRenameURNApp struct {
 	Urn string `json:"urn"`
 }
@@ -56549,6 +56310,14 @@ func (v *GetAppRenameURNResponse) GetApp() *GetAppRenameURNApp { return v.App }
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppSharedMemoryApp struct {
 	Id string `json:"id"`
 	// The App's SHARED app-class memory (#965) — the team space the shared/team
@@ -56633,6 +56402,14 @@ func (v *GetAppSharedMemoryResponse) GetApp() *GetAppSharedMemoryApp { return v.
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppSweepModeApp struct {
 	// #4224 (S3 of #4229): the App's sweep switch (setAppSweepMode). OFF by default.
 	SweepMode SweepMode `json:"sweepMode"`
@@ -58489,9 +58266,11 @@ func (v *GetRegisterEntryResponse) GetRegisterEntry() *GetRegisterEntryRegisterE
 type GetResendSenderResendSender struct {
 	ResendSenderFields `json:"-"`
 	// #4865 — report only. Whether the domain of the from address is verified at Resend, read
-	// live through the hadrontool-resend capability tool each time this field is selected: never
-	// cached, so it is current as of this read, and it costs one tool call per sender. Core never
-	// calls Resend itself (hrn:node:hadronmemory.com:specs:cor:int:030:01).
+	// through the hadrontool-resend capability tool. #4886 bounds the cost: reads of one sender at
+	// the same time share one tool call, and an answer (a null too) is kept for 60 seconds, so it
+	// is current as of at most 60 seconds ago; the caller's own access is checked on every read,
+	// before any kept answer is served. Core never calls Resend itself
+	// (hrn:node:hadronmemory.com:specs:cor:int:030:01).
 	// true: Resend reports the domain verified.
 	// false: Resend reports it not verified, including when Resend has no record of the domain.
 	// null: the state could not be read. The caller is not a member of the sender's organization
@@ -59811,6 +59590,71 @@ func (v *GetUserUser) __premarshalJSON() (*__premarshalGetUserUser, error) {
 	return &retval, nil
 }
 
+// GetWorkerAgentURNResponse is returned by GetWorkerAgentURN on success.
+type GetWorkerAgentURNResponse struct {
+	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
+	// NAME (#1015), the ergonomic handle a human already knows. The name form is
+	// ADDITIVE: it is activated by appRef, since a name is unique only within an
+	// App. Without appRef the ref must be an id or URN, and anything else refuses
+	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
+	// checked against it, so a typo'd URN never degrades into a roster search.
+	//
+	// Selecting `prompt` re-renders the worker's boot briefing live from the
+	// role agent's template — the read that lets an agent recover a briefing it
+	// lost to a context compaction, instead of opening a second session or
+	// forcing a takeover of itself.
+	//
+	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
+	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
+	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
+	// them; the working-state fields stay masked unless the caller participates
+	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
+	// user-owned App, or the App's own key). An anonymous caller, another App's
+	// key or run, a support session outside the App's org and a deleted App are
+	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
+	// participant-only: its gate runs BEFORE the lookup and a denial is reported
+	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
+	Worker *GetWorkerAgentURNWorker `json:"worker"`
+}
+
+// GetWorker returns GetWorkerAgentURNResponse.Worker, and is useful for accessing the field via an interface.
+func (v *GetWorkerAgentURNResponse) GetWorker() *GetWorkerAgentURNWorker { return v.Worker }
+
+// GetWorkerAgentURNWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type GetWorkerAgentURNWorker struct {
+	// The role-agent behind the casting. DETAILS tier (#1149,
+	// hrn:node:hadronmemory.com:specs:cor:dmo:050:11): resolved for whoever the Agent's own
+	// visibility admits (PUBLIC, else READER on the Agent), evaluated per read;
+	// null otherwise and for a deleted Agent.
+	Agent *GetWorkerAgentURNWorkerAgent `json:"agent"`
+}
+
+// GetAgent returns GetWorkerAgentURNWorker.Agent, and is useful for accessing the field via an interface.
+func (v *GetWorkerAgentURNWorker) GetAgent() *GetWorkerAgentURNWorkerAgent { return v.Agent }
+
+// GetWorkerAgentURNWorkerAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type GetWorkerAgentURNWorkerAgent struct {
+	Urn string `json:"urn"`
+}
+
+// GetUrn returns GetWorkerAgentURNWorkerAgent.Urn, and is useful for accessing the field via an interface.
+func (v *GetWorkerAgentURNWorkerAgent) GetUrn() string { return v.Urn }
+
 // GetWorkerAvailabilityResponse is returned by GetWorkerAvailability on success.
 type GetWorkerAvailabilityResponse struct {
 	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
@@ -60821,6 +60665,11 @@ type GetWorkerProfileWorker struct {
 	// intentionally does not return the App object, whose nested keys and
 	// members have a narrower read audience.
 	AppUrn *string `json:"appUrn"`
+	// The role-agent behind the casting. DETAILS tier (#1149,
+	// hrn:node:hadronmemory.com:specs:cor:dmo:050:11): resolved for whoever the Agent's own
+	// visibility admits (PUBLIC, else READER on the Agent), evaluated per read;
+	// null otherwise and for a deleted Agent.
+	Agent *GetWorkerProfileWorkerAgent `json:"agent"`
 }
 
 // GetAppName returns GetWorkerProfileWorker.AppName, and is useful for accessing the field via an interface.
@@ -60831,6 +60680,23 @@ func (v *GetWorkerProfileWorker) GetOwnerName() *string { return v.OwnerName }
 
 // GetAppUrn returns GetWorkerProfileWorker.AppUrn, and is useful for accessing the field via an interface.
 func (v *GetWorkerProfileWorker) GetAppUrn() *string { return v.AppUrn }
+
+// GetAgent returns GetWorkerProfileWorker.Agent, and is useful for accessing the field via an interface.
+func (v *GetWorkerProfileWorker) GetAgent() *GetWorkerProfileWorkerAgent { return v.Agent }
+
+// GetWorkerProfileWorkerAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type GetWorkerProfileWorkerAgent struct {
+	Urn string `json:"urn"`
+}
+
+// GetUrn returns GetWorkerProfileWorkerAgent.Urn, and is useful for accessing the field via an interface.
+func (v *GetWorkerProfileWorkerAgent) GetUrn() string { return v.Urn }
 
 // GetWorkerPromptLintResponse is returned by GetWorkerPromptLint on success.
 type GetWorkerPromptLintResponse struct {
@@ -62556,6 +62422,11 @@ var AllGrantHolderKind = []GrantHolderKind{
 // four, so the fields are pinned in one place. revokedByUserId and
 // holderDepartedAt come back only through the manager's read; every other read
 // answers null. state is the server's word, printed as sent and never derived.
+// requestedByAgentId (cli#3377, hadron-server#5526 / #4175) is the agent whose
+// grant request an install copied into the grant — its OWN requester kind,
+// never merged with requestedByUserId/WorkerId/SessionId, and null on every
+// person, worker, session or run request. Selecting it needs a server that
+// carries #5526.
 type GrantManagerFields struct {
 	Id    string `json:"id"`
 	AppId string `json:"appId"`
@@ -62570,12 +62441,14 @@ type GrantManagerFields struct {
 	RequestedByUserId    *string `json:"requestedByUserId"`
 	RequestedByWorkerId  *string `json:"requestedByWorkerId"`
 	RequestedBySessionId *string `json:"requestedBySessionId"`
-	StartsAt             *string `json:"startsAt"`
-	ExpiresAt            *string `json:"expiresAt"`
-	MaxUses              *int    `json:"maxUses"`
-	UseCount             int     `json:"useCount"`
-	Reason               string  `json:"reason"`
-	CreatedAt            string  `json:"createdAt"`
+	// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the agent whose grant request an install copied into this grant (the installed agent, or a base agent whose request passed down). Null on every grant a person, worker, session or run asked for. The person who triggered the install is the actor of the grant's CREATE event, never its requester.
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+	StartsAt           *string `json:"startsAt"`
+	ExpiresAt          *string `json:"expiresAt"`
+	MaxUses            *int    `json:"maxUses"`
+	UseCount           int     `json:"useCount"`
+	Reason             string  `json:"reason"`
+	CreatedAt          string  `json:"createdAt"`
 	// Null while the grant is pending (a pending grant allows nothing).
 	ActivatedAt *string `json:"activatedAt"`
 	RevokedAt   *string `json:"revokedAt"`
@@ -62618,6 +62491,9 @@ func (v *GrantManagerFields) GetRequestedByWorkerId() *string { return v.Request
 
 // GetRequestedBySessionId returns GrantManagerFields.RequestedBySessionId, and is useful for accessing the field via an interface.
 func (v *GrantManagerFields) GetRequestedBySessionId() *string { return v.RequestedBySessionId }
+
+// GetRequestedByAgentId returns GrantManagerFields.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *GrantManagerFields) GetRequestedByAgentId() *string { return v.RequestedByAgentId }
 
 // GetStartsAt returns GrantManagerFields.StartsAt, and is useful for accessing the field via an interface.
 func (v *GrantManagerFields) GetStartsAt() *string { return v.StartsAt }
@@ -63349,6 +63225,14 @@ func (v *HomeAssistantInstancesResponse) GetHomeAssistantInstances() *HomeAssist
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type HostCredentialStatusMyApp struct {
 	Id string `json:"id"`
 }
@@ -64147,6 +64031,14 @@ func (v *HostOperationsWithReasonResponse) GetHostOperations() *HostOperationsWi
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type HostPlanAppApp struct {
 	Id string `json:"id"`
 }
@@ -64820,6 +64712,14 @@ func (v *HostRelaunchSnapshotHostDesiredStateWorkersWorkerDesiredState) GetWorkt
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type HostRelaunchSnapshotMyApp struct {
 	Id string `json:"id"`
 }
@@ -65025,6 +64925,14 @@ func (v *HostRelaunchWorkerHostDesiredStateWorkersWorkerDesiredState) GetWorktre
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type HostRelaunchWorkerMyApp struct {
 	Id string `json:"id"`
 }
@@ -65199,6 +65107,14 @@ func (v *HostRunPlatformHostSetupAssignmentsHostWorkerAssignmentWorker) GetName(
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type HostRunPlatformMyApp struct {
 	Id string `json:"id"`
 }
@@ -65313,6 +65229,58 @@ var AllHostSetupSource = []HostSetupSource{
 	HostSetupSourceHost,
 	HostSetupSourceServer,
 }
+
+// HostStatusLeaveAloneResponse is returned by HostStatusLeaveAlone on success.
+type HostStatusLeaveAloneResponse struct {
+	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
+	// NAME (#1015), the ergonomic handle a human already knows. The name form is
+	// ADDITIVE: it is activated by appRef, since a name is unique only within an
+	// App. Without appRef the ref must be an id or URN, and anything else refuses
+	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
+	// checked against it, so a typo'd URN never degrades into a roster search.
+	//
+	// Selecting `prompt` re-renders the worker's boot briefing live from the
+	// role agent's template — the read that lets an agent recover a briefing it
+	// lost to a context compaction, instead of opening a second session or
+	// forcing a takeover of itself.
+	//
+	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
+	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
+	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
+	// them; the working-state fields stay masked unless the caller participates
+	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
+	// user-owned App, or the App's own key). An anonymous caller, another App's
+	// key or run, a support session outside the App's org and a deleted App are
+	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
+	// participant-only: its gate runs BEFORE the lookup and a denial is reported
+	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
+	Worker *HostStatusLeaveAloneWorker `json:"worker"`
+}
+
+// GetWorker returns HostStatusLeaveAloneResponse.Worker, and is useful for accessing the field via an interface.
+func (v *HostStatusLeaveAloneResponse) GetWorker() *HostStatusLeaveAloneWorker { return v.Worker }
+
+// HostStatusLeaveAloneWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type HostStatusLeaveAloneWorker struct {
+	Id string `json:"id"`
+	// #4224 (S3 of #4229): the leave-alone marker (setWorkerLeaveAlone). A host's sweep observes and reports a marked worker and never starts, stops or repairs it. WORKING-STATE field (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): null for a caller who may see only the worker's profile.
+	LeaveAlone *bool `json:"leaveAlone"`
+}
+
+// GetId returns HostStatusLeaveAloneWorker.Id, and is useful for accessing the field via an interface.
+func (v *HostStatusLeaveAloneWorker) GetId() string { return v.Id }
+
+// GetLeaveAlone returns HostStatusLeaveAloneWorker.LeaveAlone, and is useful for accessing the field via an interface.
+func (v *HostStatusLeaveAloneWorker) GetLeaveAlone() *bool { return v.LeaveAlone }
 
 // HostSweepIdentityHostDesiredState includes the requested fields of the GraphQL type HostDesiredState.
 // The GraphQL type's documentation follows.
@@ -65476,6 +65444,114 @@ func (v *HostSweepRunsResponse) GetHostSweepRuns() []*HostSweepRunsHostSweepRuns
 	return v.HostSweepRuns
 }
 
+// HostUpWorkerRepairResponse is returned by HostUpWorkerRepair on success.
+type HostUpWorkerRepairResponse struct {
+	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
+	// NAME (#1015), the ergonomic handle a human already knows. The name form is
+	// ADDITIVE: it is activated by appRef, since a name is unique only within an
+	// App. Without appRef the ref must be an id or URN, and anything else refuses
+	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
+	// checked against it, so a typo'd URN never degrades into a roster search.
+	//
+	// Selecting `prompt` re-renders the worker's boot briefing live from the
+	// role agent's template — the read that lets an agent recover a briefing it
+	// lost to a context compaction, instead of opening a second session or
+	// forcing a takeover of itself.
+	//
+	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
+	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
+	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
+	// them; the working-state fields stay masked unless the caller participates
+	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
+	// user-owned App, or the App's own key). An anonymous caller, another App's
+	// key or run, a support session outside the App's org and a deleted App are
+	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
+	// participant-only: its gate runs BEFORE the lookup and a denial is reported
+	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
+	Worker *HostUpWorkerRepairWorker `json:"worker"`
+}
+
+// GetWorker returns HostUpWorkerRepairResponse.Worker, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairResponse) GetWorker() *HostUpWorkerRepairWorker { return v.Worker }
+
+// HostUpWorkerRepairWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type HostUpWorkerRepairWorker struct {
+	Id string `json:"id"`
+	// #2771 (proposed hrn:node:hadronmemory.com:specs:cor:agt:070:09) — the latest terminal report a host made for this worker. Stored; since #4933 a fresh report from a host that
+	// registers the worker and shows an agent withholds the platform's desired-running start on every host (hrn:node:hadronmemory.com:specs:cor:agt:070:08), and it decides nothing else;
+	// judge its age from checkedAt. Null until a host reports, and masked to null on the same read gate as checkStatus.
+	Terminal *HostUpWorkerRepairWorkerTerminal `json:"terminal"`
+}
+
+// GetId returns HostUpWorkerRepairWorker.Id, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorker) GetId() string { return v.Id }
+
+// GetTerminal returns HostUpWorkerRepairWorker.Terminal, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorker) GetTerminal() *HostUpWorkerRepairWorkerTerminal { return v.Terminal }
+
+// HostUpWorkerRepairWorkerTerminal includes the requested fields of the GraphQL type WorkerTerminal.
+// The GraphQL type's documentation follows.
+//
+// #2771 (proposed hrn:node:hadronmemory.com:specs:cor:agt:070:09) — a worker's latest terminal report, stored as the
+// server built it. It decides nothing (no check status, availability, matcher, stall rule or alarm). Judge its age
+// from checkedAt and reportedAt. Null until a host first reports; null to a reader without the Working-state gate.
+type HostUpWorkerRepairWorkerTerminal struct {
+	Host *HostUpWorkerRepairWorkerTerminalHost `json:"host"`
+	// When the host classified the terminal.
+	CheckedAt string `json:"checkedAt"`
+	// When the server stored the report.
+	ReportedAt string `json:"reportedAt"`
+	// #4247 — what the host did about this dark worker, stored for RELAUNCH_REFUSED and RELAUNCH_FAILED only. Null for the
+	// other outcomes (they are not stored) and when the report carried none; the next report replaces it.
+	Repair *WorkerTerminalRepair `json:"repair"`
+	// #4247 — why the relaunch was refused or failed. Null exactly when repair is.
+	RepairReason *WorkerTerminalRepairReason `json:"repairReason"`
+	// #4247 — the relaunch's attempt number, at least 1. Null exactly when repair is.
+	RepairAttempt *int `json:"repairAttempt"`
+}
+
+// GetHost returns HostUpWorkerRepairWorkerTerminal.Host, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetHost() *HostUpWorkerRepairWorkerTerminalHost {
+	return v.Host
+}
+
+// GetCheckedAt returns HostUpWorkerRepairWorkerTerminal.CheckedAt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetCheckedAt() string { return v.CheckedAt }
+
+// GetReportedAt returns HostUpWorkerRepairWorkerTerminal.ReportedAt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetReportedAt() string { return v.ReportedAt }
+
+// GetRepair returns HostUpWorkerRepairWorkerTerminal.Repair, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetRepair() *WorkerTerminalRepair { return v.Repair }
+
+// GetRepairReason returns HostUpWorkerRepairWorkerTerminal.RepairReason, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetRepairReason() *WorkerTerminalRepairReason {
+	return v.RepairReason
+}
+
+// GetRepairAttempt returns HostUpWorkerRepairWorkerTerminal.RepairAttempt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetRepairAttempt() *int { return v.RepairAttempt }
+
+// HostUpWorkerRepairWorkerTerminalHost includes the requested fields of the GraphQL type WorkerTerminalHost.
+// The GraphQL type's documentation follows.
+//
+// #2771 — the host that made a worker's latest terminal report: its id from the key, its label from its registration.
+type HostUpWorkerRepairWorkerTerminalHost struct {
+	Id string `json:"id"`
+}
+
+// GetId returns HostUpWorkerRepairWorkerTerminalHost.Id, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminalHost) GetId() string { return v.Id }
+
 // HostUpWorkerReposResponse is returned by HostUpWorkerRepos on success.
 type HostUpWorkerReposResponse struct {
 	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
@@ -65542,6 +65618,61 @@ func (v *HostUpWorkerReposWorker) GetId() string { return v.Id }
 
 // GetRepos returns HostUpWorkerReposWorker.Repos, and is useful for accessing the field via an interface.
 func (v *HostUpWorkerReposWorker) GetRepos() []string { return v.Repos }
+
+// HostWorkerOpenTasksAgentTasksPageAgentTaskPage includes the requested fields of the GraphQL type AgentTaskPage.
+// The GraphQL type's documentation follows.
+//
+// #2212 A3 — one page of an App's agent tasks, counted over the same filter and read gate.
+type HostWorkerOpenTasksAgentTasksPageAgentTaskPage struct {
+	Total int                                                             `json:"total"`
+	Items []*HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask `json:"items"`
+}
+
+// GetTotal returns HostWorkerOpenTasksAgentTasksPageAgentTaskPage.Total, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPage) GetTotal() int { return v.Total }
+
+// GetItems returns HostWorkerOpenTasksAgentTasksPageAgentTaskPage.Items, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPage) GetItems() []*HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask {
+	return v.Items
+}
+
+// HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask includes the requested fields of the GraphQL type AgentTask.
+// The GraphQL type's documentation follows.
+//
+// One piece of work a team App has assigned, or wants assigned
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:01). The platform records who holds it, since when and how it
+// ended; it never reads what the work is. Readable by the App's participants,
+// workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask struct {
+	Id     string          `json:"id"`
+	Status AgentTaskStatus `json:"status"`
+}
+
+// GetId returns HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask.Id, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask) GetId() string { return v.Id }
+
+// GetStatus returns HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask.Status, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksAgentTasksPageAgentTaskPageItemsAgentTask) GetStatus() AgentTaskStatus {
+	return v.Status
+}
+
+// HostWorkerOpenTasksResponse is returned by HostWorkerOpenTasks on success.
+type HostWorkerOpenTasksResponse struct {
+	// #2212 A3 (hrn:node:hadronmemory.com:specs:cor:api:120:04): agentTasks as a page. The filters are agentTasks' own (one
+	// shared filter), and the order is the same (newest first, then id); only the paging differs, as below. total counts the tasks the same filter matches,
+	// never a task the caller cannot read: the App read gate (hrn:node:hadronmemory.com:specs:cor:agt:050:21) runs first, and
+	// an App you do not participate in answers APP_NOT_FOUND exactly like an absent one, never an empty page. hasMore is
+	// whether tasks remain past this page; pass offset + items length to continue. limit defaults to 20, 0 returns only total,
+	// and over 200 is served as 200. Unlike agentTasks, an externalIds batch with no limit is not widened to 200: it pages at
+	// 20 like any filter, and hasMore says whether more of the batch remains.
+	// items and total are read in one snapshot, so total and hasMore always describe the rows served.
+	AgentTasksPage *HostWorkerOpenTasksAgentTasksPageAgentTaskPage `json:"agentTasksPage"`
+}
+
+// GetAgentTasksPage returns HostWorkerOpenTasksResponse.AgentTasksPage, and is useful for accessing the field via an interface.
+func (v *HostWorkerOpenTasksResponse) GetAgentTasksPage() *HostWorkerOpenTasksAgentTasksPageAgentTaskPage {
+	return v.AgentTasksPage
+}
 
 type IdentifyUserMethod string
 
@@ -66187,11 +66318,19 @@ var AllImportNodeStatus = []ImportNodeStatus{
 // AppAgent row so callers can read its audit fields without re-querying.
 type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload struct {
 	AppAgent *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgent `json:"appAgent"`
+	// What the install did with the Agent's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the new pending grants
+	// it wrote, the requests that already had a pending grant, and the requests it skipped. Empty when the Agent has no requests.
+	GrantRequests *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
 }
 
 // GetAppAgent returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload.AppAgent, and is useful for accessing the field via an interface.
 func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload) GetAppAgent() *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgent {
 	return v.AppAgent
+}
+
+// GetGrantRequests returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload) GetGrantRequests() *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
 }
 
 // InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgent includes the requested fields of the GraphQL type AppAgent.
@@ -66268,6 +66407,14 @@ func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgen
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgentApp struct {
 	Id   string `json:"id"`
 	Urn  string `json:"urn"`
@@ -66287,6 +66434,88 @@ func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgen
 // GetName returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgentApp.Name, and is useful for accessing the field via an interface.
 func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadAppAgentApp) GetName() string {
 	return v.Name
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written        []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten        `json:"written"`
+	AlreadyPending []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+	Skipped        []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped        `json:"skipped"`
+}
+
+// GetWritten returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten {
+	return v.Written
+}
+
+// GetAlreadyPending returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten {
+	return v.AlreadyPending
+}
+
+// GetSkipped returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped {
+	return v.Skipped
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten includes the requested fields of the GraphQL type InstallGrantWritten.
+// The GraphQL type's documentation follows.
+//
+// A request node and the pending grant it produced (or found already pending).
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten struct {
+	GrantId       string `json:"grantId"`
+	RequestNodeId string `json:"requestNodeId"`
+}
+
+// GetGrantId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten.GrantId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten) GetGrantId() string {
+	return v.GrantId
+}
+
+// GetRequestNodeId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportAlreadyPendingInstallGrantWritten) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped includes the requested fields of the GraphQL type InstallGrantSkipped.
+// The GraphQL type's documentation follows.
+//
+// A request that got no grant, and why. The request node stays as it was.
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped struct {
+	Reason        InstallGrantSkipReason `json:"reason"`
+	RequestNodeId string                 `json:"requestNodeId"`
+}
+
+// GetReason returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped.Reason, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped) GetReason() InstallGrantSkipReason {
+	return v.Reason
+}
+
+// GetRequestNodeId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportSkippedInstallGrantSkipped) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten includes the requested fields of the GraphQL type InstallGrantWritten.
+// The GraphQL type's documentation follows.
+//
+// A request node and the pending grant it produced (or found already pending).
+type InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten struct {
+	GrantId       string `json:"grantId"`
+	RequestNodeId string `json:"requestNodeId"`
+}
+
+// GetGrantId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten.GrantId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten) GetGrantId() string {
+	return v.GrantId
+}
+
+// GetRequestNodeId returns InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayloadGrantRequestsInstallGrantRequestsReportWrittenInstallGrantWritten) GetRequestNodeId() string {
+	return v.RequestNodeId
 }
 
 // InstallAgentIntoAppResponse is returned by InstallAgentIntoApp on success.
@@ -66325,6 +66554,33 @@ type InstallAgentIntoAppResponse struct {
 // GetInstallAgentIntoApp returns InstallAgentIntoAppResponse.InstallAgentIntoApp, and is useful for accessing the field via an interface.
 func (v *InstallAgentIntoAppResponse) GetInstallAgentIntoApp() *InstallAgentIntoAppInstallAgentIntoAppInstallAgentIntoAppPayload {
 	return v.InstallAgentIntoApp
+}
+
+// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): why an install wrote no grant for a request (Holger's rulings of 2026-11-22, item 5, and the builder's interim on unruled terms).
+type InstallGrantSkipReason string
+
+const (
+	// The action it names is not (or no longer) registered.
+	InstallGrantSkipReasonActionNotRegistered InstallGrantSkipReason = "ACTION_NOT_REGISTERED"
+	// The grant writer refused it for another reason (for example a holder the action does not admit).
+	InstallGrantSkipReasonNotAllowed InstallGrantSkipReason = "NOT_ALLOWED"
+	// Free text: the request names no action.
+	InstallGrantSkipReasonNoAction InstallGrantSkipReason = "NO_ACTION"
+	// It sits in an encrypted system memory, so its terms cannot be read.
+	InstallGrantSkipReasonRequestUnreadable InstallGrantSkipReason = "REQUEST_UNREADABLE"
+	// Its other terms cannot be written as a grant: a blank reason, an unreadable time, a count below one, or a start not before the expiry.
+	InstallGrantSkipReasonTermsInvalid InstallGrantSkipReason = "TERMS_INVALID"
+	// Its values do not fit the action's declared parameters (blank values included, until who fills them is ruled).
+	InstallGrantSkipReasonValuesInvalid InstallGrantSkipReason = "VALUES_INVALID"
+)
+
+var AllInstallGrantSkipReason = []InstallGrantSkipReason{
+	InstallGrantSkipReasonActionNotRegistered,
+	InstallGrantSkipReasonNotAllowed,
+	InstallGrantSkipReasonNoAction,
+	InstallGrantSkipReasonRequestUnreadable,
+	InstallGrantSkipReasonTermsInvalid,
+	InstallGrantSkipReasonValuesInvalid,
 }
 
 // InstallMemoryInstallMemory includes the requested fields of the GraphQL type Memory.
@@ -67881,6 +68137,14 @@ func (v *JoinAppJoinAppJoinAppPayloadAppMember) GetApp() *JoinAppJoinAppJoinAppP
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type JoinAppJoinAppJoinAppPayloadAppMemberApp struct {
 	Urn  string `json:"urn"`
 	Name string `json:"name"`
@@ -68017,6 +68281,11 @@ func (v *LatestAppRunLatestAppRun) GetBudgetTokensInitial() *int {
 // GetCostMicroCents returns LatestAppRunLatestAppRun.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *LatestAppRunLatestAppRun) GetCostMicroCents() *string { return v.AppRunFields.CostMicroCents }
 
+// GetCorrectedCostMicroCents returns LatestAppRunLatestAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *LatestAppRunLatestAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns LatestAppRunLatestAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *LatestAppRunLatestAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -68108,6 +68377,8 @@ type __premarshalLatestAppRunLatestAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -68156,6 +68427,7 @@ func (v *LatestAppRunLatestAppRun) __premarshalJSON() (*__premarshalLatestAppRun
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -68429,6 +68701,13 @@ type LinkMemoryToUserResponse struct {
 	// fails authentication: ENCRYPTION_INCOMPLETE with operation
 	// PROMOTE_ANONYMOUS_MEMORY, progressCommitted false and the same extensions
 	// as encryptMemory, and nothing is committed.
+	//
+	// The linked memory gets a new URN and the one it had stays an alias. An
+	// encrypted promotion roots it under the user's handle; where the stored
+	// handle cannot be a URN root, or the user does not hold that name, the
+	// organization root is kept and the promotion still succeeds. A plaintext
+	// promotion keeps the organization root
+	// (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
 	//
 	// Accepts the entity's ID or URN.
 	LinkMemoryToUser *LinkMemoryToUserLinkMemoryToUserMemory `json:"linkMemoryToUser"`
@@ -74527,6 +74806,14 @@ func (v *MyAgentSubscriptionsPageResponse) GetMyAgentSubscriptionsPage() *MyAgen
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type MyAppMyApp struct {
 	Id          string  `json:"id"`
 	Urn         string  `json:"urn"`
@@ -74558,6 +74845,119 @@ type MyAppResponse struct {
 
 // GetMyApp returns MyAppResponse.MyApp, and is useful for accessing the field via an interface.
 func (v *MyAppResponse) GetMyApp() *MyAppMyApp { return v.MyApp }
+
+// MyConversationsPageMyChatsPageChatPage includes the requested fields of the GraphQL type ChatPage.
+// The GraphQL type's documentation follows.
+//
+// #2212 A3 — one page of the caller's chats with an Agent, counted over the same chats.
+type MyConversationsPageMyChatsPageChatPage struct {
+	Total   int                                                `json:"total"`
+	HasMore bool                                               `json:"hasMore"`
+	Items   []*MyConversationsPageMyChatsPageChatPageItemsChat `json:"items"`
+}
+
+// GetTotal returns MyConversationsPageMyChatsPageChatPage.Total, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetTotal() int { return v.Total }
+
+// GetHasMore returns MyConversationsPageMyChatsPageChatPage.HasMore, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetHasMore() bool { return v.HasMore }
+
+// GetItems returns MyConversationsPageMyChatsPageChatPage.Items, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPage) GetItems() []*MyConversationsPageMyChatsPageChatPageItemsChat {
+	return v.Items
+}
+
+// MyConversationsPageMyChatsPageChatPageItemsChat includes the requested fields of the GraphQL type Chat.
+// The GraphQL type's documentation follows.
+//
+// A saved chat in one of the chat-scope tiers.
+//
+// Per spec 017, scope is set at chat creation and immutable
+// thereafter. private chats live in the author's personal-class
+// memory; shared chats live in the App's app-class memory and are
+// readable by every AppMember of that App.
+type MyConversationsPageMyChatsPageChatPageItemsChat struct {
+	Id               string  `json:"id"`
+	Loc              string  `json:"loc"`
+	Title            string  `json:"title"`
+	ConversationName *string `json:"conversationName"`
+	StageName        *string `json:"stageName"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01): the URN of the memory this chat lives in, in the same form Memory.urn returns (hrn:mem:...).
+	HomeMemoryUrn string `json:"homeMemoryUrn"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01, R2: every surface shows the host memory's own kind plus its URN): the class of the memory this chat lives in. scope is kept for installed clients and is a label derived from this class.
+	HomeMemoryClass MemoryClass `json:"homeMemoryClass"`
+	// The chat's author (chat-root node's createdBy). Null for legacy
+	// chats predating createdBy persistence. Surfaces who started a
+	// shared chat so the portal can distinguish own vs other-member
+	// shared chats in the list.
+	CreatedBy     *string `json:"createdBy"`
+	CreatedAt     string  `json:"createdAt"`
+	LastMessageAt *string `json:"lastMessageAt"`
+	MessageCount  int     `json:"messageCount"`
+}
+
+// GetId returns MyConversationsPageMyChatsPageChatPageItemsChat.Id, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetId() string { return v.Id }
+
+// GetLoc returns MyConversationsPageMyChatsPageChatPageItemsChat.Loc, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetLoc() string { return v.Loc }
+
+// GetTitle returns MyConversationsPageMyChatsPageChatPageItemsChat.Title, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetTitle() string { return v.Title }
+
+// GetConversationName returns MyConversationsPageMyChatsPageChatPageItemsChat.ConversationName, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetConversationName() *string {
+	return v.ConversationName
+}
+
+// GetStageName returns MyConversationsPageMyChatsPageChatPageItemsChat.StageName, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetStageName() *string { return v.StageName }
+
+// GetHomeMemoryUrn returns MyConversationsPageMyChatsPageChatPageItemsChat.HomeMemoryUrn, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetHomeMemoryUrn() string {
+	return v.HomeMemoryUrn
+}
+
+// GetHomeMemoryClass returns MyConversationsPageMyChatsPageChatPageItemsChat.HomeMemoryClass, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetHomeMemoryClass() MemoryClass {
+	return v.HomeMemoryClass
+}
+
+// GetCreatedBy returns MyConversationsPageMyChatsPageChatPageItemsChat.CreatedBy, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetCreatedBy() *string { return v.CreatedBy }
+
+// GetCreatedAt returns MyConversationsPageMyChatsPageChatPageItemsChat.CreatedAt, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetCreatedAt() string { return v.CreatedAt }
+
+// GetLastMessageAt returns MyConversationsPageMyChatsPageChatPageItemsChat.LastMessageAt, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetLastMessageAt() *string {
+	return v.LastMessageAt
+}
+
+// GetMessageCount returns MyConversationsPageMyChatsPageChatPageItemsChat.MessageCount, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageMyChatsPageChatPageItemsChat) GetMessageCount() int {
+	return v.MessageCount
+}
+
+// MyConversationsPageResponse is returned by MyConversationsPage on success.
+type MyConversationsPageResponse struct {
+	// #2212 A3 (hrn:node:hadronmemory.com:specs:cor:api:120:04): myChats as a page. Same gate and refusals as
+	// myChats (unauthenticated and impersonated callers are refused; an unknown Agent and a caller with no
+	// readable memory get the empty page), and the same chats: the caller's own for the Agent plus the shared
+	// chats of Apps the caller is a member of. total counts exactly those chats and hasMore says whether rows
+	// remain past this page. Newest first by last update, then by id, so the order is stable across pages while
+	// the chats do not change; a chat updated between requests can move pages.
+	// Default page 20, limit: 0 is count-only, a negative limit is 0, a limit over 200 is served as 200, a
+	// negative offset is 0.
+	//
+	// Accepts the Agent's ID or URN.
+	MyChatsPage *MyConversationsPageMyChatsPageChatPage `json:"myChatsPage"`
+}
+
+// GetMyChatsPage returns MyConversationsPageResponse.MyChatsPage, and is useful for accessing the field via an interface.
+func (v *MyConversationsPageResponse) GetMyChatsPage() *MyConversationsPageMyChatsPageChatPage {
+	return v.MyChatsPage
+}
 
 // MyGrantsMyGrantsGrantsPage includes the requested fields of the GraphQL type GrantsPage.
 type MyGrantsMyGrantsGrantsPage struct {
@@ -75048,7 +75448,7 @@ type NodeApprovalFields struct {
 	ApprovedAt string `json:"approvedAt"`
 	// The approving user's public identifiers. Null when the approver was not a user (see approvedByInfo), and null when the node is in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10).
 	ApprovedBy *NodeApprovalFieldsApprovedByNodeRevisionEditor `json:"approvedBy"`
-	// The approving principal when no user is known, e.g. app:<id>.
+	// The approving principal when no user is known, e.g. app:<id>. Null when no such principal was recorded, and null when the node is in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10).
 	ApprovedByInfo *string `json:"approvedByInfo"`
 	// Approval hash v1 at approval time: 64 lowercase hex of SHA-256 over the canonical title/abstract/content serialization (src/lib/approvalHash.ts).
 	Hash string `json:"hash"`
@@ -76387,7 +76787,7 @@ var AllNodeContentValidationState = []NodeContentValidationState{
 	NodeContentValidationStateUnvalidated,
 }
 
-// Outgoing edge on a node, used in NodeInput.edges
+// Outgoing edge on a node, used in CreateNodeInput.edges and UpdateNodeInput.edges
 type NodeEdgeInput struct {
 	Description *string `json:"description"`
 	IsRunnable  *bool   `json:"isRunnable"`
@@ -88773,6 +89173,14 @@ func (v *RegenerateAppKeyRegenerateAppKeyAppCreated) GetApp() *RegenerateAppKeyR
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type RegenerateAppKeyRegenerateAppKeyAppCreatedApp struct {
 	Id   string `json:"id"`
 	Urn  string `json:"urn"`
@@ -90319,6 +90727,8 @@ type RenderRunNodeResponse struct {
 	// NOTE this is NOT the legacy MCP hadron_run_action bundle, which does a
 	// literal placeholder replace and inlines every outgoing edge. Where the two
 	// differ, this one matches execution.
+	//
+	// args render as runTask renders them: see runTask.
 	//
 	// nodeRef is a node PK or a fully-qualified URN (cor:api:140). Denied and
 	// missing both raise NODE_NOT_FOUND - no existence oracle.
@@ -92698,7 +93108,7 @@ type ResolveUrnResponse struct {
 	// Access is checked by kind: memory records use the memory-record read gate; nodes use the
 	// readable-memory set; organizations require membership (or platform administration);
 	// agents admit public visibility or owner/org access; Apps admit owner/org access;
-	// workers use the shared worker-read gate. Users resolve for themselves, a platform
+	// workers use the shared worker-read gate; App events (hrn:appevent) use the gate of agentTeamEvents. Users resolve for themselves, a platform
 	// administrator, or a caller who shares an organization with them. App runs require org
 	// access, and node revisions use their captured memory (falling back to the current
 	// node's memory); a retracted comment's revision history resolves only for memory
@@ -94734,461 +95144,6 @@ func (v *RevokeAppKeyScopeRow1595) __premarshalJSON() (*__premarshalRevokeAppKey
 	return &retval, nil
 }
 
-// RevokeAppMemoryWriteGrantInstructedLegacyResponse is returned by RevokeAppMemoryWriteGrantInstructedLegacy on success.
-type RevokeAppMemoryWriteGrantInstructedLegacyResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Revoke the memory.write grant instead.
-	RevokeAppMemoryWriteGrant *AppMemoryGrantLegacyRow1946 `json:"revokeAppMemoryWriteGrant"`
-}
-
-// GetRevokeAppMemoryWriteGrant returns RevokeAppMemoryWriteGrantInstructedLegacyResponse.RevokeAppMemoryWriteGrant, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantInstructedLegacyResponse) GetRevokeAppMemoryWriteGrant() *AppMemoryGrantLegacyRow1946 {
-	return v.RevokeAppMemoryWriteGrant
-}
-
-// RevokeAppMemoryWriteGrantInstructedResponse is returned by RevokeAppMemoryWriteGrantInstructed on success.
-type RevokeAppMemoryWriteGrantInstructedResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Revoke the memory.write grant instead.
-	RevokeAppMemoryWriteGrant *RevokeAppMemoryWriteGrantRow1595 `json:"revokeAppMemoryWriteGrant"`
-}
-
-// GetRevokeAppMemoryWriteGrant returns RevokeAppMemoryWriteGrantInstructedResponse.RevokeAppMemoryWriteGrant, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantInstructedResponse) GetRevokeAppMemoryWriteGrant() *RevokeAppMemoryWriteGrantRow1595 {
-	return v.RevokeAppMemoryWriteGrant
-}
-
-// RevokeAppMemoryWriteGrantLegacyResponse is returned by RevokeAppMemoryWriteGrantLegacy on success.
-type RevokeAppMemoryWriteGrantLegacyResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Revoke the memory.write grant instead.
-	RevokeAppMemoryWriteGrant *AppMemoryGrantLegacyRow1946 `json:"revokeAppMemoryWriteGrant"`
-}
-
-// GetRevokeAppMemoryWriteGrant returns RevokeAppMemoryWriteGrantLegacyResponse.RevokeAppMemoryWriteGrant, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantLegacyResponse) GetRevokeAppMemoryWriteGrant() *AppMemoryGrantLegacyRow1946 {
-	return v.RevokeAppMemoryWriteGrant
-}
-
-// RevokeAppMemoryWriteGrantResponse is returned by RevokeAppMemoryWriteGrant on success.
-type RevokeAppMemoryWriteGrantResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Revoke the memory.write grant instead.
-	RevokeAppMemoryWriteGrant *RevokeAppMemoryWriteGrantRow1595 `json:"revokeAppMemoryWriteGrant"`
-}
-
-// GetRevokeAppMemoryWriteGrant returns RevokeAppMemoryWriteGrantResponse.RevokeAppMemoryWriteGrant, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantResponse) GetRevokeAppMemoryWriteGrant() *RevokeAppMemoryWriteGrantRow1595 {
-	return v.RevokeAppMemoryWriteGrant
-}
-
-// RevokeAppMemoryWriteGrantRow1595 includes the requested fields of the GraphQL type AppMemoryWriteGrant.
-// The GraphQL type's documentation follows.
-//
-// #2484: an App's write grant on one memory under one loc prefix, for the App's userless runs only. It permits node create and update at the prefix and its colon-boundary descendants, checked live at each write; never delete, edges, memory settings or stored files, and nothing for another App's run, a user-backed run, an App key or a worker. A revoked grant stays as a terminal row. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type RevokeAppMemoryWriteGrantRow1595 struct {
-	AppMemoryGrantFields `json:"-"`
-}
-
-// GetId returns RevokeAppMemoryWriteGrantRow1595.Id, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetId() string { return v.AppMemoryGrantFields.Id }
-
-// GetAppId returns RevokeAppMemoryWriteGrantRow1595.AppId, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetAppId() string { return v.AppMemoryGrantFields.AppId }
-
-// GetMemoryUrn returns RevokeAppMemoryWriteGrantRow1595.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetMemoryUrn() *string {
-	return v.AppMemoryGrantFields.MemoryUrn
-}
-
-// GetPrefix returns RevokeAppMemoryWriteGrantRow1595.Prefix, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetPrefix() *string { return v.AppMemoryGrantFields.Prefix }
-
-// GetRegisterNodeUrn returns RevokeAppMemoryWriteGrantRow1595.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetRegisterNodeUrn() *string {
-	return v.AppMemoryGrantFields.RegisterNodeUrn
-}
-
-// GetGrantedBy returns RevokeAppMemoryWriteGrantRow1595.GrantedBy, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetGrantedBy() string {
-	return v.AppMemoryGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns RevokeAppMemoryWriteGrantRow1595.CreatedAt, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetCreatedAt() string {
-	return v.AppMemoryGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns RevokeAppMemoryWriteGrantRow1595.RevokedAt, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetRevokedAt() *string {
-	return v.AppMemoryGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns RevokeAppMemoryWriteGrantRow1595.RevokedBy, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetRevokedBy() *string {
-	return v.AppMemoryGrantFields.RevokedBy
-}
-
-// GetNotEffective returns RevokeAppMemoryWriteGrantRow1595.NotEffective, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetNotEffective() *bool {
-	return v.AppMemoryGrantFields.NotEffective
-}
-
-// GetNotEffectiveReason returns RevokeAppMemoryWriteGrantRow1595.NotEffectiveReason, and is useful for accessing the field via an interface.
-func (v *RevokeAppMemoryWriteGrantRow1595) GetNotEffectiveReason() *string {
-	return v.AppMemoryGrantFields.NotEffectiveReason
-}
-
-func (v *RevokeAppMemoryWriteGrantRow1595) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*RevokeAppMemoryWriteGrantRow1595
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.RevokeAppMemoryWriteGrantRow1595 = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AppMemoryGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalRevokeAppMemoryWriteGrantRow1595 struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	RegisterNodeUrn *string `json:"registerNodeUrn"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-
-	NotEffective *bool `json:"notEffective"`
-
-	NotEffectiveReason *string `json:"notEffectiveReason"`
-}
-
-func (v *RevokeAppMemoryWriteGrantRow1595) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *RevokeAppMemoryWriteGrantRow1595) __premarshalJSON() (*__premarshalRevokeAppMemoryWriteGrantRow1595, error) {
-	var retval __premarshalRevokeAppMemoryWriteGrantRow1595
-
-	retval.Id = v.AppMemoryGrantFields.Id
-	retval.AppId = v.AppMemoryGrantFields.AppId
-	retval.MemoryUrn = v.AppMemoryGrantFields.MemoryUrn
-	retval.Prefix = v.AppMemoryGrantFields.Prefix
-	retval.RegisterNodeUrn = v.AppMemoryGrantFields.RegisterNodeUrn
-	retval.GrantedBy = v.AppMemoryGrantFields.GrantedBy
-	retval.CreatedAt = v.AppMemoryGrantFields.CreatedAt
-	retval.RevokedAt = v.AppMemoryGrantFields.RevokedAt
-	retval.RevokedBy = v.AppMemoryGrantFields.RevokedBy
-	retval.NotEffective = v.AppMemoryGrantFields.NotEffective
-	retval.NotEffectiveReason = v.AppMemoryGrantFields.NotEffectiveReason
-	return &retval, nil
-}
-
-// RevokeAutomationReadGrantInstructedResponse is returned by RevokeAutomationReadGrantInstructed on success.
-type RevokeAutomationReadGrantInstructedResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Revoke the memory.read grant instead.
-	RevokeAutomationReadGrant *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant `json:"revokeAutomationReadGrant"`
-}
-
-// GetRevokeAutomationReadGrant returns RevokeAutomationReadGrantInstructedResponse.RevokeAutomationReadGrant, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedResponse) GetRevokeAutomationReadGrant() *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant {
-	return v.RevokeAutomationReadGrant
-}
-
-// RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant includes the requested fields of the GraphQL type AutomationReadGrant.
-// The GraphQL type's documentation follows.
-//
-// #2883: an automation's READ grant on one memory (the whole memory, or one loc prefix), held on the trigger row (a schedule or webhook) a run executes. Read-only: consulted only by the run's own node read, live at each read, never for writes, listing or search, and only for the memory's own run. It carries over an edit and a re-adoption and ends on revoke or when the trigger is deleted. Runs the trigger starts carry it; a manual run does not. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant struct {
-	AutomationReadGrantFields `json:"-"`
-}
-
-// GetId returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.Id, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetId() string {
-	return v.AutomationReadGrantFields.Id
-}
-
-// GetAppId returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.AppId, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetAppId() string {
-	return v.AutomationReadGrantFields.AppId
-}
-
-// GetMemoryUrn returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetMemoryUrn() *string {
-	return v.AutomationReadGrantFields.MemoryUrn
-}
-
-// GetPrefix returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.Prefix, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetPrefix() *string {
-	return v.AutomationReadGrantFields.Prefix
-}
-
-// GetTriggerId returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.TriggerId, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetTriggerId() string {
-	return v.AutomationReadGrantFields.TriggerId
-}
-
-// GetTriggerKind returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.TriggerKind, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetTriggerKind() string {
-	return v.AutomationReadGrantFields.TriggerKind
-}
-
-// GetGrantedBy returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.GrantedBy, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetGrantedBy() string {
-	return v.AutomationReadGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.CreatedAt, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetCreatedAt() string {
-	return v.AutomationReadGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.RevokedAt, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetRevokedAt() *string {
-	return v.AutomationReadGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant.RevokedBy, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) GetRevokedBy() *string {
-	return v.AutomationReadGrantFields.RevokedBy
-}
-
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AutomationReadGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalRevokeAutomationReadGrantInstructedRevokeAutomationReadGrant struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	TriggerId string `json:"triggerId"`
-
-	TriggerKind string `json:"triggerKind"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-}
-
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *RevokeAutomationReadGrantInstructedRevokeAutomationReadGrant) __premarshalJSON() (*__premarshalRevokeAutomationReadGrantInstructedRevokeAutomationReadGrant, error) {
-	var retval __premarshalRevokeAutomationReadGrantInstructedRevokeAutomationReadGrant
-
-	retval.Id = v.AutomationReadGrantFields.Id
-	retval.AppId = v.AutomationReadGrantFields.AppId
-	retval.MemoryUrn = v.AutomationReadGrantFields.MemoryUrn
-	retval.Prefix = v.AutomationReadGrantFields.Prefix
-	retval.TriggerId = v.AutomationReadGrantFields.TriggerId
-	retval.TriggerKind = v.AutomationReadGrantFields.TriggerKind
-	retval.GrantedBy = v.AutomationReadGrantFields.GrantedBy
-	retval.CreatedAt = v.AutomationReadGrantFields.CreatedAt
-	retval.RevokedAt = v.AutomationReadGrantFields.RevokedAt
-	retval.RevokedBy = v.AutomationReadGrantFields.RevokedBy
-	return &retval, nil
-}
-
-// RevokeAutomationReadGrantResponse is returned by RevokeAutomationReadGrant on success.
-type RevokeAutomationReadGrantResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Revoke the memory.read grant instead.
-	RevokeAutomationReadGrant *RevokeAutomationReadGrantRevokeAutomationReadGrant `json:"revokeAutomationReadGrant"`
-}
-
-// GetRevokeAutomationReadGrant returns RevokeAutomationReadGrantResponse.RevokeAutomationReadGrant, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantResponse) GetRevokeAutomationReadGrant() *RevokeAutomationReadGrantRevokeAutomationReadGrant {
-	return v.RevokeAutomationReadGrant
-}
-
-// RevokeAutomationReadGrantRevokeAutomationReadGrant includes the requested fields of the GraphQL type AutomationReadGrant.
-// The GraphQL type's documentation follows.
-//
-// #2883: an automation's READ grant on one memory (the whole memory, or one loc prefix), held on the trigger row (a schedule or webhook) a run executes. Read-only: consulted only by the run's own node read, live at each read, never for writes, listing or search, and only for the memory's own run. It carries over an edit and a re-adoption and ends on revoke or when the trigger is deleted. Runs the trigger starts carry it; a manual run does not. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type RevokeAutomationReadGrantRevokeAutomationReadGrant struct {
-	AutomationReadGrantFields `json:"-"`
-}
-
-// GetId returns RevokeAutomationReadGrantRevokeAutomationReadGrant.Id, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetId() string {
-	return v.AutomationReadGrantFields.Id
-}
-
-// GetAppId returns RevokeAutomationReadGrantRevokeAutomationReadGrant.AppId, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetAppId() string {
-	return v.AutomationReadGrantFields.AppId
-}
-
-// GetMemoryUrn returns RevokeAutomationReadGrantRevokeAutomationReadGrant.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetMemoryUrn() *string {
-	return v.AutomationReadGrantFields.MemoryUrn
-}
-
-// GetPrefix returns RevokeAutomationReadGrantRevokeAutomationReadGrant.Prefix, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetPrefix() *string {
-	return v.AutomationReadGrantFields.Prefix
-}
-
-// GetTriggerId returns RevokeAutomationReadGrantRevokeAutomationReadGrant.TriggerId, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetTriggerId() string {
-	return v.AutomationReadGrantFields.TriggerId
-}
-
-// GetTriggerKind returns RevokeAutomationReadGrantRevokeAutomationReadGrant.TriggerKind, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetTriggerKind() string {
-	return v.AutomationReadGrantFields.TriggerKind
-}
-
-// GetGrantedBy returns RevokeAutomationReadGrantRevokeAutomationReadGrant.GrantedBy, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetGrantedBy() string {
-	return v.AutomationReadGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns RevokeAutomationReadGrantRevokeAutomationReadGrant.CreatedAt, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetCreatedAt() string {
-	return v.AutomationReadGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns RevokeAutomationReadGrantRevokeAutomationReadGrant.RevokedAt, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetRevokedAt() *string {
-	return v.AutomationReadGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns RevokeAutomationReadGrantRevokeAutomationReadGrant.RevokedBy, and is useful for accessing the field via an interface.
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) GetRevokedBy() *string {
-	return v.AutomationReadGrantFields.RevokedBy
-}
-
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*RevokeAutomationReadGrantRevokeAutomationReadGrant
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.RevokeAutomationReadGrantRevokeAutomationReadGrant = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AutomationReadGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalRevokeAutomationReadGrantRevokeAutomationReadGrant struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	TriggerId string `json:"triggerId"`
-
-	TriggerKind string `json:"triggerKind"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-}
-
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *RevokeAutomationReadGrantRevokeAutomationReadGrant) __premarshalJSON() (*__premarshalRevokeAutomationReadGrantRevokeAutomationReadGrant, error) {
-	var retval __premarshalRevokeAutomationReadGrantRevokeAutomationReadGrant
-
-	retval.Id = v.AutomationReadGrantFields.Id
-	retval.AppId = v.AutomationReadGrantFields.AppId
-	retval.MemoryUrn = v.AutomationReadGrantFields.MemoryUrn
-	retval.Prefix = v.AutomationReadGrantFields.Prefix
-	retval.TriggerId = v.AutomationReadGrantFields.TriggerId
-	retval.TriggerKind = v.AutomationReadGrantFields.TriggerKind
-	retval.GrantedBy = v.AutomationReadGrantFields.GrantedBy
-	retval.CreatedAt = v.AutomationReadGrantFields.CreatedAt
-	retval.RevokedAt = v.AutomationReadGrantFields.RevokedAt
-	retval.RevokedBy = v.AutomationReadGrantFields.RevokedBy
-	return &retval, nil
-}
-
 // RevokeAutomationTeamSnapshotGrantInstructedResponse is returned by RevokeAutomationTeamSnapshotGrantInstructed on success.
 type RevokeAutomationTeamSnapshotGrantInstructedResponse struct {
 	// #3350: terminal revoke, App managers only. A held worker on a validated instruction may revoke within its own App; changing revokes record the worker and holder.
@@ -95676,6 +95631,21 @@ var AllRole = []Role{
 	RoleContributor,
 	RoleOwner,
 	RoleReader,
+}
+
+// #5170 - how serious a role-task lint finding is. Errors make the CLI exit non-zero; nothing is ever blocked.
+type RoleTaskLintSeverity string
+
+const (
+	RoleTaskLintSeverityError   RoleTaskLintSeverity = "ERROR"
+	RoleTaskLintSeverityInfo    RoleTaskLintSeverity = "INFO"
+	RoleTaskLintSeverityWarning RoleTaskLintSeverity = "WARNING"
+)
+
+var AllRoleTaskLintSeverity = []RoleTaskLintSeverity{
+	RoleTaskLintSeverityError,
+	RoleTaskLintSeverityInfo,
+	RoleTaskLintSeverityWarning,
 }
 
 // RotateAgentWebhookResponse is returned by RotateAgentWebhook on success.
@@ -96224,6 +96194,12 @@ type RunTaskResponse struct {
 	// resolves to a concrete nodeRef before calling this.
 	// By default RENDERS the task: returns the assembled instructions (node content
 	// with {{arg}} substitution and referenced nodes) for an LLM agent to execute.
+	// args is a JSON object. {{a.b}} resolves a nested value; a whole object or
+	// array renders as compact JSON ({{a}} HTML-escaped, {{{a}}} raw); a string,
+	// number or boolean renders as its text; a null or absent value renders empty.
+	// A section over an object or array renders once and does not iterate. Every
+	// render surface applies the same rule
+	// (hrn:node:hadronmemory.com:specs:cor:api:060:05).
 	// Pass appRef (App PK or URN) to EXECUTE instead (#529): the server mints a
 	// MANUAL app run for the resolved task under that App and returns the run id
 	// (poll appRun(ref:) for status + output). runAsSelf attributes the run to
@@ -96256,6 +96232,12 @@ type RunTaskWithAgentResponse struct {
 	// resolves to a concrete nodeRef before calling this.
 	// By default RENDERS the task: returns the assembled instructions (node content
 	// with {{arg}} substitution and referenced nodes) for an LLM agent to execute.
+	// args is a JSON object. {{a.b}} resolves a nested value; a whole object or
+	// array renders as compact JSON ({{a}} HTML-escaped, {{{a}}} raw); a string,
+	// number or boolean renders as its text; a null or absent value renders empty.
+	// A section over an object or array renders once and does not iterate. Every
+	// render surface applies the same rule
+	// (hrn:node:hadronmemory.com:specs:cor:api:060:05).
 	// Pass appRef (App PK or URN) to EXECUTE instead (#529): the server mints a
 	// MANUAL app run for the resolved task under that App and returns the run id
 	// (poll appRun(ref:) for status + output). runAsSelf attributes the run to
@@ -97070,9 +97052,15 @@ type SearchNodesFindNodesFindNodesResult struct {
 	// hydration left short (or filled past the depth its ranking was certified
 	// to) was still incomplete after its one deeper re-ranking (chunk
 	// granularity flags a short page without re-ranking);
-	// `reason` is also stopped_early when the page is empty).
+	// `reason` is also stopped_early when the page is empty), encrypted_data_left_out
+	// (#5198, hrn:node:hadronmemory.com:specs:cor:sec:040:05: a `where` or `sortProperty` on the `data` field cannot be
+	// answered on an encrypted memory, because its data is ciphertext, so that memory was left
+	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
+	// returns no hits with the same notice).
 	Degraded *string `json:"degraded"`
-	Reason   *string `json:"reason"`
+	// #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out; set with the degraded code encrypted_data_left_out, null otherwise.
+	EncryptedLeftOut []string `json:"encryptedLeftOut"`
+	Reason           *string  `json:"reason"`
 	// Spec 049 (D-2026-09-13-002): what this search was produced under. Null when no scope applied (the pre-049 accessible set, optionally org-narrowed).
 	Scope    *SearchNodesFindNodesFindNodesResultScopeSearchScopeInfo `json:"scope"`
 	Passages []*SearchNodesFindNodesFindNodesResultPassagesPassage    `json:"passages"`
@@ -97084,6 +97072,11 @@ func (v *SearchNodesFindNodesFindNodesResult) GetTotal() *int { return v.Total }
 
 // GetDegraded returns SearchNodesFindNodesFindNodesResult.Degraded, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetDegraded() *string { return v.Degraded }
+
+// GetEncryptedLeftOut returns SearchNodesFindNodesFindNodesResult.EncryptedLeftOut, and is useful for accessing the field via an interface.
+func (v *SearchNodesFindNodesFindNodesResult) GetEncryptedLeftOut() []string {
+	return v.EncryptedLeftOut
+}
 
 // GetReason returns SearchNodesFindNodesFindNodesResult.Reason, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetReason() *string { return v.Reason }
@@ -97873,6 +97866,61 @@ func (v *SecretChangeRequestSecretChangeRequest) GetCreatedAt() string { return 
 
 // GetExpiresAt returns SecretChangeRequestSecretChangeRequest.ExpiresAt, and is useful for accessing the field via an interface.
 func (v *SecretChangeRequestSecretChangeRequest) GetExpiresAt() string { return v.ExpiresAt }
+
+// SecretChangeRequestsResponse is returned by SecretChangeRequests on success.
+type SecretChangeRequestsResponse struct {
+	// Your own OPEN secret change requests, newest first (at most 100), so a request id lost after staging can be found and withdrawn.
+	// Requester-only, under the same gate as secretChangeRequest: a person acting as themselves; every other caller (a worker, an App key, an
+	// impersonated session) and every person with none get the same empty list, never an error. Open only: a withdrawn, completed, declined,
+	// stale or expired request (expiry judged on the server clock, even before the sweep) is not listed. Each row is what secretChangeRequest
+	// returns. Absent where signing is off. hrn:node:hadronmemory.com:specs:cor:sec:070:02
+	SecretChangeRequests []*SecretChangeRequestsSecretChangeRequestsSecretChangeRequest `json:"secretChangeRequests"`
+}
+
+// GetSecretChangeRequests returns SecretChangeRequestsResponse.SecretChangeRequests, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsResponse) GetSecretChangeRequests() []*SecretChangeRequestsSecretChangeRequestsSecretChangeRequest {
+	return v.SecretChangeRequests
+}
+
+// SecretChangeRequestsSecretChangeRequestsSecretChangeRequest includes the requested fields of the GraphQL type SecretChangeRequest.
+// The GraphQL type's documentation follows.
+//
+// Requester-only state, never the value or ciphertext. hrn:node:hadronmemory.com:specs:cor:sec:070:02
+type SecretChangeRequestsSecretChangeRequestsSecretChangeRequest struct {
+	// The change request id.
+	Id string `json:"id"`
+	// The effective state, with expiry judged on the server clock: open, completed, declined (the requester declined on the ceremony page), expired, withdrawn (the requester withdrew it) or stale (the secret changed first).
+	State string `json:"state"`
+	// The requested operation: STORE, DELETE, SET_PROTECTED, CLEAR_PROTECTED, SET_DELETE_AFTER_USE or CLEAR_DELETE_AFTER_USE. STORE is staged by createSecret and updateSecret (a create, a new value version, a metadata edit or a protection change); DELETE by deleteSecret; the protection pair by setSecretProtected; the deleteAfterUse pair by updateSecret(deleteAfterUse:) on a protected secret.
+	Operation string `json:"operation"`
+	// Creation time.
+	CreatedAt string `json:"createdAt"`
+	// Expiry time.
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// GetId returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.Id, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetId() string { return v.Id }
+
+// GetState returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.State, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetState() string {
+	return v.State
+}
+
+// GetOperation returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.Operation, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetOperation() string {
+	return v.Operation
+}
+
+// GetCreatedAt returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// GetExpiresAt returns SecretChangeRequestsSecretChangeRequestsSecretChangeRequest.ExpiresAt, and is useful for accessing the field via an interface.
+func (v *SecretChangeRequestsSecretChangeRequestsSecretChangeRequest) GetExpiresAt() string {
+	return v.ExpiresAt
+}
 
 // SecretEventsResponse is returned by SecretEvents on success.
 type SecretEventsResponse struct {
@@ -100133,6 +100181,14 @@ func (v *SetAgentAssetUploadEnabledResponse) GetSetAgentAssetUploadEnabled() *Se
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type SetAgentAssetUploadEnabledSetAgentAssetUploadEnabledApp struct {
 	Id         string   `json:"id"`
 	Urn        string   `json:"urn"`
@@ -100649,6 +100705,256 @@ func (v *SetAgentBootPromptSetAgentBootPromptAgent) __premarshalJSON() (*__prema
 	return &retval, nil
 }
 
+// SetAgentDefaultChatHomeResponse is returned by SetAgentDefaultChatHome on success.
+type SetAgentDefaultChatHomeResponse struct {
+	// Update an Agent.
+	//
+	// urn renames the slug (org-owned agents only). personaRole is normalized
+	// (explicit null or blank clears, omitted preserves). Worker castings
+	// referencing this agent are unaffected —
+	// the named identity lives on the Worker.
+	//
+	// Accepts the entity's ID or URN.
+	UpdateAgent *SetAgentDefaultChatHomeUpdateAgent `json:"updateAgent"`
+}
+
+// GetUpdateAgent returns SetAgentDefaultChatHomeResponse.UpdateAgent, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeResponse) GetUpdateAgent() *SetAgentDefaultChatHomeUpdateAgent {
+	return v.UpdateAgent
+}
+
+// SetAgentDefaultChatHomeUpdateAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type SetAgentDefaultChatHomeUpdateAgent struct {
+	AgentFields `json:"-"`
+	// #5027 (hrn:node:hadronmemory.com:specs:cor:acl:030:01): the home a chat takes when startChat names neither memoryRef nor scope. Null (the default) keeps the behaviour from before this field existed. Set by whoever manages the Agent (hrn:node:hadronmemory.com:specs:cor:dmo:050:13), like usesTasks.
+	DefaultChatHome *ChatHome `json:"defaultChatHome"`
+}
+
+// GetDefaultChatHome returns SetAgentDefaultChatHomeUpdateAgent.DefaultChatHome, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetDefaultChatHome() *ChatHome { return v.DefaultChatHome }
+
+// GetId returns SetAgentDefaultChatHomeUpdateAgent.Id, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetId() string { return v.AgentFields.Id }
+
+// GetUrn returns SetAgentDefaultChatHomeUpdateAgent.Urn, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetUrn() string { return v.AgentFields.Urn }
+
+// GetName returns SetAgentDefaultChatHomeUpdateAgent.Name, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetName() string { return v.AgentFields.Name }
+
+// GetDescription returns SetAgentDefaultChatHomeUpdateAgent.Description, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetDescription() *string {
+	return v.AgentFields.Description
+}
+
+// GetType returns SetAgentDefaultChatHomeUpdateAgent.Type, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetType() AgentType { return v.AgentFields.Type }
+
+// GetVisibility returns SetAgentDefaultChatHomeUpdateAgent.Visibility, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetVisibility() AgentVisibility {
+	return v.AgentFields.Visibility
+}
+
+// GetOrganizationId returns SetAgentDefaultChatHomeUpdateAgent.OrganizationId, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetOrganizationId() *string {
+	return v.AgentFields.OrganizationId
+}
+
+// GetSurfaces returns SetAgentDefaultChatHomeUpdateAgent.Surfaces, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetSurfaces() []string { return v.AgentFields.Surfaces }
+
+// GetSystemMemoryId returns SetAgentDefaultChatHomeUpdateAgent.SystemMemoryId, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetSystemMemoryId() *string {
+	return v.AgentFields.SystemMemoryId
+}
+
+// GetTasksIndexRef returns SetAgentDefaultChatHomeUpdateAgent.TasksIndexRef, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetTasksIndexRef() *string {
+	return v.AgentFields.TasksIndexRef
+}
+
+// GetProcessesIndexRef returns SetAgentDefaultChatHomeUpdateAgent.ProcessesIndexRef, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetProcessesIndexRef() *string {
+	return v.AgentFields.ProcessesIndexRef
+}
+
+// GetExtendsAgentId returns SetAgentDefaultChatHomeUpdateAgent.ExtendsAgentId, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetExtendsAgentId() *string {
+	return v.AgentFields.ExtendsAgentId
+}
+
+// GetBootPromptRef returns SetAgentDefaultChatHomeUpdateAgent.BootPromptRef, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetBootPromptRef() *string {
+	return v.AgentFields.BootPromptRef
+}
+
+// GetBootPromptTargetDeleted returns SetAgentDefaultChatHomeUpdateAgent.BootPromptTargetDeleted, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetBootPromptTargetDeleted() *bool {
+	return v.AgentFields.BootPromptTargetDeleted
+}
+
+// GetAiProvider returns SetAgentDefaultChatHomeUpdateAgent.AiProvider, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetAiProvider() *string { return v.AgentFields.AiProvider }
+
+// GetAiModel returns SetAgentDefaultChatHomeUpdateAgent.AiModel, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetAiModel() *string { return v.AgentFields.AiModel }
+
+// GetHasAiApiKey returns SetAgentDefaultChatHomeUpdateAgent.HasAiApiKey, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetHasAiApiKey() bool { return v.AgentFields.HasAiApiKey }
+
+// GetPersonaRole returns SetAgentDefaultChatHomeUpdateAgent.PersonaRole, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetPersonaRole() *string {
+	return v.AgentFields.PersonaRole
+}
+
+// GetUsesTasks returns SetAgentDefaultChatHomeUpdateAgent.UsesTasks, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetUsesTasks() bool { return v.AgentFields.UsesTasks }
+
+// GetResetContextAfterTask returns SetAgentDefaultChatHomeUpdateAgent.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetResetContextAfterTask() bool {
+	return v.AgentFields.ResetContextAfterTask
+}
+
+// GetListedOnMarketplace returns SetAgentDefaultChatHomeUpdateAgent.ListedOnMarketplace, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetListedOnMarketplace() bool {
+	return v.AgentFields.ListedOnMarketplace
+}
+
+// GetRegisterDefaults returns SetAgentDefaultChatHomeUpdateAgent.RegisterDefaults, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetRegisterDefaults() *AgentFieldsRegisterDefaults {
+	return v.AgentFields.RegisterDefaults
+}
+
+// GetInstallationPolicy returns SetAgentDefaultChatHomeUpdateAgent.InstallationPolicy, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetInstallationPolicy() *AgentFieldsInstallationPolicy {
+	return v.AgentFields.InstallationPolicy
+}
+
+// GetCreatedAt returns SetAgentDefaultChatHomeUpdateAgent.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SetAgentDefaultChatHomeUpdateAgent) GetCreatedAt() string { return v.AgentFields.CreatedAt }
+
+func (v *SetAgentDefaultChatHomeUpdateAgent) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*SetAgentDefaultChatHomeUpdateAgent
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.SetAgentDefaultChatHomeUpdateAgent = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalSetAgentDefaultChatHomeUpdateAgent struct {
+	DefaultChatHome *ChatHome `json:"defaultChatHome"`
+
+	Id string `json:"id"`
+
+	Urn string `json:"urn"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	Type AgentType `json:"type"`
+
+	Visibility AgentVisibility `json:"visibility"`
+
+	OrganizationId *string `json:"organizationId"`
+
+	Surfaces []string `json:"surfaces"`
+
+	SystemMemoryId *string `json:"systemMemoryId"`
+
+	TasksIndexRef *string `json:"tasksIndexRef"`
+
+	ProcessesIndexRef *string `json:"processesIndexRef"`
+
+	ExtendsAgentId *string `json:"extendsAgentId"`
+
+	BootPromptRef *string `json:"bootPromptRef"`
+
+	BootPromptTargetDeleted *bool `json:"bootPromptTargetDeleted"`
+
+	AiProvider *string `json:"aiProvider"`
+
+	AiModel *string `json:"aiModel"`
+
+	HasAiApiKey bool `json:"hasAiApiKey"`
+
+	PersonaRole *string `json:"personaRole"`
+
+	UsesTasks bool `json:"usesTasks"`
+
+	ResetContextAfterTask bool `json:"resetContextAfterTask"`
+
+	ListedOnMarketplace bool `json:"listedOnMarketplace"`
+
+	RegisterDefaults *AgentFieldsRegisterDefaults `json:"registerDefaults"`
+
+	InstallationPolicy *AgentFieldsInstallationPolicy `json:"installationPolicy"`
+
+	CreatedAt string `json:"createdAt"`
+}
+
+func (v *SetAgentDefaultChatHomeUpdateAgent) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *SetAgentDefaultChatHomeUpdateAgent) __premarshalJSON() (*__premarshalSetAgentDefaultChatHomeUpdateAgent, error) {
+	var retval __premarshalSetAgentDefaultChatHomeUpdateAgent
+
+	retval.DefaultChatHome = v.DefaultChatHome
+	retval.Id = v.AgentFields.Id
+	retval.Urn = v.AgentFields.Urn
+	retval.Name = v.AgentFields.Name
+	retval.Description = v.AgentFields.Description
+	retval.Type = v.AgentFields.Type
+	retval.Visibility = v.AgentFields.Visibility
+	retval.OrganizationId = v.AgentFields.OrganizationId
+	retval.Surfaces = v.AgentFields.Surfaces
+	retval.SystemMemoryId = v.AgentFields.SystemMemoryId
+	retval.TasksIndexRef = v.AgentFields.TasksIndexRef
+	retval.ProcessesIndexRef = v.AgentFields.ProcessesIndexRef
+	retval.ExtendsAgentId = v.AgentFields.ExtendsAgentId
+	retval.BootPromptRef = v.AgentFields.BootPromptRef
+	retval.BootPromptTargetDeleted = v.AgentFields.BootPromptTargetDeleted
+	retval.AiProvider = v.AgentFields.AiProvider
+	retval.AiModel = v.AgentFields.AiModel
+	retval.HasAiApiKey = v.AgentFields.HasAiApiKey
+	retval.PersonaRole = v.AgentFields.PersonaRole
+	retval.UsesTasks = v.AgentFields.UsesTasks
+	retval.ResetContextAfterTask = v.AgentFields.ResetContextAfterTask
+	retval.ListedOnMarketplace = v.AgentFields.ListedOnMarketplace
+	retval.RegisterDefaults = v.AgentFields.RegisterDefaults
+	retval.InstallationPolicy = v.AgentFields.InstallationPolicy
+	retval.CreatedAt = v.AgentFields.CreatedAt
+	return &retval, nil
+}
+
 // SetAgentIndexRefsResponse is returned by SetAgentIndexRefs on success.
 type SetAgentIndexRefsResponse struct {
 	// #1892 (hrn:node:hadronmemory.com:specs:cor:dmo:050:15, hrn:node:hadronmemory.com:specs:cor:dmo:050:16) - set or clear
@@ -100932,9 +101238,10 @@ func (v *SetAgentModelGroupSetAgentModelGroup) GetUpdatedAt() string { return v.
 
 type SetAiModelPriceInput struct {
 	// When the row takes effect: an ISO 8601 date or date-time (a date alone is midnight UTC, no offset is UTC). It
-	// must be at least 60 seconds from now, so every server applies the row from that instant and no row is ever dated
-	// in the past; an earlier time is BAD_USER_INPUT. Defaults to now plus 60 seconds. Appends a new row: price rows
-	// are never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	// must be at least 65 seconds from now (the 60-second price-row lead plus a 5-second margin for a clock difference
+	// with the database), so every server applies the row from that instant and no row is ever dated in the past; an
+	// earlier time is BAD_USER_INPUT. Defaults to now plus 65 seconds. Appends a new row: price rows are never changed
+	// or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
 	EffectiveAt            *string `json:"effectiveAt,omitempty"`
 	InputMicroCentsPerMTok string  `json:"inputMicroCentsPerMTok"`
 	// Per-tier debit markup in basis points (2500 = 25%); omit to fall
@@ -100970,7 +101277,7 @@ func (v *SetAiModelPriceInput) GetTier() *int { return v.Tier }
 
 // SetAiModelPriceResponse is returned by SetAiModelPrice on success.
 type SetAiModelPriceResponse struct {
-	// Append an effective-dated provider rate row (spec 046). PLATFORM ADMIN - org admins must never set the prices they are billed at. The row takes effect at least 60 seconds after it is written and is never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	// Append an effective-dated provider rate row (spec 046). PLATFORM ADMIN - org admins must never set the prices they are billed at. The row takes effect at least 65 seconds after it is written (the 60-second lead plus a 5-second margin) and is never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
 	SetAiModelPrice *SetAiModelPriceSetAiModelPrice `json:"setAiModelPrice"`
 }
 
@@ -101183,6 +101490,14 @@ func (v *SetAppAgentBootPromptSetAppAgentBootPromptAppAgentAgent) GetName() stri
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type SetAppAgentBootPromptSetAppAgentBootPromptAppAgentApp struct {
 	Id   string `json:"id"`
 	Urn  string `json:"urn"`
@@ -101221,6 +101536,14 @@ func (v *SetAppChatbotAiConfigResponse) GetSetAppChatbotAiConfig() *SetAppChatbo
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type SetAppChatbotAiConfigSetAppChatbotAiConfigApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -101237,165 +101560,6 @@ func (v *SetAppChatbotAiConfigSetAppChatbotAiConfigApp) GetUrn() string { return
 // GetChatbotAiConfigId returns SetAppChatbotAiConfigSetAppChatbotAiConfigApp.ChatbotAiConfigId, and is useful for accessing the field via an interface.
 func (v *SetAppChatbotAiConfigSetAppChatbotAiConfigApp) GetChatbotAiConfigId() *string {
 	return v.ChatbotAiConfigId
-}
-
-// SetAppMemoryWriteGrantLegacyResponse is returned by SetAppMemoryWriteGrantLegacy on success.
-type SetAppMemoryWriteGrantLegacyResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Sign a memory.write grant instead.
-	SetAppMemoryWriteGrant *AppMemoryGrantLegacyRow1946 `json:"setAppMemoryWriteGrant"`
-}
-
-// GetSetAppMemoryWriteGrant returns SetAppMemoryWriteGrantLegacyResponse.SetAppMemoryWriteGrant, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantLegacyResponse) GetSetAppMemoryWriteGrant() *AppMemoryGrantLegacyRow1946 {
-	return v.SetAppMemoryWriteGrant
-}
-
-// SetAppMemoryWriteGrantResponse is returned by SetAppMemoryWriteGrant on success.
-type SetAppMemoryWriteGrantResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Sign a memory.write grant instead.
-	SetAppMemoryWriteGrant *SetAppMemoryWriteGrantSetAppMemoryWriteGrant `json:"setAppMemoryWriteGrant"`
-}
-
-// GetSetAppMemoryWriteGrant returns SetAppMemoryWriteGrantResponse.SetAppMemoryWriteGrant, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantResponse) GetSetAppMemoryWriteGrant() *SetAppMemoryWriteGrantSetAppMemoryWriteGrant {
-	return v.SetAppMemoryWriteGrant
-}
-
-// SetAppMemoryWriteGrantSetAppMemoryWriteGrant includes the requested fields of the GraphQL type AppMemoryWriteGrant.
-// The GraphQL type's documentation follows.
-//
-// #2484: an App's write grant on one memory under one loc prefix, for the App's userless runs only. It permits node create and update at the prefix and its colon-boundary descendants, checked live at each write; never delete, edges, memory settings or stored files, and nothing for another App's run, a user-backed run, an App key or a worker. A revoked grant stays as a terminal row. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type SetAppMemoryWriteGrantSetAppMemoryWriteGrant struct {
-	AppMemoryGrantFields `json:"-"`
-}
-
-// GetId returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.Id, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetId() string {
-	return v.AppMemoryGrantFields.Id
-}
-
-// GetAppId returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.AppId, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetAppId() string {
-	return v.AppMemoryGrantFields.AppId
-}
-
-// GetMemoryUrn returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetMemoryUrn() *string {
-	return v.AppMemoryGrantFields.MemoryUrn
-}
-
-// GetPrefix returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.Prefix, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetPrefix() *string {
-	return v.AppMemoryGrantFields.Prefix
-}
-
-// GetRegisterNodeUrn returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetRegisterNodeUrn() *string {
-	return v.AppMemoryGrantFields.RegisterNodeUrn
-}
-
-// GetGrantedBy returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.GrantedBy, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetGrantedBy() string {
-	return v.AppMemoryGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.CreatedAt, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetCreatedAt() string {
-	return v.AppMemoryGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.RevokedAt, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetRevokedAt() *string {
-	return v.AppMemoryGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.RevokedBy, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetRevokedBy() *string {
-	return v.AppMemoryGrantFields.RevokedBy
-}
-
-// GetNotEffective returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.NotEffective, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetNotEffective() *bool {
-	return v.AppMemoryGrantFields.NotEffective
-}
-
-// GetNotEffectiveReason returns SetAppMemoryWriteGrantSetAppMemoryWriteGrant.NotEffectiveReason, and is useful for accessing the field via an interface.
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) GetNotEffectiveReason() *string {
-	return v.AppMemoryGrantFields.NotEffectiveReason
-}
-
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*SetAppMemoryWriteGrantSetAppMemoryWriteGrant
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.SetAppMemoryWriteGrantSetAppMemoryWriteGrant = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AppMemoryGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalSetAppMemoryWriteGrantSetAppMemoryWriteGrant struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	RegisterNodeUrn *string `json:"registerNodeUrn"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-
-	NotEffective *bool `json:"notEffective"`
-
-	NotEffectiveReason *string `json:"notEffectiveReason"`
-}
-
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *SetAppMemoryWriteGrantSetAppMemoryWriteGrant) __premarshalJSON() (*__premarshalSetAppMemoryWriteGrantSetAppMemoryWriteGrant, error) {
-	var retval __premarshalSetAppMemoryWriteGrantSetAppMemoryWriteGrant
-
-	retval.Id = v.AppMemoryGrantFields.Id
-	retval.AppId = v.AppMemoryGrantFields.AppId
-	retval.MemoryUrn = v.AppMemoryGrantFields.MemoryUrn
-	retval.Prefix = v.AppMemoryGrantFields.Prefix
-	retval.RegisterNodeUrn = v.AppMemoryGrantFields.RegisterNodeUrn
-	retval.GrantedBy = v.AppMemoryGrantFields.GrantedBy
-	retval.CreatedAt = v.AppMemoryGrantFields.CreatedAt
-	retval.RevokedAt = v.AppMemoryGrantFields.RevokedAt
-	retval.RevokedBy = v.AppMemoryGrantFields.RevokedBy
-	retval.NotEffective = v.AppMemoryGrantFields.NotEffective
-	retval.NotEffectiveReason = v.AppMemoryGrantFields.NotEffectiveReason
-	return &retval, nil
 }
 
 // SetAppModelGroupInstructedResponse is returned by SetAppModelGroupInstructed on success.
@@ -101493,6 +101657,14 @@ func (v *SetAppPropertiesInstructedResponse) GetSetAppProperties() *SetAppProper
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type SetAppPropertiesInstructedSetAppPropertiesApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -101549,6 +101721,14 @@ func (v *SetAppPropertiesResponse) GetSetAppProperties() *SetAppPropertiesSetApp
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type SetAppPropertiesSetAppPropertiesApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -101743,146 +101923,6 @@ func (v *SetAssetPublicLinkSetAssetPublicLinkAsset) GetPublicLinkAvailable() boo
 
 // GetPublicUrl returns SetAssetPublicLinkSetAssetPublicLinkAsset.PublicUrl, and is useful for accessing the field via an interface.
 func (v *SetAssetPublicLinkSetAssetPublicLinkAsset) GetPublicUrl() *string { return v.PublicUrl }
-
-// SetAutomationReadGrantResponse is returned by SetAutomationReadGrant on success.
-type SetAutomationReadGrantResponse struct {
-	// #5404: retired; answers DOOR_RETIRED (extensions.replacement names the signed grant action). Sign a memory.read grant held by the App instead.
-	SetAutomationReadGrant *SetAutomationReadGrantSetAutomationReadGrant `json:"setAutomationReadGrant"`
-}
-
-// GetSetAutomationReadGrant returns SetAutomationReadGrantResponse.SetAutomationReadGrant, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantResponse) GetSetAutomationReadGrant() *SetAutomationReadGrantSetAutomationReadGrant {
-	return v.SetAutomationReadGrant
-}
-
-// SetAutomationReadGrantSetAutomationReadGrant includes the requested fields of the GraphQL type AutomationReadGrant.
-// The GraphQL type's documentation follows.
-//
-// #2883: an automation's READ grant on one memory (the whole memory, or one loc prefix), held on the trigger row (a schedule or webhook) a run executes. Read-only: consulted only by the run's own node read, live at each read, never for writes, listing or search, and only for the memory's own run. It carries over an edit and a re-adoption and ends on revoke or when the trigger is deleted. Runs the trigger starts carry it; a manual run does not. hrn:node:hadronmemory.com:specs:cor:agt:010:01
-type SetAutomationReadGrantSetAutomationReadGrant struct {
-	AutomationReadGrantFields `json:"-"`
-}
-
-// GetId returns SetAutomationReadGrantSetAutomationReadGrant.Id, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetId() string {
-	return v.AutomationReadGrantFields.Id
-}
-
-// GetAppId returns SetAutomationReadGrantSetAutomationReadGrant.AppId, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetAppId() string {
-	return v.AutomationReadGrantFields.AppId
-}
-
-// GetMemoryUrn returns SetAutomationReadGrantSetAutomationReadGrant.MemoryUrn, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetMemoryUrn() *string {
-	return v.AutomationReadGrantFields.MemoryUrn
-}
-
-// GetPrefix returns SetAutomationReadGrantSetAutomationReadGrant.Prefix, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetPrefix() *string {
-	return v.AutomationReadGrantFields.Prefix
-}
-
-// GetTriggerId returns SetAutomationReadGrantSetAutomationReadGrant.TriggerId, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetTriggerId() string {
-	return v.AutomationReadGrantFields.TriggerId
-}
-
-// GetTriggerKind returns SetAutomationReadGrantSetAutomationReadGrant.TriggerKind, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetTriggerKind() string {
-	return v.AutomationReadGrantFields.TriggerKind
-}
-
-// GetGrantedBy returns SetAutomationReadGrantSetAutomationReadGrant.GrantedBy, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetGrantedBy() string {
-	return v.AutomationReadGrantFields.GrantedBy
-}
-
-// GetCreatedAt returns SetAutomationReadGrantSetAutomationReadGrant.CreatedAt, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetCreatedAt() string {
-	return v.AutomationReadGrantFields.CreatedAt
-}
-
-// GetRevokedAt returns SetAutomationReadGrantSetAutomationReadGrant.RevokedAt, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetRevokedAt() *string {
-	return v.AutomationReadGrantFields.RevokedAt
-}
-
-// GetRevokedBy returns SetAutomationReadGrantSetAutomationReadGrant.RevokedBy, and is useful for accessing the field via an interface.
-func (v *SetAutomationReadGrantSetAutomationReadGrant) GetRevokedBy() *string {
-	return v.AutomationReadGrantFields.RevokedBy
-}
-
-func (v *SetAutomationReadGrantSetAutomationReadGrant) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*SetAutomationReadGrantSetAutomationReadGrant
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.SetAutomationReadGrantSetAutomationReadGrant = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AutomationReadGrantFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalSetAutomationReadGrantSetAutomationReadGrant struct {
-	Id string `json:"id"`
-
-	AppId string `json:"appId"`
-
-	MemoryUrn *string `json:"memoryUrn"`
-
-	Prefix *string `json:"prefix"`
-
-	TriggerId string `json:"triggerId"`
-
-	TriggerKind string `json:"triggerKind"`
-
-	GrantedBy string `json:"grantedBy"`
-
-	CreatedAt string `json:"createdAt"`
-
-	RevokedAt *string `json:"revokedAt"`
-
-	RevokedBy *string `json:"revokedBy"`
-}
-
-func (v *SetAutomationReadGrantSetAutomationReadGrant) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *SetAutomationReadGrantSetAutomationReadGrant) __premarshalJSON() (*__premarshalSetAutomationReadGrantSetAutomationReadGrant, error) {
-	var retval __premarshalSetAutomationReadGrantSetAutomationReadGrant
-
-	retval.Id = v.AutomationReadGrantFields.Id
-	retval.AppId = v.AutomationReadGrantFields.AppId
-	retval.MemoryUrn = v.AutomationReadGrantFields.MemoryUrn
-	retval.Prefix = v.AutomationReadGrantFields.Prefix
-	retval.TriggerId = v.AutomationReadGrantFields.TriggerId
-	retval.TriggerKind = v.AutomationReadGrantFields.TriggerKind
-	retval.GrantedBy = v.AutomationReadGrantFields.GrantedBy
-	retval.CreatedAt = v.AutomationReadGrantFields.CreatedAt
-	retval.RevokedAt = v.AutomationReadGrantFields.RevokedAt
-	retval.RevokedBy = v.AutomationReadGrantFields.RevokedBy
-	return &retval, nil
-}
 
 // SetAutomationTeamSnapshotGrantResponse is returned by SetAutomationTeamSnapshotGrant on success.
 type SetAutomationTeamSnapshotGrantResponse struct {
@@ -104848,7 +104888,7 @@ type SkillPlanInput struct {
 	// Target host, named by its D12 declaration key verbatim. Supported hosts: claudeSkill, codexSkill. Default: claudeSkill. One host per call; the plan reads that host's declaration and applies its limits, and the retired top-level skill/claudeSkill keys alias to claudeSkill only. An unknown host is refused with BAD_USER_INPUT naming the supported hosts, never judged as another host and never answered with an empty plan.
 	Host   *string         `json:"host,omitempty"`
 	Intent SkillPlanIntent `json:"intent"`
-	// Memory refs for LINT/STATUS only. EXPORT refuses this field, even an empty list.
+	// Memory refs for LINT/STATUS only. EXPORT refuses this field, even an empty list. A memory whose record the caller cannot open answers MEMORY_NOT_FOUND, exactly as a missing one (hrn:node:hadronmemory.com:specs:cor:api:140:03); one whose record they can open but whose content they cannot read answers FORBIDDEN.
 	Memories []string `json:"memories,omitempty"`
 	// Persisted Scope ID for a narrowed EXPORT. Omit for unscoped export; explicit null refuses. Membership is resolved afresh for each call.
 	ScopeRef *string `json:"scopeRef,omitempty"`
@@ -105367,55 +105407,6 @@ func (v *SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference) 
 func (v *SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference) GetText() *string {
 	return v.Text
 }
-
-// SpecBacklinksResponse is returned by SpecBacklinks on success.
-type SpecBacklinksResponse struct {
-	// #1449 — what refers to the spec at loc in a spec corpus (any memory since
-	// #1591): node URNs in the corpus text (inside URLs too) plus real edges from
-	// corpus nodes. Exact citation, not descendants. memoryRef accepts the
-	// memory's ID or URN.
-	SpecBacklinks []*SpecBacklinksSpecBacklinksSpecReference `json:"specBacklinks"`
-}
-
-// GetSpecBacklinks returns SpecBacklinksResponse.SpecBacklinks, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksResponse) GetSpecBacklinks() []*SpecBacklinksSpecBacklinksSpecReference {
-	return v.SpecBacklinks
-}
-
-// SpecBacklinksSpecBacklinksSpecReference includes the requested fields of the GraphQL type SpecReference.
-// The GraphQL type's documentation follows.
-//
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
-// the text field it was found in and text the URN as written; for kind EDGE,
-// field is 'edge' and text the edge's relationship name.
-type SpecBacklinksSpecBacklinksSpecReference struct {
-	Kind *SpecReferenceKind `json:"kind"`
-	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
-	Field        *string `json:"field"`
-	SourceLoc    *string `json:"sourceLoc"`
-	SourceNodeId *string `json:"sourceNodeId"`
-	// The cited loc; for an edge into another memory, the target's node URN; for a pendingEdge not yet resolved to a node, its target as recorded (a loc, file id or URN).
-	TargetLoc *string `json:"targetLoc"`
-	Text      *string `json:"text"`
-}
-
-// GetKind returns SpecBacklinksSpecBacklinksSpecReference.Kind, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetKind() *SpecReferenceKind { return v.Kind }
-
-// GetField returns SpecBacklinksSpecBacklinksSpecReference.Field, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetField() *string { return v.Field }
-
-// GetSourceLoc returns SpecBacklinksSpecBacklinksSpecReference.SourceLoc, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetSourceLoc() *string { return v.SourceLoc }
-
-// GetSourceNodeId returns SpecBacklinksSpecBacklinksSpecReference.SourceNodeId, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetSourceNodeId() *string { return v.SourceNodeId }
-
-// GetTargetLoc returns SpecBacklinksSpecBacklinksSpecReference.TargetLoc, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetTargetLoc() *string { return v.TargetLoc }
-
-// GetText returns SpecBacklinksSpecBacklinksSpecReference.Text, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetText() *string { return v.Text }
 
 // SpecCorpusStateMemory includes the requested fields of the GraphQL type Memory.
 // The GraphQL type's documentation follows.
@@ -106299,74 +106290,6 @@ func (v *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePa
 	return v.Text
 }
 
-// SpecUnresolvedReferencesResponse is returned by SpecUnresolvedReferences on success.
-type SpecUnresolvedReferencesResponse struct {
-	// #1449 — references in a spec corpus (any memory since #1591) that do not reach a written
-	// spec: URNs citing a missing loc or a placeholder, edges to a
-	// placeholder or to a deleted spec of the corpus, and pending edges (field pendingEdge) whose target is not
-	// a written node yet. Minting refuses while any remain.
-	SpecUnresolvedReferences []*SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference `json:"specUnresolvedReferences"`
-}
-
-// GetSpecUnresolvedReferences returns SpecUnresolvedReferencesResponse.SpecUnresolvedReferences, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesResponse) GetSpecUnresolvedReferences() []*SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference {
-	return v.SpecUnresolvedReferences
-}
-
-// SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference includes the requested fields of the GraphQL type SpecReference.
-// The GraphQL type's documentation follows.
-//
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
-// the text field it was found in and text the URN as written; for kind EDGE,
-// field is 'edge' and text the edge's relationship name.
-type SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference struct {
-	Kind *SpecReferenceKind `json:"kind"`
-	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
-	Field *string `json:"field"`
-	// Set only by specUnresolvedReferences and specUnresolvedReferencesPage.
-	Reason       *SpecReferenceProblem `json:"reason"`
-	SourceLoc    *string               `json:"sourceLoc"`
-	SourceNodeId *string               `json:"sourceNodeId"`
-	// The cited loc; for an edge into another memory, the target's node URN; for a pendingEdge not yet resolved to a node, its target as recorded (a loc, file id or URN).
-	TargetLoc *string `json:"targetLoc"`
-	Text      *string `json:"text"`
-}
-
-// GetKind returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Kind, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetKind() *SpecReferenceKind {
-	return v.Kind
-}
-
-// GetField returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Field, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetField() *string {
-	return v.Field
-}
-
-// GetReason returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Reason, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetReason() *SpecReferenceProblem {
-	return v.Reason
-}
-
-// GetSourceLoc returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.SourceLoc, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetSourceLoc() *string {
-	return v.SourceLoc
-}
-
-// GetSourceNodeId returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.SourceNodeId, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetSourceNodeId() *string {
-	return v.SourceNodeId
-}
-
-// GetTargetLoc returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.TargetLoc, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetText returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Text, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetText() *string {
-	return v.Text
-}
-
 // StartAgentSessionResponse is returned by StartAgentSession on success.
 type StartAgentSessionResponse struct {
 	// Multi-user-agent session lifecycle (renamed to avoid collision with
@@ -106384,6 +106307,8 @@ type StartAgentSessionResponse struct {
 	// relative URN, a malformed ref, another entity's URN) is refused as
 	// URN_NOT_QUALIFIED; cancelAppRun answers the same kind of ref with
 	// BAD_USER_INPUT, its own door's existing shape code.
+	// A user-owned App has no anonymous sessions: a call there with no
+	// externalUserId is refused BAD_USER_INPUT and writes nothing.
 	StartAgentSession *StartAgentSessionStartAgentSession `json:"startAgentSession"`
 }
 
@@ -108293,6 +108218,14 @@ func (v *TeamAppGrantFields) GetWorker() *TeamAppGrantFieldsWorker { return v.Wo
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type TeamAppGrantFieldsApp struct {
 	Id string `json:"id"`
 }
@@ -108594,6 +108527,11 @@ func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) GetRequestedBySessionId() *
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamAppGrantsAppGrantsGrantsPageItemsGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamAppGrantsAppGrantsGrantsPageItemsGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) GetStartsAt() *string {
 	return v.GrantManagerFields.StartsAt
@@ -108700,6 +108638,8 @@ type __premarshalTeamAppGrantsAppGrantsGrantsPageItemsGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -108746,6 +108686,7 @@ func (v *TeamAppGrantsAppGrantsGrantsPageItemsGrant) __premarshalJSON() (*__prem
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -108778,6 +108719,14 @@ func (v *TeamAppGrantsResponse) GetAppGrants() *TeamAppGrantsAppGrantsGrantsPage
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type TeamAppIdentityApp struct {
 	Id   string `json:"id"`
 	Urn  string `json:"urn"`
@@ -109298,6 +109247,14 @@ func (v *TeamAvailabilityTeamAvailabilityWorkersWorkerAvailabilityWorkerAgentTas
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type TeamChannelLocationApp struct {
 	Id  string `json:"id"`
 	Urn string `json:"urn"`
@@ -110007,6 +109964,14 @@ func (v *TeamChatReadHeadTeamChatMessagesTeamChatMessagesPageItemsTeamChatMessag
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type TeamChatReadMetadataApp struct {
 	Id string `json:"id"`
 	// Spec 049 Phase 4: the App's default Channel — the row its team chat became (null until provisioned).
@@ -112046,6 +112011,11 @@ func (v *TeamCreateGrantCreateGrant) GetRequestedBySessionId() *string {
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamCreateGrantCreateGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamCreateGrantCreateGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamCreateGrantCreateGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamCreateGrantCreateGrant) GetStartsAt() *string { return v.GrantManagerFields.StartsAt }
 
@@ -112134,6 +112104,8 @@ type __premarshalTeamCreateGrantCreateGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -112180,6 +112152,7 @@ func (v *TeamCreateGrantCreateGrant) __premarshalJSON() (*__premarshalTeamCreate
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -112212,6 +112185,14 @@ func (v *TeamCreateGrantResponse) GetCreateGrant() *TeamCreateGrantCreateGrant {
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type TeamDefaultChannelApp struct {
 	Id string `json:"id"`
 	// Spec 049 Phase 4: the App's default Channel — the row its team chat became (null until provisioned).
@@ -113009,6 +112990,50 @@ type TeamDueWakesResponse struct {
 // GetDueWakes returns TeamDueWakesResponse.DueWakes, and is useful for accessing the field via an interface.
 func (v *TeamDueWakesResponse) GetDueWakes() *TeamDueWakesDueWakesDueWakePage { return v.DueWakes }
 
+// TeamExternalTasksReportReportExternalTasksExternalTasksReport includes the requested fields of the GraphQL type ExternalTasksReport.
+// The GraphQL type's documentation follows.
+//
+// #4937 — whether work exists outside Hadron for an App, as its manager last reported it (hrn:node:hadronmemory.com:specs:cor:agt:050:31).
+type TeamExternalTasksReportReportExternalTasksExternalTasksReport struct {
+	AppId string `json:"appId"`
+	// True: external tasks exist. False: none. Null: the App has never reported, so its lead cadence alarm does not exist.
+	Exist *bool `json:"exist"`
+	// When the latest report that changed the answer was made (database clock); null until the first report.
+	ReportedAt *string `json:"reportedAt"`
+}
+
+// GetAppId returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.AppId, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetAppId() string {
+	return v.AppId
+}
+
+// GetExist returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.Exist, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetExist() *bool {
+	return v.Exist
+}
+
+// GetReportedAt returns TeamExternalTasksReportReportExternalTasksExternalTasksReport.ReportedAt, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportReportExternalTasksExternalTasksReport) GetReportedAt() *string {
+	return v.ReportedAt
+}
+
+// TeamExternalTasksReportResponse is returned by TeamExternalTasksReport on success.
+type TeamExternalTasksReportResponse struct {
+	// #4937 — report whether work exists OUTSIDE Hadron for the App (GitHub issues and the like; hrn:node:hadronmemory.com:specs:cor:agt:050:31).
+	// Until an App's first report the lead cadence alarm does not exist for it; once the latest report says true it does. Whoever manages
+	// the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller
+	// who cannot see the App gets the missing App's answer. There is no staleness rule: the latest report counts however old it is. A report
+	// of false only stops NEW alarms; an open episode stays open until its lead assigns. Reporting the stored answer again changes nothing.
+	// Refusals: BAD_USER_INPUT (before any other check), APP_NOT_FOUND, APP_MANAGER_REQUIRED, SESSION_NOT_BOUND, APP_UNINSTALLED.
+	// #3323: the App-manager arm also admits the manager's held worker on an instruction, recorded as one app.manager-act event, ids only.
+	ReportExternalTasks *TeamExternalTasksReportReportExternalTasksExternalTasksReport `json:"reportExternalTasks"`
+}
+
+// GetReportExternalTasks returns TeamExternalTasksReportResponse.ReportExternalTasks, and is useful for accessing the field via an interface.
+func (v *TeamExternalTasksReportResponse) GetReportExternalTasks() *TeamExternalTasksReportReportExternalTasksExternalTasksReport {
+	return v.ReportExternalTasks
+}
+
 // TeamGrantGrant includes the requested fields of the GraphQL type Grant.
 // The GraphQL type's documentation follows.
 //
@@ -113035,6 +113060,8 @@ type TeamGrantGrant struct {
 	Allows bool `json:"allows"`
 	// #4173: the lifecycle state (hrn:node:hadronmemory.com:specs:cor:acl:140:03), the same on every surface that returns the grant.
 	State GrantState `json:"state"`
+	// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the agent whose grant request an install copied into this grant (the installed agent, or a base agent whose request passed down). Null on every grant a person, worker, session or run asked for. The person who triggered the install is the actor of the grant's CREATE event, never its requester.
+	RequestedByAgentId *string `json:"requestedByAgentId"`
 }
 
 // GetId returns TeamGrantGrant.Id, and is useful for accessing the field via an interface.
@@ -113081,6 +113108,9 @@ func (v *TeamGrantGrant) GetAllows() bool { return v.Allows }
 
 // GetState returns TeamGrantGrant.State, and is useful for accessing the field via an interface.
 func (v *TeamGrantGrant) GetState() GrantState { return v.State }
+
+// GetRequestedByAgentId returns TeamGrantGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamGrantGrant) GetRequestedByAgentId() *string { return v.RequestedByAgentId }
 
 // TeamGrantResponse is returned by TeamGrant on success.
 type TeamGrantResponse struct {
@@ -113765,6 +113795,8 @@ type TeamGrantsGrantsGrantsPageItemsGrant struct {
 	Allows bool `json:"allows"`
 	// #4173: the lifecycle state (hrn:node:hadronmemory.com:specs:cor:acl:140:03), the same on every surface that returns the grant.
 	State GrantState `json:"state"`
+	// #4175 (hrn:node:hadronmemory.com:specs:cor:acl:140:01): the agent whose grant request an install copied into this grant (the installed agent, or a base agent whose request passed down). Null on every grant a person, worker, session or run asked for. The person who triggered the install is the actor of the grant's CREATE event, never its requester.
+	RequestedByAgentId *string `json:"requestedByAgentId"`
 }
 
 // GetId returns TeamGrantsGrantsGrantsPageItemsGrant.Id, and is useful for accessing the field via an interface.
@@ -113811,6 +113843,11 @@ func (v *TeamGrantsGrantsGrantsPageItemsGrant) GetAllows() bool { return v.Allow
 
 // GetState returns TeamGrantsGrantsGrantsPageItemsGrant.State, and is useful for accessing the field via an interface.
 func (v *TeamGrantsGrantsGrantsPageItemsGrant) GetState() GrantState { return v.State }
+
+// GetRequestedByAgentId returns TeamGrantsGrantsGrantsPageItemsGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamGrantsGrantsGrantsPageItemsGrant) GetRequestedByAgentId() *string {
+	return v.RequestedByAgentId
+}
 
 // TeamGrantsResponse is returned by TeamGrants on success.
 type TeamGrantsResponse struct {
@@ -117338,6 +117375,11 @@ func (v *TeamRevokeGrantInstructedRevokeGrant) GetRequestedBySessionId() *string
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamRevokeGrantInstructedRevokeGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamRevokeGrantInstructedRevokeGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamRevokeGrantInstructedRevokeGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamRevokeGrantInstructedRevokeGrant) GetStartsAt() *string {
 	return v.GrantManagerFields.StartsAt
@@ -117438,6 +117480,8 @@ type __premarshalTeamRevokeGrantInstructedRevokeGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -117484,6 +117528,7 @@ func (v *TeamRevokeGrantInstructedRevokeGrant) __premarshalJSON() (*__premarshal
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -117555,6 +117600,11 @@ func (v *TeamRevokeGrantRevokeGrant) GetRequestedByWorkerId() *string {
 // GetRequestedBySessionId returns TeamRevokeGrantRevokeGrant.RequestedBySessionId, and is useful for accessing the field via an interface.
 func (v *TeamRevokeGrantRevokeGrant) GetRequestedBySessionId() *string {
 	return v.GrantManagerFields.RequestedBySessionId
+}
+
+// GetRequestedByAgentId returns TeamRevokeGrantRevokeGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamRevokeGrantRevokeGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
 }
 
 // GetStartsAt returns TeamRevokeGrantRevokeGrant.StartsAt, and is useful for accessing the field via an interface.
@@ -117645,6 +117695,8 @@ type __premarshalTeamRevokeGrantRevokeGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -117691,6 +117743,7 @@ func (v *TeamRevokeGrantRevokeGrant) __premarshalJSON() (*__premarshalTeamRevoke
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -121775,6 +121828,11 @@ func (v *TeamWithdrawGrantWithdrawGrant) GetRequestedBySessionId() *string {
 	return v.GrantManagerFields.RequestedBySessionId
 }
 
+// GetRequestedByAgentId returns TeamWithdrawGrantWithdrawGrant.RequestedByAgentId, and is useful for accessing the field via an interface.
+func (v *TeamWithdrawGrantWithdrawGrant) GetRequestedByAgentId() *string {
+	return v.GrantManagerFields.RequestedByAgentId
+}
+
 // GetStartsAt returns TeamWithdrawGrantWithdrawGrant.StartsAt, and is useful for accessing the field via an interface.
 func (v *TeamWithdrawGrantWithdrawGrant) GetStartsAt() *string { return v.GrantManagerFields.StartsAt }
 
@@ -121867,6 +121925,8 @@ type __premarshalTeamWithdrawGrantWithdrawGrant struct {
 
 	RequestedBySessionId *string `json:"requestedBySessionId"`
 
+	RequestedByAgentId *string `json:"requestedByAgentId"`
+
 	StartsAt *string `json:"startsAt"`
 
 	ExpiresAt *string `json:"expiresAt"`
@@ -121913,6 +121973,7 @@ func (v *TeamWithdrawGrantWithdrawGrant) __premarshalJSON() (*__premarshalTeamWi
 	retval.RequestedByUserId = v.GrantManagerFields.RequestedByUserId
 	retval.RequestedByWorkerId = v.GrantManagerFields.RequestedByWorkerId
 	retval.RequestedBySessionId = v.GrantManagerFields.RequestedBySessionId
+	retval.RequestedByAgentId = v.GrantManagerFields.RequestedByAgentId
 	retval.StartsAt = v.GrantManagerFields.StartsAt
 	retval.ExpiresAt = v.GrantManagerFields.ExpiresAt
 	retval.MaxUses = v.GrantManagerFields.MaxUses
@@ -123309,6 +123370,14 @@ func (v *TickerFields) GetRegisterTaskLoc() *string { return v.RegisterTaskLoc }
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type TickerFieldsApp struct {
 	Id string `json:"id"`
 }
@@ -123979,6 +124048,11 @@ func (v *TriggerAppRunTriggerAppRun) GetCostMicroCents() *string {
 	return v.AppRunFields.CostMicroCents
 }
 
+// GetCorrectedCostMicroCents returns TriggerAppRunTriggerAppRun.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *TriggerAppRunTriggerAppRun) GetCorrectedCostMicroCents() *string {
+	return v.AppRunFields.CorrectedCostMicroCents
+}
+
 // GetTimeoutMs returns TriggerAppRunTriggerAppRun.TimeoutMs, and is useful for accessing the field via an interface.
 func (v *TriggerAppRunTriggerAppRun) GetTimeoutMs() *int { return v.AppRunFields.TimeoutMs }
 
@@ -124070,6 +124144,8 @@ type __premarshalTriggerAppRunTriggerAppRun struct {
 
 	CostMicroCents *string `json:"costMicroCents"`
 
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
+
 	TimeoutMs *int `json:"timeoutMs"`
 
 	Policy *json.RawMessage `json:"policy"`
@@ -124118,6 +124194,7 @@ func (v *TriggerAppRunTriggerAppRun) __premarshalJSON() (*__premarshalTriggerApp
 	retval.BudgetActionsInitial = v.AppRunFields.BudgetActionsInitial
 	retval.BudgetTokensInitial = v.AppRunFields.BudgetTokensInitial
 	retval.CostMicroCents = v.AppRunFields.CostMicroCents
+	retval.CorrectedCostMicroCents = v.AppRunFields.CorrectedCostMicroCents
 	retval.TimeoutMs = v.AppRunFields.TimeoutMs
 	retval.Policy = v.AppRunFields.Policy
 	retval.EventData = v.AppRunFields.EventData
@@ -126828,7 +126905,8 @@ func (v *UpdateAgentWithLifecycleUpdateAgent) __premarshalJSON() (*__premarshalU
 // UpdateAiServiceConfigResponse is returned by UpdateAiServiceConfig on success.
 type UpdateAiServiceConfigResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
-	// ref (#5280): the config's id or its hrn:aiconf: URN; one the caller may not manage answers as a missing one.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -127000,7 +127078,8 @@ func (v *UpdateAiServiceConfigUpdateAiServiceConfig) __premarshalJSON() (*__prem
 // UpdateAiServiceConfigWithApiStyleResponse is returned by UpdateAiServiceConfigWithApiStyle on success.
 type UpdateAiServiceConfigWithApiStyleResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
-	// ref (#5280): the config's id or its hrn:aiconf: URN; one the caller may not manage answers as a missing one.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -127204,7 +127283,8 @@ func (v *UpdateAiServiceConfigWithApiStyleUpdateAiServiceConfig) __premarshalJSO
 // UpdateAiServiceConfigWithEndpointResponse is returned by UpdateAiServiceConfigWithEndpoint on success.
 type UpdateAiServiceConfigWithEndpointResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
-	// ref (#5280): the config's id or its hrn:aiconf: URN; one the caller may not manage answers as a missing one.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -127425,6 +127505,14 @@ func (v *UpdateAppSettingsPolicyResponse) GetUpdateApp() *UpdateAppSettingsPolic
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type UpdateAppSettingsPolicyUpdateApp struct {
 	Id                    string `json:"id"`
 	Urn                   string `json:"urn"`
@@ -127467,6 +127555,14 @@ func (v *UpdateAppSettingsResponse) GetUpdateApp() *UpdateAppSettingsUpdateApp {
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type UpdateAppSettingsUpdateApp struct {
 	Id                    string `json:"id"`
 	Urn                   string `json:"urn"`
@@ -127494,6 +127590,14 @@ func (v *UpdateAppSettingsUpdateApp) GetSessionTimeoutSeconds() int { return v.S
 // App may install many Agents, and one Agent may be installed in many Apps.
 // The singular agentId / agent fields below are soft-deprecated convenience
 // reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type UpdateAppUpdateApp struct {
 	Id                    string `json:"id"`
 	Urn                   string `json:"urn"`
@@ -128794,9 +128898,9 @@ type UpdateMemoryResponse struct {
 	// the flag, an `EncryptedVectorIndexNotAcknowledgedError` is thrown carrying
 	// the full four-point disclosure on `error.disclosure` (single source of
 	// truth in `FR_026_DISCLOSURE` — see `src/lib/entityRef/errors.ts`). The
-	// disclosure states that the vectors are stored unencrypted and, when the
-	// index includes content passages, that the verbatim chunk text is stored
-	// unencrypted too, and that revoking removes both. On a
+	// disclosure states that the vectors are stored unencrypted, that the passage
+	// text is not stored for an encrypted memory (#5094), and that revoking
+	// removes the stored vectors. On a
 	// non-encrypted memory the flag is a no-op.
 	UpdateMemory *UpdateMemoryUpdateMemory `json:"updateMemory"`
 }
@@ -131735,8 +131839,9 @@ type UpdateSecretDeleteAfterUseResponse struct {
 	// On a PROTECTED App secret a change is only staged: it answers the error
 	// SECRET_PROTECTED_NEEDS_PASSKEY with extensions requestId and ceremonyUrl instead
 	// of a Secret, and nothing changes until the requester completes the passkey
-	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the two
-	// caps are as for createSecret. One exception: protected: true on a secret
+	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the four
+	// open-staged-request caps are as for createSecret; its 500-secret limit judges only
+	// a create. One exception: protected: true on a secret
 	// that is already protected, with no value and with metadata omitted or
 	// identical to the stored metadata, asks for no change and answers the
 	// Secret unchanged, staging nothing, to a person who passes the staging
@@ -131921,8 +132026,9 @@ type UpdateSecretProtectedResponse struct {
 	// On a PROTECTED App secret a change is only staged: it answers the error
 	// SECRET_PROTECTED_NEEDS_PASSKEY with extensions requestId and ceremonyUrl instead
 	// of a Secret, and nothing changes until the requester completes the passkey
-	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the two
-	// caps are as for createSecret. One exception: protected: true on a secret
+	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the four
+	// open-staged-request caps are as for createSecret; its 500-secret limit judges only
+	// a create. One exception: protected: true on a secret
 	// that is already protected, with no value and with metadata omitted or
 	// identical to the stored metadata, asks for no change and answers the
 	// Secret unchanged, staging nothing, to a person who passes the staging
@@ -132089,8 +132195,9 @@ type UpdateSecretResponse struct {
 	// On a PROTECTED App secret a change is only staged: it answers the error
 	// SECRET_PROTECTED_NEEDS_PASSKEY with extensions requestId and ceremonyUrl instead
 	// of a Secret, and nothing changes until the requester completes the passkey
-	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the two
-	// caps are as for createSecret. One exception: protected: true on a secret
+	// ceremony (hrn:node:hadronmemory.com:specs:cor:sec:070:02). The expiry and the four
+	// open-staged-request caps are as for createSecret; its 500-secret limit judges only
+	// a create. One exception: protected: true on a secret
 	// that is already protected, with no value and with metadata omitted or
 	// identical to the stored metadata, asks for no change and answers the
 	// Secret unchanged, staging nothing, to a person who passes the staging
@@ -134453,6 +134560,10 @@ type UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent struct 
 	// Provider cost snapshot in micro-cents (1e-8 USD), as a base-10
 	// integer string. Null when the (provider, model) pair is unpriced.
 	CostMicroCents *string `json:"costMicroCents"`
+	// The newest cost correction of this unit in micro-cents, as a base-10 integer string; null when the unit was never
+	// corrected (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). costMicroCents stays the original: the two are shown side
+	// by side and never merged.
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
 }
 
 // GetId returns UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent.Id, and is useful for accessing the field via an interface.
@@ -134508,6 +134619,11 @@ func (v *UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent) Ge
 // GetCostMicroCents returns UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent) GetCostMicroCents() *string {
 	return v.CostMicroCents
+}
+
+// GetCorrectedCostMicroCents returns UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *UsageEventsPageByAppKeyUsageEventsPageUsageEventPageItemsUsageEvent) GetCorrectedCostMicroCents() *string {
+	return v.CorrectedCostMicroCents
 }
 
 // UsageEventsPageResponse is returned by UsageEventsPage on success.
@@ -134568,6 +134684,10 @@ type UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent struct {
 	// Provider cost snapshot in micro-cents (1e-8 USD), as a base-10
 	// integer string. Null when the (provider, model) pair is unpriced.
 	CostMicroCents *string `json:"costMicroCents"`
+	// The newest cost correction of this unit in micro-cents, as a base-10 integer string; null when the unit was never
+	// corrected (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). costMicroCents stays the original: the two are shown side
+	// by side and never merged.
+	CorrectedCostMicroCents *string `json:"correctedCostMicroCents"`
 }
 
 // GetId returns UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent.Id, and is useful for accessing the field via an interface.
@@ -134619,6 +134739,11 @@ func (v *UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent) GetTokensO
 // GetCostMicroCents returns UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent.CostMicroCents, and is useful for accessing the field via an interface.
 func (v *UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent) GetCostMicroCents() *string {
 	return v.CostMicroCents
+}
+
+// GetCorrectedCostMicroCents returns UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent.CorrectedCostMicroCents, and is useful for accessing the field via an interface.
+func (v *UsageEventsPageUsageEventsPageUsageEventPageItemsUsageEvent) GetCorrectedCostMicroCents() *string {
+	return v.CorrectedCostMicroCents
 }
 
 // UserApiKeyFields includes the GraphQL fields of UserApiKey requested by the fragment UserApiKeyFields.
@@ -139319,6 +139444,14 @@ type __AgentTaskIndexListInput struct {
 // GetRef returns __AgentTaskIndexListInput.Ref, and is useful for accessing the field via an interface.
 func (v *__AgentTaskIndexListInput) GetRef() string { return v.Ref }
 
+// __AgentTaskLintInput is used internally by genqlient
+type __AgentTaskLintInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __AgentTaskLintInput.Ref, and is useful for accessing the field via an interface.
+func (v *__AgentTaskLintInput) GetRef() string { return v.Ref }
+
 // __AgentTaskListCreatorInput is used internally by genqlient
 type __AgentTaskListCreatorInput struct {
 	AppRef             string                    `json:"appRef"`
@@ -140449,68 +140582,6 @@ func (v *__AppMemoryScopeInput) GetLimit() *int { return v.Limit }
 // GetOffset returns __AppMemoryScopeInput.Offset, and is useful for accessing the field via an interface.
 func (v *__AppMemoryScopeInput) GetOffset() *int { return v.Offset }
 
-// __AppMemoryWriteGrantsInput is used internally by genqlient
-type __AppMemoryWriteGrantsInput struct {
-	AppRef         string `json:"appRef"`
-	IncludeRevoked *bool  `json:"includeRevoked,omitempty"`
-}
-
-// GetAppRef returns __AppMemoryWriteGrantsInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInput) GetAppRef() string { return v.AppRef }
-
-// GetIncludeRevoked returns __AppMemoryWriteGrantsInput.IncludeRevoked, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInput) GetIncludeRevoked() *bool { return v.IncludeRevoked }
-
-// __AppMemoryWriteGrantsInstructedInput is used internally by genqlient
-type __AppMemoryWriteGrantsInstructedInput struct {
-	Instruction    *ActInstructionInput `json:"instruction,omitempty"`
-	AppRef         string               `json:"appRef"`
-	IncludeRevoked *bool                `json:"includeRevoked,omitempty"`
-}
-
-// GetInstruction returns __AppMemoryWriteGrantsInstructedInput.Instruction, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInstructedInput) GetInstruction() *ActInstructionInput {
-	return v.Instruction
-}
-
-// GetAppRef returns __AppMemoryWriteGrantsInstructedInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInstructedInput) GetAppRef() string { return v.AppRef }
-
-// GetIncludeRevoked returns __AppMemoryWriteGrantsInstructedInput.IncludeRevoked, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInstructedInput) GetIncludeRevoked() *bool { return v.IncludeRevoked }
-
-// __AppMemoryWriteGrantsInstructedLegacyInput is used internally by genqlient
-type __AppMemoryWriteGrantsInstructedLegacyInput struct {
-	Instruction    *ActInstructionInput `json:"instruction,omitempty"`
-	AppRef         string               `json:"appRef"`
-	IncludeRevoked *bool                `json:"includeRevoked,omitempty"`
-}
-
-// GetInstruction returns __AppMemoryWriteGrantsInstructedLegacyInput.Instruction, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInstructedLegacyInput) GetInstruction() *ActInstructionInput {
-	return v.Instruction
-}
-
-// GetAppRef returns __AppMemoryWriteGrantsInstructedLegacyInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInstructedLegacyInput) GetAppRef() string { return v.AppRef }
-
-// GetIncludeRevoked returns __AppMemoryWriteGrantsInstructedLegacyInput.IncludeRevoked, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsInstructedLegacyInput) GetIncludeRevoked() *bool {
-	return v.IncludeRevoked
-}
-
-// __AppMemoryWriteGrantsLegacyInput is used internally by genqlient
-type __AppMemoryWriteGrantsLegacyInput struct {
-	AppRef         string `json:"appRef"`
-	IncludeRevoked *bool  `json:"includeRevoked,omitempty"`
-}
-
-// GetAppRef returns __AppMemoryWriteGrantsLegacyInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsLegacyInput) GetAppRef() string { return v.AppRef }
-
-// GetIncludeRevoked returns __AppMemoryWriteGrantsLegacyInput.IncludeRevoked, and is useful for accessing the field via an interface.
-func (v *__AppMemoryWriteGrantsLegacyInput) GetIncludeRevoked() *bool { return v.IncludeRevoked }
-
 // __AppNodesPageInput is used internally by genqlient
 type __AppNodesPageInput struct {
 	AppRef string      `json:"appRef"`
@@ -140757,6 +140828,26 @@ func (v *__AttachMemoryToAppInput) GetAppRef() string { return v.AppRef }
 // GetAgentRef returns __AttachMemoryToAppInput.AgentRef, and is useful for accessing the field via an interface.
 func (v *__AttachMemoryToAppInput) GetAgentRef() *string { return v.AgentRef }
 
+// __AttachableMemoriesInput is used internally by genqlient
+type __AttachableMemoriesInput struct {
+	AppRef string  `json:"appRef"`
+	Limit  *int    `json:"limit"`
+	Offset *int    `json:"offset,omitempty"`
+	Query  *string `json:"query,omitempty"`
+}
+
+// GetAppRef returns __AttachableMemoriesInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetAppRef() string { return v.AppRef }
+
+// GetLimit returns __AttachableMemoriesInput.Limit, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetLimit() *int { return v.Limit }
+
+// GetOffset returns __AttachableMemoriesInput.Offset, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetOffset() *int { return v.Offset }
+
+// GetQuery returns __AttachableMemoriesInput.Query, and is useful for accessing the field via an interface.
+func (v *__AttachableMemoriesInput) GetQuery() *string { return v.Query }
+
 // __AutomationApprovalDepthInput is used internally by genqlient
 type __AutomationApprovalDepthInput struct {
 	TriggerKind AutomationTriggerKind `json:"triggerKind"`
@@ -140796,44 +140887,6 @@ func (v *__AutomationApprovalsInput) GetAfter() *string { return v.After }
 
 // GetLimit returns __AutomationApprovalsInput.Limit, and is useful for accessing the field via an interface.
 func (v *__AutomationApprovalsInput) GetLimit() *int { return v.Limit }
-
-// __AutomationReadGrantsInput is used internally by genqlient
-type __AutomationReadGrantsInput struct {
-	AppRef         *string `json:"appRef,omitempty"`
-	MemoryRef      *string `json:"memoryRef,omitempty"`
-	IncludeRevoked *bool   `json:"includeRevoked,omitempty"`
-}
-
-// GetAppRef returns __AutomationReadGrantsInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInput) GetAppRef() *string { return v.AppRef }
-
-// GetMemoryRef returns __AutomationReadGrantsInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInput) GetMemoryRef() *string { return v.MemoryRef }
-
-// GetIncludeRevoked returns __AutomationReadGrantsInput.IncludeRevoked, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInput) GetIncludeRevoked() *bool { return v.IncludeRevoked }
-
-// __AutomationReadGrantsInstructedInput is used internally by genqlient
-type __AutomationReadGrantsInstructedInput struct {
-	AppRef         *string              `json:"appRef,omitempty"`
-	MemoryRef      *string              `json:"memoryRef,omitempty"`
-	IncludeRevoked *bool                `json:"includeRevoked,omitempty"`
-	Instruction    *ActInstructionInput `json:"instruction,omitempty"`
-}
-
-// GetAppRef returns __AutomationReadGrantsInstructedInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInstructedInput) GetAppRef() *string { return v.AppRef }
-
-// GetMemoryRef returns __AutomationReadGrantsInstructedInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInstructedInput) GetMemoryRef() *string { return v.MemoryRef }
-
-// GetIncludeRevoked returns __AutomationReadGrantsInstructedInput.IncludeRevoked, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInstructedInput) GetIncludeRevoked() *bool { return v.IncludeRevoked }
-
-// GetInstruction returns __AutomationReadGrantsInstructedInput.Instruction, and is useful for accessing the field via an interface.
-func (v *__AutomationReadGrantsInstructedInput) GetInstruction() *ActInstructionInput {
-	return v.Instruction
-}
 
 // __AutomationTeamSnapshotGrantByIdInput is used internally by genqlient
 type __AutomationTeamSnapshotGrantByIdInput struct {
@@ -142044,6 +142097,30 @@ type __ContentValidationNodeInput struct {
 
 // GetRef returns __ContentValidationNodeInput.Ref, and is useful for accessing the field via an interface.
 func (v *__ContentValidationNodeInput) GetRef() string { return v.Ref }
+
+// __ConversationHistoryInput is used internally by genqlient
+type __ConversationHistoryInput struct {
+	ChatId    string `json:"chatId"`
+	Limit     int    `json:"limit"`
+	BeforeSeq *int   `json:"beforeSeq,omitempty"`
+}
+
+// GetChatId returns __ConversationHistoryInput.ChatId, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetChatId() string { return v.ChatId }
+
+// GetLimit returns __ConversationHistoryInput.Limit, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetLimit() int { return v.Limit }
+
+// GetBeforeSeq returns __ConversationHistoryInput.BeforeSeq, and is useful for accessing the field via an interface.
+func (v *__ConversationHistoryInput) GetBeforeSeq() *int { return v.BeforeSeq }
+
+// __CorrectUsageCostsInput is used internally by genqlient
+type __CorrectUsageCostsInput struct {
+	Input *CorrectUsageCostsInput `json:"input,omitempty"`
+}
+
+// GetInput returns __CorrectUsageCostsInput.Input, and is useful for accessing the field via an interface.
+func (v *__CorrectUsageCostsInput) GetInput() *CorrectUsageCostsInput { return v.Input }
 
 // __CreateAgentInput is used internally by genqlient
 type __CreateAgentInput struct {
@@ -145089,6 +145166,14 @@ type __GetUserInput struct {
 // GetRef returns __GetUserInput.Ref, and is useful for accessing the field via an interface.
 func (v *__GetUserInput) GetRef() string { return v.Ref }
 
+// __GetWorkerAgentURNInput is used internally by genqlient
+type __GetWorkerAgentURNInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __GetWorkerAgentURNInput.Ref, and is useful for accessing the field via an interface.
+func (v *__GetWorkerAgentURNInput) GetRef() string { return v.Ref }
+
 // __GetWorkerAvailabilityInput is used internally by genqlient
 type __GetWorkerAvailabilityInput struct {
 	Ref string `json:"ref"`
@@ -145565,6 +145650,18 @@ func (v *__HostRunPlatformInput) GetAppRef() string { return v.AppRef }
 // GetHostId returns __HostRunPlatformInput.HostId, and is useful for accessing the field via an interface.
 func (v *__HostRunPlatformInput) GetHostId() string { return v.HostId }
 
+// __HostStatusLeaveAloneInput is used internally by genqlient
+type __HostStatusLeaveAloneInput struct {
+	Ref    string `json:"ref"`
+	AppRef string `json:"appRef"`
+}
+
+// GetRef returns __HostStatusLeaveAloneInput.Ref, and is useful for accessing the field via an interface.
+func (v *__HostStatusLeaveAloneInput) GetRef() string { return v.Ref }
+
+// GetAppRef returns __HostStatusLeaveAloneInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostStatusLeaveAloneInput) GetAppRef() string { return v.AppRef }
+
 // __HostSweepIdentityInput is used internally by genqlient
 type __HostSweepIdentityInput struct {
 	AppRef string `json:"appRef"`
@@ -145593,6 +145690,18 @@ func (v *__HostSweepRunsInput) GetHostId() string { return v.HostId }
 // GetLimit returns __HostSweepRunsInput.Limit, and is useful for accessing the field via an interface.
 func (v *__HostSweepRunsInput) GetLimit() *int { return v.Limit }
 
+// __HostUpWorkerRepairInput is used internally by genqlient
+type __HostUpWorkerRepairInput struct {
+	Ref    string `json:"ref"`
+	AppRef string `json:"appRef"`
+}
+
+// GetRef returns __HostUpWorkerRepairInput.Ref, and is useful for accessing the field via an interface.
+func (v *__HostUpWorkerRepairInput) GetRef() string { return v.Ref }
+
+// GetAppRef returns __HostUpWorkerRepairInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostUpWorkerRepairInput) GetAppRef() string { return v.AppRef }
+
 // __HostUpWorkerReposInput is used internally by genqlient
 type __HostUpWorkerReposInput struct {
 	Ref string `json:"ref"`
@@ -145600,6 +145709,18 @@ type __HostUpWorkerReposInput struct {
 
 // GetRef returns __HostUpWorkerReposInput.Ref, and is useful for accessing the field via an interface.
 func (v *__HostUpWorkerReposInput) GetRef() string { return v.Ref }
+
+// __HostWorkerOpenTasksInput is used internally by genqlient
+type __HostWorkerOpenTasksInput struct {
+	AppRef string `json:"appRef"`
+	Worker string `json:"worker"`
+}
+
+// GetAppRef returns __HostWorkerOpenTasksInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostWorkerOpenTasksInput) GetAppRef() string { return v.AppRef }
+
+// GetWorker returns __HostWorkerOpenTasksInput.Worker, and is useful for accessing the field via an interface.
+func (v *__HostWorkerOpenTasksInput) GetWorker() string { return v.Worker }
 
 // __ImpersonationSessionInput is used internally by genqlient
 type __ImpersonationSessionInput struct {
@@ -146376,6 +146497,22 @@ func (v *__MyAgentSubscriptionsPageInput) GetLimit() *int { return v.Limit }
 
 // GetOffset returns __MyAgentSubscriptionsPageInput.Offset, and is useful for accessing the field via an interface.
 func (v *__MyAgentSubscriptionsPageInput) GetOffset() *int { return v.Offset }
+
+// __MyConversationsPageInput is used internally by genqlient
+type __MyConversationsPageInput struct {
+	AgentRef string `json:"agentRef"`
+	Limit    int    `json:"limit"`
+	Offset   int    `json:"offset"`
+}
+
+// GetAgentRef returns __MyConversationsPageInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetAgentRef() string { return v.AgentRef }
+
+// GetLimit returns __MyConversationsPageInput.Limit, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetLimit() int { return v.Limit }
+
+// GetOffset returns __MyConversationsPageInput.Offset, and is useful for accessing the field via an interface.
+func (v *__MyConversationsPageInput) GetOffset() int { return v.Offset }
 
 // __MyGrantsInput is used internally by genqlient
 type __MyGrantsInput struct {
@@ -147975,72 +148112,6 @@ func (v *__RevokeAppKeyScopeInstructedInput) GetInstruction() *ActInstructionInp
 	return v.Instruction
 }
 
-// __RevokeAppMemoryWriteGrantInput is used internally by genqlient
-type __RevokeAppMemoryWriteGrantInput struct {
-	Id string `json:"id"`
-}
-
-// GetId returns __RevokeAppMemoryWriteGrantInput.Id, and is useful for accessing the field via an interface.
-func (v *__RevokeAppMemoryWriteGrantInput) GetId() string { return v.Id }
-
-// __RevokeAppMemoryWriteGrantInstructedInput is used internally by genqlient
-type __RevokeAppMemoryWriteGrantInstructedInput struct {
-	Id          string               `json:"id"`
-	Instruction *ActInstructionInput `json:"instruction,omitempty"`
-}
-
-// GetId returns __RevokeAppMemoryWriteGrantInstructedInput.Id, and is useful for accessing the field via an interface.
-func (v *__RevokeAppMemoryWriteGrantInstructedInput) GetId() string { return v.Id }
-
-// GetInstruction returns __RevokeAppMemoryWriteGrantInstructedInput.Instruction, and is useful for accessing the field via an interface.
-func (v *__RevokeAppMemoryWriteGrantInstructedInput) GetInstruction() *ActInstructionInput {
-	return v.Instruction
-}
-
-// __RevokeAppMemoryWriteGrantInstructedLegacyInput is used internally by genqlient
-type __RevokeAppMemoryWriteGrantInstructedLegacyInput struct {
-	Id          string               `json:"id"`
-	Instruction *ActInstructionInput `json:"instruction,omitempty"`
-}
-
-// GetId returns __RevokeAppMemoryWriteGrantInstructedLegacyInput.Id, and is useful for accessing the field via an interface.
-func (v *__RevokeAppMemoryWriteGrantInstructedLegacyInput) GetId() string { return v.Id }
-
-// GetInstruction returns __RevokeAppMemoryWriteGrantInstructedLegacyInput.Instruction, and is useful for accessing the field via an interface.
-func (v *__RevokeAppMemoryWriteGrantInstructedLegacyInput) GetInstruction() *ActInstructionInput {
-	return v.Instruction
-}
-
-// __RevokeAppMemoryWriteGrantLegacyInput is used internally by genqlient
-type __RevokeAppMemoryWriteGrantLegacyInput struct {
-	Id string `json:"id"`
-}
-
-// GetId returns __RevokeAppMemoryWriteGrantLegacyInput.Id, and is useful for accessing the field via an interface.
-func (v *__RevokeAppMemoryWriteGrantLegacyInput) GetId() string { return v.Id }
-
-// __RevokeAutomationReadGrantInput is used internally by genqlient
-type __RevokeAutomationReadGrantInput struct {
-	Id string `json:"id"`
-}
-
-// GetId returns __RevokeAutomationReadGrantInput.Id, and is useful for accessing the field via an interface.
-func (v *__RevokeAutomationReadGrantInput) GetId() string { return v.Id }
-
-// __RevokeAutomationReadGrantInstructedInput is used internally by genqlient
-type __RevokeAutomationReadGrantInstructedInput struct {
-	Id          string               `json:"id"`
-	Instruction *ActInstructionInput `json:"instruction,omitempty"`
-}
-
-// GetId returns __RevokeAutomationReadGrantInstructedInput.Id, and is useful for accessing the field via an interface.
-func (v *__RevokeAutomationReadGrantInstructedInput) GetId() string { return v.Id }
-
-// GetInstruction returns __RevokeAutomationReadGrantInstructedInput.Instruction, and is useful for accessing the field via an interface.
-func (v *__RevokeAutomationReadGrantInstructedInput) GetInstruction() *ActInstructionInput {
-	return v.Instruction
-}
-
 // __RevokeAutomationTeamSnapshotGrantInput is used internally by genqlient
 type __RevokeAutomationTeamSnapshotGrantInput struct {
 	Id string `json:"id"`
@@ -148571,6 +148642,20 @@ func (v *__SetAgentBootPromptInput) GetAgentRef() string { return v.AgentRef }
 // GetNodeRef returns __SetAgentBootPromptInput.NodeRef, and is useful for accessing the field via an interface.
 func (v *__SetAgentBootPromptInput) GetNodeRef() *string { return v.NodeRef }
 
+// __SetAgentDefaultChatHomeInput is used internally by genqlient
+type __SetAgentDefaultChatHomeInput struct {
+	Ref             string                  `json:"ref"`
+	DefaultChatHome *gqltypes.ChatHomeInput `json:"defaultChatHome,omitempty"`
+}
+
+// GetRef returns __SetAgentDefaultChatHomeInput.Ref, and is useful for accessing the field via an interface.
+func (v *__SetAgentDefaultChatHomeInput) GetRef() string { return v.Ref }
+
+// GetDefaultChatHome returns __SetAgentDefaultChatHomeInput.DefaultChatHome, and is useful for accessing the field via an interface.
+func (v *__SetAgentDefaultChatHomeInput) GetDefaultChatHome() *gqltypes.ChatHomeInput {
+	return v.DefaultChatHome
+}
+
 // __SetAgentIndexRefsInput is used internally by genqlient
 type __SetAgentIndexRefsInput struct {
 	Ref               string  `json:"ref"`
@@ -148638,46 +148723,6 @@ func (v *__SetAppChatbotAiConfigInput) GetAppRef() string { return v.AppRef }
 
 // GetConfigRef returns __SetAppChatbotAiConfigInput.ConfigRef, and is useful for accessing the field via an interface.
 func (v *__SetAppChatbotAiConfigInput) GetConfigRef() *string { return v.ConfigRef }
-
-// __SetAppMemoryWriteGrantInput is used internally by genqlient
-type __SetAppMemoryWriteGrantInput struct {
-	AppRef          string  `json:"appRef"`
-	MemoryRef       string  `json:"memoryRef"`
-	Prefix          string  `json:"prefix"`
-	RegisterNodeUrn *string `json:"registerNodeUrn,omitempty"`
-}
-
-// GetAppRef returns __SetAppMemoryWriteGrantInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantInput) GetAppRef() string { return v.AppRef }
-
-// GetMemoryRef returns __SetAppMemoryWriteGrantInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetPrefix returns __SetAppMemoryWriteGrantInput.Prefix, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantInput) GetPrefix() string { return v.Prefix }
-
-// GetRegisterNodeUrn returns __SetAppMemoryWriteGrantInput.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantInput) GetRegisterNodeUrn() *string { return v.RegisterNodeUrn }
-
-// __SetAppMemoryWriteGrantLegacyInput is used internally by genqlient
-type __SetAppMemoryWriteGrantLegacyInput struct {
-	AppRef          string  `json:"appRef"`
-	MemoryRef       string  `json:"memoryRef"`
-	Prefix          string  `json:"prefix"`
-	RegisterNodeUrn *string `json:"registerNodeUrn,omitempty"`
-}
-
-// GetAppRef returns __SetAppMemoryWriteGrantLegacyInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantLegacyInput) GetAppRef() string { return v.AppRef }
-
-// GetMemoryRef returns __SetAppMemoryWriteGrantLegacyInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantLegacyInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetPrefix returns __SetAppMemoryWriteGrantLegacyInput.Prefix, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantLegacyInput) GetPrefix() string { return v.Prefix }
-
-// GetRegisterNodeUrn returns __SetAppMemoryWriteGrantLegacyInput.RegisterNodeUrn, and is useful for accessing the field via an interface.
-func (v *__SetAppMemoryWriteGrantLegacyInput) GetRegisterNodeUrn() *string { return v.RegisterNodeUrn }
 
 // __SetAppModelGroupInput is used internally by genqlient
 type __SetAppModelGroupInput struct {
@@ -148800,30 +148845,6 @@ func (v *__SetAssetPublicLinkInstructedInput) GetEnabled() bool { return v.Enabl
 func (v *__SetAssetPublicLinkInstructedInput) GetInstruction() *ActInstructionInput {
 	return v.Instruction
 }
-
-// __SetAutomationReadGrantInput is used internally by genqlient
-type __SetAutomationReadGrantInput struct {
-	AppRef      string  `json:"appRef"`
-	MemoryRef   string  `json:"memoryRef"`
-	Prefix      *string `json:"prefix,omitempty"`
-	TriggerId   string  `json:"triggerId"`
-	TriggerKind string  `json:"triggerKind"`
-}
-
-// GetAppRef returns __SetAutomationReadGrantInput.AppRef, and is useful for accessing the field via an interface.
-func (v *__SetAutomationReadGrantInput) GetAppRef() string { return v.AppRef }
-
-// GetMemoryRef returns __SetAutomationReadGrantInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SetAutomationReadGrantInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetPrefix returns __SetAutomationReadGrantInput.Prefix, and is useful for accessing the field via an interface.
-func (v *__SetAutomationReadGrantInput) GetPrefix() *string { return v.Prefix }
-
-// GetTriggerId returns __SetAutomationReadGrantInput.TriggerId, and is useful for accessing the field via an interface.
-func (v *__SetAutomationReadGrantInput) GetTriggerId() string { return v.TriggerId }
-
-// GetTriggerKind returns __SetAutomationReadGrantInput.TriggerKind, and is useful for accessing the field via an interface.
-func (v *__SetAutomationReadGrantInput) GetTriggerKind() string { return v.TriggerKind }
 
 // __SetAutomationTeamSnapshotGrantInput is used internally by genqlient
 type __SetAutomationTeamSnapshotGrantInput struct {
@@ -149095,18 +149116,6 @@ type __SoftDeleteAssetInput struct {
 // GetAssetId returns __SoftDeleteAssetInput.AssetId, and is useful for accessing the field via an interface.
 func (v *__SoftDeleteAssetInput) GetAssetId() string { return v.AssetId }
 
-// __SpecBacklinksInput is used internally by genqlient
-type __SpecBacklinksInput struct {
-	MemoryRef string `json:"memoryRef"`
-	Loc       string `json:"loc"`
-}
-
-// GetMemoryRef returns __SpecBacklinksInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SpecBacklinksInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetLoc returns __SpecBacklinksInput.Loc, and is useful for accessing the field via an interface.
-func (v *__SpecBacklinksInput) GetLoc() string { return v.Loc }
-
 // __SpecBacklinksPageInput is used internally by genqlient
 type __SpecBacklinksPageInput struct {
 	MemoryRef string `json:"memoryRef"`
@@ -149174,14 +149183,6 @@ func (v *__SpecPlaceholderScanInput) GetLimit() int { return v.Limit }
 
 // GetOffset returns __SpecPlaceholderScanInput.Offset, and is useful for accessing the field via an interface.
 func (v *__SpecPlaceholderScanInput) GetOffset() int { return v.Offset }
-
-// __SpecUnresolvedReferencesInput is used internally by genqlient
-type __SpecUnresolvedReferencesInput struct {
-	MemoryRef string `json:"memoryRef"`
-}
-
-// GetMemoryRef returns __SpecUnresolvedReferencesInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SpecUnresolvedReferencesInput) GetMemoryRef() string { return v.MemoryRef }
 
 // __SpecUnresolvedReferencesPageInput is used internally by genqlient
 type __SpecUnresolvedReferencesPageInput struct {
@@ -150060,6 +150061,18 @@ func (v *__TeamDueWakesPreviewInstructedInput) GetAccepts() []WakeKind { return 
 func (v *__TeamDueWakesPreviewInstructedInput) GetInstruction() *ActInstructionInput {
 	return v.Instruction
 }
+
+// __TeamExternalTasksReportInput is used internally by genqlient
+type __TeamExternalTasksReportInput struct {
+	AppRef string `json:"appRef"`
+	Exist  bool   `json:"exist"`
+}
+
+// GetAppRef returns __TeamExternalTasksReportInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__TeamExternalTasksReportInput) GetAppRef() string { return v.AppRef }
+
+// GetExist returns __TeamExternalTasksReportInput.Exist, and is useful for accessing the field via an interface.
+func (v *__TeamExternalTasksReportInput) GetExist() bool { return v.Exist }
 
 // __TeamGrantInput is used internally by genqlient
 type __TeamGrantInput struct {
@@ -157014,6 +157027,50 @@ func AgentTaskIndexList(
 	return data_, err_
 }
 
+// The query executed by AgentTaskLint.
+const AgentTaskLint_Operation = `
+query AgentTaskLint ($ref: ID!) {
+	agentTaskLint(ref: $ref) {
+		taskCount
+		errorCount
+		findings {
+			severity
+			rule
+			taskUrns
+			quote
+			message
+		}
+	}
+}
+`
+
+// cli#3263 (hadron-server#5170): the role-task set linter's default run for one Agent. Every field is the server's;
+// the CLI renders it as given and only derives its exit code from it.
+func AgentTaskLint(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *AgentTaskLintResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTaskLint",
+		Query:  AgentTaskLint_Operation,
+		Variables: &__AgentTaskLintInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &AgentTaskLintResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by AgentTaskList.
 const AgentTaskList_Operation = `
 query AgentTaskList ($appRef: ID!, $assignee: AgentTaskPartyInput, $limit: Int, $offset: Int, $owner: AgentTaskPartyInput, $parentTaskId: ID, $queued: Boolean, $rootsOnly: Boolean, $status: [AgentTaskStatus!], $tag: String) {
@@ -161354,6 +161411,7 @@ query AiSpend ($orgRef: String, $userRef: ID, $from: String!, $to: String!, $gro
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctionMicroCents
 			unpricedEvents
 			chargedMicroCents
 		}
@@ -162697,204 +162755,6 @@ func AppMemoryScope(
 	return data_, err_
 }
 
-// The query executed by AppMemoryWriteGrants.
-const AppMemoryWriteGrants_Operation = `
-query AppMemoryWriteGrants ($appRef: String!, $includeRevoked: Boolean) {
-	appMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked) {
-		... AppMemoryGrantFields
-	}
-}
-fragment AppMemoryGrantFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-	notEffective
-	notEffectiveReason
-}
-`
-
-func AppMemoryWriteGrants(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef string,
-	includeRevoked *bool,
-) (data_ *AppMemoryWriteGrantsResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "AppMemoryWriteGrants",
-		Query:  AppMemoryWriteGrants_Operation,
-		Variables: &__AppMemoryWriteGrantsInput{
-			AppRef:         appRef,
-			IncludeRevoked: includeRevoked,
-		},
-	}
-
-	data_ = &AppMemoryWriteGrantsResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by AppMemoryWriteGrantsInstructed.
-const AppMemoryWriteGrantsInstructed_Operation = `
-query AppMemoryWriteGrantsInstructed ($instruction: ActInstructionInput!, $appRef: String!, $includeRevoked: Boolean) {
-	appMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked, instruction: $instruction) {
-		... AppMemoryGrantFields
-	}
-}
-fragment AppMemoryGrantFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-	notEffective
-	notEffectiveReason
-}
-`
-
-// cli#1595: explicitly instructed documents; legacy instruction arguments stay unchanged.
-// cli#1945 extends the shared grant projection on both paths.
-func AppMemoryWriteGrantsInstructed(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	instruction *ActInstructionInput,
-	appRef string,
-	includeRevoked *bool,
-) (data_ *AppMemoryWriteGrantsInstructedResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "AppMemoryWriteGrantsInstructed",
-		Query:  AppMemoryWriteGrantsInstructed_Operation,
-		Variables: &__AppMemoryWriteGrantsInstructedInput{
-			Instruction:    instruction,
-			AppRef:         appRef,
-			IncludeRevoked: includeRevoked,
-		},
-	}
-
-	data_ = &AppMemoryWriteGrantsInstructedResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by AppMemoryWriteGrantsInstructedLegacy.
-const AppMemoryWriteGrantsInstructedLegacy_Operation = `
-query AppMemoryWriteGrantsInstructedLegacy ($instruction: ActInstructionInput!, $appRef: String!, $includeRevoked: Boolean) {
-	appMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked, instruction: $instruction) {
-		... AppMemoryGrantLegacyFields
-	}
-}
-fragment AppMemoryGrantLegacyFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func AppMemoryWriteGrantsInstructedLegacy(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	instruction *ActInstructionInput,
-	appRef string,
-	includeRevoked *bool,
-) (data_ *AppMemoryWriteGrantsInstructedLegacyResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "AppMemoryWriteGrantsInstructedLegacy",
-		Query:  AppMemoryWriteGrantsInstructedLegacy_Operation,
-		Variables: &__AppMemoryWriteGrantsInstructedLegacyInput{
-			Instruction:    instruction,
-			AppRef:         appRef,
-			IncludeRevoked: includeRevoked,
-		},
-	}
-
-	data_ = &AppMemoryWriteGrantsInstructedLegacyResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by AppMemoryWriteGrantsLegacy.
-const AppMemoryWriteGrantsLegacy_Operation = `
-query AppMemoryWriteGrantsLegacy ($appRef: String!, $includeRevoked: Boolean) {
-	appMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked) {
-		... AppMemoryGrantLegacyFields
-	}
-}
-fragment AppMemoryGrantLegacyFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func AppMemoryWriteGrantsLegacy(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef string,
-	includeRevoked *bool,
-) (data_ *AppMemoryWriteGrantsLegacyResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "AppMemoryWriteGrantsLegacy",
-		Query:  AppMemoryWriteGrantsLegacy_Operation,
-		Variables: &__AppMemoryWriteGrantsLegacyInput{
-			AppRef:         appRef,
-			IncludeRevoked: includeRevoked,
-		},
-	}
-
-	data_ = &AppMemoryWriteGrantsLegacyResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by AppNodesPage.
 const AppNodesPage_Operation = `
 query AppNodesPage ($appRef: ID!, $filter: NodeFilter, $limit: Int!, $offset: Int!) {
@@ -163011,6 +162871,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -163083,6 +162944,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -164027,6 +163889,56 @@ func AttachMemoryToApp(
 	return data_, err_
 }
 
+// The query executed by AttachableMemories.
+const AttachableMemories_Operation = `
+query AttachableMemories ($appRef: ID!, $limit: Int, $offset: Int, $query: String) {
+	attachableMemories(appRef: $appRef, limit: $limit, offset: $offset, query: $query) {
+		total
+		items {
+			id
+			urn
+			name
+			class
+		}
+	}
+}
+`
+
+// #3335 (cor:api:120:02, cor:dmo:060:22): the memories ATTACHABLE to an App, one page.
+// "Attachable" is not "readable by the App": an attachment gives the App no read.
+// limit is always sent, because limit: 0 is a real request (the total only) and
+// omitempty would drop it; offset and query are omitted when unset.
+func AttachableMemories(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	limit *int,
+	offset *int,
+	query *string,
+) (data_ *AttachableMemoriesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AttachableMemories",
+		Query:  AttachableMemories_Operation,
+		Variables: &__AttachableMemoriesInput{
+			AppRef: appRef,
+			Limit:  limit,
+			Offset: offset,
+			Query:  query,
+		},
+	}
+
+	data_ = &AttachableMemoriesResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by AuthContext.
 const AuthContext_Operation = `
 query AuthContext {
@@ -164249,108 +164161,6 @@ func AutomationApprovals(
 	}
 
 	data_ = &AutomationApprovalsResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by AutomationReadGrants.
-const AutomationReadGrants_Operation = `
-query AutomationReadGrants ($appRef: String, $memoryRef: String, $includeRevoked: Boolean) {
-	automationReadGrants(appRef: $appRef, memoryRef: $memoryRef, includeRevoked: $includeRevoked) {
-		... AutomationReadGrantFields
-	}
-}
-fragment AutomationReadGrantFields on AutomationReadGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	triggerId
-	triggerKind
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func AutomationReadGrants(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef *string,
-	memoryRef *string,
-	includeRevoked *bool,
-) (data_ *AutomationReadGrantsResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "AutomationReadGrants",
-		Query:  AutomationReadGrants_Operation,
-		Variables: &__AutomationReadGrantsInput{
-			AppRef:         appRef,
-			MemoryRef:      memoryRef,
-			IncludeRevoked: includeRevoked,
-		},
-	}
-
-	data_ = &AutomationReadGrantsResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by AutomationReadGrantsInstructed.
-const AutomationReadGrantsInstructed_Operation = `
-query AutomationReadGrantsInstructed ($appRef: String, $memoryRef: String, $includeRevoked: Boolean, $instruction: ActInstructionInput!) {
-	automationReadGrants(appRef: $appRef, memoryRef: $memoryRef, includeRevoked: $includeRevoked, instruction: $instruction) {
-		... AutomationReadGrantFields
-	}
-}
-fragment AutomationReadGrantFields on AutomationReadGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	triggerId
-	triggerKind
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func AutomationReadGrantsInstructed(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef *string,
-	memoryRef *string,
-	includeRevoked *bool,
-	instruction *ActInstructionInput,
-) (data_ *AutomationReadGrantsInstructedResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "AutomationReadGrantsInstructed",
-		Query:  AutomationReadGrantsInstructed_Operation,
-		Variables: &__AutomationReadGrantsInstructedInput{
-			AppRef:         appRef,
-			MemoryRef:      memoryRef,
-			IncludeRevoked: includeRevoked,
-			Instruction:    instruction,
-		},
-	}
-
-	data_ = &AutomationReadGrantsInstructedResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -165309,6 +165119,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -168144,6 +167955,85 @@ func ContentValidationNode(
 	}
 
 	data_ = &ContentValidationNodeResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by ConversationHistory.
+const ConversationHistory_Operation = `
+query ConversationHistory ($chatId: String!, $limit: Int!, $beforeSeq: Int) {
+	chatHistory(chatId: $chatId, limit: $limit, beforeSeq: $beforeSeq) {
+		seq
+		role
+		content
+		createdAt
+	}
+}
+`
+
+func ConversationHistory(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	chatId string,
+	limit int,
+	beforeSeq *int,
+) (data_ *ConversationHistoryResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ConversationHistory",
+		Query:  ConversationHistory_Operation,
+		Variables: &__ConversationHistoryInput{
+			ChatId:    chatId,
+			Limit:     limit,
+			BeforeSeq: beforeSeq,
+		},
+	}
+
+	data_ = &ConversationHistoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by CorrectUsageCosts.
+const CorrectUsageCosts_Operation = `
+mutation CorrectUsageCosts ($input: CorrectUsageCostsInput!) {
+	correctUsageCosts(input: $input) {
+		corrected
+		remaining
+	}
+}
+`
+
+// Correct the units a wrong price row priced (cli#3073, hadron-server#5024).
+// Platform admin only. One bounded batch per call: the caller repeats it until
+// remaining is 0. limit is omitted for the server's default.
+func CorrectUsageCosts(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	input *CorrectUsageCostsInput,
+) (data_ *CorrectUsageCostsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CorrectUsageCosts",
+		Query:  CorrectUsageCosts_Operation,
+		Variables: &__CorrectUsageCostsInput{
+			Input: input,
+		},
+	}
+
+	data_ = &CorrectUsageCostsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -176717,8 +176607,9 @@ fragment ResendSenderFields on ResendSender {
 }
 `
 
-// domainVerified is selected HERE and nowhere else: the server reads it live from Resend, one tool call per
-// sender, every time it is selected (hadron-server#4865), so list/create/update must not ask for it (cli#2588).
+// domainVerified is selected HERE and nowhere else: a selection can cost the server a Resend lookup, one tool
+// call per sender whose answer it has not kept from the last 60 seconds (hadron-server#4865, #4886), so
+// list/create/update must not ask for it (cli#2588, cli#3487).
 func GetResendSender(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -177319,6 +177210,42 @@ func GetWorker(
 	return data_, err_
 }
 
+// The query executed by GetWorkerAgentURN.
+const GetWorkerAgentURN_Operation = `
+query GetWorkerAgentURN ($ref: ID!) {
+	worker(ref: $ref) {
+		agent {
+			urn
+		}
+	}
+}
+`
+
+func GetWorkerAgentURN(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *GetWorkerAgentURNResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetWorkerAgentURN",
+		Query:  GetWorkerAgentURN_Operation,
+		Variables: &__GetWorkerAgentURNInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &GetWorkerAgentURNResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by GetWorkerAvailability.
 const GetWorkerAvailability_Operation = `
 query GetWorkerAvailability ($ref: ID!) {
@@ -177728,6 +177655,9 @@ query GetWorkerProfile ($ref: ID!) {
 		appName
 		ownerName
 		appUrn
+		agent {
+			urn
+		}
 	}
 }
 `
@@ -179252,6 +179182,44 @@ func HostRunPlatform(
 	return data_, err_
 }
 
+// The query executed by HostStatusLeaveAlone.
+const HostStatusLeaveAlone_Operation = `
+query HostStatusLeaveAlone ($ref: ID!, $appRef: ID!) {
+	worker(ref: $ref, appRef: $appRef) {
+		id
+		leaveAlone
+	}
+}
+`
+
+// Status needs only the marker; its reason and author are not displayed.
+func HostStatusLeaveAlone(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	appRef string,
+) (data_ *HostStatusLeaveAloneResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostStatusLeaveAlone",
+		Query:  HostStatusLeaveAlone_Operation,
+		Variables: &__HostStatusLeaveAloneInput{
+			Ref:    ref,
+			AppRef: appRef,
+		},
+	}
+
+	data_ = &HostStatusLeaveAloneResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by HostSweepIdentity.
 const HostSweepIdentity_Operation = `
 query HostSweepIdentity ($appRef: String!, $hostId: String!) {
@@ -179342,6 +179310,54 @@ func HostSweepRuns(
 	return data_, err_
 }
 
+// The query executed by HostUpWorkerRepair.
+const HostUpWorkerRepair_Operation = `
+query HostUpWorkerRepair ($ref: ID!, $appRef: ID!) {
+	worker(ref: $ref, appRef: $appRef) {
+		id
+		terminal {
+			host {
+				id
+			}
+			checkedAt
+			reportedAt
+			repair
+			repairReason
+			repairAttempt
+		}
+	}
+}
+`
+
+// Optional diagnostic only: a refusal or a server predating repair fields must
+// not prevent the sweep from reporting its plan.
+func HostUpWorkerRepair(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	appRef string,
+) (data_ *HostUpWorkerRepairResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostUpWorkerRepair",
+		Query:  HostUpWorkerRepair_Operation,
+		Variables: &__HostUpWorkerRepairInput{
+			Ref:    ref,
+			AppRef: appRef,
+		},
+	}
+
+	data_ = &HostUpWorkerRepairResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by HostUpWorkerRepos.
 const HostUpWorkerRepos_Operation = `
 query HostUpWorkerRepos ($ref: ID!) {
@@ -179371,6 +179387,52 @@ func HostUpWorkerRepos(
 	}
 
 	data_ = &HostUpWorkerReposResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by HostWorkerOpenTasks.
+const HostWorkerOpenTasks_Operation = `
+query HostWorkerOpenTasks ($appRef: ID!, $worker: String!) {
+	agentTasksPage(appRef: $appRef, assignee: {worker:$worker}, status: [PENDING,STARTED], limit: 1) {
+		total
+		items {
+			id
+			status
+		}
+	}
+}
+`
+
+// hadron-cli#2980: the "task finished" proof of the stop after an agent-ended
+// session. One fresh read: does any task assigned to the worker in this App
+// remain PENDING or STARTED (a started task waiting on its child tasks is
+// STARTED)? total answers it; one item is read so its state can be checked.
+// Host key, never the worker session: the App read gate admits the App's own
+// live key without a session binding (#1755).
+func HostWorkerOpenTasks(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	worker string,
+) (data_ *HostWorkerOpenTasksResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostWorkerOpenTasks",
+		Query:  HostWorkerOpenTasks_Operation,
+		Variables: &__HostWorkerOpenTasksInput{
+			AppRef: appRef,
+			Worker: worker,
+		},
+	}
+
+	data_ = &HostWorkerOpenTasksResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -179575,6 +179637,20 @@ mutation InstallAgentIntoApp ($appRef: ID!, $agentRef: ID!, $trainingMode: Boole
 				id
 				urn
 				name
+			}
+		}
+		grantRequests {
+			written {
+				grantId
+				requestNodeId
+			}
+			alreadyPending {
+				grantId
+				requestNodeId
+			}
+			skipped {
+				reason
+				requestNodeId
 			}
 		}
 	}
@@ -180283,6 +180359,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -182668,6 +182745,62 @@ func MyApp(
 	}
 
 	data_ = &MyAppResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by MyConversationsPage.
+const MyConversationsPage_Operation = `
+query MyConversationsPage ($agentRef: ID!, $limit: Int!, $offset: Int!) {
+	myChatsPage(agentRef: $agentRef, limit: $limit, offset: $offset) {
+		total
+		hasMore
+		items {
+			id
+			loc
+			title
+			conversationName
+			stageName
+			homeMemoryUrn
+			homeMemoryClass
+			createdBy
+			createdAt
+			lastMessageAt
+			messageCount
+		}
+	}
+}
+`
+
+// Read-only App conversations (cli#3326, a slice of #64): queries only, no
+// mutation. myChatsPage (not myChats) so the list carries total/hasMore
+// (cor:api:120:04). chatHistory's limit is a window over the NEWEST messages,
+// not a page size (cor:cht:050:01); beforeSeq is omitted unless given.
+func MyConversationsPage(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+	limit int,
+	offset int,
+) (data_ *MyConversationsPageResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "MyConversationsPage",
+		Query:  MyConversationsPage_Operation,
+		Variables: &__MyConversationsPageInput{
+			AgentRef: agentRef,
+			Limit:    limit,
+			Offset:   offset,
+		},
+	}
+
+	data_ = &MyConversationsPageResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -189656,291 +189789,6 @@ func RevokeAppKeyScopeInstructed(
 	return data_, err_
 }
 
-// The mutation executed by RevokeAppMemoryWriteGrant.
-const RevokeAppMemoryWriteGrant_Operation = `
-mutation RevokeAppMemoryWriteGrant ($id: ID!) {
-	revokeAppMemoryWriteGrant(id: $id) {
-		... AppMemoryGrantFields
-	}
-}
-fragment AppMemoryGrantFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-	notEffective
-	notEffectiveReason
-}
-`
-
-func RevokeAppMemoryWriteGrant(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	id string,
-) (data_ *RevokeAppMemoryWriteGrantResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "RevokeAppMemoryWriteGrant",
-		Query:  RevokeAppMemoryWriteGrant_Operation,
-		Variables: &__RevokeAppMemoryWriteGrantInput{
-			Id: id,
-		},
-	}
-
-	data_ = &RevokeAppMemoryWriteGrantResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by RevokeAppMemoryWriteGrantInstructed.
-const RevokeAppMemoryWriteGrantInstructed_Operation = `
-mutation RevokeAppMemoryWriteGrantInstructed ($id: ID!, $instruction: ActInstructionInput!) {
-	revokeAppMemoryWriteGrant(id: $id, instruction: $instruction) {
-		... AppMemoryGrantFields
-	}
-}
-fragment AppMemoryGrantFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-	notEffective
-	notEffectiveReason
-}
-`
-
-func RevokeAppMemoryWriteGrantInstructed(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	id string,
-	instruction *ActInstructionInput,
-) (data_ *RevokeAppMemoryWriteGrantInstructedResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "RevokeAppMemoryWriteGrantInstructed",
-		Query:  RevokeAppMemoryWriteGrantInstructed_Operation,
-		Variables: &__RevokeAppMemoryWriteGrantInstructedInput{
-			Id:          id,
-			Instruction: instruction,
-		},
-	}
-
-	data_ = &RevokeAppMemoryWriteGrantInstructedResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by RevokeAppMemoryWriteGrantInstructedLegacy.
-const RevokeAppMemoryWriteGrantInstructedLegacy_Operation = `
-mutation RevokeAppMemoryWriteGrantInstructedLegacy ($id: ID!, $instruction: ActInstructionInput!) {
-	revokeAppMemoryWriteGrant(id: $id, instruction: $instruction) {
-		... AppMemoryGrantLegacyFields
-	}
-}
-fragment AppMemoryGrantLegacyFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func RevokeAppMemoryWriteGrantInstructedLegacy(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	id string,
-	instruction *ActInstructionInput,
-) (data_ *RevokeAppMemoryWriteGrantInstructedLegacyResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "RevokeAppMemoryWriteGrantInstructedLegacy",
-		Query:  RevokeAppMemoryWriteGrantInstructedLegacy_Operation,
-		Variables: &__RevokeAppMemoryWriteGrantInstructedLegacyInput{
-			Id:          id,
-			Instruction: instruction,
-		},
-	}
-
-	data_ = &RevokeAppMemoryWriteGrantInstructedLegacyResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by RevokeAppMemoryWriteGrantLegacy.
-const RevokeAppMemoryWriteGrantLegacy_Operation = `
-mutation RevokeAppMemoryWriteGrantLegacy ($id: ID!) {
-	revokeAppMemoryWriteGrant(id: $id) {
-		... AppMemoryGrantLegacyFields
-	}
-}
-fragment AppMemoryGrantLegacyFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func RevokeAppMemoryWriteGrantLegacy(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	id string,
-) (data_ *RevokeAppMemoryWriteGrantLegacyResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "RevokeAppMemoryWriteGrantLegacy",
-		Query:  RevokeAppMemoryWriteGrantLegacy_Operation,
-		Variables: &__RevokeAppMemoryWriteGrantLegacyInput{
-			Id: id,
-		},
-	}
-
-	data_ = &RevokeAppMemoryWriteGrantLegacyResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by RevokeAutomationReadGrant.
-const RevokeAutomationReadGrant_Operation = `
-mutation RevokeAutomationReadGrant ($id: ID!) {
-	revokeAutomationReadGrant(id: $id) {
-		... AutomationReadGrantFields
-	}
-}
-fragment AutomationReadGrantFields on AutomationReadGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	triggerId
-	triggerKind
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func RevokeAutomationReadGrant(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	id string,
-) (data_ *RevokeAutomationReadGrantResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "RevokeAutomationReadGrant",
-		Query:  RevokeAutomationReadGrant_Operation,
-		Variables: &__RevokeAutomationReadGrantInput{
-			Id: id,
-		},
-	}
-
-	data_ = &RevokeAutomationReadGrantResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by RevokeAutomationReadGrantInstructed.
-const RevokeAutomationReadGrantInstructed_Operation = `
-mutation RevokeAutomationReadGrantInstructed ($id: ID!, $instruction: ActInstructionInput!) {
-	revokeAutomationReadGrant(id: $id, instruction: $instruction) {
-		... AutomationReadGrantFields
-	}
-}
-fragment AutomationReadGrantFields on AutomationReadGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	triggerId
-	triggerKind
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-// cli#2446 (server 7907d93d): the worker-instructed arm. Separate documents so
-// the uninstructed requests stay byte-identical to the legacy ones on an older
-// server; only an explicit --instruction sends these.
-func RevokeAutomationReadGrantInstructed(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	id string,
-	instruction *ActInstructionInput,
-) (data_ *RevokeAutomationReadGrantInstructedResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "RevokeAutomationReadGrantInstructed",
-		Query:  RevokeAutomationReadGrantInstructed_Operation,
-		Variables: &__RevokeAutomationReadGrantInstructedInput{
-			Id:          id,
-			Instruction: instruction,
-		},
-	}
-
-	data_ = &RevokeAutomationReadGrantInstructedResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The mutation executed by RevokeAutomationTeamSnapshotGrant.
 const RevokeAutomationTeamSnapshotGrant_Operation = `
 mutation RevokeAutomationTeamSnapshotGrant ($id: ID!) {
@@ -190755,6 +190603,7 @@ query SearchNodes ($query: String!, $mode: FindNodesMode, $filter: NodeFilter, $
 	findNodes(query: $query, mode: $mode, filter: $filter, sortProperty: $sortProperty, limit: $limit, offset: $offset, scope: $scope, appRef: $appRef, orgRef: $orgId, expand: $expand, fields: $fields, granularity: $granularity, minScore: $minScore) {
 		total
 		degraded
+		encryptedLeftOut
 		reason
 		scope {
 			kind
@@ -191120,6 +190969,43 @@ func SecretChangeRequest(
 	}
 
 	data_ = &SecretChangeRequestResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by SecretChangeRequests.
+const SecretChangeRequests_Operation = `
+query SecretChangeRequests {
+	secretChangeRequests {
+		id
+		state
+		operation
+		createdAt
+		expiresAt
+	}
+}
+`
+
+// The caller's own OPEN change requests, newest first (the server caps it at 100;
+// it is a plain list, not a page). Each row is what SecretChangeRequest returns:
+// no ceremony URL, never the staged value. Absent on a server without signing.
+func SecretChangeRequests(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *SecretChangeRequestsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SecretChangeRequests",
+		Query:  SecretChangeRequests_Operation,
+	}
+
+	data_ = &SecretChangeRequestsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -191989,6 +191875,78 @@ func SetAgentBootPrompt(
 	return data_, err_
 }
 
+// The mutation executed by SetAgentDefaultChatHome.
+const SetAgentDefaultChatHome_Operation = `
+mutation SetAgentDefaultChatHome ($ref: ID!, $defaultChatHome: ChatHome) {
+	updateAgent(ref: $ref, defaultChatHome: $defaultChatHome) {
+		... AgentFields
+		defaultChatHome
+	}
+}
+fragment AgentFields on Agent {
+	id
+	urn
+	name
+	description
+	type
+	visibility
+	organizationId
+	surfaces
+	systemMemoryId
+	tasksIndexRef
+	processesIndexRef
+	extendsAgentId
+	bootPromptRef
+	bootPromptTargetDeleted
+	aiProvider
+	aiModel
+	hasAiApiKey
+	personaRole
+	usesTasks
+	resetContextAfterTask
+	listedOnMarketplace
+	registerDefaults {
+		mentionOnly
+	}
+	installationPolicy {
+		memberRoles
+	}
+	createdAt
+}
+`
+
+// #3335 (hadron-server#5391, cor:acl:030:01): the Agent's default chat home. Its own
+// document, so every other agent write stays valid on a server older than the field
+// (the split-selection rule). THREE states: omitted preserves, a value sets, an
+// explicit null clears. The variable is bound to gqltypes.ChatHomeInput, whose
+// MarshalJSON emits the null; omitempty drops only the nil pointer. Never default it.
+func SetAgentDefaultChatHome(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	defaultChatHome *gqltypes.ChatHomeInput,
+) (data_ *SetAgentDefaultChatHomeResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SetAgentDefaultChatHome",
+		Query:  SetAgentDefaultChatHome_Operation,
+		Variables: &__SetAgentDefaultChatHomeInput{
+			Ref:             ref,
+			DefaultChatHome: defaultChatHome,
+		},
+	}
+
+	data_ = &SetAgentDefaultChatHomeResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by SetAgentIndexRefs.
 const SetAgentIndexRefs_Operation = `
 mutation SetAgentIndexRefs ($ref: ID!, $tasksIndexRef: ID, $processesIndexRef: ID) {
@@ -192235,110 +192193,6 @@ func SetAppChatbotAiConfig(
 	}
 
 	data_ = &SetAppChatbotAiConfigResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by SetAppMemoryWriteGrant.
-const SetAppMemoryWriteGrant_Operation = `
-mutation SetAppMemoryWriteGrant ($appRef: String!, $memoryRef: String!, $prefix: String!, $registerNodeUrn: String) {
-	setAppMemoryWriteGrant(appRef: $appRef, memoryRef: $memoryRef, prefix: $prefix, registerNodeUrn: $registerNodeUrn) {
-		... AppMemoryGrantFields
-	}
-}
-fragment AppMemoryGrantFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-	notEffective
-	notEffectiveReason
-}
-`
-
-func SetAppMemoryWriteGrant(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef string,
-	memoryRef string,
-	prefix string,
-	registerNodeUrn *string,
-) (data_ *SetAppMemoryWriteGrantResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SetAppMemoryWriteGrant",
-		Query:  SetAppMemoryWriteGrant_Operation,
-		Variables: &__SetAppMemoryWriteGrantInput{
-			AppRef:          appRef,
-			MemoryRef:       memoryRef,
-			Prefix:          prefix,
-			RegisterNodeUrn: registerNodeUrn,
-		},
-	}
-
-	data_ = &SetAppMemoryWriteGrantResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by SetAppMemoryWriteGrantLegacy.
-const SetAppMemoryWriteGrantLegacy_Operation = `
-mutation SetAppMemoryWriteGrantLegacy ($appRef: String!, $memoryRef: String!, $prefix: String!, $registerNodeUrn: String) {
-	setAppMemoryWriteGrant(appRef: $appRef, memoryRef: $memoryRef, prefix: $prefix, registerNodeUrn: $registerNodeUrn) {
-		... AppMemoryGrantLegacyFields
-	}
-}
-fragment AppMemoryGrantLegacyFields on AppMemoryWriteGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	registerNodeUrn
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-func SetAppMemoryWriteGrantLegacy(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef string,
-	memoryRef string,
-	prefix string,
-	registerNodeUrn *string,
-) (data_ *SetAppMemoryWriteGrantLegacyResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SetAppMemoryWriteGrantLegacy",
-		Query:  SetAppMemoryWriteGrantLegacy_Operation,
-		Variables: &__SetAppMemoryWriteGrantLegacyInput{
-			AppRef:          appRef,
-			MemoryRef:       memoryRef,
-			Prefix:          prefix,
-			RegisterNodeUrn: registerNodeUrn,
-		},
-	}
-
-	data_ = &SetAppMemoryWriteGrantLegacyResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -192632,62 +192486,6 @@ func SetAssetPublicLinkInstructed(
 	}
 
 	data_ = &SetAssetPublicLinkInstructedResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by SetAutomationReadGrant.
-const SetAutomationReadGrant_Operation = `
-mutation SetAutomationReadGrant ($appRef: String!, $memoryRef: String!, $prefix: String, $triggerId: ID!, $triggerKind: String!) {
-	setAutomationReadGrant(appRef: $appRef, memoryRef: $memoryRef, prefix: $prefix, triggerId: $triggerId, triggerKind: $triggerKind) {
-		... AutomationReadGrantFields
-	}
-}
-fragment AutomationReadGrantFields on AutomationReadGrant {
-	id
-	appId
-	memoryUrn
-	prefix
-	triggerId
-	triggerKind
-	grantedBy
-	createdAt
-	revokedAt
-	revokedBy
-}
-`
-
-// prefix is optional: an omitted prefix is the whole memory, and the server
-// refuses a blank one, so a nil pointer must be omitted, never sent as null.
-func SetAutomationReadGrant(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	appRef string,
-	memoryRef string,
-	prefix *string,
-	triggerId string,
-	triggerKind string,
-) (data_ *SetAutomationReadGrantResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SetAutomationReadGrant",
-		Query:  SetAutomationReadGrant_Operation,
-		Variables: &__SetAutomationReadGrantInput{
-			AppRef:      appRef,
-			MemoryRef:   memoryRef,
-			Prefix:      prefix,
-			TriggerId:   triggerId,
-			TriggerKind: triggerKind,
-		},
-	}
-
-	data_ = &SetAutomationReadGrantResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -193924,49 +193722,6 @@ func SoftDeleteAsset(
 	return data_, err_
 }
 
-// The query executed by SpecBacklinks.
-const SpecBacklinks_Operation = `
-query SpecBacklinks ($memoryRef: ID!, $loc: String!) {
-	specBacklinks(memoryRef: $memoryRef, loc: $loc) {
-		kind
-		field
-		sourceLoc
-		sourceNodeId
-		targetLoc
-		text
-	}
-}
-`
-
-// #1449 — what refers to the spec at loc: node URNs in the corpus text
-// (inside URLs too) plus real edges from corpus nodes. Exact citation only.
-func SpecBacklinks(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-	loc string,
-) (data_ *SpecBacklinksResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecBacklinks",
-		Query:  SpecBacklinks_Operation,
-		Variables: &__SpecBacklinksInput{
-			MemoryRef: memoryRef,
-			Loc:       loc,
-		},
-	}
-
-	data_ = &SpecBacklinksResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by SpecBacklinksPage.
 const SpecBacklinksPage_Operation = `
 query SpecBacklinksPage ($memoryRef: ID!, $loc: String!, $limit: Int!, $offset: Int!) {
@@ -194243,48 +193998,6 @@ func SpecPlaceholderScan(
 	}
 
 	data_ = &SpecPlaceholderScanResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by SpecUnresolvedReferences.
-const SpecUnresolvedReferences_Operation = `
-query SpecUnresolvedReferences ($memoryRef: ID!) {
-	specUnresolvedReferences(memoryRef: $memoryRef) {
-		kind
-		field
-		reason
-		sourceLoc
-		sourceNodeId
-		targetLoc
-		text
-	}
-}
-`
-
-// #1449 — references that do not reach a written spec. Minting refuses while
-// any remain.
-func SpecUnresolvedReferences(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-) (data_ *SpecUnresolvedReferencesResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecUnresolvedReferences",
-		Query:  SpecUnresolvedReferences_Operation,
-		Variables: &__SpecUnresolvedReferencesInput{
-			MemoryRef: memoryRef,
-		},
-	}
-
-	data_ = &SpecUnresolvedReferencesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -195230,6 +194943,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -196381,6 +196095,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -197036,6 +196751,47 @@ func TeamDueWakesPreviewInstructed(
 	return data_, err_
 }
 
+// The mutation executed by TeamExternalTasksReport.
+const TeamExternalTasksReport_Operation = `
+mutation TeamExternalTasksReport ($appRef: ID!, $exist: Boolean!) {
+	reportExternalTasks(appRef: $appRef, exist: $exist) {
+		appId
+		exist
+		reportedAt
+	}
+}
+`
+
+// cli#3039 (server hadron-server#4937): report to the App whether work exists
+// outside Hadron. The instruction argument is deliberately not selected: the
+// command is a thin client and the report carries no holder's claim.
+func TeamExternalTasksReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	exist bool,
+) (data_ *TeamExternalTasksReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TeamExternalTasksReport",
+		Query:  TeamExternalTasksReport_Operation,
+		Variables: &__TeamExternalTasksReportInput{
+			AppRef: appRef,
+			Exist:  exist,
+		},
+	}
+
+	data_ = &TeamExternalTasksReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by TeamGrant.
 const TeamGrant_Operation = `
 query TeamGrant ($ref: ID!) {
@@ -197055,11 +196811,17 @@ query TeamGrant ($ref: ID!) {
 		revokedAt
 		allows
 		state
+		requestedByAgentId
 	}
 }
 `
 
 // Worker-own grant read, scoped by the bound person-driven session.
+// requestedByAgentId (cli#3377, hadron-server#5526 / #4175): the agent whose
+// grant request an install copied into this grant — null on every person,
+// worker, session or run request. Display-only provenance, never merged with
+// the manager-side requestedBy* fields; selecting it needs a server that
+// carries #5526.
 func TeamGrant(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -197231,6 +196993,7 @@ query TeamGrants ($limit: Int!, $offset: Int!) {
 			revokedAt
 			allows
 			state
+			requestedByAgentId
 		}
 	}
 }
@@ -198312,6 +198075,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -198370,6 +198134,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -199673,6 +199438,7 @@ fragment GrantManagerFields on Grant {
 	requestedByUserId
 	requestedByWorkerId
 	requestedBySessionId
+	requestedByAgentId
 	startsAt
 	expiresAt
 	maxUses
@@ -200436,6 +200202,7 @@ fragment AppRunFields on AppRun {
 	budgetActionsInitial
 	budgetTokensInitial
 	costMicroCents
+	correctedCostMicroCents
 	timeoutMs
 	policy
 	eventData
@@ -205076,6 +204843,7 @@ query UsageEventsPage ($memoryId: ID, $loc: String, $nodeId: ID, $eventType: Str
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctedCostMicroCents
 		}
 	}
 }
@@ -205140,6 +204908,7 @@ query UsageEventsPageByAppKey ($appKey: ID!, $memoryId: ID, $loc: String, $nodeI
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctedCostMicroCents
 		}
 	}
 }

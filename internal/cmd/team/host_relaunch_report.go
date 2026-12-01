@@ -143,7 +143,7 @@ func relaunchRepair(r hostrelaunch.Result) (gen.WorkerTerminalRepair, string, bo
 	if r.Status == hostrelaunch.Applied {
 		return gen.WorkerTerminalRepairRelaunched, "", true
 	}
-	if r.Reason == hostrelaunch.RateLimited {
+	if r.Reason == hostrelaunch.RateLimited || r.Reason == hostrelaunch.ResetLimited {
 		return gen.WorkerTerminalRepairCapReached, "", true
 	}
 	refused := ""

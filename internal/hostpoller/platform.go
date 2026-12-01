@@ -44,6 +44,7 @@ type PlatformSettings struct {
 
 // PlatformFacts is what this machine has, read at the poll (hostfacts).
 type PlatformFacts struct {
+	Accounts  hostfacts.Accounts
 	Repos     []hostfacts.Repo
 	Worktrees []hostfacts.Worktree
 	OrcaBin   string
@@ -98,6 +99,14 @@ func BuildPlatformConfig(app string, set PlatformSettings, assignments []Assignm
 			Profile:   &LauncherProfile{Family: a.Family, Mode: ModeLong, Model: a.Model, Effort: a.Effort, Account: a.Account},
 			DiskTmp:   filepath.Join(f.HostDir, "tmp", a.WorkerID),
 			Worktrees: []string{},
+		}
+		if e, ok := f.Accounts.Entries[a.Account]; ok && hostfacts.CanonicalFamily(a.Family) == e.Family {
+			w.TUI = e.Tool()
+			if e.Tool() == "claude" {
+				w.ClaudeConfigDir = e.ConfigDir
+			}
+		} else if a.Account != "" {
+			w.accountUnavailable = true
 		}
 		path, cands, res := hostfacts.ResolveWorkdir(a.Workdir, f.Repos, f.Worktrees)
 		switch {

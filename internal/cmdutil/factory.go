@@ -313,6 +313,10 @@ func (c *requestContextClient) MakeRequest(ctx context.Context, req *graphql.Req
 // that has it (cli#1872).
 const AsWorkerFlagUsage = "send this worktree's bound worker session with the compile/approve mutations, so the server judges a signed bootprompt.compile.approve grant (default: act as you, no session header)"
 
+// AsWorkerCompileFlagUsage is --as-worker on the compile commands (cli#3433):
+// since hadron-server#5453 a worker-session compile needs no grant.
+const AsWorkerCompileFlagUsage = "send this worktree's bound worker session with the compile mutation: it writes a new unapproved revision of an existing compiled node where the session may write that node's memory, with no grant (default: act as you, no session header)"
+
 // NoteApproval prints the cli#1843 note on the default (person) approval path;
 // a Factory without the hook prints nothing.
 func (f *Factory) NoteApproval(ctx context.Context, withAsWorker bool) {

@@ -13,15 +13,20 @@ import (
 )
 
 // appAgentDTO is the stable --json shape of one AppAgent join row.
+// GrantRequests (cli#3377) is additive and its key is always present in --json:
+// the server field is non-null, so it is null exactly when the report was
+// refused (absent, or an unknown skip reason) after the install committed. The
+// row is still written, then the command exits 1 naming the report.
 type appAgentDTO struct {
-	AppID       string  `json:"appId"`
-	AppURN      string  `json:"appUrn"`
-	AgentID     string  `json:"agentId"`
-	AgentURN    string  `json:"agentUrn"`
-	AgentName   string  `json:"agentName"`
-	PersonaRole *string `json:"personaRole"`
-	InstalledAt string  `json:"installedAt"`
-	Status      string  `json:"status"`
+	AppID         string                           `json:"appId"`
+	AppURN        string                           `json:"appUrn"`
+	AgentID       string                           `json:"agentId"`
+	AgentURN      string                           `json:"agentUrn"`
+	AgentName     string                           `json:"agentName"`
+	PersonaRole   *string                          `json:"personaRole"`
+	InstalledAt   string                           `json:"installedAt"`
+	Status        string                           `json:"status"`
+	GrantRequests *cmdutil.InstallGrantRequestsDTO `json:"grantRequests"`
 }
 
 // appAgentRemovedDTO is the stable --json shape of a detach. The server returns
@@ -56,8 +61,26 @@ want the App's sessions used as training data, leave it out.
 You need CONTRIBUTOR or higher on the App's owning organization, or to own the
 App if it is user-owned: plain App membership is not enough, because attaching
 an Agent lets everyone in the App read the Agent's design. A FORBIDDEN says so.
-Prints "✓ installed <agent> (<urn>) into <app urn>"; --json is the installed
-row.`,
+Prints "✓ installed <agent> (<urn>) into <app urn>" followed by what the install
+did with the Agent's grant requests: grants written (PENDING — a request allows
+nothing until a person signs the grant it produced), requests that already had
+a pending grant, and requests skipped with the server's reason (a skipped
+request stays as it was, readable in the Agent's memory). --json is the
+installed row plus a grantRequests object with written, alreadyPending and
+skipped arrays. Reading the report needs a server released on or after
+2026-11-30 (some servers released on 2026-11-29 also work); a server without it
+fails the whole install call, not only the report.
+
+If the CLI refuses the report (it is absent, or names a skip reason this CLI
+does not know), the install has already committed: the Agent is installed, the
+row prints as above, and then the command exits 1 naming the report. That
+exit code 1 is about the report only; do not repeat the command. A repeat is
+refused because the Agent is already installed and writes nothing. Only
+removing the Agent and installing it again writes its grant requests as new
+pending grants, and removing it ends its own grants in this App, unless it
+stays installed here through another installed Agent's import, which happens
+only in an organization-owned App whose organization may still use it: then its
+grants stay and installing it again writes none.`,
 		Example: `  hadron app agent add hrn:app:acme.com:eng-team hrn:agent:acme.com:iris
   hadron app agent add acme.com:eng-team hrn:agent:acme.com:iris --training-mode`,
 		Args: cobra.ExactArgs(2),
@@ -82,7 +105,17 @@ row.`,
 				return exitcode.Newf(exitcode.Error, "server returned no AppAgent row")
 			}
 			row := resp.InstallAgentIntoApp.AppAgent
-			dto := appAgentDTO{Status: "installed", InstalledAt: row.CreatedAt}
+			// cli#3377: the install's grant-requests result is part of the
+			// answer, not an optional extra — a request allows nothing until
+			// signed, so an installer must see what happened to each one.
+			// A refused report (absent report, unknown skip reason) does NOT
+			// undo the install, which has already committed: the installed row
+			// is emitted first and the error names the report, exactly as
+			// `agent create --install-into` does — never a bare exit 1 that
+			// reads as a failed install (the review of c1d15b0b, Jerry P2 /
+			// Juniper F1).
+			report, rerr := cmdutil.InstallGrantRequestsFrom(resp.InstallAgentIntoApp.GrantRequests)
+			dto := appAgentDTO{Status: "installed", InstalledAt: row.CreatedAt, GrantRequests: report}
 			if row.Agent != nil {
 				dto.AgentID, dto.AgentURN, dto.AgentName = row.Agent.Id, row.Agent.Urn, row.Agent.Name
 				dto.PersonaRole = row.Agent.PersonaRole
@@ -90,10 +123,19 @@ row.`,
 			if row.App != nil {
 				dto.AppID, dto.AppURN = row.App.Id, row.App.Urn
 			}
-			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
+			if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				_, err := fmt.Fprintf(w, "✓ installed %s (%s) into %s\n", dto.AgentName, dto.AgentURN, dto.AppURN)
+				if err != nil {
+					return err
+				}
+				if report == nil {
+					return nil
+				}
+				return cmdutil.WriteInstallGrantRequests(w, report)
+			}); err != nil {
 				return err
-			})
+			}
+			return rerr
 		},
 	}
 	cmd.Flags().BoolVar(&trainingMode, "training-mode", false, "set the App's training flag (per-APP: affects every installed Agent)")

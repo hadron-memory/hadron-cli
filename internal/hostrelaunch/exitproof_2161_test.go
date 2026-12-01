@@ -30,7 +30,7 @@ func TestAnExitProofLaunchesOnTheFirstObservation2161(t *testing.T) {
 	if calls != 1 || f.starts != 1 || f.claimedAtStart != 1 || f.verified != 1 {
 		t.Fatalf("calls=%d fixture=%+v", calls, f)
 	}
-	if rec := f.store.rows[f.target.WorkerID]; rec.AbsentFor != "" || rec.AbsentSweep != 0 || len(rec.Attempts) != 1 {
+	if rec := f.store.rows[f.target.WorkerID]; rec.AbsentFor != "" || rec.AbsentSweep != 0 || len(rec.Attempts) != 0 || len(rec.Resets) != 1 {
 		t.Fatalf("record after an exit-proven launch: %+v", rec)
 	}
 }
@@ -63,15 +63,18 @@ func TestAnUnprovenExitPassLaunchesNothingAndRecordsNoAbsence2161(t *testing.T) 
 	}
 }
 
-// The proof never lifts the cap: the attempts in the last hour still refuse,
-// and the proof is not even consulted (a stamp is not consumed by a refusal).
-func TestAnExitProofDoesNotLiftTheCap2161(t *testing.T) {
+// A proven reset uses its own cap, independently of crash attempts.
+func TestAnExitProofUsesTheResetCap2161(t *testing.T) {
 	f := newFixture(t)
 	now := f.runner.Now()
-	f.store.rows[f.target.WorkerID] = Record{Attempts: []time.Time{now.Add(-50 * time.Minute), now.Add(-20 * time.Minute), now.Add(-time.Minute)}}
+	resets := make([]time.Time, 12)
+	for i := range resets {
+		resets[i] = now.Add(-time.Minute)
+	}
+	f.store.rows[f.target.WorkerID] = Record{Resets: resets}
 	calls := 0
 	f.runner.ExitProof = exitProofOf(true, nil, &calls)
-	if r := f.run(t, 5); r.Reason != RateLimited || f.starts != 0 || calls != 0 {
+	if r := f.run(t, 5); r.Reason != ResetLimited || f.starts != 0 || calls != 1 {
 		t.Fatalf("capped: %+v starts=%d proofCalls=%d", r, f.starts, calls)
 	}
 }
@@ -81,6 +84,9 @@ func TestAnExitProofDoesNotLiftTheCap2161(t *testing.T) {
 func TestAnExitProofDoesNotLiftARefusal2161(t *testing.T) {
 	for name, set := range map[string]func(*fixture){
 		"paused":           func(f *fixture) { f.desired.Reason = "PAUSED" },
+		"halted":           func(f *fixture) { f.desired.Reason = "HALTED" },
+		"leave alone":      func(f *fixture) { f.desired.Reason = "LEAVE_ALONE" },
+		"duplicate agents": func(f *fixture) { f.launched, f.post = true, Observation{Proven: true, PIDs: []int{7, 8}} },
 		"resetting":        func(f *fixture) { f.desired.Reason = "RESETTING" },
 		"not should-run":   func(f *fixture) { f.desired.State = "STOPPED" },
 		"unknown reason":   func(f *fixture) { f.desired.Reason = "SHORT_LIVED" },

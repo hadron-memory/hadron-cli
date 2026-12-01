@@ -569,6 +569,7 @@ func workerForArg(cmd *cobra.Command, f *cmdutil.Factory, arg string) (gen.Worke
 type workerGetDTO struct {
 	bootpreview.Fields
 	workerDTO
+	AgentURN  *string `json:"agentUrn"`
 	AppName   *string `json:"appName"`
 	OwnerName *string `json:"ownerName"`
 	// Terminal is the worker's latest terminal report (cli#1375), read in its
@@ -627,18 +628,28 @@ func directWorkerRef(arg string) bool {
 // still serves the ordinary lookup. Only that documented capability absence
 // falls back to "unavailable"; an auth, transport or server error is returned,
 // never turned into an old-server-looking success.
-func readWorkerProfile(ctx context.Context, client graphql.Client, id string) (name, owner, appURN *string, err error) {
+func readWorkerProfile(ctx context.Context, client graphql.Client, id string) (name, owner, appURN, agentURN *string, err error) {
 	resp, err := gen.GetWorkerProfile(ctx, client, id)
 	if err != nil {
 		if api.IsGraphQLValidationFor(err, "appName") || api.IsGraphQLValidationFor(err, "ownerName") || api.IsGraphQLValidationFor(err, "appUrn") {
-			return nil, nil, nil, nil
+			fallback, fallbackErr := gen.GetWorkerAgentURN(ctx, client, id)
+			if fallbackErr != nil {
+				return nil, nil, nil, nil, api.MapError(fallbackErr)
+			}
+			if fallback.Worker != nil && fallback.Worker.Agent != nil {
+				agentURN = &fallback.Worker.Agent.Urn
+			}
+			return nil, nil, nil, agentURN, nil
 		}
-		return nil, nil, nil, api.MapError(err)
+		return nil, nil, nil, nil, api.MapError(err)
 	}
 	if resp.Worker == nil {
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil
 	}
-	return resp.Worker.AppName, resp.Worker.OwnerName, resp.Worker.AppUrn, nil
+	if resp.Worker.Agent != nil {
+		agentURN = &resp.Worker.Agent.Urn
+	}
+	return resp.Worker.AppName, resp.Worker.OwnerName, resp.Worker.AppUrn, agentURN, nil
 }
 
 // readWorkerModelGroups reads Worker.modelGroups in its own operation (cli#1485
@@ -688,20 +699,20 @@ func readWorkerRendered(ctx context.Context, client graphql.Client, id, session 
 // worker row (cli#1677). Every field is written by exactly one goroutine and
 // read only after they have all finished.
 type workerGetExtras struct {
-	appName, ownerName, appURN *string
-	profileErr                 error
-	terminal                   *workerTerminalDTO
-	terminalErr                error
-	modelGroups                []string
-	groupsErr                  error
-	renderedSig                *string
-	renderedTrailer            *string
-	renderedErr                error
-	availability               *workerGetAvailabilityDTO
-	availabilityErr            error
-	previewResp                *gen.GetWorkerBootPromptServeResponse
-	previewErr                 error
-	previewMissingField        bool
+	appName, ownerName, appURN, agentURN *string
+	profileErr                           error
+	terminal                             *workerTerminalDTO
+	terminalErr                          error
+	modelGroups                          []string
+	groupsErr                            error
+	renderedSig                          *string
+	renderedTrailer                      *string
+	renderedErr                          error
+	availability                         *workerGetAvailabilityDTO
+	availabilityErr                      error
+	previewResp                          *gen.GetWorkerBootPromptServeResponse
+	previewErr                           error
+	previewMissingField                  bool
 	// lint reads (cli#2007): both skipped when the template is masked.
 	signatureLint *lintwarn.Page
 	promptLint    lintwarn.PromptLint
@@ -725,7 +736,9 @@ func readWorkerGetExtras(ctx context.Context, client graphql.Client, id, session
 			fn()
 		}()
 	}
-	run(func() { r.appName, r.ownerName, r.appURN, r.profileErr = readWorkerProfile(ctx, client, id) })
+	run(func() {
+		r.appName, r.ownerName, r.appURN, r.agentURN, r.profileErr = readWorkerProfile(ctx, client, id)
+	})
 	run(func() { r.terminal, r.terminalErr = readWorkerTerminal(ctx, client, id) })
 	run(func() { r.modelGroups, r.groupsErr = readWorkerModelGroups(ctx, client, id) })
 	run(func() {
@@ -803,6 +816,9 @@ App you participate in.
 --json adds appName and ownerName (nullable: null means unavailable — masked,
 an older server that predates them, or an App URN of the old shape — never
 "no such App" or "no owner"). The masked working-state keys stay null as ever.
+The agent line always shows the agent ID and adds its URN when the server serves
+it. --json keeps agentId and adds agentUrn: null means the Agent was withheld
+or deleted, not that the worker has no agent.
 
 LINT (advisory): a lint warning means a template or compiled prompt has a
 defect, for example a signature or trailer without the worker link. Fix the
@@ -976,6 +992,7 @@ and every worker's state in ` + "`team roster`" + `.`,
 			dto := workerGetDTO{workerDTO: workerDTOFromFields(w), AppName: appName, OwnerName: ownerName, Terminal: terminal, ModelGroups: modelGroups,
 				RenderedSignature: renderedSig, RenderedTrailer: renderedTrailer, Availability: reads.availability, appURN: appURN,
 				SignatureLint: reads.signatureLint, PromptLintWarnings: reads.promptLint.Page}
+			dto.AgentURN = reads.agentURN
 			// One fixed stderr class when a lint that should have answered did not.
 			// Masked and nothing-served say nothing: no read, or nothing to lint.
 			if !reads.lintMasked && (reads.signatureLint == nil || reads.promptLint.State == lintwarn.PromptUnavailable) {
@@ -996,8 +1013,12 @@ and every worker's state in ` + "`team roster`" + `.`,
 				// UUID it was parenthesised as (#458). No source phrase here: this
 				// is the WORKER's own App off the row, not an ambient scope that
 				// might have been the wrong one.
-				fmt.Fprintf(out, "%s%s\n  worker: %s\n  app: %s\n  agent: %s\n",
+				fmt.Fprintf(out, "%s%s\n  worker: %s\n  app: %s\n  agent: %s",
 					dto.Name, roleSuffix(dto.Role), dto.ID, appLine(cmd.Context(), f, dto), dto.AgentID)
+				if dto.AgentURN != nil {
+					fmt.Fprintf(out, " (%s)", *dto.AgentURN)
+				}
+				fmt.Fprintln(out)
 				// A PROFILE read (cor:dmo:050:11): the server withholds the working
 				// state, signalled by hasLiveSession null. Say so once and omit what
 				// it masks — a reporting line, check status or boot pointer printed

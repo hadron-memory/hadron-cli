@@ -59,6 +59,7 @@ query UsageEventsPage ($memoryId: ID, $loc: String, $nodeId: ID, $eventType: Str
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctedCostMicroCents
 		}
 	}
 }
@@ -81,6 +82,7 @@ query UsageEventsPageByAppKey ($appKey: ID!, $memoryId: ID, $loc: String, $nodeI
 			tokensIn
 			tokensOut
 			costMicroCents
+			correctedCostMicroCents
 		}
 	}
 }
@@ -315,8 +317,8 @@ func TestUsageEventsAppKeyComposesWithLoc(t *testing.T) {
 
 // cli#1819 item 4 / review F1: the shared row mapper is pinned by WHOLE output, every field populated and then null,
 // on both operations. A swapped or dropped getter (or a changed JSON name) turns this red.
-const usage1819Full = `{"id":"e2","type":"read","createdAt":"2026-10-23T01:02:03Z","memoryId":"m2","nodeLoc":"a:b","provider":"prov","model":"mod","keyOwnerType":"APP","tokensIn":11,"tokensOut":22,"costMicroCents":"333"}`
-const usage1819Null = `{"id":"e3","type":"write","createdAt":"2026-10-23T04:05:06Z","memoryId":null,"nodeLoc":null,"provider":null,"model":null,"keyOwnerType":null,"tokensIn":null,"tokensOut":null,"costMicroCents":null}`
+const usage1819Full = `{"id":"e2","type":"read","createdAt":"2026-10-23T01:02:03Z","memoryId":"m2","nodeLoc":"a:b","provider":"prov","model":"mod","keyOwnerType":"APP","tokensIn":11,"tokensOut":22,"costMicroCents":"333","correctedCostMicroCents":"222"}`
+const usage1819Null = `{"id":"e3","type":"write","createdAt":"2026-10-23T04:05:06Z","memoryId":null,"nodeLoc":null,"provider":null,"model":null,"keyOwnerType":null,"tokensIn":null,"tokensOut":null,"costMicroCents":null,"correctedCostMicroCents":null}`
 
 func TestUsageEventsJSONWholeOutputPinnedOnBothOperations(t *testing.T) {
 	resp := `{"data":{"usageEventsPage":{"total":2,"hasMore":false,"items":[` + usage1819Full + `,` + usage1819Null + `]}}}`
@@ -339,7 +341,7 @@ func TestUsageEventsJSONWholeOutputPinnedOnBothOperations(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%v: rows differ\n got %v\nwant %v", args, got, want)
 		}
-		if len(got) != 2 || len(got[1]) != 11 {
+		if len(got) != 2 || len(got[1]) != 12 {
 			t.Errorf("%v: every field must be present, null included: %v", args, got)
 		}
 	}

@@ -13,7 +13,6 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 )
 
-const grant1338 = `{"id":"g1","appId":"a1","memoryUrn":"hrn:mem:acme.com:notes","prefix":"reports","registerNodeUrn":null,"grantedBy":"u1","createdAt":"2026-10-31T00:00:00Z","revokedAt":null,"revokedBy":null}`
 const app1338 = `{"id":"a1","urn":"hrn:app:acme.com:team","name":"Team","appType":"TEAM","description":null}`
 
 type surfaceCase1338 struct {
@@ -25,12 +24,6 @@ type surfaceCase1338 struct {
 
 func surfaceCases1338() []surfaceCase1338 {
 	return []surfaceCase1338{
-		{"grant add", "SetAppMemoryWriteGrant", `{"setAppMemoryWriteGrant":` + grant1338 + `}`, []string{"app", "memory-grant", "add", "acme.com:team", "--memory", "acme.com:notes", "--prefix", "reports", "--yes"}, map[string]any{"appRef": "hrn:app:acme.com:team", "memoryRef": "hrn:mem:acme.com:notes", "prefix": "reports"}, []string{"registerNodeUrn"}},
-		{"grant register", "SetAppMemoryWriteGrant", `{"setAppMemoryWriteGrant":` + grant1338 + `}`, []string{"app", "memory-grant", "add", "acme.com:team", "--memory", "acme.com:notes", "--prefix", "reports", "--register-node", "hrn:node:acme.com:notes:register:1", "--yes"}, map[string]any{"appRef": "hrn:app:acme.com:team", "memoryRef": "hrn:mem:acme.com:notes", "prefix": "reports", "registerNodeUrn": "hrn:node:acme.com:notes:register:1"}, nil},
-		{"grant list", "AppMemoryWriteGrants", `{"appMemoryWriteGrants":[` + grant1338 + `]}`, []string{"app", "memory-grant", "list", "acme.com:team"}, map[string]any{"appRef": "hrn:app:acme.com:team"}, []string{"includeRevoked"}},
-		{"revoked true", "AppMemoryWriteGrants", `{"appMemoryWriteGrants":[]}`, []string{"app", "memory-grant", "list", "acme.com:team", "--include-revoked"}, map[string]any{"appRef": "hrn:app:acme.com:team", "includeRevoked": true}, nil},
-		{"revoked false", "AppMemoryWriteGrants", `{"appMemoryWriteGrants":[]}`, []string{"app", "memory-grant", "list", "acme.com:team", "--include-revoked=false"}, map[string]any{"appRef": "hrn:app:acme.com:team", "includeRevoked": false}, nil},
-		{"grant rm", "RevokeAppMemoryWriteGrant", `{"revokeAppMemoryWriteGrant":` + strings.Replace(grant1338, `"revokedAt":null`, `"revokedAt":"2026-10-31T01:00:00Z"`, 1) + `}`, []string{"app", "memory-grant", "rm", "g1", "--yes"}, map[string]any{"id": "g1"}, nil},
 		{"latest", "LatestAppRun", `{"latestAppRun":` + appRunJSON + `}`, []string{"run", "latest", "acme.com:team"}, map[string]any{"appRef": "hrn:app:acme.com:team"}, []string{"previous"}},
 		{"previous", "LatestAppRun", `{"latestAppRun":` + appRunJSON + `}`, []string{"run", "latest", "acme.com:team", "--previous"}, map[string]any{"appRef": "hrn:app:acme.com:team", "previous": true}, nil},
 		{"previous false", "LatestAppRun", `{"latestAppRun":` + appRunJSON + `}`, []string{"run", "latest", "acme.com:team", "--previous=false"}, map[string]any{"appRef": "hrn:app:acme.com:team", "previous": false}, nil},
@@ -75,13 +68,6 @@ func TestAppRunSurfaces1338WireAndDTO(t *testing.T) {
 				t.Fatal(err)
 			}
 			switch tc.op {
-			case "AppMemoryWriteGrants":
-				if value == nil {
-					t.Fatal("null list")
-				}
-				if _, ok := value.([]any); !ok {
-					t.Fatalf("list DTO=%v", value)
-				}
 			case "MyApp":
 				if value.(map[string]any)["app"].(map[string]any)["id"] != "a1" {
 					t.Fatal(value)
@@ -93,14 +79,6 @@ func TestAppRunSurfaces1338WireAndDTO(t *testing.T) {
 			case "SetAgentAssetUploadEnabled":
 				d := value.(map[string]any)
 				if d["appId"] != "a1" || d["enabled"] != (tc.name == "enable") {
-					t.Fatal(value)
-				}
-			default:
-				d := value.(map[string]any)
-				if d["id"] != "g1" || d["prefix"] != "reports" {
-					t.Fatal(value)
-				}
-				if _, ok := d["memoryUrn"]; !ok {
 					t.Fatal(value)
 				}
 			}
@@ -136,14 +114,8 @@ func TestAppRunSurfaces1338NullAndRefusal(t *testing.T) {
 
 func TestAppRunSurfaces1338UsageAndConfirmation(t *testing.T) {
 	for _, args := range [][]string{
-		{"app", "memory-grant", "add", "acme.com:team", "--memory", "acme.com:notes", "--prefix", "reports"},
-		{"app", "memory-grant", "rm", "g1"},
 		{"app", "asset-upload", "enable", "hrn:agent:acme.com:bot"},
 		{"app", "asset-upload", "disable", "hrn:agent:acme.com:bot"},
-		{"app", "memory-grant", "add", "acme.com:team", "--memory=", "--prefix", "reports", "--yes"},
-		{"app", "memory-grant", "add", "acme.com:team", "--memory", "acme.com:notes", "--prefix=", "--yes"},
-		{"app", "memory-grant", "add", "acme.com:team", "--memory", "acme.com:notes", "--prefix", "reports", "--register-node=", "--yes"},
-		{"app", "memory-grant", "rm", "", "--yes"},
 		{"app", "asset-upload", "enable", "", "--yes"},
 	} {
 		calls, _, err := runTeamTask(t, nil, args...)
@@ -156,7 +128,7 @@ func TestAppRunSurfaces1338UsageAndConfirmation(t *testing.T) {
 func TestAppRunSurfaces1338MalformedAndNullableResults(t *testing.T) {
 	cases := surfaceCases1338()
 	for _, tc := range cases {
-		if tc.name != "grant add" && tc.name != "grant list" && tc.name != "grant rm" && tc.name != "enable" {
+		if tc.name != "enable" {
 			continue
 		}
 		t.Run(tc.name, func(t *testing.T) {
@@ -176,17 +148,6 @@ func TestAppRunSurfaces1338MalformedAndNullableResults(t *testing.T) {
 				t.Fatalf("malformed accepted: %v %s %v", err, out, *calls)
 			}
 		})
-	}
-	calls, out, err := runTeamTask(t, map[string]string{"AppMemoryWriteGrants": `{"data":{"appMemoryWriteGrants":[` + strings.Replace(grant1338, `"memoryUrn":"hrn:mem:acme.com:notes"`, `"memoryUrn":null`, 1) + `]}}`}, "app", "memory-grant", "list", "acme.com:team", "--json")
-	if err != nil || len(*calls) != 1 {
-		t.Fatal(err)
-	}
-	var rows []map[string]any
-	if err := json.Unmarshal([]byte(out), &rows); err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 1 || rows[0]["memoryUrn"] != nil {
-		t.Fatalf("nullable memory backfilled: %s", out)
 	}
 	for _, enabled := range []bool{false, true} {
 		tools := `[]`
@@ -243,22 +204,6 @@ func TestAppRunSurfaces1338IdentitySelection(t *testing.T) {
 	}
 	if !reflect.DeepEqual(fields, []string{"id", "urn", "name", "appType", "description"}) {
 		t.Fatalf("identity selection widened: %v", fields)
-	}
-}
-
-func TestAppRunSurfaces1338ConcealedMemoryText(t *testing.T) {
-	response := `{"data":{"appMemoryWriteGrants":[` + strings.Replace(grant1338, `"memoryUrn":"hrn:mem:acme.com:notes"`, `"memoryUrn":null`, 1) + `]}}`
-	_, out, err := runTeamTask(t, map[string]string{"AppMemoryWriteGrants": response}, "app", "memory-grant", "list", "acme.com:team")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cells := strings.Fields(out)
-	// A concealed memory reads "?" and so does the register node withheld with it (cli#2868,
-	// Victor's FIT: "-" would say "no register node", which the viewer cannot know); a null
-	// revoked-at stays "-". A VISIBLE row's null register stays "-": see
-	// TestVisibleMemoryGrantKeepsDashForNoRegister2868.
-	if len(cells) != 10 || cells[6] != "?" || cells[8] != "?" || cells[9] != "-" {
-		t.Fatalf("concealed memory must differ from null metadata: %s", out)
 	}
 }
 

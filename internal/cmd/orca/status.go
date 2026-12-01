@@ -112,6 +112,14 @@ not running, or Orca did not answer in time (15 seconds). A name that matches
 no terminal id is then looked up among the App's workers, so this check also
 needs your usual sign-in and App.
 
+To check every active worker's terminal at once, run
+
+  hadron orca terminal status --all
+
+It reads every
+active worker's terminal, so use the single-name check above when you only need
+to know whether Orca answers.
+
 What it reads and writes. It types nothing and acknowledges nothing. It reads
 the terminal's screen from Orca and the App's workers from the server. When a
 terminal looks idle it also reads the server's tickers and due wakes (the dark
@@ -140,6 +148,14 @@ contract:
                  agent (no_terminal, bare_shell, no_agent)
   prompt  empty | not_empty | menu | unknown   (the terminal-level fact)
 
+A usage limit whose reset time has passed no longer reads rate_limited. When a
+Claude Code screen's newest output is that 429 error block, above an empty
+composer box, the finished turn counts as idle (a running-turn line still reads
+busy). Orca reports the draft "R" there, the first letter of Claude Code's
+"Resend your message to try again" placeholder, and the box reads empty; a
+person who typed exactly "R" on such a screen reads the same. Any other draft
+holds. team push and team host run do not apply this and still hold on it.
+
 Precedence: locked, then busy, then dark, then idle. A worker with nothing due
 is never dark. Push only when prompt is empty and status is idle or dark. dark
 is this command's own classification of a terminal, not an alarm the platform
@@ -162,8 +178,10 @@ null when the screen shows no parsable reset time). One worker with --json print
 ": <detail>" when there is no detail. A usage-limit screen reads "<worker>
 locked (rate_limited, until 08:45Z)"; when the screen's time carries no UTC
 offset it is read as the host's local time and the line adds ", read as the
-host's local time". The detail (the ticker and due time behind a dark, or why
-a read was refused) is text mode only and never part of the JSON.
+host's local time". One banner states its zone nowhere but is known: z.ai's
+code [1308], whose time is read as UTC+8. The detail (the ticker and due time
+behind a dark, or why a read was refused) is text mode only and never part of
+the JSON.
 
 Terms used above:
   ticker: a named wake schedule with a cadence, owned by the App and
@@ -248,12 +266,7 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 	if err != nil {
 		return exitcode.Newf(exitcode.OrcaUnreachable, "Orca is not reachable on this host: `hadron orca` reads Orca terminals and needs the Orca CLI and app here")
 	}
-	bound := map[string]Bound{} // handle -> binding
-	for _, t := range terms {
-		if b, ok := env.BoundAt(ctx, t.WorktreePath); ok {
-			bound[t.Handle] = b
-		}
-	}
+	bound := newBindings(ctx, env, terms)
 	var targets []target
 	var reads Reads
 	var pinnedApp string // a terminal chosen by id is judged against its own App
@@ -273,38 +286,9 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 			reads, scope = r, "App "+host.cfg.App+" (from --config "+host.path+")"
 			return r, nil
 		}
-		app, err := f.App()
+		app, source, err := resolveApp(f, bound.all, pinnedApp)
 		if err != nil {
 			return nil, err
-		}
-		source := "from the App context"
-		if f.AppFlag != "" {
-			source = "from --app"
-		}
-		if pinnedApp != "" {
-			app, source = pinnedApp, "from the terminal's worker-session binding"
-		}
-		if app == "" {
-			// Terminals bound to several Apps make the fallback ambiguous:
-			// never pick one by map order.
-			apps := map[string]bool{}
-			for _, b := range bound {
-				if b.AppID != "" {
-					apps[b.AppID] = true
-				}
-			}
-			switch len(apps) {
-			case 0:
-			case 1:
-				for a := range apps {
-					app, source = a, "from a worker-session binding"
-				}
-			default:
-				return nil, exitcode.Newf(exitcode.Usage, "terminals on this host are bound to more than one App: pass --app")
-			}
-		}
-		if app == "" {
-			return nil, exitcode.Newf(exitcode.Usage, "no App: pass --app, or run where a worker-session binding names one")
 		}
 		r, err := env.Reads(ctx, app)
 		if err != nil {
@@ -335,7 +319,7 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 		arg := strings.TrimSpace(args[0])
 		if t := terminalByHandle(terms, arg); t != nil {
 			w := Worker{}
-			if b, ok := bound[t.Handle]; ok {
+			if b, ok := bound.of(*t); ok {
 				w = Worker{ID: b.WorkerID, Name: b.WorkerName}
 				pinnedApp = b.AppID
 			}
@@ -393,6 +377,82 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 	})
 }
 
+// bindings reads terminals' worktree bindings (one git call each) only when
+// asked, and each at most once: a terminal chosen by id needs its own, while a
+// name, --all and the App fallback need every terminal's (cli#3465).
+type bindings struct {
+	ctx   context.Context
+	env   Env
+	terms []orcaterm.Terminal
+	read  map[string]bool  // handle -> its binding was read
+	got   map[string]Bound // handle -> binding, for the bound ones
+}
+
+func newBindings(ctx context.Context, env Env, terms []orcaterm.Terminal) *bindings {
+	return &bindings{ctx: ctx, env: env, terms: terms, read: map[string]bool{}, got: map[string]Bound{}}
+}
+
+// of is t's binding, reading it if it was not read yet.
+func (b *bindings) of(t orcaterm.Terminal) (Bound, bool) {
+	if !b.read[t.Handle] {
+		b.read[t.Handle] = true
+		if bd, ok := b.env.BoundAt(b.ctx, t.WorktreePath); ok {
+			b.got[t.Handle] = bd
+		}
+	}
+	bd, ok := b.got[t.Handle]
+	return bd, ok
+}
+
+// all is every terminal's binding by handle, reading those not read yet.
+func (b *bindings) all() map[string]Bound {
+	for _, t := range b.terms {
+		b.of(t)
+	}
+	return b.got
+}
+
+// resolveApp is the App a read without --config answers in: the terminal's own
+// binding when one was chosen by id (pinned), else --app or the App context,
+// else the one App the host's bindings name. source says which, for text mode.
+// The bindings are read only for that last fallback.
+func resolveApp(f *cmdutil.Factory, bindingsByHandle func() map[string]Bound, pinned string) (app, source string, err error) {
+	app, err = f.App()
+	if err != nil {
+		return "", "", err
+	}
+	source = "from the App context"
+	if f.AppFlag != "" {
+		source = "from --app"
+	}
+	if pinned != "" {
+		app, source = pinned, "from the terminal's worker-session binding"
+	}
+	if app == "" {
+		// Terminals bound to several Apps make the fallback ambiguous:
+		// never pick one by map order.
+		apps := map[string]bool{}
+		for _, b := range bindingsByHandle() {
+			if b.AppID != "" {
+				apps[b.AppID] = true
+			}
+		}
+		switch len(apps) {
+		case 0:
+		case 1:
+			for a := range apps {
+				app, source = a, "from a worker-session binding"
+			}
+		default:
+			return "", "", exitcode.Newf(exitcode.Usage, "terminals on this host are bound to more than one App: pass --app")
+		}
+	}
+	if app == "" {
+		return "", "", exitcode.Newf(exitcode.Usage, "no App: pass --app, or run where a worker-session binding names one")
+	}
+	return app, source, nil
+}
+
 func terminalByHandle(terms []orcaterm.Terminal, arg string) *orcaterm.Terminal {
 	for i := range terms {
 		if terms[i].Handle == arg {
@@ -430,7 +490,7 @@ func textLine(r ts.Result) string {
 
 // observe reads one target's terminal. A worker's terminal is the one in a
 // worktree whose binding names the worker.
-func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orcaterm.Terminal, bound map[string]Bound, tg target) ts.Result {
+func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orcaterm.Terminal, bound *bindings, tg target) ts.Result {
 	now := env.Now()
 	res := ts.Result{Worker: tg.worker.Name, Prompt: ts.PromptUnknown, CheckedAt: now}
 	own := []orcaterm.Terminal{}
@@ -438,7 +498,7 @@ func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orca
 		own = append(own, *tg.term)
 	} else {
 		for _, t := range terms {
-			if b, ok := bound[t.Handle]; ok && b.WorkerID == tg.worker.ID {
+			if b, ok := bound.of(t); ok && b.WorkerID == tg.worker.ID {
 				own = append(own, t)
 			}
 		}
@@ -447,30 +507,12 @@ func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orca
 		res.Status, res.Reason = ts.Dark, reasonPtr(ts.NoTerminal)
 		return res
 	}
-	type seen struct {
-		t   orcaterm.Terminal
-		obs orcaterm.Observation
-	}
-	var all []seen
-	for _, t := range own {
-		all = append(all, seen{t, orcaterm.Classify(t, client.ReadScreen(ctx, t.Handle), now)})
-	}
-	// Agents outrank shells: a worktree may also hold a plain shell.
-	var agents []seen
-	for _, s := range all {
-		if s.obs.Reason != ts.BareShell {
-			agents = append(agents, s)
-		}
-	}
-	pick := all[0]
-	switch {
-	case len(agents) > 1:
+	pick, multiple := readOwn(ctx, client, now, own)
+	if multiple {
 		res.Terminal = "" // ambiguous: no single terminal to name
 		res.Status, res.Prompt, res.Reason = ts.Locked, ts.PromptUnknown, reasonPtr(ts.MultipleTerminals)
 		res.Detail = "more than one agent terminal is bound to this worker"
 		return res
-	case len(agents) == 1:
-		pick = agents[0]
 	}
 	res.Terminal = pick.t.Handle
 	res.Status, res.Prompt, res.LastTurnAt = pick.obs.Status, pick.obs.Prompt, pick.obs.LastTurnAt
@@ -482,7 +524,41 @@ func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orca
 	return res
 }
 
-func reasonPtr(r ts.Reason) *ts.Reason { return &r }
+// seen is one terminal as read: its screen and how it classifies.
+type seen struct {
+	t   orcaterm.Terminal
+	sc  *orcaterm.Screen
+	obs orcaterm.Observation
+}
+
+// readOwn reads and classifies each of a worker's terminals (own is never
+// empty) and picks the one to report. Agents outrank shells, since a worktree
+// may also hold a plain shell; more than one agent terminal is ambiguous
+// (multiple), and then no pick is meaningful.
+func readOwn(ctx context.Context, client *orcaterm.Client, now time.Time, own []orcaterm.Terminal) (pick seen, multiple bool) {
+	var all []seen
+	for _, t := range own {
+		sc := client.ReadScreen(ctx, t.Handle)
+		all = append(all, seen{t, sc, orcaterm.Classify(t, sc, now)})
+	}
+	var agents []seen
+	for _, s := range all {
+		if s.obs.Reason != ts.BareShell {
+			agents = append(agents, s)
+		}
+	}
+	switch {
+	case len(agents) > 1:
+		return seen{}, true
+	case len(agents) == 1:
+		return agents[0], false
+	}
+	return all[0], false
+}
+
+// reasonPtr is a reason as the contracts carry it: a pointer, null when none.
+// Both terminal-status@1 and the probe contracts use it.
+func reasonPtr[R ~string](r R) *R { return &r }
 
 // applyDarkRule turns a terminal that looks idle into dark when a ticker owed
 // its worker a turn and none came. Only the due-wake evidence counts. When the

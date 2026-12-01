@@ -14,7 +14,7 @@ func TestAutomationHelpNamesNoHashOrMaintainerCitation2594(t *testing.T) {
 	hash := regexp.MustCompile(`\b[0-9a-f]{8}\b`)
 	cites := []string{"cor:agt:", "cor:acl:", "rulings 00"}
 	pages := helpTree2508(t, "automation")
-	for _, name := range []string{"automation", "automation grant", "automation grant set", "automation grant list", "automation grant revoke",
+	for _, name := range []string{"automation",
 		"automation team-snapshot-grant", "automation team-snapshot-grant set", "automation team-snapshot-grant list", "automation team-snapshot-grant revoke"} {
 		help, ok := pages[name]
 		if !ok {

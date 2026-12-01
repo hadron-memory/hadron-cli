@@ -101,16 +101,25 @@ Apps:
   the class.
 
   --app <app> --agent <agent> --class personal|private
-  creates your own personal or private memory in the App. Give no --name: the
-  server names the memory from the App and your handle (your URN and name are
-  printed), a current server ignores a --name here, and you may hold one memory
-  of each class per App. A second create for the same class is refused with
-  exit 5 (APP_USER_MEMORY_ALREADY_EXISTS), and a create whose derived name kept
-  colliding (MEMORY_URN_CONFLICT, no URN shown) also exits 5, each with the
-  server's message. Changing the slug of such a memory later (memory set <ref>
-  --slug) is refused with exit 2 (APP_MEMORY_SLUG_FIXED): its slug is fixed. An older
-  server still uses --name and refuses a create without one as a version
-  mismatch (exit 2).
+  creates your own personal or private memory in the App. It works in a
+  user-owned App (one with no organization) too, for its owner and each member,
+  and each member creates their own. You must be a member of the App, with one
+  exception: the owner of a user-owned App needs no membership row to create
+  their own memory there, but does need one to attach a memory (memory attach).
+  The memory is yours: the App's owner cannot read a member's private memory,
+  and reads a personal one only if you share it with them (memory share). An
+  older server refuses the create in a user-owned App: a member gets
+  BAD_USER_INPUT (exit 2), an owner without a membership row gets FORBIDDEN
+  (exit 8).
+  Give no --name: the server names the memory from the App and your handle (your
+  URN and name are printed), a current server ignores a --name here, and you may
+  hold one memory of each class per App. A second create for the same class is
+  refused with exit 5 (APP_USER_MEMORY_ALREADY_EXISTS), and a create whose
+  derived name kept colliding (MEMORY_URN_CONFLICT, no URN shown) also exits 5,
+  each with the server's message. Changing the slug of such a memory later
+  (memory set <ref> --slug) is refused with exit 2 (APP_MEMORY_SLUG_FIXED): its
+  slug is fixed. An older server still uses --name and refuses a create without
+  one as a version mismatch (exit 2).
 
   --app <app> --class app --name <name>, without --agent, adds a new app memory
   that the App's participants read and write. The App must have an Agent
@@ -237,7 +246,8 @@ Apps:
 					}
 				}
 				if err != nil {
-					return memoryDTO{}, api.MapError(err)
+					// cli#3418: the refusal keeps the server's code in the --json envelope, as the update path does.
+					return memoryDTO{}, api.MapErrorKeepingCode(err)
 				}
 				if res == nil {
 					return memoryDTO{}, exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -250,7 +260,7 @@ Apps:
 			// Set on create when the memory was made but the follow-up updateMemory
 			// (--slug rename and/or --schema) failed — a partial write we report,
 			// then exit non-zero.
-			var postCreateErr error
+			var postCreateErr, postCreateRaw error
 			// #592 (cor:acl:080:04): sent only when given, so an omitted flag
 			// preserves the current listing; false unasked would de-list.
 			var listedArg *bool
@@ -270,7 +280,7 @@ Apps:
 					}
 					resp, err := gen.CreateAppMemory(cmd.Context(), client, appRef, name, optional(short), optional(description), tagsArg)
 					if err != nil {
-						return api.MapError(err)
+						return api.MapErrorKeepingCode(err) // cli#3418
 					}
 					if resp == nil || resp.CreateAppMemory == nil {
 						return exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -381,7 +391,7 @@ Apps:
 				// it was sent in the create call.
 				if schemaArg != nil {
 					if resp, rerr := updateMemory(cmd, client, m.ID, nil, nil, nil, nil, nil, nil, nil, nil, schemaArg, nil, updateSettingArgs{}); rerr != nil {
-						postCreateErr = api.MapError(rerr)
+						postCreateErr, postCreateRaw = api.MapError(rerr), rerr
 					} else if resp == nil || resp.UpdateMemory == nil {
 						postCreateErr = exitcode.Newf(exitcode.Error, "server returned no memory on the post-create update")
 					} else {
@@ -408,8 +418,9 @@ Apps:
 				if err != nil {
 					// cli#3242: an App personal or private memory keeps its slug: the server refuses the whole call
 					// (exit 2), and the refusal carries serverCode and memoryClass under --json. The CLI reports it;
-					// it never predicts it by class.
-					return api.WithSlugFixed(api.MapError(err), err)
+					// it never predicts it by class. cli#3400: every other refusal keeps the server's code in the
+					// --json envelope too, as the App-scoped create path does.
+					return api.WithSlugFixed(api.MapErrorKeepingCode(err), err)
 				}
 				if resp == nil || resp.UpdateMemory == nil {
 					return exitcode.Newf(exitcode.Error, "server returned no memory")
@@ -448,9 +459,10 @@ Apps:
 			// non-zero so a script doesn't read a clean success (matches node import
 			// --with-edges).
 			if postCreateErr != nil {
-				return exitcode.Newf(exitcode.Error,
+				// cli#3418: the report keeps its wording and exit class, and carries the refusal's code.
+				return api.WithServerCode(exitcode.Newf(exitcode.Error,
 					"memory created as %s, but applying schema failed: %v — retry against the created memory (hadron memory set %s ...)",
-					m.URN, postCreateErr, m.URN)
+					m.URN, postCreateErr, m.URN), postCreateRaw)
 			}
 			return nil
 		},

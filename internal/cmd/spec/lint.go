@@ -147,8 +147,8 @@ reference to a spec that doesn't exist or is only a placeholder is reported as
 "unresolved-reference" at the citing spec. Both are warnings: "spec mint" is
 the gate that refuses them. Reference pages (20 rows) are fully collected
 before lint decides; a failed page fails the command without partial findings.
-Older servers may use the full legacy reference read when the page field is
-unsupported; if both reports are unsupported, only ordinary lint rules run.
+A server too old to serve these pages fails lint as a version mismatch (exit
+2): the CLI never reads the whole list in one call, and never skips the check.
 Pages are not a cross-request snapshot.
 
 Two content checks come from the server, not the CLI: a Rule spec with no

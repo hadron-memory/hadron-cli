@@ -193,7 +193,12 @@ type Poller struct {
 	outageRetryAfter time.Time
 	outageDelay      time.Duration
 	relaunch         *RelaunchDependencies
-	relaunchMu       sync.Mutex
+	// stopAfterEndSkips is guarded by mu. It keeps one last session/reason per
+	// worker (cli#2980): a standing reason logs once, while an alternating one
+	// logs again. Entries persist until a confirmed stop or poller restart;
+	// retired or otherwise never-stopped workers can each leave one entry.
+	stopAfterEndSkips map[string]string
+	relaunchMu        sync.Mutex
 	// relaunchCancel is guarded by mu. A fatal check-in cancels the owned
 	// recovery job before joining it, without cancelling unrelated operations.
 	relaunchCancel     context.CancelFunc

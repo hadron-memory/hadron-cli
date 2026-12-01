@@ -1,0 +1,38 @@
+# #3335 (cor:api:120:02, cor:dmo:060:22): the memories ATTACHABLE to an App, one page.
+# "Attachable" is not "readable by the App": an attachment gives the App no read.
+# limit is always sent, because limit: 0 is a real request (the total only) and
+# omitempty would drop it; offset and query are omitted when unset.
+query AttachableMemories(
+  $appRef: ID!
+  $limit: Int
+  # @genqlient(omitempty: true)
+  $offset: Int
+  # @genqlient(omitempty: true)
+  $query: String
+) {
+  attachableMemories(appRef: $appRef, limit: $limit, offset: $offset, query: $query) {
+    total
+    items {
+      id
+      urn
+      name
+      class
+    }
+  }
+}
+
+# #3335 (hadron-server#5391, cor:acl:030:01): the Agent's default chat home. Its own
+# document, so every other agent write stays valid on a server older than the field
+# (the split-selection rule). THREE states: omitted preserves, a value sets, an
+# explicit null clears. The variable is bound to gqltypes.ChatHomeInput, whose
+# MarshalJSON emits the null; omitempty drops only the nil pointer. Never default it.
+mutation SetAgentDefaultChatHome(
+  $ref: ID!
+  # @genqlient(omitempty: true, bind: "*github.com/hadron-memory/hadron-cli/internal/api/gqltypes.ChatHomeInput")
+  $defaultChatHome: ChatHome
+) {
+  updateAgent(ref: $ref, defaultChatHome: $defaultChatHome) {
+    ...AgentFields
+    defaultChatHome
+  }
+}

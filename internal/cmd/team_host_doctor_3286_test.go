@@ -188,10 +188,10 @@ func TestDoctorAnEntryWithNoProgramNeedsTheFamilyDefault3286(t *testing.T) {
 
 func TestDoctorANullReservedKeyIsAnsweredNeedsANewerHadron3286(t *testing.T) {
 	h := newDoctorHost3236(t, true, "claude")
-	h.accounts(t, "accounts:\n  work:\n    family: claude\n    tool:\n", 0o600)
+	h.accounts(t, "accounts:\n  work:\n    family: claude\n    version:\n", 0o600)
 	out, code, _ := doctor3236(t, nil)
 	if code != exitcode.Conflict || !strings.Contains(out, "needs a newer hadron") {
-		t.Errorf("exit %d: a null `tool:` is the reserved key, not a type error:\n%s", code, out)
+		t.Errorf("exit %d: a null `version:` is the reserved key, not a type error:\n%s", code, out)
 	}
 }
 

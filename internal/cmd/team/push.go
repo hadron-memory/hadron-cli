@@ -240,6 +240,14 @@ type pushTerminal struct {
 	run    orcaterm.Runner
 	verify func(context.Context, string, string) (string, error)
 	handle string
+	now    func() time.Time // the clock; nil is time.Now
+}
+
+func (a *pushTerminal) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
 }
 
 func (a *pushTerminal) observe(ctx context.Context) (guardedpush.Frame, error) {
@@ -300,8 +308,13 @@ func (a *pushTerminal) observe(ctx context.Context) (guardedpush.Frame, error) {
 		if strings.ContainsRune(draft, utf8.RuneError) {
 			return guardedpush.Frame{}, errPushUnknown
 		}
+		// A lifted usage limit's placeholder is no draft (cli#3406).
+		now := a.clock()
+		if orcaterm.LiftedPlaceholderDraft(sc.Tail, draft, family, now) {
+			draft = ""
+		}
 		state := guardedpush.Unknown
-		live, _ := orcaterm.IdleProof(sc.Tail, family)
+		live, _ := orcaterm.IdleProofAt(&orcaterm.Screen{Source: sc.Source, Tail: sc.Tail}, family, now)
 		if live == orcaterm.Idle {
 			state = guardedpush.Idle
 		}

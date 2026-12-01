@@ -54,6 +54,10 @@ without it, from you.
 POLLING: there is no blocking wait. Read with --since <nextSince> at an
 interval that suits you rather than in a tight loop.
 
+NOT THIS SURFACE: the conversations people have with an Agent through an App
+(listing yours, reading one's history) are read with "hadron conversation list"
+and "hadron conversation history", not here.
+
 EXCEPTION: ` + "`chat served-prompts <chat-id>`" + ` reads a chatbot chat's recorded
 prompt history, not this Channel surface. It takes an explicit chatbot chat id,
 uses no chat configuration, and returns no conversation text.

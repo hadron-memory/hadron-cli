@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hadron-memory/hadron-cli/internal/guardedpush"
 	"github.com/hadron-memory/hadron-cli/internal/orcaterm"
@@ -198,4 +199,58 @@ func TestPushAdapterExistingScratchCaptureContract(t *testing.T) {
 			}
 		})
 	}
+}
+
+// cli#3406: team push reads a lifted usage limit as the status command does:
+// the placeholder's cursor cell is no draft past the reset, and holds before it.
+func TestPushAdapterUsageLimit3406(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "orcaterm", "testdata", "usage-limit-3090", "wrap-after-date.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var screen map[string]any
+	var env struct {
+		Result struct {
+			Terminal map[string]any `json:"terminal"`
+		} `json:"result"`
+	}
+	if err = json.Unmarshal(raw, &env); err != nil {
+		t.Fatal(err)
+	}
+	screen = env.Result.Terminal
+	observe := func(t *testing.T, draft string, now time.Time) guardedpush.Frame {
+		s := map[string]any{}
+		for k, v := range screen {
+			s[k] = v
+		}
+		s["draft"] = draft
+		a := pushTerminal{now: func() time.Time { return now }, verify: func(context.Context, string, string) (string, error) { return "session", nil },
+			run: func(_ context.Context, args []string) orcaterm.Result {
+				if args[1] == "list" {
+					return envelope(map[string]any{"terminals": []any{map[string]any{"handle": "term", "worktreePath": "/repo/iris", "agentIdentity": "claude", "connected": true, "writable": true}}})
+				}
+				return envelope(map[string]any{"terminal": s})
+			}}
+		f, err := a.observe(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	reset := time.Date(2026, 11, 30, 3, 22, 43, 0, time.UTC)
+	t.Run("past the reset it is empty and idle", func(t *testing.T) {
+		if f := observe(t, "R", reset.Add(time.Hour)); f.Draft != "" || !f.Empty || f.State != guardedpush.Idle {
+			t.Fatalf("%+v", f)
+		}
+	})
+	t.Run("before the reset it holds on the draft", func(t *testing.T) {
+		if f := observe(t, "R", reset.Add(-time.Second)); f.Draft != "R" || f.Empty {
+			t.Fatalf("%+v", f)
+		}
+	})
+	t.Run("another draft holds past the reset", func(t *testing.T) {
+		if f := observe(t, "Retry", reset.Add(time.Hour)); f.Draft != "Retry" || f.Empty {
+			t.Fatalf("%+v", f)
+		}
+	})
 }

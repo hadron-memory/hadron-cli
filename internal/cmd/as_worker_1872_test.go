@@ -515,7 +515,13 @@ func TestAsWorkerHelpIsTrue1872(t *testing.T) {
 			t.Errorf("%v: stale help sentence", argv)
 		}
 		flat := strings.Join(strings.Fields(h), " ")
-		for _, want := range []string{"--as-worker", "bootprompt.compile.approve", "does not cover signing"} {
+		// The compile commands name no grant since cli#3433 (see
+		// as_worker_compile_help_3433_test.go); the approval commands still do.
+		wants := []string{"--as-worker", "bootprompt.compile.approve", "does not cover signing"}
+		if argv[1] == "compile" || argv[2] == "compile" {
+			wants = []string{"--as-worker", "no grant", "does not sign"}
+		}
+		for _, want := range wants {
 			if !strings.Contains(flat, want) {
 				t.Errorf("%v: help lacks %q", argv, want)
 			}

@@ -88,6 +88,27 @@ func clip(s string) string {
 	return s
 }
 
+// claudePrompt is the line that opens Claude Code's composer box: `❯` then a
+// space or nothing. A line that only starts with `❯` is not it.
+var claudePrompt = regexp.MustCompile(`^❯(?:` + jsSpace + `|$)`)
+
+// claudeBox is Claude Code's composer box: the last two column-0 rules with
+// the `❯` prompt on the line right under the first. open and closing are the
+// rules' indexes; ok is false when the screen draws no such box. A transcript
+// that draws this whole shape at column 0 cannot be told from the composer on
+// screen text alone (cli#3465).
+func claudeBox(lines []string) (open, closing int, ok bool) {
+	rules := ruleIndexes(lines)
+	if len(rules) < 2 {
+		return 0, 0, false
+	}
+	open, closing = rules[len(rules)-2], rules[len(rules)-1]
+	if closing <= open+1 || !claudePrompt.MatchString(lines[open+1]) {
+		return 0, 0, false
+	}
+	return open, closing, true
+}
+
 func ruleIndexes(lines []string) []int {
 	var out []int
 	for i, l := range lines {
@@ -167,10 +188,18 @@ func PromptLineIsEmpty(lines []string, family string) bool {
 	return false
 }
 
+// codexDefaultRow is a row Codex 0.171.0 draws on its own between the status
+// row and the footer; every capture so far has it under a status row ending
+// in "Main" (cli#3528). Only this exact text is footer: what draws it is not
+// established (the held workers had spawned no sub-agent, and Codex's
+// collaboration modes are named "Plan" and "Default"), so a sibling such as
+// "[plan]" stays unrecognized until a capture shows it.
+const codexDefaultRow = "[default]"
+
 func codexFooterOnly(lines []string) bool {
 	for _, l := range lines {
 		s := squash(l)
-		if s != "" && s != "? for shortcuts" && !strings.Contains(s, " · ") {
+		if s != "" && s != "? for shortcuts" && s != codexDefaultRow && !strings.Contains(s, " · ") {
 			return false
 		}
 	}
@@ -277,14 +306,11 @@ func ownText(text string, prefixes []string) bool {
 func typedText(lines []string, family string) (string, bool) {
 	switch family {
 	case "claude":
-		rules := ruleIndexes(lines)
-		if len(rules) < 2 {
+		open, closing, ok := claudeBox(lines)
+		if !ok {
 			return "", false
 		}
-		box := lines[rules[len(rules)-2]+1 : rules[len(rules)-1]]
-		if len(box) == 0 || !strings.HasPrefix(box[0], "❯") {
-			return "", false
-		}
+		box := lines[open+1 : closing]
 		parts := []string{strings.TrimPrefix(box[0], "❯")}
 		parts = append(parts, box[1:]...)
 		text := squash(strings.Join(parts, " "))

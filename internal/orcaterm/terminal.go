@@ -26,6 +26,10 @@ type Terminal struct {
 	// row has none. Equal stamps mean no new output between two lists
 	// (#2181); a missing one proves nothing.
 	LastOutputAt string `json:"-"`
+	// IncarnationID is Orca's id for the process the terminal runs now, ""
+	// when the row has none. A changed id is a different process behind the
+	// same handle (cli#1390: context reset re-checks it before it types).
+	IncarnationID string `json:"incarnationId"`
 }
 
 // UnmarshalJSON reads Orca's row with router.ts's defaults: connected and
@@ -40,13 +44,14 @@ func (t *Terminal) UnmarshalJSON(b []byte) error {
 		TabID         string          `json:"tabId"`
 		Title         string          `json:"title"`
 		LastOutputAt  json.RawMessage `json:"lastOutputAt"`
+		IncarnationID string          `json:"incarnationId"`
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
 	*t = Terminal{Handle: raw.Handle, WorktreePath: raw.WorktreePath, AgentIdentity: raw.AgentIdentity,
 		Connected: raw.Connected == nil || *raw.Connected, Writable: raw.Writable == nil || *raw.Writable,
-		TabID: raw.TabID, Title: raw.Title, LastOutputAt: stampText(raw.LastOutputAt)}
+		TabID: raw.TabID, Title: raw.Title, LastOutputAt: stampText(raw.LastOutputAt), IncarnationID: raw.IncarnationID}
 	return nil
 }
 

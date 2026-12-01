@@ -102,6 +102,7 @@ query AiSpend(
       tokensIn
       tokensOut
       costMicroCents
+      correctionMicroCents
       unpricedEvents
       chargedMicroCents
     }
@@ -219,5 +220,18 @@ mutation ClearOwnerLimits(
     key
     limit
     used
+  }
+}
+
+# Correct the units a wrong price row priced (cli#3073, hadron-server#5024).
+# Platform admin only. One bounded batch per call: the caller repeats it until
+# remaining is 0. limit is omitted for the server's default.
+# @genqlient(for: "CorrectUsageCostsInput.limit", omitempty: true)
+mutation CorrectUsageCosts(
+  $input: CorrectUsageCostsInput!
+) {
+  correctUsageCosts(input: $input) {
+    corrected
+    remaining
   }
 }

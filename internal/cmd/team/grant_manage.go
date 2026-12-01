@@ -28,8 +28,10 @@ import (
 
 const managerGrantFieldsHelp = `Each grant is printed with the fields the App's manager reads: id, appId, action,
 values (the action's parameters, a JSON object), holderKind and holderId (who
-holds it), issuerUserId (who signed it), requestedByUserId, requestedByWorkerId
-and requestedBySessionId (who asked), startsAt and expiresAt (the window it
+holds it), issuerUserId (who signed it), requestedByUserId, requestedByWorkerId,
+requestedBySessionId and requestedByAgentId (who asked — the agent kind is the
+agent whose grant request an install copied into the grant, never merged with
+requestedByUserId), startsAt and expiresAt (the window it
 allows in), maxUses and useCount, reason, createdAt, activatedAt (empty until a
 person signs it), revokedAt, revokedByUserId (who revoked or withdrew it),
 holderDepartedAt (when its holder went), allows and state. state is the server's
@@ -52,7 +54,7 @@ and GRANT_NOT_REQUESTER exit 8, GRANT_NOT_FOUND exits 4, GRANT_NOT_PENDING exits
 Nothing here signs or activates a grant: ask for a signature with 'hadron team
 grant request-signature <grant-id>'.`
 
-var managerGrantNames = []string{"id", "appId", "action", "values", "holderKind", "holderId", "issuerUserId", "requestedByUserId", "requestedByWorkerId", "requestedBySessionId",
+var managerGrantNames = []string{"id", "appId", "action", "values", "holderKind", "holderId", "issuerUserId", "requestedByUserId", "requestedByWorkerId", "requestedBySessionId", "requestedByAgentId",
 	"startsAt", "expiresAt", "maxUses", "useCount", "reason", "createdAt", "activatedAt", "revokedAt", "revokedByUserId", "holderDepartedAt", "allows", "state"}
 
 // managerGrantDTO is the stable --json shape of a grant as the App's manager
@@ -69,18 +71,23 @@ type managerGrantDTO struct {
 	RequestedByUserID    *string          `json:"requestedByUserId"`
 	RequestedByWorkerID  *string          `json:"requestedByWorkerId"`
 	RequestedBySessionID *string          `json:"requestedBySessionId"`
-	StartsAt             *string          `json:"startsAt"`
-	ExpiresAt            *string          `json:"expiresAt"`
-	MaxUses              *int             `json:"maxUses"`
-	UseCount             int              `json:"useCount"`
-	Reason               string           `json:"reason"`
-	CreatedAt            string           `json:"createdAt"`
-	ActivatedAt          *string          `json:"activatedAt"`
-	RevokedAt            *string          `json:"revokedAt"`
-	RevokedByUserID      *string          `json:"revokedByUserId"`
-	HolderDepartedAt     *string          `json:"holderDepartedAt"`
-	Allows               bool             `json:"allows"`
-	State                string           `json:"state"`
+	// RequestedByAgentID (cli#3377, hadron-server#5526) is the agent whose
+	// grant request an install copied into this grant — its own requester
+	// kind, never merged with RequestedByUserID, null on every person,
+	// worker, session or run request.
+	RequestedByAgentID *string `json:"requestedByAgentId"`
+	StartsAt           *string `json:"startsAt"`
+	ExpiresAt          *string `json:"expiresAt"`
+	MaxUses            *int    `json:"maxUses"`
+	UseCount           int     `json:"useCount"`
+	Reason             string  `json:"reason"`
+	CreatedAt          string  `json:"createdAt"`
+	ActivatedAt        *string `json:"activatedAt"`
+	RevokedAt          *string `json:"revokedAt"`
+	RevokedByUserID    *string `json:"revokedByUserId"`
+	HolderDepartedAt   *string `json:"holderDepartedAt"`
+	Allows             bool    `json:"allows"`
+	State              string  `json:"state"`
 }
 
 type managerGrantPage struct {
@@ -89,9 +96,33 @@ type managerGrantPage struct {
 }
 
 func managerGrantFrom(g *gen.GrantManagerFields) managerGrantDTO {
-	return managerGrantDTO{g.Id, g.AppId, g.Action, g.Values, string(g.HolderKind), g.HolderId, g.IssuerUserId, g.RequestedByUserId, g.RequestedByWorkerId,
-		g.RequestedBySessionId, g.StartsAt, g.ExpiresAt, g.MaxUses, g.UseCount, g.Reason, g.CreatedAt, g.ActivatedAt, g.RevokedAt, g.RevokedByUserId,
-		g.HolderDepartedAt, g.Allows, string(g.State)}
+	// Keyed, not positional: the requestedBy* run is five *string fields side
+	// by side (the review of c1d15b0b, Jerry P3) — a swap would compile silently.
+	return managerGrantDTO{
+		ID:                   g.Id,
+		AppID:                g.AppId,
+		Action:               g.Action,
+		Values:               g.Values,
+		HolderKind:           string(g.HolderKind),
+		HolderID:             g.HolderId,
+		IssuerUserID:         g.IssuerUserId,
+		RequestedByUserID:    g.RequestedByUserId,
+		RequestedByWorkerID:  g.RequestedByWorkerId,
+		RequestedBySessionID: g.RequestedBySessionId,
+		RequestedByAgentID:   g.RequestedByAgentId,
+		StartsAt:             g.StartsAt,
+		ExpiresAt:            g.ExpiresAt,
+		MaxUses:              g.MaxUses,
+		UseCount:             g.UseCount,
+		Reason:               g.Reason,
+		CreatedAt:            g.CreatedAt,
+		ActivatedAt:          g.ActivatedAt,
+		RevokedAt:            g.RevokedAt,
+		RevokedByUserID:      g.RevokedByUserId,
+		HolderDepartedAt:     g.HolderDepartedAt,
+		Allows:               g.Allows,
+		State:                string(g.State),
+	}
 }
 
 // cells are the printable values in managerGrantNames order.
@@ -105,7 +136,7 @@ func (g managerGrantDTO) cells() []string {
 		max = strconv.Itoa(*g.MaxUses)
 	}
 	return []string{g.ID, g.AppID, g.Action, value, g.HolderKind, g.HolderID, dashIfNil(g.IssuerUserID), dashIfNil(g.RequestedByUserID), dashIfNil(g.RequestedByWorkerID),
-		dashIfNil(g.RequestedBySessionID), dashIfNil(g.StartsAt), dashIfNil(g.ExpiresAt), max, strconv.Itoa(g.UseCount), g.Reason, g.CreatedAt, dashIfNil(g.ActivatedAt),
+		dashIfNil(g.RequestedBySessionID), dashIfNil(g.RequestedByAgentID), dashIfNil(g.StartsAt), dashIfNil(g.ExpiresAt), max, strconv.Itoa(g.UseCount), g.Reason, g.CreatedAt, dashIfNil(g.ActivatedAt),
 		dashIfNil(g.RevokedAt), dashIfNil(g.RevokedByUserID), dashIfNil(g.HolderDepartedAt), strconv.FormatBool(g.Allows), g.State}
 }
 
@@ -150,7 +181,10 @@ manage every named memory to sign it, so memories of different managers need one
 grant per manager), or {"memory":"<org-id>"} is the App's own organization,
 every organization memory (an organization ADMIN or OWNER signs). memory.write
 also takes "prefix" (one loc, only when exactly one memory is named, or "*" for
-the whole of the named memories) and never the organization form. 'hadron team grant actions' and
+the whole of the named memories) and never the organization form. The organization
+form reaches the App's userless runs only, never a key: a key reads through a
+memory.read grant only when it names memories, and only while that key holds the
+grant:read scope ('hadron app key scope grant'). 'hadron team grant actions' and
 'hadron team grant action memory.read' print the parameters. --action is an action name from 'hadron team grant actions'.
 --values is the JSON object of that action's parameters (or @file); whether it
 fits is the server's to judge. --reason is shown to the person who signs.
@@ -168,7 +202,8 @@ request-signature <grant-id>', then give the URL to the person who signs.
 Needs a server with grant signing switched on. Without it the command says it
 does not offer grant requests and grant signing, and exits 2.`,
 		Example: `  hadron team grant create --app acme.com:eng --action node.read --values '{"node":["<node-id>"]}' --reason 'read the plan' --holder worker --holder-id <worker-id>
-  hadron team grant create --app acme.com:eng --action memory.read --values '{"memory":["<memory-id>"]}' --reason 'read the handbook' --holder app`,
+  hadron team grant create --app acme.com:eng --action memory.read --values '{"memory":["<memory-id>"]}' --reason 'read the handbook' --holder app
+  hadron team grant create --app acme.com:eng --action memory.read --values '{"memory":"<org-id>"}' --reason 'read every organization memory' --holder app`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			fl := cmd.Flags()
@@ -335,7 +370,7 @@ an App that does not exist. Text mode says so; --json stays the bare page.
 					_, e := fmt.Fprintln(w, "No rows on this page. You may not be authorised to list this App's grants, or the App does not exist: the server answers the same empty page either way.")
 					return e
 				}
-				heads := []string{"ID", "APP", "ACTION", "VALUES", "HOLDER KIND", "HOLDER ID", "ISSUER", "REQUESTED BY USER", "REQUESTED BY WORKER", "REQUESTED BY SESSION",
+				heads := []string{"ID", "APP", "ACTION", "VALUES", "HOLDER KIND", "HOLDER ID", "ISSUER", "REQUESTED BY USER", "REQUESTED BY WORKER", "REQUESTED BY SESSION", "REQUESTED BY AGENT",
 					"STARTS", "EXPIRES", "MAX USES", "USE COUNT", "REASON", "CREATED", "ACTIVATED", "REVOKED", "REVOKED BY", "HOLDER DEPARTED", "ALLOWS", "STATE"}
 				table := output.NewTable(w, heads...)
 				for _, g := range dto.Items {

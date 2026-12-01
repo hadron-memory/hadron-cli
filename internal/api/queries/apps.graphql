@@ -108,6 +108,26 @@ mutation InstallAgentIntoApp(
         name
       }
     }
+    # cli#3377 (hadron-server#5526, issue #4175, cor:acl:140:01): what the
+    # install did with the Agent's grant requests. Non-null on the server, so
+    # selecting it needs a server that carries #5526 — an older one refuses
+    # the field and fails the whole mutation. A request allows nothing until a
+    # person signs the grant, so an installer who skips this report silently
+    # loses the Agent's requested capabilities.
+    grantRequests {
+      written {
+        grantId
+        requestNodeId
+      }
+      alreadyPending {
+        grantId
+        requestNodeId
+      }
+      skipped {
+        reason
+        requestNodeId
+      }
+    }
   }
 }
 
@@ -278,6 +298,9 @@ mutation UpdateApp(
     id
     urn
     name
+    # cli#3481: nullable since hadron-server#5661 (withheld from a member). Kept
+    # non-pointer here so this change alters no output; #3481 handles null.
+    # @genqlient(pointer: false)
     sessionTimeoutSeconds
   }
 }

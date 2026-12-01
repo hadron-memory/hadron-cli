@@ -12,7 +12,8 @@ const installResp = `{"data":{"installAgentIntoApp":{"appAgent":{
 	"createdAt":"2026-08-14T00:00:00Z",
 	"agent":{"id":"agt1","urn":"hrn:agent:acme.com:iris","name":"Iris",
 	         "personaRole":"backend-engineer"},
-	"app":{"id":"capp100000000000000000000","urn":"hrn:app:acme.com:eng-team","name":"Eng Team"}}}}}`
+	"app":{"id":"capp100000000000000000000","urn":"hrn:app:acme.com:eng-team","name":"Eng Team"}},
+	"grantRequests":{"written":[],"alreadyPending":[],"skipped":[]}}}}`
 
 // #389: `app install` creates a NEW App from an Agent; nothing joined an Agent
 // to an App you already have, which is what makes cor:dmo:050:03's re-attach

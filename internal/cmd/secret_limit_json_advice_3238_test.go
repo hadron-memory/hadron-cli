@@ -80,12 +80,19 @@ func TestSecretChangeRequesterLimitAdviceInJSON3238(t *testing.T) {
 	}
 }
 
-// An answer that does not prove what was staged (here a second error riding beside the refusal) keeps the exit class and
-// the server's sentence but gets NO advice: nothing says the refusal is what the caller must act on.
+// An answer that does not prove what was staged (here a second error riding beside the refusal) gets NO advice: nothing says the refusal is what the caller must act on.
 func TestSecretChangeRequesterLimitNoAdviceInUnprovenAnswer3238(t *testing.T) {
 	reply := `{"errors":[{"message":"Too many open secret changes for this requester.","extensions":{"code":"SECRET_CHANGE_REQUESTER_LIMIT"}},{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}],"data":null}`
-	seen, _ := renderedNoEcho3029(t, map[string]string{"CreateSecretProtected": reply},
+	seen, code := renderedNoEcho3029(t, map[string]string{"CreateSecretProtected": reply},
 		"secret", "create", "--name", "k", "--scope", "app", "--owner", "hrn:app:acme.com:ops", "--kind", "generic", "--value-file", valueFile3280(t), "--protected")
+	// cli#3334: pin what the unproven answer actually does today: the internal error wins the mapping (exit 1, its
+	// own sentence) and the refusal's code is still carried for --json. The issue text expected exit 5; it is 1.
+	if code != exitcode.Error || !strings.Contains(seen, "the server hit an internal error") {
+		t.Errorf("exit %d (want 1), the internal error's sentence must stand:\n%s", code, seen)
+	}
+	if !strings.Contains(seen, "SECRET_CHANGE_REQUESTER_LIMIT") {
+		t.Errorf("the refusal's server code must still be carried:\n%s", seen)
+	}
 	if strings.Contains(seen, "Withdraw one of your open requests") {
 		t.Errorf("no advice in an unproven answer:\n%s", seen)
 	}

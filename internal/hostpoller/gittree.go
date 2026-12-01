@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // GitTreeState is the reset handler's Git determination (ruling 0012,
@@ -282,15 +283,26 @@ func runGitTree(ctx context.Context, dir string, args ...string) (string, string
 	return strings.TrimSpace(out), strings.TrimSpace(errOut), err
 }
 
+// gitWaitDelay is how long a git run waits, once git has exited or been
+// cancelled, for a process it started to let go of the output pipes
+// (hadron-cli#3449). A variable so a test need not wait it out.
+var gitWaitDelay = 5 * time.Second
+
 // runGitRaw runs git with the hardened configuration and returns its output
 // untrimmed.
 func runGitRaw(ctx context.Context, dir string, args ...string) (string, string, error) {
 	argv := append(append([]string{}, hardenedGit()...), "-C", dir)
 	cmd := exec.CommandContext(ctx, "git", append(argv, args...)...)
 	cmd.Env = gitEnv()
+	cmd.WaitDelay = gitWaitDelay
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		// git itself succeeded (a failure would be the error here) and has
+		// written all its output; only a process it left behind kept a pipe.
+		err = nil
+	}
 	return out.String(), errb.String(), err
 }
 

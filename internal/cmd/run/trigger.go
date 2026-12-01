@@ -35,7 +35,10 @@ identity. Prints the run id.
 
 --as-self runs on behalf of YOU (required to reach your personal memories, and
 only usable by an authenticated user — an App-key caller gets UNAUTHENTICATED).
---arg sets template args (repeatable; value parsed as JSON or string).
+--arg sets template args (repeatable; value parsed as JSON or string). Args
+reach the model only through {{name}} placeholders in the flow node's text (the
+entry node is the common case); on a model step, a placeholder that gets no
+value renders empty, with no error.
 --ai-config selects a named AI config for the run, instead of the one the server
 would otherwise pick. --wait polls the run to a terminal status before returning,
 then exits non-zero if it ended in a non-COMPLETED status (FAILED/TIMED_OUT/
@@ -93,9 +96,10 @@ server. Needs a server version that supports budgets.`,
 				input.AiConfigName = &aiConfig
 			}
 
-			resp, err := gen.TriggerAppRun(cmd.Context(), client, input)
+			ctx, shape := api.WithGraphQLErrorShape(cmd.Context())
+			resp, err := gen.TriggerAppRun(ctx, client, input)
 			if err != nil {
-				return api.MapError(err)
+				return api.MapAppRunFieldsError(err, shape)
 			}
 			if resp.TriggerAppRun == nil {
 				return exitcode.Newf(exitcode.Error, "server returned no run")
@@ -170,12 +174,13 @@ func pollToTerminal(cmd *cobra.Command, client graphql.Client, runID string, tim
 		if ctx.Err() != nil {
 			return last, timedOut()
 		}
-		resp, err := gen.AppRun(ctx, client, runID)
+		pollCtx, shape := api.WithGraphQLErrorShape(ctx)
+		resp, err := gen.AppRun(pollCtx, client, runID)
 		if err != nil {
 			if ctx.Err() != nil { // the deadline cancelled an in-flight poll
 				return last, timedOut()
 			}
-			return last, api.MapError(err)
+			return last, api.MapAppRunFieldsError(err, shape)
 		}
 		if resp.AppRun == nil {
 			return last, exitcode.Newf(exitcode.NotFound, "run %q not found", runID)

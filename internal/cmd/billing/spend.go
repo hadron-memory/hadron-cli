@@ -27,13 +27,15 @@ type spendDTO struct {
 }
 
 type spendRowDTO struct {
-	Key               string `json:"key"`
-	Events            int    `json:"events"`
-	TokensIn          string `json:"tokensIn"`
-	TokensOut         string `json:"tokensOut"`
-	CostMicroCents    string `json:"costMicroCents"`
-	UnpricedEvents    int    `json:"unpricedEvents"`
-	ChargedMicroCents string `json:"chargedMicroCents"`
+	Key            string `json:"key"`
+	Events         int    `json:"events"`
+	TokensIn       string `json:"tokensIn"`
+	TokensOut      string `json:"tokensOut"`
+	CostMicroCents string `json:"costMicroCents"`
+	// CorrectionMicroCents is signed: corrected minus original cost.
+	CorrectionMicroCents string `json:"correctionMicroCents"`
+	UnpricedEvents       int    `json:"unpricedEvents"`
+	ChargedMicroCents    string `json:"chargedMicroCents"`
 }
 
 // cost renders the COST cell. The server's sum covers priced units only, so a
@@ -99,7 +101,11 @@ offset. The server limits how long a range may be and says so if it refuses.
 
 Cost and charged are two separate figures, both in micro-cents (100000000
 micro-cents = 1 USD). Cost is what the use cost; charged is what was debited
-from the credit. Use on the organization's own key has a cost and no charge.
+from the credit, after what cost corrections returned or took. Use on the
+organization's own key has a cost and no charge.
+Correction is what cost corrections changed (see "billing correct-costs"):
+the corrected cost minus the original, negative when the use was overpriced,
+0 when nothing was corrected. Cost stays the original figure.
 Cost covers only units that have a price: UNPRICED counts the rest, and a row
 with no priced unit shows "unpriced" instead of a number. Never read it as 0.
 With --json the row carries the server's figures as they are: when unpricedEvents
@@ -158,7 +164,7 @@ with --json.`,
 				}
 				dto.Rows = append(dto.Rows, spendRowDTO{
 					Key: r.Key, Events: r.Events, TokensIn: r.TokensIn, TokensOut: r.TokensOut,
-					CostMicroCents: r.CostMicroCents, UnpricedEvents: r.UnpricedEvents, ChargedMicroCents: r.ChargedMicroCents,
+					CostMicroCents: r.CostMicroCents, CorrectionMicroCents: r.CorrectionMicroCents, UnpricedEvents: r.UnpricedEvents, ChargedMicroCents: r.ChargedMicroCents,
 				})
 			}
 			if dto.Truncated {
@@ -168,14 +174,14 @@ with --json.`,
 				if _, err := fmt.Fprintf(w, "AI spend from %s to %s, cost and charged in micro-cents\n", output.SafeCell(dto.From), output.SafeCell(dto.To)); err != nil {
 					return err
 				}
-				t := output.NewTable(w, "KEY", "EVENTS", "TOKENS IN", "TOKENS OUT", "COST", "UNPRICED", "CHARGED")
+				t := output.NewTable(w, "KEY", "EVENTS", "TOKENS IN", "TOKENS OUT", "COST", "CORRECTION", "UNPRICED", "CHARGED")
 				for _, r := range dto.Rows {
 					key := r.Key
 					if key == "" {
 						key = "(none)"
 					}
 					t.Row(output.SafeCell(key), fmt.Sprint(r.Events), output.SafeCell(r.TokensIn), output.SafeCell(r.TokensOut),
-						output.SafeCell(r.cost()), fmt.Sprint(r.UnpricedEvents), output.SafeCell(r.ChargedMicroCents))
+						output.SafeCell(r.cost()), output.SafeCell(r.CorrectionMicroCents), fmt.Sprint(r.UnpricedEvents), output.SafeCell(r.ChargedMicroCents))
 				}
 				return t.Flush()
 			})

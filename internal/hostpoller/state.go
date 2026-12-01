@@ -42,6 +42,7 @@ type State struct {
 
 // AgentRecord is one launched agent.
 type AgentRecord struct {
+	Tool     string `json:"tool,omitempty"`
 	Worktree string `json:"worktree"`
 	PID      int    `json:"pid"`
 	// Start is the launch's kernel start time, observed while it ran (empty
@@ -181,11 +182,21 @@ func (s *State) keepReason(token string) (string, bool) {
 	return r, ok
 }
 
-func (s *State) recordAgent(workerID, token string, pid int, start string) error {
+func (s *State) recordAgent(workerID, token string, pid int, start string, tool ...string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Agents[workerID] = AgentRecord{Worktree: token, PID: pid, Start: start}
+	rec := AgentRecord{Worktree: token, PID: pid, Start: start}
+	if len(tool) > 0 {
+		rec.Tool = tool[0]
+	}
+	s.Agents[workerID] = rec
 	return s.save()
+}
+
+func (s *State) agentTool(workerID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.Agents[workerID].Tool
 }
 
 // dropAgent forgets a worker's launched agent: a start that failed leaves no

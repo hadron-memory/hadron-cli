@@ -41,8 +41,7 @@ refuses first); a stderr line says so. A binding on another server, or --app
 naming another App, is refused before anything is sent.
 
 A requested grant is pending and allows nothing until a person signs it on the
-ceremony page. This command never signs and never activates a grant. It prints
-no grant state label, only the facts and allows.
+ceremony page. This command never signs and never activates a grant.
 
 These commands exist only where signing is switched on. On a server without it
 the command says "does not offer" and exits 2.
@@ -166,9 +165,9 @@ names and kinds it needs; whether your values fit is the server's to judge.
 timestamp such as 2026-12-01T09:00:00Z (the server parses it); --max-uses is a
 count; leave them out to let the server apply its defaults.
 
-Prints the pending grant in its fifteen fields (see 'hadron team grant get').
-It needs a server released on or after 2026-11-17: the request reads the grant
-as an App manager does, and every field it selects shipped by then.
+Prints the pending grant in its sixteen fields (see 'hadron team grant get').
+It needs a server released on or after 2026-11-30; some servers released on
+2026-11-29 also work.
 Next step: 'hadron team grant request-signature <id>', then give the URL to a
 person.
 

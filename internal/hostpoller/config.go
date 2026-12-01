@@ -210,6 +210,8 @@ type DeliveryConfig struct {
 
 // WorkerConfig is one worker this host can launch.
 type WorkerConfig struct {
+	// accountUnavailable prevents delivery from guessing an assigned account's tool.
+	accountUnavailable bool
 	// Family is the model family it runs as here, e.g. claude or codex.
 	Family string `yaml:"family"`
 	// Launch was the argv of the removed exec launch path (cli#2914). It is still parsed so a config

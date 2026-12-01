@@ -367,7 +367,8 @@ task's events (hadron team events) before repeating a write. Evidence links
 are recorded as text and never fetched: put no secrets in them. A server
 without this protocol refuses the commands.`
 
-const prGroupExample = `  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa
+const prGroupExample = `  # At task creation: hadron team task create "Build" --schedule local,blind,qa
+  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa
   hadron team pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567
   hadron team pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567
   hadron team pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE
@@ -390,7 +391,7 @@ When a seat cannot bind or record (TASK_ENDED, REVIEW_SEAT_UNASSIGNED or
 REVIEW_HEAD_MISMATCH), only a verdict recorded with pr verdict counts: create a
 fresh seat task and bind it with --supersedes at the same head, and its reviewer
 records the verdict and finishes. A signed PR receipt at the exact head is
-evidence, not the record: pass it with --receipt.
+evidence, not the record: pass it to pr verdict with --receipt.
 `
 
 const prSeeGroup = "\nThe flow and the exit codes are on \"hadron team pr --help\"."

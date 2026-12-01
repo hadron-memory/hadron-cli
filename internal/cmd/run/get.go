@@ -22,8 +22,9 @@ payload when present. This is "what ran last night, why, and what it cost".
 A failed run also shows the server's plain reason (kind, what happened, who can
 fix it, next step) under the status line. Cost is exact dollars from the run's
 usage; "unknown" means the server has no figure (an older run, or one still in
-flight), not zero. Initial budgets show next to the remaining ones when
-recorded.`,
+flight), not zero. When a cost correction touched the run's usage, the
+corrected cost shows beside the original, which never changes. Initial budgets
+show next to the remaining ones when recorded.`,
 		Example: `  hadron run get run_123 --json`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -31,9 +32,10 @@ recorded.`,
 			if err != nil {
 				return err
 			}
-			resp, err := gen.AppRun(cmd.Context(), client, args[0])
+			ctx, shape := api.WithGraphQLErrorShape(cmd.Context())
+			resp, err := gen.AppRun(ctx, client, args[0])
 			if err != nil {
-				return api.MapError(err)
+				return api.MapAppRunFieldsError(err, shape)
 			}
 			if resp.AppRun == nil {
 				return exitcode.Newf(exitcode.NotFound, "run not found (the id given is not shown)")

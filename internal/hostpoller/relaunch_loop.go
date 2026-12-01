@@ -38,6 +38,18 @@ type RelaunchDependencies struct {
 	// on this host's census proof that no agent runs (cli#2201). Unset, the
 	// sweep never ends a session.
 	EndAgentless func(context.Context, AgentlessEnd) (AgentlessEndResult, error)
+	// OpenTasks answers, with a fresh read at the moment of asking, whether any
+	// task assigned to the worker is still pending or started (one waiting on
+	// its child tasks included). The stop after an agent-ended session
+	// (hadron-cli#2980) asks it; unset, the sweep never stops a process on
+	// that path. An error is unknown, never "no open task".
+	OpenTasks func(ctx context.Context, appID, workerID string) (bool, error)
+	// TreeState reads a worktree's Git state for that stop's clean-tree proof;
+	// nil is GitTree.
+	TreeState func(ctx context.Context, dir string) (GitTreeState, error)
+	// stopAfterEnd is an internal observation seam for the sweep call-site;
+	// nil uses the production helper.
+	stopAfterEnd func(context.Context, *RelaunchDependencies, RelaunchSnapshot, RelaunchWorker)
 }
 
 func (p *Poller) EnableRelaunch(d RelaunchDependencies) error {
@@ -221,7 +233,7 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 		if report != nil {
 			eligible := false
 			for _, row := range initial.Workers {
-				if row.Desired == "RUNNING" && (row.Reason == "LONG_LIVED" || row.Reason == "HOLDS_TASK") {
+				if row.Desired == desiredRunning && (row.Reason == reasonLongLived || row.Reason == reasonHoldsTask) {
 					eligible = true
 				}
 			}
@@ -242,7 +254,7 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 						outcome = "FAILED"
 					}
 					for _, row := range initial.Workers {
-						if row.Desired == "RUNNING" && (row.Reason == "LONG_LIVED" || row.Reason == "HOLDS_TASK") {
+						if row.Desired == desiredRunning && (row.Reason == reasonLongLived || row.Reason == reasonHoldsTask) {
 							report.add(row.WorkerID, outcome, "ORCA_DOWN")
 						} else {
 							report.add(row.WorkerID, "SKIPPED", row.Reason)
@@ -284,6 +296,15 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 			report.add(row.WorkerID, outcome, code)
 			continue
 		}
+		if row.SessionID == "" {
+			// cli#2980: a stop_on_end: always worker whose agent ended its own
+			// session. The row's run record remains NO_OPEN_SESSION.
+			stop := p.sweepStopAfterEnd
+			if d.stopAfterEnd != nil {
+				stop = d.stopAfterEnd
+			}
+			stop(ctx, d, initial, row)
+		}
 		runner, target, skip, ok := p.relaunchRunner(d, initial, row, journal, generation, nil)
 		if !ok {
 			report.add(row.WorkerID, "SKIPPED", skip)
@@ -312,6 +333,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 		return hostrelaunch.Runner{}, hostrelaunch.Target{}, "NO_OPEN_SESSION", false
 	} // normal worker.start owns a new session
 	var launched Agent
+	var launchedTool string
 	firstSnapshot := true
 	runner := hostrelaunch.Runner{Sweep: generation, Now: p.now, Journal: journal, BeforeAttempt: d.Ready,
 		Current: func(ctx context.Context, t hostrelaunch.Target) (hostrelaunch.Desired, error) {
@@ -378,6 +400,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 				return hostrelaunch.Prepared{}, e
 			}
 			return hostrelaunch.Prepared{Fingerprint: p.relaunchEpoch + ":" + string(fingerprint), Launch: func(ctx context.Context) (hostrelaunch.Agent, error) {
+				launchedTool = account.Tool
 				spec, e := orcaProfileLaunchSpec(ref, w, t.Worktree, "", "", profile, account, Bind{})
 				if e != nil {
 					return nil, e
@@ -409,7 +432,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 					select {
 					case <-launched.Done():
 					default:
-						p.trackAgent(t.WorkerID, token, launched)
+						p.trackAgent(t.WorkerID, token, launched, launchedTool)
 						p.mu.Lock()
 						p.agentSessions[t.WorkerID] = t.SessionID
 						p.mu.Unlock()

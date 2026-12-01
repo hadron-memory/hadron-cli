@@ -53,7 +53,9 @@ func newPlatform3237(t *testing.T, assign ...Assignment) *platformFixture3237 {
 		if fx.err != nil {
 			return nil, fx.err
 		}
-		return BuildPlatformConfig("hrn:app:acme.com:team", fx.set, append([]Assignment{}, fx.assign...), fx.facts), nil
+		facts := fx.facts
+		facts.Accounts = fx.accts
+		return BuildPlatformConfig("hrn:app:acme.com:team", fx.set, append([]Assignment{}, fx.assign...), facts), nil
 	})
 	p.EnableOrcaLaunch(host.orcaLaunch, AssignmentProfiles{Get: p.Current, Lookup: AccountLookup{
 		Program: func(fam string) (string, *hostfacts.Missing) {
