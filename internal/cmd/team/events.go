@@ -105,6 +105,7 @@ server sent it, null for an event with no task. --task takes either form.
 Showing the handle needs a server released on or after 2026-11-14; an older
 one refuses the read and nothing is printed.
 --limit takes 1 to ` + strconv.Itoa(teamEventPageCap) + ` — the server's page cap; above it the request is clamped silently, so the CLI refuses it instead.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if limit < 1 || limit > teamEventPageCap {
