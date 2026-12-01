@@ -5080,6 +5080,14 @@ session is never started again: with its agent terminal gone it is reported
 `RELAUNCH_UNPROVEN`. The current CLI has no adapter proving a live poller
 association, so it does not report `RELAUNCH_PENDING_POLLER` or trigger a
 recovery. Only the periodic poller relaunches an agent; reconciliation reports.
+For a skipped relaunch, a readable server terminal report's recorded refusal or
+failure appears as `repair: {repair, repairReason, repairAttempt}` in JSON and
+in the human detail. Null means no record was readable now, not that no refusal
+occurred. These optional reads share a five-second budget per sweep.
+`team host status` reads each configured worker's leave-alone marker using the
+host key: its worker row adds `leaveAlone: true | false | null`; null (human
+`unknown`) means the marker could not be read. All marker reads share a
+five-second budget, and no new server permission is assumed.
 
 AGENTLESS SESSION END (hadron-cli#2201 C10; server `endAgentlessSession`,
 hadron-server#4292, spec cor:agt:050:10 Proposed). A SHORT_LIVED worker that
@@ -5217,7 +5225,7 @@ failed; exit 4 when `--worker` names a worker the host is not meant to run
 `--json` returns `{"appRef","hostId","dryRun","sweepMode","planned":[],"applied":[],"skipped":[],"failed":[],"error","source"}`;
 `source` is `"server"` or `"file"`.
 `sweepMode` and `error` are nullable. Each item is
-`{"workerId","worker","action","reason","args":{},"operationId","detail"}`
+`{"workerId","worker","action","reason","args":{},"operationId","detail","repair"}`
 (`workerId` null only for `NOT_ON_HOST`; `action` null for a skip with no step;
 `operationId` set on applied and failed steps that reached the queue).
 Reason codes, which are added to and never repurposed:

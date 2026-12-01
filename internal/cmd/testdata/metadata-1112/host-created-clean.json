@@ -13,7 +13,8 @@
       "end": [],
       "worktrees": [
         "fixture"
-      ]
+      ],
+      "leaveAlone": null
     }
   ],
   "kept": {},

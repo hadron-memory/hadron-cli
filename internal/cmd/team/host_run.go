@@ -766,11 +766,12 @@ func hostEventPrinter(f *cmdutil.Factory) func(hostpoller.Event) {
 }
 
 type hostStatusWorkerDTO struct {
-	Worker    string   `json:"worker"`
-	Family    string   `json:"family"`
-	Launch    []string `json:"launch"`
-	End       []string `json:"end"`
-	Worktrees []string `json:"worktrees"`
+	Worker     string   `json:"worker"`
+	Family     string   `json:"family"`
+	Launch     []string `json:"launch"`
+	End        []string `json:"end"`
+	Worktrees  []string `json:"worktrees"`
+	LeaveAlone *bool    `json:"leaveAlone"`
 }
 
 type hostStatusDTO struct {
@@ -1010,6 +1011,10 @@ and the host's registration as the server holds it, found by the host id
 saved at the poller's last registration (a label is not unique). It changes
 nothing.
 
+Each configured worker's leave-alone marker is read from the server: true
+means the poller leaves it alone, false means unmarked, and unknown (null in
+JSON) means the marker could not be read. Unknown is never treated as false.
+
 Displayed host/app labels, worker rows, registration metadata and read errors
 replace controls with spaces and cap each value at 256 runes. Use --json for
 original values. This does not describe kept-worktree diagnostics.
@@ -1044,13 +1049,24 @@ proof.`,
 				App: cfg.App, Label: cfg.Label, PollIntervalSeconds: cfg.PollIntervalSeconds,
 				StateFile: cfg.StateFile, Workers: []hostStatusWorkerDTO{}, Kept: kept,
 			}
+			// Bound the whole optional marker read, not each worker's read. A
+			// slow or withheld answer leaves the remaining markers unknown.
+			markerCtx, cancelMarkers := context.WithTimeout(api.WithoutSession(cmd.Context()), 5*time.Second)
+			defer cancelMarkers()
 			for _, ref := range cfg.WorkerRefs() {
 				w := cfg.Workers[ref]
+				var leaveAlone *bool
+				if markerCtx.Err() == nil {
+					marker, markerErr := gen.HostStatusLeaveAlone(markerCtx, srv.client, ref, cfg.App)
+					if markerErr == nil && marker != nil && marker.Worker != nil && marker.Worker.Id != "" {
+						leaveAlone = marker.Worker.LeaveAlone
+					}
+				}
 				trees := append(append([]string{}, w.Worktrees...), created[ref]...)
 				sort.Strings(trees)
 				dto.Workers = append(dto.Workers, hostStatusWorkerDTO{
 					Worker: ref, Family: w.Family, Launch: append([]string{}, w.Launch...),
-					End: append([]string{}, w.End...), Worktrees: dedupe(trees),
+					End: append([]string{}, w.End...), Worktrees: dedupe(trees), LeaveAlone: leaveAlone,
 				})
 			}
 			resp, err := gen.HostRegistrations(cmd.Context(), srv.client, cfg.App)
@@ -1085,9 +1101,13 @@ proof.`,
 			dto.Delivery = hostDeliveryStatus(cfg, time.Now())
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				fmt.Fprintf(w, "host %s for %s, checking in every %ds\n", output.SafeCell(dto.Label), output.SafeCell(dto.App), dto.PollIntervalSeconds)
-				t := output.NewTable(w, "WORKER", "FAMILY", "LAUNCH", "WORKTREES")
+				t := output.NewTable(w, "WORKER", "FAMILY", "LAUNCH", "WORKTREES", "LEAVE ALONE")
 				for _, wk := range dto.Workers {
-					t.Row(output.SafeCell(wk.Worker), output.SafeCell(wk.Family), output.SafeCell(strings.Join(wk.Launch, " ")), output.SafeCell(strings.Join(wk.Worktrees, ",")))
+					marker := "unknown"
+					if wk.LeaveAlone != nil {
+						marker = fmt.Sprint(*wk.LeaveAlone)
+					}
+					t.Row(output.SafeCell(wk.Worker), output.SafeCell(wk.Family), output.SafeCell(strings.Join(wk.Launch, " ")), output.SafeCell(strings.Join(wk.Worktrees, ",")), marker)
 				}
 				if err := t.Flush(); err != nil {
 					return err

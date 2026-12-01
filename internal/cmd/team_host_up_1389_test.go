@@ -31,19 +31,20 @@ type hostUpWorker1389 struct {
 }
 
 type hostUpFixture1389 struct {
-	t       *testing.T
-	root    string // worktrees root
-	desired string // desired-state file
-	orcaLog string
-	orcaBin string
-	srv     *httptest.Server
-	mu      sync.Mutex
-	calls   []attnCall
-	issued  []map[string]any
-	stored  []map[string]any
-	refuse  string // IssueHostOperation answers this error code (FORBIDDEN, UNAUTHENTICATED)
-	regErr  string // HostRegistrations answers this error code
-	async   bool   // an issued operation is ISSUED; it completes on the next queue read
+	t         *testing.T
+	root      string // worktrees root
+	desired   string // desired-state file
+	orcaLog   string
+	orcaBin   string
+	srv       *httptest.Server
+	mu        sync.Mutex
+	calls     []attnCall
+	issued    []map[string]any
+	stored    []map[string]any
+	refuse    string // IssueHostOperation answers this error code (FORBIDDEN, UNAUTHENTICATED)
+	repairRaw string // optional terminal-repair response
+	regErr    string // HostRegistrations answers this error code
+	async     bool   // an issued operation is ISSUED; it completes on the next queue read
 	// cli#2069: per-operation queue scripts. On each queue read an ISSUED or
 	// COLLECTED operation takes its next scripted status (SUCCEEDED runs the
 	// host's half); a stalled one never moves.
@@ -210,6 +211,13 @@ func newHostUpFixture1389(t *testing.T) *hostUpFixture1389 {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"app": map[string]any{"sweepMode": fx.sweepMode}}})
+		case "HostUpWorkerRepair":
+			if fx.repairRaw != "" {
+				_, _ = w.Write([]byte(fx.repairRaw))
+			} else {
+				_, _ = w.Write([]byte(`{"data":{"worker":null}}`))
+			}
+			return
 		case "HostUpWorkerRepos":
 			var ref string
 			_ = json.Unmarshal(q.Vars["ref"], &ref)
@@ -866,5 +874,57 @@ func TestTeamHostUpAmbiguousWorkerRefuses2064(t *testing.T) {
 	}
 	if m := fx.mutations(); len(m) != 0 {
 		t.Fatalf("mutations: %v", m)
+	}
+}
+
+func TestHostUpShowsOnlyRecordedRepair3476(t *testing.T) {
+	for _, tc := range []struct {
+		name, answer string
+		want         bool
+	}{
+		{"recorded", `{"data":{"worker":{"id":"wkr-iris","terminal":{"repair":"RELAUNCH_REFUSED","repairReason":"NO_LAUNCHER_PROFILE","repairAttempt":2}}}}`, true},
+		{"unreadable", `{"errors":[{"message":"forbidden"}]}`, false},
+		{"absent", `{"data":{"worker":{"id":"wkr-iris","terminal":null}}}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newHostUpFixture1389(t)
+			fx.present("Iris", 0)
+			fx.repairRaw = tc.answer
+			fx.writeDesired("APPLY", hostUpWorker1389{ID: "wkr-iris", Name: "Iris", Desired: "RUNNING", Reason: "LONG_LIVED", Session: "open"})
+			_, raw, err := fx.run("--apply")
+			if err != nil {
+				t.Fatalf("%v: %s", err, raw)
+			}
+			has := strings.Contains(raw, `"repairReason": "NO_LAUNCHER_PROFILE"`)
+			if has != tc.want {
+				t.Fatalf("repair output: %s", raw)
+			}
+			if !tc.want && !strings.Contains(raw, `"repair": null`) {
+				t.Fatalf("unavailable must remain unknown: %s", raw)
+			}
+			if len(fx.issued) != 0 {
+				t.Fatalf("open session relaunched: %v", fx.issued)
+			}
+		})
+	}
+}
+
+func TestHostUpHumanShowsRecordedRepair3476(t *testing.T) {
+	fx := newHostUpFixture1389(t)
+	fx.present("Iris", 0)
+	fx.repairRaw = `{"data":{"worker":{"id":"wkr-iris","terminal":{"repair":"RELAUNCH_REFUSED","repairReason":"NO_LAUNCHER_PROFILE","repairAttempt":2}}}}`
+	fx.writeDesired("APPLY", hostUpWorker1389{ID: "wkr-iris", Name: "Iris", Desired: "RUNNING", Reason: "LONG_LIVED", Session: "open"})
+	writeTeamBinding(t)
+	setTeamBindingServer(t, fx.srv.URL)
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", fx.srv.URL, "team", "host", "up", "--host", "orca1", "--worktrees-root", fx.root, "--orca-bin", fx.orcaBin, "--desired-state-file", fx.desired})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"RELAUNCH_REFUSED", "NO_LAUNCHER_PROFILE", "attempt 2"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q: %s", want, out.String())
+		}
 	}
 }
