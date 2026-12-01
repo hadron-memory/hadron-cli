@@ -23,7 +23,7 @@ mutation TestAiServiceConfig(
   # @genqlient(omitempty: true)
   $override: AiServiceConfigTestOverride
 ) {
-  testAiServiceConfig(id: $id, override: $override) {
+  testAiServiceConfig(ref: $id, override: $override) {
     ok provider model endpoint apiStyle latencyMs reply
     error { code message transient }
     used { provider model endpoint apiStyle key params }
@@ -40,7 +40,7 @@ mutation TestAiServiceConfigWithChatProbe(
   # @genqlient(omitempty: true)
   $override: AiServiceConfigTestOverride
 ) {
-  testAiServiceConfig(id: $id, override: $override, chatProbe: $chatProbe) {
+  testAiServiceConfig(ref: $id, override: $override, chatProbe: $chatProbe) {
     ok provider model endpoint apiStyle latencyMs reply
     error { code message transient }
     used { provider model endpoint apiStyle key params }
@@ -90,7 +90,7 @@ mutation UpdateAiServiceConfigWithApiStyle(
   # @genqlient(omitempty: true)
   $endpoint: String
 ) {
-  updateAiServiceConfig(id: $id, apiStyle: $apiStyle, name: $name, provider: $provider,
+  updateAiServiceConfig(ref: $id, apiStyle: $apiStyle, name: $name, provider: $provider,
     model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
     ...AiServiceConfigStyleFields
   }
@@ -114,7 +114,7 @@ mutation ClearAiServiceConfigApiStyle(
   # @genqlient(omitempty: true)
   $endpoint: String
 ) {
-  updateAiServiceConfig(id: $id, apiStyle: null, name: $name, provider: $provider,
+  updateAiServiceConfig(ref: $id, apiStyle: null, name: $name, provider: $provider,
     model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
     ...AiServiceConfigStyleFields
   }

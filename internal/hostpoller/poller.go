@@ -178,6 +178,7 @@ type Event struct {
 	Detail                                      string
 	WorkerID, SessionID, TerminalHandle, Reason string
 	Attempt                                     int
+	AttemptBudget                               string
 	// HostID names the host an event is about when one process runs several (hadron-cli#3237); "" otherwise.
 	HostID string
 }

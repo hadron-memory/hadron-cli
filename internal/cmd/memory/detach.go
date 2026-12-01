@@ -32,10 +32,12 @@ content, and any attachment to another App stays. Detaching an attachment
 that is not there succeeds and changes nothing.
 
 The server decides who may detach: whoever attached it (even after they can
-no longer read the memory), the memory's owner, and whoever manages the App.
-Anyone else is refused, and the CLI prints the server's code and message as it
-answers; a memory you cannot read is reported as not found. Only a person can
-detach, not an App key, a run or a worker session.
+no longer read the memory), the memory's owner, whoever manages the App, and
+an administrator or owner of the memory's organization, for knowledge, group
+and app memories only, never a personal or private memory. Anyone else is
+refused, and the CLI prints the server's code and message as it answers; a
+memory you cannot read is reported as not found. Only a person can detach, not
+an App key, a run or a worker session.
 
 It asks before it detaches on a terminal, and needs --yes otherwise. To undo
 it, attach it again with memory attach. Memory and App references accept an

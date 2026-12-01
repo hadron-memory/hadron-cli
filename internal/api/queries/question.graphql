@@ -166,11 +166,11 @@ query Questions(
   # @genqlient(omitempty: true)
   $askedByMe: Boolean,
   # @genqlient(omitempty: true)
-  $askedByWorkerId: ID,
+  $askedByWorkerRef: ID,
   # @genqlient(omitempty: true)
-  $askedByAppId: ID,
+  $askedByAppRef: ID,
   # @genqlient(omitempty: true)
-  $assigneeId: ID,
+  $assigneeRef: ID,
   # @genqlient(omitempty: true)
   $unassigned: Boolean,
   # @genqlient(omitempty: true)
@@ -194,9 +194,9 @@ query Questions(
     answered: $answered
     answeredSince: $answeredSince
     askedByMe: $askedByMe
-    askedByWorkerId: $askedByWorkerId
-    askedByAppId: $askedByAppId
-    assigneeId: $assigneeId
+    askedByWorkerRef: $askedByWorkerRef
+    askedByAppRef: $askedByAppRef
+    assigneeRef: $assigneeRef
     unassigned: $unassigned
     state: $state
     tier: $tier

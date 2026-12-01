@@ -15,6 +15,7 @@
       "leaveAlone": null
     }
   ],
+  "leaveAloneUnreadableCount": 1,
   "kept": {},
   "registration": {
     "hostId": "fixture",
