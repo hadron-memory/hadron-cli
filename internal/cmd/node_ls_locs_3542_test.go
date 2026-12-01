@@ -118,8 +118,8 @@ func TestNodeListLocsCommentSummaryOperation(t *testing.T) {
 }
 
 // cli#3542: each server refusal of the list surfaces with the usage exit code
-// and the server's own message, in text and in --json, after one request, and
-// the CLI adds no supplied value to it.
+// and the server's own message, in text and in --json. The request is sent (the
+// refusal is the server's), and the CLI adds no supplied value to the message.
 func TestNodeListLocsServerRefusal(t *testing.T) {
 	const marker = "zzsupplied"
 	for _, c := range []struct {
