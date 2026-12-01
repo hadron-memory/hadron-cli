@@ -12,9 +12,11 @@ import (
 
 // cli#2588 (server half hadron-server#4865): `org resend-sender get` reports whether Resend says the
 // domain of the sender's address is verified. REPORT ONLY (Holger's ruling, team chat #138478): a read
-// field, no test-send and no verification change. The server reads it live from Resend on every selection
-// (one tool call per sender, bounded at 12 s) and answers true, false, or null (could not be read, which
-// "says nothing about the domain"), so the CLI shows three states and asks for it only where it is shown.
+// field, no test-send and no verification change. The server asks Resend for it (one tool call per sender,
+// bounded at 12 s); since hadron-server#4886 it shares one lookup between concurrent reads of a sender and
+// keeps the answer, a failed lookup's null too, for 60 seconds per server process (cli#3487). It answers
+// true, false, or null (could not be read, which "says nothing about the domain"), so the CLI shows three
+// states and asks for it only where it is shown.
 
 const (
 	senderBase2588    = `"id":"sender1","organizationId":"org1","from":"Robot <robot@example.test>","enabled":true,"hasApiKey":true,"createdAt":"2026-10-31T00:00:00Z","updatedAt":"2026-10-31T00:00:00Z","createdBy":null,"updatedBy":null`
@@ -94,8 +96,8 @@ func TestResendSenderGetTextSaysTheDomainState2588(t *testing.T) {
 	}
 }
 
-// The server reads the state live from Resend once per sender each time the field is selected, so only
-// `get` asks for it: list would cost a tool call per listed sender, and create and update would wait on a
+// A selection of the field can cost the server a Resend lookup (one per sender whose answer is not held
+// from the last 60 seconds), so only `get` asks for it: list would cost a tool call per listed sender, and create and update would wait on a
 // lookup nobody shows. Parses the operations the client actually sends.
 // Kills: moving domainVerified into the shared ResendSenderFields fragment (every sender operation then
 // selects it), or dropping it from the get operation.
@@ -178,10 +180,11 @@ func TestResendSenderOtherCommandsDoNotCarryDomainVerified2588(t *testing.T) {
 	}
 }
 
-// The help says what the line is, and only that: Resend's own answer, read live, report only. It must not
+// The help says what the line is, and only that: Resend's own answer, which may be up to 60 seconds old
+// (cli#3487: the server keeps it for 60 s since hadron-server#4886), report only. It must not
 // promise a test send or a way to verify (the ruling's "no test-send", and the FIT: help text must not
 // promise either), and says unknown "says nothing about the domain".
-// Kills: help that omits the field, claims a cache, or promises a send or a verify.
+// Kills: help that omits the field, claims the answer is fresh on every get, or promises a send or a verify.
 func TestResendSenderGetHelpDescribesTheDomainLine2588(t *testing.T) {
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -193,7 +196,7 @@ func TestResendSenderGetHelpDescribesTheDomainLine2588(t *testing.T) {
 	for _, w := range []string{
 		"domain verified",
 		"Resend's answer for the domain of the sender address",
-		"read live on each get",
+		"up to 60 seconds old",
 		"yes, no (Resend reports it not verified, or has no record of the domain), or unknown",
 		"unknown says nothing about the domain",
 		"In --json it is domainVerified: true, false or null",
@@ -206,7 +209,9 @@ func TestResendSenderGetHelpDescribesTheDomainLine2588(t *testing.T) {
 			t.Errorf("get --help must say %q:\n%s", w, help)
 		}
 	}
-	for _, bad := range []string{"test send", "test-send", "send a test", "cached", "verifies the domain for you"} {
+	for _, bad := range []string{"test send", "test-send", "send a test", "cached", "verifies the domain for you",
+		// cli#3487: the server keeps the answer up to 60 s, so the help must not promise a fresh read
+		"read live", "current as of that read", "on each get"} {
 		if strings.Contains(help, bad) {
 			t.Errorf("get --help must not say %q", bad)
 		}
@@ -222,10 +227,16 @@ func TestResendSenderGetHelpDescribesTheDomainLine2588(t *testing.T) {
 		section = section[:end]
 	}
 	section = strings.Join(strings.Fields(section), " ")
-	for _, w := range []string{"domainVerified", "true, false or null", "read live from Resend", "report only",
-		"needs server 2026-11-22 or later"} {
+	for _, w := range []string{"domainVerified", "true, false or null", "from Resend", "up to 60 seconds old",
+		"report only", "needs server 2026-11-22 or later"} {
 		if !strings.Contains(section, w) {
 			t.Errorf("the agentic-usage resend-sender section must say %q", w)
+		}
+	}
+	// cli#3487: the server keeps the answer up to 60 s, so the contract must not promise a fresh lookup
+	for _, bad := range []string{"read live", "never cached", "one lookup per call"} {
+		if strings.Contains(section, bad) {
+			t.Errorf("the agentic-usage resend-sender section must not say %q", bad)
 		}
 	}
 }
