@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
@@ -216,7 +217,7 @@ func TestStopAfterAgentEndedSessionNeedsTheCwdProof2980(t *testing.T) {
 	f.p.mu.Unlock()
 	f.sweep(t)
 	f.notStopped(t, "the launched agent runs in another worktree than the worker's")
-	f.skippedFor(t, "WORKTREE_MISMATCH", "could not be verified")
+	f.skippedFor(t, "WORKTREE_MISMATCH", "is not the worker's worktree repo/iris")
 
 	missing := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 	missing.p.mu.Lock()
@@ -224,21 +225,23 @@ func TestStopAfterAgentEndedSessionNeedsTheCwdProof2980(t *testing.T) {
 	missing.p.mu.Unlock()
 	missing.sweep(t)
 	missing.notStopped(t, "the launched agent's worktree is not recorded")
-	missing.skippedFor(t, "WORKTREE_MISMATCH", "could not be verified")
+	missing.skippedFor(t, "WORKTREE_MISMATCH", "worktree for repo/iris is not recorded")
 
 	for _, tc := range []struct {
 		name    string
 		binding delivery.Binding
+		detail  string
 	}{
-		{"another worker", delivery.Binding{WorkerID: "id-someone", SessionID: "x"}},
-		{"another session", delivery.Binding{WorkerID: "id-iris", SessionID: "s2"}},
-		{"unreadable", delivery.Binding{Unusable: true}},
+		{"another worker", delivery.Binding{WorkerID: "id-someone", SessionID: "x"}, "bound to another worker"},
+		{"another session", delivery.Binding{WorkerID: "id-iris", SessionID: "s2"}, "bound to another session"},
+		{"unreadable", delivery.Binding{Unusable: true}, "binding that cannot be read"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
 			g.p.bound = func(string) delivery.Binding { return tc.binding }
 			g.sweep(t)
 			g.notStopped(t, "binding of "+tc.name)
+			g.skippedFor(t, "STOP_NOT_CONFIRMED", tc.detail)
 		})
 	}
 }
@@ -447,6 +450,8 @@ func TestStopAfterAgentEndedSessionDedupesOnTheCodeNotTheText2980(t *testing.T) 
 func TestStopAfterEndDoesNotInspectAnOpenSession3453(t *testing.T) {
 	row := longRow2980("still-open")
 	f := newStopAfterEnd2980(t, row, StopOnEndAlways)
+	// nth is the fixture's pure snapshot function; only RelaunchWorker increments
+	// workerReads. No sweep or dispatch runs concurrently with this direct call.
 	initial := f.src.nth(0)
 	f.p.mu.Lock()
 	f.p.workerRefs[row.WorkerID] = "iris"
@@ -469,5 +474,72 @@ func TestStopAfterEndSweepLeavesAnOpenSessionOut3453(t *testing.T) {
 	f.notStopped(t, "the worker still has an open session")
 	if got := f.logged("session-ended-stop-skipped"); len(got) != 0 {
 		t.Fatalf("open session entered the stop path: %+v", got)
+	}
+}
+
+// Observe the actual sweep call, independently of the helper's own guard.
+// A no-session row is a positive control for the observation seam.
+func TestStopAfterEndCallSiteGuard3472(t *testing.T) {
+	for _, tc := range []struct {
+		session string
+		want    int32
+	}{{"open", 0}, {"", 1}} {
+		f := newStopAfterEnd2980(t, longRow2980(tc.session), StopOnEndAlways)
+		var calls atomic.Int32
+		f.p.relaunch.stopAfterEnd = func(context.Context, *RelaunchDependencies, RelaunchSnapshot, RelaunchWorker) { calls.Add(1) }
+		f.sweep(t)
+		if got := calls.Load(); got != tc.want {
+			t.Errorf("session %q: calls=%d, want %d", tc.session, got, tc.want)
+		}
+	}
+}
+
+// A valid empty-session row reaches the stop path in the same fixture.
+func TestStopAfterEndValidTargetControl3472(t *testing.T) {
+	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	f.p.mu.Lock()
+	f.p.workerRefs["id-iris"] = "iris"
+	f.p.mu.Unlock()
+	if _, _, _, _, ok := f.p.relaunchTarget(f.src.nth(0), longRow2980("")); !ok {
+		t.Fatal("control target must resolve")
+	}
+	f.sweep(t)
+	if f.ended.terminations() != 1 || len(f.logged("session-ended-stop")) != 1 {
+		t.Fatalf("valid control did not stop: %+v", f.events)
+	}
+}
+
+func TestStopAfterEndSkipDedupePair3472(t *testing.T) {
+	f := newStopAfterEnd2980(t, longRow2980(""), StopOnEndAlways)
+	for _, tc := range []struct{ session, code string }{{"s1", "A"}, {"s1", "A"}, {"s1", "B"}, {"s1", "A"}, {"s2", "A"}} {
+		f.p.skipStopAfterEnd("id-iris", tc.session, tc.code, "detail")
+	}
+	got := f.logged("session-ended-stop-skipped")
+	if len(got) != 4 {
+		t.Fatalf("skip events=%+v, want A,B,A,A on changed session", got)
+	}
+	for i, want := range []struct{ session, code string }{{"s1", "A"}, {"s1", "B"}, {"s1", "A"}, {"s2", "A"}} {
+		if got[i].SessionID != want.session || got[i].Reason != want.code {
+			t.Errorf("event %d=%+v, want %+v", i, got[i], want)
+		}
+	}
+	// Another worker's write must not evict this worker's last pair.
+	f.p.skipStopAfterEnd("other", "s9", "X", "detail")
+	f.p.skipStopAfterEnd("id-iris", "s2", "A", "detail")
+	if got := len(f.logged("session-ended-stop-skipped")); got != 5 {
+		t.Fatalf("other worker's write evicted the standing pair: got %d events, want 5", got)
+	}
+	f.sweep(t)
+	if len(f.logged("session-ended-stop")) != 1 {
+		t.Fatalf("the control stop was not confirmed: %+v", f.events)
+	}
+	// The stop clears this worker's pair but retains the other worker's.
+	f.p.skipStopAfterEnd("other", "s9", "X", "detail")
+	if got := len(f.logged("session-ended-stop-skipped")); got != 5 {
+		t.Fatalf("confirmed stop cleared another worker's pair: got %d events, want 5", got)
+	}
+	f.p.skipStopAfterEnd("id-iris", "s2", "A", "detail")
+	if got := len(f.logged("session-ended-stop-skipped")); got != 6 {
+		t.Fatalf("same pair must log again after confirmed stop: got %d events, want 6", got)
 	}
 }

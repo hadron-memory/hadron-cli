@@ -47,6 +47,9 @@ type RelaunchDependencies struct {
 	// TreeState reads a worktree's Git state for that stop's clean-tree proof;
 	// nil is GitTree.
 	TreeState func(ctx context.Context, dir string) (GitTreeState, error)
+	// stopAfterEnd is an internal observation seam for the sweep call-site;
+	// nil uses the production helper.
+	stopAfterEnd func(context.Context, *RelaunchDependencies, RelaunchSnapshot, RelaunchWorker)
 }
 
 func (p *Poller) EnableRelaunch(d RelaunchDependencies) error {
@@ -295,9 +298,12 @@ func (p *Poller) relaunchPass(ctx context.Context) {
 		}
 		if row.SessionID == "" {
 			// cli#2980: a stop_on_end: always worker whose agent ended its own
-			// session. Local only: the row's run-record line below stays the
-			// NO_OPEN_SESSION skip relaunchRunner gives it.
-			p.sweepStopAfterEnd(ctx, d, initial, row)
+			// session. The row's run record remains NO_OPEN_SESSION.
+			stop := p.sweepStopAfterEnd
+			if d.stopAfterEnd != nil {
+				stop = d.stopAfterEnd
+			}
+			stop(ctx, d, initial, row)
 		}
 		runner, target, skip, ok := p.relaunchRunner(d, initial, row, journal, generation, nil)
 		if !ok {

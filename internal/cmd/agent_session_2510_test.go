@@ -56,11 +56,15 @@ func TestAgentLifecycleHelpStatesServerFacts(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want []string
+		not  []string
 	}{
-		{[]string{"session"}, []string{"hadron team session", "App key"}},
+		{[]string{"session"}, []string{"hadron team session", "App key"}, nil},
 		// cli#2895 F5: the verb pages' own facts, not just the group page.
-		{[]string{"session", "start"}, []string{"must be positive", "implicit user creation", "usage error, not an anonymous session", "as typed"}},
-		{[]string{"session", "end"}, []string{"already ended succeeds"}},
+		{[]string{"session", "start"}, []string{"must be positive", "implicit user creation", "usage error, not an anonymous session", "as typed",
+			// cli#3466: the long help and the flag usage each say a user-owned App refuses an anonymous session.
+			"in a user-owned App, omitting it is refused (exit 2)", "omitted: anonymous, refused for a user-owned App"},
+			[]string{"without it the session is anonymous.", "omitted: an anonymous session"}},
+		{[]string{"session", "end"}, []string{"already ended succeeds"}, nil},
 	} {
 		f, out := testFactory(t)
 		root := NewRootCmd(f)
@@ -74,6 +78,35 @@ func TestAgentLifecycleHelpStatesServerFacts(t *testing.T) {
 				t.Errorf("%v help should say %q:\n%s", tc.args, w, out.String())
 			}
 		}
+		for _, n := range tc.not {
+			if strings.Contains(help, strings.ToLower(n)) {
+				t.Errorf("%v help should not say %q:\n%s", tc.args, n, out.String())
+			}
+		}
+	}
+}
+
+// cli#3466: the agentic-usage section for App sessions says the same as the help: omitting
+// --external-user is refused (exit 2) in a user-owned App, so "omitted" is not always anonymous.
+func TestAgentSessionStartAgenticUsageStatesUserOwnedRefusal3466(t *testing.T) {
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"agentic-usage"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	doc := out.String()
+	at := strings.Index(doc, "## Agent App sessions")
+	if at < 0 {
+		t.Fatal("agentic-usage has no \"## Agent App sessions\" section")
+	}
+	section := doc[at+len("## Agent App sessions"):]
+	if end := strings.Index(section, "\n## "); end >= 0 {
+		section = section[:end]
+	}
+	section = strings.Join(strings.Fields(section), " ")
+	if want := "in a user-owned App, an omitted `--external-user` is refused (BAD_USER_INPUT, exit 2)"; !strings.Contains(section, want) {
+		t.Errorf("the Agent App sessions section must state %q:\n%s", want, section)
 	}
 }
 
@@ -154,6 +187,8 @@ func TestAgentSessionStartServerRefusalsMapThrough(t *testing.T) {
 		{"unknown urn", "hrn:agent:acme.com:nope", "FORBIDDEN", exitcode.Forbidden},
 		{"shorthand root:slug not installed", "acme.com:support-bot", "FORBIDDEN", exitcode.Forbidden},
 		{"ref that is not an agent urn", "acme.com:", "URN_NOT_QUALIFIED", exitcode.Usage},
+		// cli#3466: a user-owned App refuses a session with no end user.
+		{"no external user in a user-owned App", "agt1", "BAD_USER_INPUT", exitcode.Usage},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls, _, err := runAgentLifecycle(t, map[string]string{

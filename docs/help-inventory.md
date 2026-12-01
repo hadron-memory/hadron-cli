@@ -333,7 +333,7 @@ section between the markers.
 | `agent rm` | delete |  | y | #1053 | 5e410603db21 |  | unread |  |
 | `agent session` |  |  | n | #1053 | 9e3ff7d2f95e |  | unread |  |
 | `agent session end` |  |  | y | #1053 | 1de047b2441b |  | unread |  |
-| `agent session start` |  |  | y | #1053 | 12f0f342ad71 |  | unread |  |
+| `agent session start` |  |  | y | #1053 | 4b5028549d4d |  | unread |  |
 | `agent set-base` |  |  | n | #1053 | 262c332aec88 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `agent set-boot-prompt` |  |  | y | #1053 | b0ad7f8bd680 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent subscription` |  |  | n | #1053 | ab703c07e966 |  | unread |  |
@@ -588,8 +588,8 @@ section between the markers.
 | `team pr readiness` |  |  | y | #1054 | e82cbdf736a7 |  | unread |  |
 | `team pr ready` |  |  | y | #1054 | 601744d45cc2 |  | unread |  |
 | `team pr schedule` |  |  | y | #1054 | dfed9683957e |  | unread |  |
-| `team pr seat` |  |  | y | #1054 | cc740b365b95 |  | unread |  |
-| `team pr verdict` |  |  | y | #1054 | 6bb4951deda6 |  | unread |  |
+| `team pr seat` |  |  | y | #1054 | 3951924e61f6 |  | unread |  |
+| `team pr verdict` |  |  | y | #1054 | 860e22df8a0c |  | unread |  |
 | `team pr withdraw` |  |  | y | #1054 | 2aa70501e562 |  | unread |  |
 | `team push` |  |  | y | #1054 | 1576000c023d | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team register` |  |  | y | #1054 | 98946c24fa29 |  | unread |  |

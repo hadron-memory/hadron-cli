@@ -391,7 +391,7 @@ When a seat cannot bind or record (TASK_ENDED, REVIEW_SEAT_UNASSIGNED or
 REVIEW_HEAD_MISMATCH), only a verdict recorded with pr verdict counts: create a
 fresh seat task and bind it with --supersedes at the same head, and its reviewer
 records the verdict and finishes. A signed PR receipt at the exact head is
-evidence, not the record: pass it with --receipt.
+evidence, not the record: pass it to pr verdict with --receipt.
 `
 
 const prSeeGroup = "\nThe flow and the exit codes are on \"hadron team pr --help\"."

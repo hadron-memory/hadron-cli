@@ -108,7 +108,11 @@ func (p *Poller) sweepStopAfterEnd(ctx context.Context, d *RelaunchDependencies,
 		skip("DESIRED_HOLDS", fmt.Sprintf("the worker's desired state is %s (%s), which the stop leaves alone", orNone(row.Desired), row.Reason))
 		return
 	}
-	if !hasTree || tree != token {
+	if !hasTree {
+		skip("WORKTREE_MISMATCH", fmt.Sprintf("the launched agent's worktree for %s is not recorded, so the process could not be verified", token))
+		return
+	}
+	if tree != token {
 		skip("WORKTREE_MISMATCH", fmt.Sprintf("the launched agent's worktree is not the worker's worktree %s, so the process could not be verified", token))
 		return
 	}
