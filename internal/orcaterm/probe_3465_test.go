@@ -29,6 +29,11 @@ func TestContextLeftAnchoredToComposer3465(t *testing.T) {
 		"codex, no prompt line":   {[]string{"  62% context left"}, "codex", 0, "", false},
 		// One rule is no composer box: the box is the last two.
 		"claude, one rule is no box": {[]string{probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
+		// Blind F1 at fb7343b3: two rules in the transcript with no `❯`
+		// prompt between them are no composer box, so a quoted figure under
+		// them is not the footer.
+		"claude, two transcript rules and no composer": {[]string{"⏺ Section one", probeRule, "  some reply text", probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
+		"claude, two adjacent transcript rules":        {[]string{"⏺ Done.", probeRule, probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pct, m, ok := ContextLeft(probeScreen(c.lines...), c.family)
@@ -50,6 +55,9 @@ func TestModelFamilyWholeWord3465(t *testing.T) {
 		"glm-5.3": "glm", "glm5": "glm", "GLM 5.3": "glm", "Kimi K3": "kimi", "kimi-k3": "kimi",
 		"Sonnet 5.5": "claude", "claude-opus-5-5": "claude", "Fable 5.2": "claude", "Opus 5.5": "claude",
 		"claude-haiku-5-5": "claude", "Mystery 9": "",
+		// Blind F2 at fb7343b3: a name beginning claude is claude, whatever
+		// other family word it holds.
+		"Claude Kimi": "claude", "claude-glm-5": "claude", "Claude GLM 5": "claude",
 	} {
 		if got := ModelFamily(model); got != want {
 			t.Errorf("ModelFamily(%q) = %q, want %q", model, got, want)

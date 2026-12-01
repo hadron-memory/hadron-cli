@@ -46,18 +46,18 @@ func threeTerminals(r *rig) {
 func TestTerminalIDReadsOneBinding3465(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		run  func(r *rig, arg string) (int, string)
+		run  func(t *testing.T, r *rig, arg string) (int, string)
 	}{
-		{"status", func(r *rig, arg string) (int, string) { return r.run(t, true, arg) }},
-		{"context", func(r *rig, arg string) (int, string) { return r.probe(t, "context", true, arg) }},
-		{"input", func(r *rig, arg string) (int, string) { return r.probe(t, "input", true, arg) }},
+		{"status", func(t *testing.T, r *rig, arg string) (int, string) { return r.run(t, true, arg) }},
+		{"context", func(t *testing.T, r *rig, arg string) (int, string) { return r.probe(t, "context", true, arg) }},
+		{"input", func(t *testing.T, r *rig, arg string) (int, string) { return r.probe(t, "input", true, arg) }},
 	} {
 		for arg, want := range map[string]int{"term_j": 1, "Joshua": 3} {
 			t.Run(c.name+" "+arg, func(t *testing.T) {
 				r := newRig(t)
 				threeTerminals(r)
 				calls := countBindings(r)
-				code, out := c.run(r, arg)
+				code, out := c.run(t, r, arg)
 				if m := decode(t, out); code != 0 || m["worker"] != "Joshua" {
 					t.Fatalf("exit %d: %v", code, m)
 				}
