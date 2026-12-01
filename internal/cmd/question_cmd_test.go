@@ -300,7 +300,7 @@ func TestQuestionListSendsExactlyTheFiltersGiven(t *testing.T) {
 	v := questionOnlyOp(t, c, "Questions")
 	want := map[string]any{
 		"appRef": "hrn:app:acme.com:ops", "answered": false, "priority": []any{"HIGH", "URGENT"},
-		"assigneeId": "u1", "askedByMe": true, "answeredSince": "2026-11-01T00:00:00Z",
+		"assigneeRef": "u1", "askedByMe": true, "answeredSince": "2026-11-01T00:00:00Z",
 	}
 	if !reflect.DeepEqual(v, want) {
 		t.Fatalf("variables = %v, want exactly %v", v, want)
@@ -312,7 +312,7 @@ func TestQuestionListSendsExactlyTheFiltersGiven(t *testing.T) {
 	c, _, _ = runQuestion(t, map[string]string{"Questions": `{"data":{"questions":{"total":0,"items":[]}}}`},
 		"list", "--awaiting-me", "--unassigned", "--asked-by-worker", "w1", "--asked-by-app", "a1", "--authorizes=false", "--tier", "SIGNED", "--sort", "PRIORITY_DESC", "--limit", "5", "--offset", "10", "--state", "OPEN,STALE")
 	want = map[string]any{
-		"awaitingMe": true, "unassigned": true, "askedByWorkerId": "w1", "askedByAppId": "a1", "authorizes": false,
+		"awaitingMe": true, "unassigned": true, "askedByWorkerRef": "w1", "askedByAppRef": "a1", "authorizes": false,
 		"tier": "SIGNED", "sort": "PRIORITY_DESC", "limit": float64(5), "offset": float64(10), "state": []any{"OPEN", "STALE"},
 	}
 	if v := questionOnlyOp(t, c, "Questions"); !reflect.DeepEqual(v, want) {

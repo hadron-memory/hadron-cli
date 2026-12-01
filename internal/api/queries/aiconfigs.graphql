@@ -87,7 +87,7 @@ mutation UpdateAiServiceConfig(
   $params: JSON
 ) {
   updateAiServiceConfig(
-    id: $id
+    ref: $id
     name: $name
     provider: $provider
     model: $model
@@ -100,7 +100,7 @@ mutation UpdateAiServiceConfig(
 }
 
 mutation DeleteAiServiceConfig($id: ID!) {
-  deleteAiServiceConfig(id: $id)
+  deleteAiServiceConfig(ref: $id)
 }
 
 # cli#1882: ResolveAiServiceConfigs plus the server-computed `urn`. A separate

@@ -1898,6 +1898,11 @@ type AgentTeamEvent {
   type: String!
 
   """
+  #3941 — the event's computed address hrn:appevent:<root>:<app-slug>:<event-id> (hrn:node:hadronmemory.com:specs:cor:urn:010:01, App event row; never stored: composed from the App's current urn plus the event id, so after an App rename only the new spelling is emitted while both spellings keep resolving through the alias map). resolveUrn resolves it behind the gate agentTeamEvents applies. Null only when the stored App urn cannot compose.
+  """
+  urn: String
+
+  """
   #1706 — alarms only: who the alarm wakes and when, nearest owner first (hrn:node:hadronmemory.com:specs:cor:agt:050:19). Null for an ordinary event.
   """
   wakes: [AgentTeamAlarmSchedule!]
@@ -9795,7 +9800,7 @@ type Mutation {
   (CLONE_BASE_UNUSABLE, CLONE_IMPORT_UNUSABLE). A refusal's blocker subjects carry a name only when you can read the
   subject; otherwise only a position. The clone's origin is Agent.clonedFromAgentRef.
   #5203: an empty or omitted name keeps the source's name. With no slug, the slug is derived from the name and never
-  refuses the clone: it skips a reserved word and any taken slug, a deleted holder's included, as base, base-2, base-3.
+  refuses the clone: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609), as base, base-2, base-3.
   """
   cloneAgent(name: String, slug: String, source: ID!, target: ID!): Agent!
 
@@ -9946,7 +9951,7 @@ type Mutation {
     resetContextAfterTask: Boolean
 
     """
-    #5203: the slug to store, when the caller chose one. It is validated, not derived: a reserved word or a malformed slug is BAD_USER_INPUT and a taken one is refused as before. Omitted or null: the slug is derived from name, and a derived slug never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
+    #5203: the slug to store, when the caller chose one. It is validated, not derived: a reserved word or a malformed slug is BAD_USER_INPUT and a taken one is refused as before. Omitted or null: the slug is derived from name, and a derived slug never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609), as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
     """
     slug: String
     surfaces: [String!]
@@ -10162,7 +10167,7 @@ type Mutation {
 
     """
     #5203: the App's slug, when the caller chose one; a taken one is refused CONFLICT. Omitted: the slug is derived
-    from name and never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included,
+    from name and never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609),
     as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
     """
     urn: String
@@ -10188,7 +10193,8 @@ type Mutation {
   be attached through this operation. Name determines the slug (a name that
   yields no slug uses "untitled"). A slug another memory holds, live or
   deleted, is aliased to a free URN: a name-derived slug never takes over a
-  deleted holder, which stays restorable (the #5203 gate's choice), and a
+  deleted holder, which stays restorable (the #5203 gate's choice), nor an
+  address a URN alias still forwards (#5609), and a
   create that loses a concurrent race for its URN takes the next alias rather
   than failing. Refusals: FORBIDDEN, AGENT_NOT_INSTALLED,
   BAD_USER_INPUT (empty name). Installation and tenant ownership/membership are checked in the
@@ -10355,7 +10361,7 @@ type Mutation {
     shortDescription: String
 
     """
-    #5203: the slug to store, when the caller chose one. It is validated, not derived: a reserved word or a malformed slug is BAD_USER_INPUT and a taken one is refused as before. Omitted or null: the slug is derived from name, and a derived slug never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
+    #5203: the slug to store, when the caller chose one. It is validated, not derived: a reserved word or a malformed slug is BAD_USER_INPUT and a taken one is refused as before. Omitted or null: the slug is derived from name, and a derived slug never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609), as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
     """
     slug: String
     source: String
@@ -10403,7 +10409,8 @@ type Mutation {
   The install is rechecked as live and licensed in the deciding transaction.
   A name collision of an app or knowledge memory, with a live or a deleted
   memory, is aliased to a free URN: a name-derived slug never takes over a
-  deleted holder, which stays restorable (the #5203 gate's choice), and a
+  deleted holder, which stays restorable (the #5203 gate's choice), nor an
+  address a URN alias still forwards (#5609), and a
   create that loses a concurrent race for its URN takes the next alias rather
   than failing. Personal and private memories follow the rule below instead.
   
@@ -10906,9 +10913,10 @@ type Mutation {
   036-ai-service-config: delete a named AI config (hard delete; the
   resolution walk simply no longer finds it).
   
-  Auth: admin rights on the owning entity (as aiServiceConfigs).
+  Auth: admin rights on the owning entity (as aiServiceConfigs). ref (#5280): the config's
+  id or its hrn:aiconf: URN.
   """
-  deleteAiServiceConfig(id: ID!): Boolean!
+  deleteAiServiceConfig(ref: ID!): Boolean!
 
   """
   Soft-delete an App.
@@ -11695,6 +11703,13 @@ type Mutation {
   fails authentication: ENCRYPTION_INCOMPLETE with operation
   PROMOTE_ANONYMOUS_MEMORY, progressCommitted false and the same extensions
   as encryptMemory, and nothing is committed.
+  
+  The linked memory gets a new URN and the one it had stays an alias. An
+  encrypted promotion roots it under the user's handle; where the stored
+  handle cannot be a URN root, or the user does not hold that name, the
+  organization root is kept and the promotion still succeeds. A plaintext
+  promotion keeps the organization root
+  (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
   
   Accepts the entity's ID or URN.
   """
@@ -12605,6 +12620,12 @@ type Mutation {
   resolves to a concrete nodeRef before calling this.
   By default RENDERS the task: returns the assembled instructions (node content
   with {{arg}} substitution and referenced nodes) for an LLM agent to execute.
+  args is a JSON object. {{a.b}} resolves a nested value; a whole object or
+  array renders as compact JSON ({{a}} HTML-escaped, {{{a}}} raw); a string,
+  number or boolean renders as its text; a null or absent value renders empty.
+  A section over an object or array renders once and does not iterate. Every
+  render surface applies the same rule
+  (hrn:node:hadronmemory.com:specs:cor:api:060:05).
   Pass appRef (App PK or URN) to EXECUTE instead (#529): the server mints a
   MANUAL app run for the resolved task under that App and returns the run id
   (poll appRun(ref:) for status + output). runAsSelf attributes the run to
@@ -12746,13 +12767,13 @@ type Mutation {
   setAppAgentBootPrompt(agentRef: String!, appRef: String!, nodeRef: String): AppAgent!
 
   """
-  #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): set (configId) or clear (null) the App's chatbot
+  #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): set (configRef) or clear (null) the App's chatbot
   AI config. Whoever manages the App, a platform admin included even on a user-owned App: choosing a config reads,
-  sets and tests no key. A person acting as themselves. configId must be one of THIS App's own configs; another
-  App's, a deleted one and an unknown id all get the same AiServiceConfigNotFoundError. A disabled own config is
+  sets and tests no key. A person acting as themselves. configRef (#5280: an id or an hrn:aiconf: URN) must be one of THIS App's own configs; another
+  App's, a deleted one and an unknown ref all get the same AiServiceConfigNotFoundError. A disabled own config is
   accepted and skipped at turn time until it is enabled again.
   """
-  setAppChatbotAiConfig(appRef: ID!, configId: ID): App!
+  setAppChatbotAiConfig(appRef: ID!, configRef: ID): App!
 
   """
   App managers only; omitted preserves, null refuses. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
@@ -13202,7 +13223,7 @@ type Mutation {
   takeSessionCheckpoint(sessionId: ID!): String
 
   """
-  #1378: test a SAVED config by id with one small real call, through the same
+  #1378: test a SAVED config by ref (#5280: id or hrn:aiconf: URN) with one small real call, through the same
   client, endpoint and egress guard a run uses; the stored key never leaves
   the server. The override argument tests edited values without saving them. Auth: as
   updateAiServiceConfig; refused under impersonation. Every test that
@@ -13218,7 +13239,7 @@ type Mutation {
   ai-config-test-chat) under the same one rate-limit unit. Absent or false,
   the result and the call are exactly what they were.
   """
-  testAiServiceConfig(chatProbe: Boolean = false, id: ID!, override: AiServiceConfigTestOverride): AiServiceConfigTestResult!
+  testAiServiceConfig(chatProbe: Boolean = false, override: AiServiceConfigTestOverride, ref: ID!): AiServiceConfigTestResult!
   testExchangeConnection(id: ID!): Boolean!
 
   """
@@ -13381,6 +13402,8 @@ type Mutation {
 
   """
   036-ai-service-config: update a named AI config. All fields optional.
+  ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+  by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
   
   apiKey semantics: omitted = keep the stored key; empty string =
   clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -13402,11 +13425,11 @@ type Mutation {
     #1373: omitted = unchanged; null or empty string = clear (provider default).
     """
     endpoint: String
-    id: ID!
     model: String
     name: String
     params: JSON
     provider: String
+    ref: ID!
   ): AiServiceConfig!
 
   """
@@ -18120,18 +18143,26 @@ type Query {
     #4428 — every question in the memories of this App that the caller can read. Not with logRef.
     """
     appRef: ID
-    askedByAppId: ID
+
+    """
+    #5280 — asked by this App (id or URN). An App that does not exist, a deleted one and one the caller may not read all match no question.
+    """
+    askedByAppRef: ID
 
     """
     #4428 — the caller asked it (same worker with a person behind it, same user, or same bare App key).
     """
     askedByMe: Boolean
-    askedByWorkerId: ID
 
     """
-    #4428 — the question's effective assignee is this user (an account merged into theirs matches).
+    #5280 — asked by this worker (id or URN; a retired worker still matches). A worker that does not exist and one the caller may not read both match no question.
     """
-    assigneeId: ID
+    askedByWorkerRef: ID
+
+    """
+    #4428 — the question's effective assignee is this user (an account merged into theirs matches). #5280: a user id or hrn:user:<handle>; one that names nothing matches no question.
+    """
+    assigneeRef: ID
     authorizes: Boolean
     awaitingMe: Boolean
     limit: Int = 20
@@ -18143,7 +18174,7 @@ type Query {
     tier: QuestionTier
 
     """
-    #4428 — true: no effective assignee. With assigneeId, either match is kept; false alone: has one.
+    #4428 — true: no effective assignee. With assigneeRef, either match is kept; false alone: has one.
     """
     unassigned: Boolean
   ): QuestionPage!
@@ -18159,9 +18190,9 @@ type Query {
   rateLimitPolicies: [RateLimitPolicy!]!
 
   """
-  Inspect live edges and accessible deleted endpoints in one memory you can read and write. Default 20, maximum 200. edgeIds (1 to 200 ids) restricts the result, total included, to those edges; an id that is not a visible edge of this memory is absent. hrn:node:hadronmemory.com:specs:cor:api:110:02
+  Inspect live edges and accessible deleted endpoints in one memory you can read and write. Default 20, maximum 200. edgeRefs (1 to 200 edge ids or fully qualified edge URNs, #5280) restricts the result, total included, to those edges; a ref that is not a visible edge of this memory is absent. hrn:node:hadronmemory.com:specs:cor:api:110:02
   """
-  recoveryEdges(edgeIds: [ID!], limit: Int = 20, memoryRef: ID!, offset: Int = 0): RecoveryEdgesPage!
+  recoveryEdges(edgeRefs: [ID!], limit: Int = 20, memoryRef: ID!, offset: Int = 0): RecoveryEdgesPage!
 
   """
   Read a retained deleted node in a live memory that you can read and write. Returns the stored body without expanding templates or includes. hrn:node:hadronmemory.com:specs:cor:dmo:010:04
@@ -18223,6 +18254,8 @@ type Query {
   NOTE this is NOT the legacy MCP hadron_run_action bundle, which does a
   literal placeholder replace and inlines every outgoing edge. Where the two
   differ, this one matches execution.
+  
+  args render as runTask renders them: see runTask.
   
   nodeRef is a node PK or a fully-qualified URN (cor:api:140). Denied and
   missing both raise NODE_NOT_FOUND - no existence oracle.
@@ -18320,7 +18353,7 @@ type Query {
   Access is checked by kind: memory records use the memory-record read gate; nodes use the
   readable-memory set; organizations require membership (or platform administration);
   agents admit public visibility or owner/org access; Apps admit owner/org access;
-  workers use the shared worker-read gate. Users resolve for themselves, a platform
+  workers use the shared worker-read gate; App events (hrn:appevent) use the gate of agentTeamEvents. Users resolve for themselves, a platform
   administrator, or a caller who shares an organization with them. App runs require org
   access, and node revisions use their captured memory (falling back to the current
   node's memory); a retracted comment's revision history resolves only for memory
