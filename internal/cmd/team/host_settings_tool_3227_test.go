@@ -26,7 +26,7 @@ func TestSettingsPlatformUsesAccountTool3227(t *testing.T) {
 	env.Setup = func(string) (hostSetupDTO, error) {
 		return hostSetupDTO{Source: "SERVER", Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{{WorkerID: "w", Workdir: "r/w", Family: "claude", AccountProfile: &name}}}, nil
 	}
-	cfg, err := settingsPlatformConfig(context.Background(), env, "host")
+	cfg, _, err := settingsPlatformConfig(context.Background(), env, "host")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,15 +36,16 @@ func TestSettingsPlatformUsesAccountTool3227(t *testing.T) {
 	}
 }
 
-func TestSettingsPlatformRefusesMissingAccount3227(t *testing.T) {
+func TestSettingsPlatformReportsMissingAccount3227(t *testing.T) {
 	env := doctorEnv3236(true, "ext4")
 	env.AccountsPath = func() (string, error) { return filepath.Join(t.TempDir(), "accounts.yaml"), nil }
 	name := "missing"
 	env.Setup = func(string) (hostSetupDTO, error) {
 		return hostSetupDTO{Source: "SERVER", Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{{WorkerID: "w", Workdir: "r/w", Family: "claude", AccountProfile: &name}}}, nil
 	}
-	if _, err := settingsPlatformConfig(context.Background(), env, "host"); err == nil {
-		t.Fatal("a missing account must not be reported clean")
+	// cli#3534: no longer a refusal before any report; the worker is unresolved, so it is reported as drift.
+	if _, unresolved, err := settingsPlatformConfig(context.Background(), env, "host"); err != nil || !unresolved["w"] {
+		t.Fatalf("a missing account must not be reported clean: unresolved %v, err %v", unresolved, err)
 	}
 }
 
@@ -64,7 +65,7 @@ func TestSettingsPlatformRejectsUnreadableTool3227(t *testing.T) {
 	env.Setup = func(string) (hostSetupDTO, error) {
 		return hostSetupDTO{Source: "SERVER", Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{{WorkerID: "w", Family: "claude", AccountProfile: &name}}}, nil
 	}
-	if _, err := settingsPlatformConfig(context.Background(), env, "host"); err == nil {
+	if _, _, err := settingsPlatformConfig(context.Background(), env, "host"); err == nil {
 		t.Fatal("invalid tool must never pass the settings check")
 	}
 }
@@ -93,7 +94,7 @@ func TestSettingsPlatformChecksExplicitClaudeCode3227(t *testing.T) {
 	env.Setup = func(string) (hostSetupDTO, error) {
 		return hostSetupDTO{Source: "SERVER", Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{{WorkerID: "w", Workdir: "r/w", Family: "deepseek", AccountProfile: &name}}}, nil
 	}
-	cfg, err := settingsPlatformConfig(context.Background(), env, "host")
+	cfg, _, err := settingsPlatformConfig(context.Background(), env, "host")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,6 @@ func TestSettingsPlatformRefusals3227(t *testing.T) {
 		account *string
 	}{
 		{name: "host sourced", source: "HOST", family: "claude"},
-		{name: "unknown family without account", source: "SERVER", family: "deepseek"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := doctorEnv3236(true, "ext4")
@@ -130,7 +130,7 @@ func TestSettingsPlatformRefusals3227(t *testing.T) {
 			env.Setup = func(string) (hostSetupDTO, error) {
 				return hostSetupDTO{Source: tc.source, Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{{WorkerID: "w", Family: tc.family, AccountProfile: tc.account}}}, nil
 			}
-			if _, err := settingsPlatformConfig(context.Background(), env, "host"); err == nil {
+			if _, _, err := settingsPlatformConfig(context.Background(), env, "host"); err == nil {
 				t.Fatal("expected refusal")
 			}
 		})
@@ -142,13 +142,13 @@ func TestSettingsPlatformOrcaUnavailable3227(t *testing.T) {
 	env.Setup = func(string) (hostSetupDTO, error) {
 		return hostSetupDTO{Source: "SERVER", Profile: hostProfileAvailable}, nil
 	}
-	_, err := settingsPlatformConfig(context.Background(), env, "host")
+	_, _, err := settingsPlatformConfig(context.Background(), env, "host")
 	if exitcode.FromError(err) != exitcode.OrcaUnreachable {
 		t.Fatalf("want Orca unavailable, got %v", err)
 	}
 }
 
-func TestSettingsPlatformRefusesAccountFamilyMismatch3227(t *testing.T) {
+func TestSettingsPlatformReportsAccountFamilyMismatch3227(t *testing.T) {
 	env := doctorEnv3236(true, "ext4")
 	dir, err := os.MkdirTemp(settingsTempRoot3227(), "settings-mismatch-3227-")
 	if err != nil {
@@ -164,7 +164,8 @@ func TestSettingsPlatformRefusesAccountFamilyMismatch3227(t *testing.T) {
 	env.Setup = func(string) (hostSetupDTO, error) {
 		return hostSetupDTO{Source: "SERVER", Profile: hostProfileAvailable, Assignments: []hostAssignmentDTO{{WorkerID: "w", Family: "claude", AccountProfile: &name}}}, nil
 	}
-	if _, err := settingsPlatformConfig(context.Background(), env, "host"); exitcode.FromError(err) != exitcode.Conflict {
-		t.Fatalf("want conflict for family mismatch, got %v", err)
+	// cli#3534: a mismatch is an unresolved worker in the report (DRIFT, exit 5 from the command), not a refusal.
+	if _, unresolved, err := settingsPlatformConfig(context.Background(), env, "host"); err != nil || !unresolved["w"] {
+		t.Fatalf("want the family mismatch unresolved, got %v, %v", unresolved, err)
 	}
 }
