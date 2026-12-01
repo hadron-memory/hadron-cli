@@ -37,7 +37,8 @@ type taskWarningDTO struct {
 // task object, plus its warnings ([] when none).
 type taskMutationDTO struct {
 	taskDTO
-	Warnings []taskWarningDTO `json:"warnings"`
+	Warnings []taskWarningDTO       `json:"warnings"`
+	Schedule *taskCreateScheduleDTO `json:"schedule,omitempty"`
 }
 
 // taskWarningsFor projects the sink's warnings for one mutation's response
@@ -63,7 +64,11 @@ func taskWarningsFrom(w api.ResponseWarning) taskWarningDTO {
 // the JSON object) exactly as before, then, in text mode, one stderr line per
 // warning.
 func writeTaskMutation(f *cmdutil.Factory, task taskDTO, warnings []taskWarningDTO, receipt func(io.Writer) error) error {
-	if err := output.Write(f.IOStreams, f.JSON, taskMutationDTO{taskDTO: task, Warnings: warnings}, receipt); err != nil {
+	return writeTaskMutationSchedule(f, task, warnings, nil, receipt)
+}
+
+func writeTaskMutationSchedule(f *cmdutil.Factory, task taskDTO, warnings []taskWarningDTO, schedule *taskCreateScheduleDTO, receipt func(io.Writer) error) error {
+	if err := output.Write(f.IOStreams, f.JSON, taskMutationDTO{taskDTO: task, Warnings: warnings, Schedule: schedule}, receipt); err != nil {
 		return err
 	}
 	if f.JSON {
