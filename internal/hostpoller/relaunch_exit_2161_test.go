@@ -410,3 +410,88 @@ func TestAnExitRelaunchIsRecordedAsOneS10RowAndARefusedOneIsNot2161(t *testing.T
 		})
 	}
 }
+
+// hadron-cli#3517 (coverage pin for #3514): the two relaunch budgets, driven
+// end to end through the poller. A full reset budget (12 an hour, D-2026-12-01-R5)
+// refuses the 13th proven reset with the cap-reached reason and spends nothing
+// else; the stamp is still consumed; the ordinary two-sweep recovery that
+// follows charges the crash budget (3 an hour) and stops at it. Mutant it
+// kills: the ordinary path charging rec.Resets (or the reset path charging
+// rec.Attempts), which leaves the attempts empty or the resets moving.
+func TestResetLimitFallsBackToCrashBudget3517(t *testing.T) {
+	f := newExitFixture2161(t)
+	var notices []string
+	f.p.relaunch.Notice = func(_ context.Context, _ hostrelaunch.Target, r hostrelaunch.Result) error {
+		notices = append(notices, r.Reason)
+		return nil
+	}
+	now := f.p.now().UTC()
+	resets := make([]time.Time, 12)
+	for i := range resets {
+		resets[i] = now.Add(-time.Minute)
+	}
+	f.journal["id-iris"] = hostrelaunch.Record{Resets: resets}
+	f.run(t)
+
+	// The 13th proven reset: refused, reported as the cap, stamp used up.
+	f.writeStamp(t, "id-iris", "still-open", time.Second)
+	before := len(f.loggedReasons())
+	close(f.old.done)
+	f.awaitPass(t)
+	if got := f.loggedReasons()[before:]; len(got) != 1 || got[0] != hostrelaunch.ResetLimited {
+		t.Fatalf("the 13th proven reset logged %v, want %q", got, hostrelaunch.ResetLimited)
+	}
+	if len(notices) != 1 || notices[0] != hostrelaunch.ResetLimited {
+		t.Fatalf("the cap was reported as %v", notices)
+	}
+	if f.launchCount() != 0 {
+		t.Fatal("a reset past the cap launched")
+	}
+	if _, err := os.Lstat(f.stamp); !os.IsNotExist(err) {
+		t.Fatalf("the refused stamp was not consumed: %v", err)
+	}
+	if rec := f.journal["id-iris"]; len(rec.Resets) != 12 || len(rec.Attempts) != 0 {
+		t.Fatalf("a refused reset moved a budget: %+v", rec)
+	}
+
+	// Back to the ordinary sweep.
+	f.stop()
+	if err := <-f.done; err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	f.done <- nil // for the cleanup
+
+	step := func() {
+		t.Helper()
+		if err := f.p.Step(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		f.p.Wait()
+	}
+	// Three ordinary recoveries (two absent sweeps each) charge `attempts`,
+	// never the reset budget; the agent dies between them.
+	for i := 1; i <= 3; i++ {
+		step()
+		step()
+		if f.launchCount() != i {
+			t.Fatalf("ordinary recovery %d: %d launches", i, f.launchCount())
+		}
+		if rec := f.journal["id-iris"]; len(rec.Attempts) != i || len(rec.Resets) != 12 {
+			t.Fatalf("ordinary recovery %d charged the wrong budget: %+v", i, rec)
+		}
+		close(f.agent.done)
+	}
+	// The fourth stops at the crash budget of 3.
+	before = len(f.loggedReasons())
+	step()
+	step()
+	if f.launchCount() != 3 {
+		t.Fatalf("a 4th ordinary recovery launched: %d", f.launchCount())
+	}
+	if rec := f.journal["id-iris"]; len(rec.Attempts) != 3 || len(rec.Resets) != 12 {
+		t.Fatalf("the crash budget moved past its cap: %+v", rec)
+	}
+	if got := f.loggedReasons()[before:]; len(got) == 0 || got[len(got)-1] != hostrelaunch.RateLimited {
+		t.Fatalf("the 4th recovery logged %v, want %q", got, hostrelaunch.RateLimited)
+	}
+}

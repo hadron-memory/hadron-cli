@@ -465,9 +465,9 @@ attempt; the persistent limit is three per worker per rolling hour. Restart
 preserves that budget but requires two fresh absence observations. A proven
 context-reset exit instead uses its own cap of 12 per worker per rolling hour;
 past it the local reason is RELAUNCH_RESET_LIMITED, reported as CAP_REACHED.
-Launch
-uses the profile and a fresh recover prompt, never --resume or session start.
-Only its own pinned process can pass verification or be stopped on failure.
+Launch uses the profile and a fresh recover prompt, never --resume or session
+start. Only its own pinned process can pass verification or be stopped on
+failure.
 Plain bindings work without Git. Host up reports this work; it never launches
 an open-session agent. Relaunch JSON events name workerId/sessionId/reason
 and attempt; noticeFailed plus localCause/noticeCause exposes a local or
