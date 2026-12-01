@@ -156,6 +156,13 @@ func (c searchNodesFallbackClient) MakeRequest(ctx context.Context, req *graphql
 	if err == nil || shape.HadNullEntry() || !IsFrameworkValidationOnlyFor(err, "encryptedLeftOut") {
 		return err
 	}
+	// Hardening (cli#3529): a spec-conforming server raises a validation error
+	// before execution and returns no data. A response that carries search
+	// data beside the refusal is one we cannot vouch for; return the original
+	// error rather than let a retry replace that data.
+	if d, ok := resp.Data.(*gen.SearchNodesResponse); ok && d != nil && d.FindNodes != nil {
+		return err
+	}
 	const field = "\n\t\tencryptedLeftOut"
 	if strings.Count(req.Query, field) != 1 {
 		return err
