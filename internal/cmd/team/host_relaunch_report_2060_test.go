@@ -28,6 +28,7 @@ func TestRelaunchRepairWireUsesOnlyHonestClosedOutcomes2060(t *testing.T) {
 		{name: "create", status: hostrelaunch.Failed, reason: hostrelaunch.LaunchFailed, failure: "TERMINAL_CREATE_REFUSED", repair: "RELAUNCH_FAILED", repairReason: "TERMINAL_CREATE_REFUSED", attempt: 1},
 		{name: "exit", status: hostrelaunch.Failed, reason: hostrelaunch.LaunchFailed, failure: "LAUNCH_EXIT_NONZERO", repair: "RELAUNCH_FAILED", repairReason: "LAUNCH_EXIT_NONZERO", attempt: 1},
 		{name: "cap", status: hostrelaunch.Skipped, reason: hostrelaunch.RateLimited, repair: "CAP_REACHED"},
+		{name: "reset cap", status: hostrelaunch.Skipped, reason: hostrelaunch.ResetLimited, repair: "CAP_REACHED"},
 		{name: "success", status: hostrelaunch.Applied, reason: "TERMINAL_MISSING", repair: "RELAUNCHED", attempt: 1},
 		{name: "unproven", status: hostrelaunch.Skipped, reason: hostrelaunch.Unproven},
 		{name: "unclassified failure", status: hostrelaunch.Failed, reason: hostrelaunch.VerifyFailed, reject: true},

@@ -65773,6 +65773,58 @@ var AllHostSetupSource = []HostSetupSource{
 	HostSetupSourceServer,
 }
 
+// HostStatusLeaveAloneResponse is returned by HostStatusLeaveAlone on success.
+type HostStatusLeaveAloneResponse struct {
+	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
+	// NAME (#1015), the ergonomic handle a human already knows. The name form is
+	// ADDITIVE: it is activated by appRef, since a name is unique only within an
+	// App. Without appRef the ref must be an id or URN, and anything else refuses
+	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
+	// checked against it, so a typo'd URN never degrades into a roster search.
+	//
+	// Selecting `prompt` re-renders the worker's boot briefing live from the
+	// role agent's template — the read that lets an agent recover a briefing it
+	// lost to a context compaction, instead of opening a second session or
+	// forcing a takeover of itself.
+	//
+	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
+	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
+	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
+	// them; the working-state fields stay masked unless the caller participates
+	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
+	// user-owned App, or the App's own key). An anonymous caller, another App's
+	// key or run, a support session outside the App's org and a deleted App are
+	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
+	// participant-only: its gate runs BEFORE the lookup and a denial is reported
+	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
+	Worker *HostStatusLeaveAloneWorker `json:"worker"`
+}
+
+// GetWorker returns HostStatusLeaveAloneResponse.Worker, and is useful for accessing the field via an interface.
+func (v *HostStatusLeaveAloneResponse) GetWorker() *HostStatusLeaveAloneWorker { return v.Worker }
+
+// HostStatusLeaveAloneWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type HostStatusLeaveAloneWorker struct {
+	Id string `json:"id"`
+	// #4224 (S3 of #4229): the leave-alone marker (setWorkerLeaveAlone). A host's sweep observes and reports a marked worker and never starts, stops or repairs it. WORKING-STATE field (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): null for a caller who may see only the worker's profile.
+	LeaveAlone *bool `json:"leaveAlone"`
+}
+
+// GetId returns HostStatusLeaveAloneWorker.Id, and is useful for accessing the field via an interface.
+func (v *HostStatusLeaveAloneWorker) GetId() string { return v.Id }
+
+// GetLeaveAlone returns HostStatusLeaveAloneWorker.LeaveAlone, and is useful for accessing the field via an interface.
+func (v *HostStatusLeaveAloneWorker) GetLeaveAlone() *bool { return v.LeaveAlone }
+
 // HostSweepIdentityHostDesiredState includes the requested fields of the GraphQL type HostDesiredState.
 // The GraphQL type's documentation follows.
 //
@@ -65934,6 +65986,114 @@ type HostSweepRunsResponse struct {
 func (v *HostSweepRunsResponse) GetHostSweepRuns() []*HostSweepRunsHostSweepRunsHostSweepRun {
 	return v.HostSweepRuns
 }
+
+// HostUpWorkerRepairResponse is returned by HostUpWorkerRepair on success.
+type HostUpWorkerRepairResponse struct {
+	// One Worker by ref (#974) — its id, its URN (#991), or (with appRef) its
+	// NAME (#1015), the ergonomic handle a human already knows. The name form is
+	// ADDITIVE: it is activated by appRef, since a name is unique only within an
+	// App. Without appRef the ref must be an id or URN, and anything else refuses
+	// WORKER_NOT_FOUND as before. An id or URN wins over appRef rather than being
+	// checked against it, so a typo'd URN never degrades into a roster search.
+	//
+	// Selecting `prompt` re-renders the worker's boot briefing live from the
+	// role agent's template — the read that lets an agent recover a briefing it
+	// lost to a context compaction, instead of opening a second session or
+	// forcing a takeover of itself.
+	//
+	// Authorization (#1149, hrn:node:hadronmemory.com:specs:cor:dmo:050:11): by id or URN,
+	// any signed-in user reads the worker's PROFILE (identity scalars, appName,
+	// ownerName, appUrn), and `agent` when the Agent's own visibility admits
+	// them; the working-state fields stay masked unless the caller participates
+	// in the App (an AppMember at any role, org CONTRIBUTOR+, the owner of a
+	// user-owned App, or the App's own key). An anonymous caller, another App's
+	// key or run, a support session outside the App's org and a deleted App are
+	// refused WORKER_NOT_FOUND exactly as an absent worker. The NAME form stays
+	// participant-only: its gate runs BEFORE the lookup and a denial is reported
+	// as WORKER_NOT_FOUND, so the roster is not an existence oracle.
+	Worker *HostUpWorkerRepairWorker `json:"worker"`
+}
+
+// GetWorker returns HostUpWorkerRepairResponse.Worker, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairResponse) GetWorker() *HostUpWorkerRepairWorker { return v.Worker }
+
+// HostUpWorkerRepairWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type HostUpWorkerRepairWorker struct {
+	Id string `json:"id"`
+	// #2771 (proposed hrn:node:hadronmemory.com:specs:cor:agt:070:09) — the latest terminal report a host made for this worker. Stored; since #4933 a fresh report from a host that
+	// registers the worker and shows an agent withholds the platform's desired-running start on every host (hrn:node:hadronmemory.com:specs:cor:agt:070:08), and it decides nothing else;
+	// judge its age from checkedAt. Null until a host reports, and masked to null on the same read gate as checkStatus.
+	Terminal *HostUpWorkerRepairWorkerTerminal `json:"terminal"`
+}
+
+// GetId returns HostUpWorkerRepairWorker.Id, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorker) GetId() string { return v.Id }
+
+// GetTerminal returns HostUpWorkerRepairWorker.Terminal, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorker) GetTerminal() *HostUpWorkerRepairWorkerTerminal { return v.Terminal }
+
+// HostUpWorkerRepairWorkerTerminal includes the requested fields of the GraphQL type WorkerTerminal.
+// The GraphQL type's documentation follows.
+//
+// #2771 (proposed hrn:node:hadronmemory.com:specs:cor:agt:070:09) — a worker's latest terminal report, stored as the
+// server built it. It decides nothing (no check status, availability, matcher, stall rule or alarm). Judge its age
+// from checkedAt and reportedAt. Null until a host first reports; null to a reader without the Working-state gate.
+type HostUpWorkerRepairWorkerTerminal struct {
+	Host *HostUpWorkerRepairWorkerTerminalHost `json:"host"`
+	// When the host classified the terminal.
+	CheckedAt string `json:"checkedAt"`
+	// When the server stored the report.
+	ReportedAt string `json:"reportedAt"`
+	// #4247 — what the host did about this dark worker, stored for RELAUNCH_REFUSED and RELAUNCH_FAILED only. Null for the
+	// other outcomes (they are not stored) and when the report carried none; the next report replaces it.
+	Repair *WorkerTerminalRepair `json:"repair"`
+	// #4247 — why the relaunch was refused or failed. Null exactly when repair is.
+	RepairReason *WorkerTerminalRepairReason `json:"repairReason"`
+	// #4247 — the relaunch's attempt number, at least 1. Null exactly when repair is.
+	RepairAttempt *int `json:"repairAttempt"`
+}
+
+// GetHost returns HostUpWorkerRepairWorkerTerminal.Host, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetHost() *HostUpWorkerRepairWorkerTerminalHost {
+	return v.Host
+}
+
+// GetCheckedAt returns HostUpWorkerRepairWorkerTerminal.CheckedAt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetCheckedAt() string { return v.CheckedAt }
+
+// GetReportedAt returns HostUpWorkerRepairWorkerTerminal.ReportedAt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetReportedAt() string { return v.ReportedAt }
+
+// GetRepair returns HostUpWorkerRepairWorkerTerminal.Repair, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetRepair() *WorkerTerminalRepair { return v.Repair }
+
+// GetRepairReason returns HostUpWorkerRepairWorkerTerminal.RepairReason, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetRepairReason() *WorkerTerminalRepairReason {
+	return v.RepairReason
+}
+
+// GetRepairAttempt returns HostUpWorkerRepairWorkerTerminal.RepairAttempt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetRepairAttempt() *int { return v.RepairAttempt }
+
+// HostUpWorkerRepairWorkerTerminalHost includes the requested fields of the GraphQL type WorkerTerminalHost.
+// The GraphQL type's documentation follows.
+//
+// #2771 — the host that made a worker's latest terminal report: its id from the key, its label from its registration.
+type HostUpWorkerRepairWorkerTerminalHost struct {
+	Id string `json:"id"`
+}
+
+// GetId returns HostUpWorkerRepairWorkerTerminalHost.Id, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminalHost) GetId() string { return v.Id }
 
 // HostUpWorkerReposResponse is returned by HostUpWorkerRepos on success.
 type HostUpWorkerReposResponse struct {
@@ -97843,7 +98003,9 @@ type SearchNodesFindNodesFindNodesResult struct {
 	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
 	// returns no hits with the same notice).
 	Degraded *string `json:"degraded"`
-	Reason   *string `json:"reason"`
+	// #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out; set with the degraded code encrypted_data_left_out, null otherwise.
+	EncryptedLeftOut []string `json:"encryptedLeftOut"`
+	Reason           *string  `json:"reason"`
 	// Spec 049 (D-2026-09-13-002): what this search was produced under. Null when no scope applied (the pre-049 accessible set, optionally org-narrowed).
 	Scope    *SearchNodesFindNodesFindNodesResultScopeSearchScopeInfo `json:"scope"`
 	Passages []*SearchNodesFindNodesFindNodesResultPassagesPassage    `json:"passages"`
@@ -97855,6 +98017,11 @@ func (v *SearchNodesFindNodesFindNodesResult) GetTotal() *int { return v.Total }
 
 // GetDegraded returns SearchNodesFindNodesFindNodesResult.Degraded, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetDegraded() *string { return v.Degraded }
+
+// GetEncryptedLeftOut returns SearchNodesFindNodesFindNodesResult.EncryptedLeftOut, and is useful for accessing the field via an interface.
+func (v *SearchNodesFindNodesFindNodesResult) GetEncryptedLeftOut() []string {
+	return v.EncryptedLeftOut
+}
 
 // GetReason returns SearchNodesFindNodesFindNodesResult.Reason, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetReason() *string { return v.Reason }
@@ -106445,55 +106612,6 @@ func (v *SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference) 
 	return v.Text
 }
 
-// SpecBacklinksResponse is returned by SpecBacklinks on success.
-type SpecBacklinksResponse struct {
-	// #1449 — what refers to the spec at loc in a spec corpus (any memory since
-	// #1591): node URNs in the corpus text (inside URLs too) plus real edges from
-	// corpus nodes. Exact citation, not descendants. memoryRef accepts the
-	// memory's ID or URN.
-	SpecBacklinks []*SpecBacklinksSpecBacklinksSpecReference `json:"specBacklinks"`
-}
-
-// GetSpecBacklinks returns SpecBacklinksResponse.SpecBacklinks, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksResponse) GetSpecBacklinks() []*SpecBacklinksSpecBacklinksSpecReference {
-	return v.SpecBacklinks
-}
-
-// SpecBacklinksSpecBacklinksSpecReference includes the requested fields of the GraphQL type SpecReference.
-// The GraphQL type's documentation follows.
-//
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
-// the text field it was found in and text the URN as written; for kind EDGE,
-// field is 'edge' and text the edge's relationship name.
-type SpecBacklinksSpecBacklinksSpecReference struct {
-	Kind *SpecReferenceKind `json:"kind"`
-	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
-	Field        *string `json:"field"`
-	SourceLoc    *string `json:"sourceLoc"`
-	SourceNodeId *string `json:"sourceNodeId"`
-	// The cited loc; for an edge into another memory, the target's node URN; for a pendingEdge not yet resolved to a node, its target as recorded (a loc, file id or URN).
-	TargetLoc *string `json:"targetLoc"`
-	Text      *string `json:"text"`
-}
-
-// GetKind returns SpecBacklinksSpecBacklinksSpecReference.Kind, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetKind() *SpecReferenceKind { return v.Kind }
-
-// GetField returns SpecBacklinksSpecBacklinksSpecReference.Field, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetField() *string { return v.Field }
-
-// GetSourceLoc returns SpecBacklinksSpecBacklinksSpecReference.SourceLoc, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetSourceLoc() *string { return v.SourceLoc }
-
-// GetSourceNodeId returns SpecBacklinksSpecBacklinksSpecReference.SourceNodeId, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetSourceNodeId() *string { return v.SourceNodeId }
-
-// GetTargetLoc returns SpecBacklinksSpecBacklinksSpecReference.TargetLoc, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetTargetLoc() *string { return v.TargetLoc }
-
-// GetText returns SpecBacklinksSpecBacklinksSpecReference.Text, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetText() *string { return v.Text }
-
 // SpecCorpusStateMemory includes the requested fields of the GraphQL type Memory.
 // The GraphQL type's documentation follows.
 //
@@ -107373,74 +107491,6 @@ func (v *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePa
 
 // GetText returns SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageItemsSpecReference.Text, and is useful for accessing the field via an interface.
 func (v *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageItemsSpecReference) GetText() *string {
-	return v.Text
-}
-
-// SpecUnresolvedReferencesResponse is returned by SpecUnresolvedReferences on success.
-type SpecUnresolvedReferencesResponse struct {
-	// #1449 — references in a spec corpus (any memory since #1591) that do not reach a written
-	// spec: URNs citing a missing loc or a placeholder, edges to a
-	// placeholder or to a deleted spec of the corpus, and pending edges (field pendingEdge) whose target is not
-	// a written node yet. Minting refuses while any remain.
-	SpecUnresolvedReferences []*SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference `json:"specUnresolvedReferences"`
-}
-
-// GetSpecUnresolvedReferences returns SpecUnresolvedReferencesResponse.SpecUnresolvedReferences, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesResponse) GetSpecUnresolvedReferences() []*SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference {
-	return v.SpecUnresolvedReferences
-}
-
-// SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference includes the requested fields of the GraphQL type SpecReference.
-// The GraphQL type's documentation follows.
-//
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
-// the text field it was found in and text the URN as written; for kind EDGE,
-// field is 'edge' and text the edge's relationship name.
-type SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference struct {
-	Kind *SpecReferenceKind `json:"kind"`
-	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
-	Field *string `json:"field"`
-	// Set only by specUnresolvedReferences and specUnresolvedReferencesPage.
-	Reason       *SpecReferenceProblem `json:"reason"`
-	SourceLoc    *string               `json:"sourceLoc"`
-	SourceNodeId *string               `json:"sourceNodeId"`
-	// The cited loc; for an edge into another memory, the target's node URN; for a pendingEdge not yet resolved to a node, its target as recorded (a loc, file id or URN).
-	TargetLoc *string `json:"targetLoc"`
-	Text      *string `json:"text"`
-}
-
-// GetKind returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Kind, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetKind() *SpecReferenceKind {
-	return v.Kind
-}
-
-// GetField returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Field, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetField() *string {
-	return v.Field
-}
-
-// GetReason returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Reason, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetReason() *SpecReferenceProblem {
-	return v.Reason
-}
-
-// GetSourceLoc returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.SourceLoc, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetSourceLoc() *string {
-	return v.SourceLoc
-}
-
-// GetSourceNodeId returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.SourceNodeId, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetSourceNodeId() *string {
-	return v.SourceNodeId
-}
-
-// GetTargetLoc returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.TargetLoc, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetText returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Text, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetText() *string {
 	return v.Text
 }
 
@@ -146826,6 +146876,18 @@ func (v *__HostRunPlatformInput) GetAppRef() string { return v.AppRef }
 // GetHostId returns __HostRunPlatformInput.HostId, and is useful for accessing the field via an interface.
 func (v *__HostRunPlatformInput) GetHostId() string { return v.HostId }
 
+// __HostStatusLeaveAloneInput is used internally by genqlient
+type __HostStatusLeaveAloneInput struct {
+	Ref    string `json:"ref"`
+	AppRef string `json:"appRef"`
+}
+
+// GetRef returns __HostStatusLeaveAloneInput.Ref, and is useful for accessing the field via an interface.
+func (v *__HostStatusLeaveAloneInput) GetRef() string { return v.Ref }
+
+// GetAppRef returns __HostStatusLeaveAloneInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostStatusLeaveAloneInput) GetAppRef() string { return v.AppRef }
+
 // __HostSweepIdentityInput is used internally by genqlient
 type __HostSweepIdentityInput struct {
 	AppRef string `json:"appRef"`
@@ -146853,6 +146915,18 @@ func (v *__HostSweepRunsInput) GetHostId() string { return v.HostId }
 
 // GetLimit returns __HostSweepRunsInput.Limit, and is useful for accessing the field via an interface.
 func (v *__HostSweepRunsInput) GetLimit() *int { return v.Limit }
+
+// __HostUpWorkerRepairInput is used internally by genqlient
+type __HostUpWorkerRepairInput struct {
+	Ref    string `json:"ref"`
+	AppRef string `json:"appRef"`
+}
+
+// GetRef returns __HostUpWorkerRepairInput.Ref, and is useful for accessing the field via an interface.
+func (v *__HostUpWorkerRepairInput) GetRef() string { return v.Ref }
+
+// GetAppRef returns __HostUpWorkerRepairInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostUpWorkerRepairInput) GetAppRef() string { return v.AppRef }
 
 // __HostUpWorkerReposInput is used internally by genqlient
 type __HostUpWorkerReposInput struct {
@@ -150398,18 +150472,6 @@ type __SoftDeleteAssetInput struct {
 // GetAssetId returns __SoftDeleteAssetInput.AssetId, and is useful for accessing the field via an interface.
 func (v *__SoftDeleteAssetInput) GetAssetId() string { return v.AssetId }
 
-// __SpecBacklinksInput is used internally by genqlient
-type __SpecBacklinksInput struct {
-	MemoryRef string `json:"memoryRef"`
-	Loc       string `json:"loc"`
-}
-
-// GetMemoryRef returns __SpecBacklinksInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SpecBacklinksInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetLoc returns __SpecBacklinksInput.Loc, and is useful for accessing the field via an interface.
-func (v *__SpecBacklinksInput) GetLoc() string { return v.Loc }
-
 // __SpecBacklinksPageInput is used internally by genqlient
 type __SpecBacklinksPageInput struct {
 	MemoryRef string `json:"memoryRef"`
@@ -150477,14 +150539,6 @@ func (v *__SpecPlaceholderScanInput) GetLimit() int { return v.Limit }
 
 // GetOffset returns __SpecPlaceholderScanInput.Offset, and is useful for accessing the field via an interface.
 func (v *__SpecPlaceholderScanInput) GetOffset() int { return v.Offset }
-
-// __SpecUnresolvedReferencesInput is used internally by genqlient
-type __SpecUnresolvedReferencesInput struct {
-	MemoryRef string `json:"memoryRef"`
-}
-
-// GetMemoryRef returns __SpecUnresolvedReferencesInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SpecUnresolvedReferencesInput) GetMemoryRef() string { return v.MemoryRef }
 
 // __SpecUnresolvedReferencesPageInput is used internally by genqlient
 type __SpecUnresolvedReferencesPageInput struct {
@@ -180784,6 +180838,44 @@ func HostRunPlatform(
 	return data_, err_
 }
 
+// The query executed by HostStatusLeaveAlone.
+const HostStatusLeaveAlone_Operation = `
+query HostStatusLeaveAlone ($ref: ID!, $appRef: ID!) {
+	worker(ref: $ref, appRef: $appRef) {
+		id
+		leaveAlone
+	}
+}
+`
+
+// Status needs only the marker; its reason and author are not displayed.
+func HostStatusLeaveAlone(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	appRef string,
+) (data_ *HostStatusLeaveAloneResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostStatusLeaveAlone",
+		Query:  HostStatusLeaveAlone_Operation,
+		Variables: &__HostStatusLeaveAloneInput{
+			Ref:    ref,
+			AppRef: appRef,
+		},
+	}
+
+	data_ = &HostStatusLeaveAloneResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by HostSweepIdentity.
 const HostSweepIdentity_Operation = `
 query HostSweepIdentity ($appRef: String!, $hostId: String!) {
@@ -180863,6 +180955,54 @@ func HostSweepRuns(
 	}
 
 	data_ = &HostSweepRunsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by HostUpWorkerRepair.
+const HostUpWorkerRepair_Operation = `
+query HostUpWorkerRepair ($ref: ID!, $appRef: ID!) {
+	worker(ref: $ref, appRef: $appRef) {
+		id
+		terminal {
+			host {
+				id
+			}
+			checkedAt
+			reportedAt
+			repair
+			repairReason
+			repairAttempt
+		}
+	}
+}
+`
+
+// Optional diagnostic only: a refusal or a server predating repair fields must
+// not prevent the sweep from reporting its plan.
+func HostUpWorkerRepair(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	appRef string,
+) (data_ *HostUpWorkerRepairResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostUpWorkerRepair",
+		Query:  HostUpWorkerRepair_Operation,
+		Variables: &__HostUpWorkerRepairInput{
+			Ref:    ref,
+			AppRef: appRef,
+		},
+	}
+
+	data_ = &HostUpWorkerRepairResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -192404,6 +192544,7 @@ query SearchNodes ($query: String!, $mode: FindNodesMode, $filter: NodeFilter, $
 	findNodes(query: $query, mode: $mode, filter: $filter, sortProperty: $sortProperty, limit: $limit, offset: $offset, scope: $scope, appRef: $appRef, orgRef: $orgId, expand: $expand, fields: $fields, granularity: $granularity, minScore: $minScore) {
 		total
 		degraded
+		encryptedLeftOut
 		reason
 		scope {
 			kind
@@ -195682,49 +195823,6 @@ func SoftDeleteAsset(
 	return data_, err_
 }
 
-// The query executed by SpecBacklinks.
-const SpecBacklinks_Operation = `
-query SpecBacklinks ($memoryRef: ID!, $loc: String!) {
-	specBacklinks(memoryRef: $memoryRef, loc: $loc) {
-		kind
-		field
-		sourceLoc
-		sourceNodeId
-		targetLoc
-		text
-	}
-}
-`
-
-// #1449 — what refers to the spec at loc: node URNs in the corpus text
-// (inside URLs too) plus real edges from corpus nodes. Exact citation only.
-func SpecBacklinks(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-	loc string,
-) (data_ *SpecBacklinksResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecBacklinks",
-		Query:  SpecBacklinks_Operation,
-		Variables: &__SpecBacklinksInput{
-			MemoryRef: memoryRef,
-			Loc:       loc,
-		},
-	}
-
-	data_ = &SpecBacklinksResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by SpecBacklinksPage.
 const SpecBacklinksPage_Operation = `
 query SpecBacklinksPage ($memoryRef: ID!, $loc: String!, $limit: Int!, $offset: Int!) {
@@ -196001,48 +196099,6 @@ func SpecPlaceholderScan(
 	}
 
 	data_ = &SpecPlaceholderScanResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by SpecUnresolvedReferences.
-const SpecUnresolvedReferences_Operation = `
-query SpecUnresolvedReferences ($memoryRef: ID!) {
-	specUnresolvedReferences(memoryRef: $memoryRef) {
-		kind
-		field
-		reason
-		sourceLoc
-		sourceNodeId
-		targetLoc
-		text
-	}
-}
-`
-
-// #1449 — references that do not reach a written spec. Minting refuses while
-// any remain.
-func SpecUnresolvedReferences(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-) (data_ *SpecUnresolvedReferencesResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecUnresolvedReferences",
-		Query:  SpecUnresolvedReferences_Operation,
-		Variables: &__SpecUnresolvedReferencesInput{
-			MemoryRef: memoryRef,
-		},
-	}
-
-	data_ = &SpecUnresolvedReferencesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

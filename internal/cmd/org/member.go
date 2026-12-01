@@ -180,9 +180,11 @@ func newCmdMemberRm(f *cmdutil.Factory) *cobra.Command {
 you may remove yourself. The org's last OWNER cannot be removed.
 
 The member loses the access their membership gave them, at once. The
-invitations they sent are revoked, and their grants in the org stop applying
-(they apply again if the user is re-added before they expire). Their content
-is not touched. Removing someone already removed succeeds again.
+invitations they sent are revoked. App grants they hold in the org's Apps are
+ended for good: re-adding them does not bring those back. Their organization
+action grants (` + "`hadron grant`" + `) also stop applying, but apply again if they are
+re-added while the grant is unrevoked and unexpired. Their content is not
+touched. Removing someone already removed succeeds again.
 
 <org> is the org's id, URN or root; --user is the member's id, email, handle
 or hrn:user:<handle>. On a terminal it asks for confirmation; in a script or

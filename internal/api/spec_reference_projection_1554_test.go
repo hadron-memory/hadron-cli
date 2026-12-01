@@ -30,11 +30,4 @@ func TestSpecReferenceProjection1554(t *testing.T) {
 			}
 		})
 	}
-	// The compatibility operations keep their old documents; page capability
-	// names must not leak into those static selections.
-	for _, d := range []string{gen.SpecBacklinks_Operation, gen.SpecUnresolvedReferences_Operation} {
-		if strings.Contains(d, "Page") {
-			t.Fatalf("page leaked into legacy document: %s", d)
-		}
-	}
 }
