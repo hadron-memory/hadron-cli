@@ -42,9 +42,10 @@ cancelAppRun is synchronous, so a real server never returns that.`,
 			if err != nil {
 				return err
 			}
-			resp, err := gen.CancelAppRun(cmd.Context(), client, args[0])
+			ctx, shape := api.WithGraphQLErrorShape(cmd.Context())
+			resp, err := gen.CancelAppRun(ctx, client, args[0])
 			if err != nil {
-				return api.MapRunReadError(err)
+				return api.MapAppRunFieldsError(err, shape)
 			}
 			if resp.CancelAppRun == nil {
 				return exitcode.Newf(exitcode.Error, "server returned no run")
