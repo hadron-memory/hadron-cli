@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -17,10 +18,13 @@ const (
 )
 
 // runRejectingServer answers every GraphQL request with body (HTTP 200) and
-// counts them; /capabilities is answered as a server with every switch off.
-func runRejectingServer(t *testing.T, body string) (*httptest.Server, *atomic.Int32) {
+// counts them, recording each request's operationName (cli#3529);
+// /capabilities is answered as a server with every switch off.
+func runRejectingServer(t *testing.T, body string) (*httptest.Server, *atomic.Int32, func() []string) {
 	t.Helper()
 	var n atomic.Int32
+	var mu sync.Mutex
+	var ops []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method == http.MethodGet && r.URL.Path == "/capabilities" {
@@ -32,21 +36,29 @@ func runRejectingServer(t *testing.T, body string) (*httptest.Server, *atomic.In
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		n.Add(1)
+		mu.Lock()
+		ops = append(ops, req.OperationName)
+		mu.Unlock()
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return srv, &n
+	return srv, &n, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), ops...)
+	}
 }
 
 var runCommands1428 = []struct {
 	name string
+	op   string // the GraphQL operation the command must send (cli#3529)
 	args []string
 }{
-	{"get", []string{"run", "get", "run1"}},
-	{"list", []string{"run", "list", "--app", "acme.com:ops"}},
-	{"latest", []string{"run", "latest", "acme.com:ops"}},
-	{"cancel", []string{"run", "cancel", "run1", "--yes"}},
-	{"trigger", []string{"run", "trigger", "--app", "acme.com:ops", "--entry", "hrn:node:acme.com:ops:tasks:x"}},
+	{"get", "AppRun", []string{"run", "get", "run1"}},
+	{"list", "AppRuns", []string{"run", "list", "--app", "acme.com:ops"}},
+	{"latest", "LatestAppRun", []string{"run", "latest", "acme.com:ops"}},
+	{"cancel", "CancelAppRun", []string{"run", "cancel", "run1", "--yes"}},
+	{"trigger", "TriggerAppRun", []string{"run", "trigger", "--app", "acme.com:ops", "--entry", "hrn:node:acme.com:ops:tasks:x"}},
 }
 
 // cli#1428 C1 (Holger's P3 ruling): every command that selects AppRunFields
@@ -56,7 +68,7 @@ var runCommands1428 = []struct {
 func TestRunCommandsNameMinimumServer1428(t *testing.T) {
 	for _, c := range runCommands1428 {
 		t.Run(c.name, func(t *testing.T) {
-			srv, n := runRejectingServer(t, `{"errors":[`+appRunRejectedFailureReason+`,`+appRunRejectedCost+`]}`)
+			srv, n, ops := runRejectingServer(t, `{"errors":[`+appRunRejectedFailureReason+`,`+appRunRejectedCost+`]}`)
 			f, out := testFactory(t)
 			root := NewRootCmd(f)
 			root.SilenceErrors, root.SilenceUsage = true, true
@@ -77,6 +89,9 @@ func TestRunCommandsNameMinimumServer1428(t *testing.T) {
 			if got := n.Load(); got != 1 {
 				t.Fatalf("made %d GraphQL requests, want exactly 1 (no fallback)", got)
 			}
+			if got := ops(); len(got) != 1 || got[0] != c.op {
+				t.Fatalf("sent operations %v, want [%s]", got, c.op)
+			}
 		})
 	}
 }
@@ -87,7 +102,7 @@ func TestRunCommandsNameMinimumServer1428(t *testing.T) {
 func TestRunCommandsDoNotDiagnoseAnEnvelopeWithANull1428(t *testing.T) {
 	for _, c := range runCommands1428 {
 		t.Run(c.name, func(t *testing.T) {
-			srv, _ := runRejectingServer(t, `{"errors":[null,`+appRunRejectedFailureReason+`]}`)
+			srv, _, _ := runRejectingServer(t, `{"errors":[null,`+appRunRejectedFailureReason+`]}`)
 			f, _ := testFactory(t)
 			root := NewRootCmd(f)
 			root.SilenceErrors, root.SilenceUsage = true, true
