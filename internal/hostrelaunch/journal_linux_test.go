@@ -24,7 +24,7 @@ func TestJournalPersistsGenerationAttemptsAndExcludesConcurrentRuns2060(t *testi
 		t.Fatal("concurrent writer admitted")
 	}
 	at := time.Now().UTC()
-	rec := Record{AbsentFor: "proof", AbsentSweep: 1, Attempts: []time.Time{at}}
+	rec := Record{AbsentFor: "proof", AbsentSweep: 1, Attempts: []time.Time{at}, Resets: []time.Time{at.Add(-time.Minute)}}
 	if err := s.Save("worker", rec); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestJournalPersistsGenerationAttemptsAndExcludesConcurrentRuns2060(t *testi
 	}
 	defer func() { _ = s.Close() }()
 	got, err := s.Load("worker")
-	if err != nil || s.Sweep() != 2 || len(got.Attempts) != 1 || !got.Attempts[0].Equal(at) || got.AbsentSweep != 1 {
+	if err != nil || s.Sweep() != 2 || len(got.Attempts) != 1 || !got.Attempts[0].Equal(at) || len(got.Resets) != 1 || !got.Resets[0].Equal(at.Add(-time.Minute)) || got.AbsentSweep != 1 {
 		t.Fatalf("%+v %v sweep=%d", got, err, s.Sweep())
 	}
 }

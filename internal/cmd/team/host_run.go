@@ -462,7 +462,10 @@ proven-absent process sweeps, exactly one running own-user orca-daemon scope
 and a successful terminal list. Missing systemd proof or either readiness
 check refuses RELAUNCH_UNPROVEN. Readiness is rechecked before spending each
 attempt; the persistent limit is three per worker per rolling hour. Restart
-preserves that budget but requires two fresh absence observations. Launch
+preserves that budget but requires two fresh absence observations. A proven
+context-reset exit instead uses its own cap of 12 per worker per rolling hour;
+past it the local reason is RELAUNCH_RESET_LIMITED, reported as CAP_REACHED.
+Launch
 uses the profile and a fresh recover prompt, never --resume or session start.
 Only its own pinned process can pass verification or be stopped on failure.
 Plain bindings work without Git. Host up reports this work; it never launches
