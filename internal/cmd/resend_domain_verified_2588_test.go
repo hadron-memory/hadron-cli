@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -238,5 +239,28 @@ func TestResendSenderGetHelpDescribesTheDomainLine2588(t *testing.T) {
 		if strings.Contains(section, bad) {
 			t.Errorf("the agentic-usage resend-sender section must not say %q", bad)
 		}
+	}
+}
+
+// cli#3498: the get long help renders unwrapped wherever a line is wider than
+// 80 columns, and the 60-second age clause must not end in the colon that
+// introduces the three states (it read "may be up to 60 seconds old: yes, no
+// … or unknown", hanging the states off the age). Kills: restoring the 108-column
+// "unknown says nothing … It only reports:" line, or folding the age clause back
+// into the states' lead-in.
+func TestResendSenderGetHelpIsWrappedAndLeadsTheStates3498(t *testing.T) {
+	f, _ := testFactory(t)
+	get, _, err := NewRootCmd(f).Find([]string{"org", "resend-sender", "get"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, line := range strings.Split(get.Long, "\n") {
+		if n := utf8.RuneCountInString(line); n > 80 {
+			t.Errorf("get long help line %d is %d columns (max 80): %q", i+1, n, line)
+		}
+	}
+	help := strings.Join(strings.Fields(get.Long), " ")
+	if strings.Contains(help, "seconds old:") {
+		t.Errorf("the age clause must be its own sentence, not the lead-in to the states:\n%s", help)
 	}
 }
