@@ -195,3 +195,17 @@ func TestSyncReportV3VocabularyRefusedInV1V2_3506(t *testing.T) {
 		})
 	}
 }
+
+// BLIND F1 at a3adb3a7: OWNER_LIMIT_REACHED is a failed-report code
+// (cor:int:010:01 Version 3: "a version 3 FAILED report carrying that code";
+// the producer writes it only on a failed report). On a partial or unknown
+// report it is a contradiction, so the report is unavailable. The older codes
+// keep their existing, outcome-independent rule.
+func TestSyncReportV3OwnerLimitOnlyOnFailed3506(t *testing.T) {
+	for _, outcome := range []string{"partial", "unknown"} {
+		t.Run(outcome, func(t *testing.T) {
+			wantUnavailable(t, v3Report(3, outcome, `{"kind":"oversize","loc":"DO_NOT_PRINT","code":"NODE_CONTENT_TOO_LARGE"}`, "OWNER_LIMIT_REACHED"))
+			wantUnavailable(t, v3Report(3, outcome, "", "OWNER_LIMIT_REACHED"))
+		})
+	}
+}
