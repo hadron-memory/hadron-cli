@@ -49,7 +49,6 @@ func TestNodeListLocsWire(t *testing.T) {
 		{"values pass verbatim", []string{"--locs", "A:b, a:b,A:b,bad loc!"}, []any{"A:b", " a:b", "A:b", "bad loc!"}},
 		{"no local cap", []string{"--locs", strings.Join(tooMany, ",")}, anyList(tooMany)},
 		{"search path", []string{"--search", "term", "--locs", "a"}, []any{"a"}},
-		{"comment summary path", []string{"--has-unresolved-comments", "--locs", "a"}, []any{"a"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			vars, code := nodeLsChildrenRun(t, c.args...)
@@ -95,6 +94,26 @@ func TestNodeListLocsEveryPage(t *testing.T) {
 	vars, code := nodeLsChildrenRun(t, "--locs", "a,b", "--limit", "5", "--offset", "10")
 	if got, _ := locsOnWire(vars); code != 0 || !reflect.DeepEqual(got, any(want)) {
 		t.Errorf("single page: exit %d, locs = %#v", code, got)
+	}
+}
+
+// cli#3542: the comment-summary listing is a second operation sharing
+// NodeFilter; it carries the list too.
+func TestNodeListLocsCommentSummaryOperation(t *testing.T) {
+	const op = "FindNodesWithCommentSummary"
+	srv, calls := captureGraphQL(t, map[string]string{op: nodeLsChildrenEmpty})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"node", "list", "--json", "--server", srv.URL, "--has-unresolved-comments", "--locs", "a"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	vars, ok := varsOf(t, calls, op)
+	if !ok {
+		t.Fatalf("%s was not sent", op)
+	}
+	if got, _ := locsOnWire(vars); !reflect.DeepEqual(got, any([]any{"a"})) {
+		t.Errorf("locs = %#v", got)
 	}
 }
 
