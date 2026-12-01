@@ -2,7 +2,6 @@ package orca
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,7 +258,7 @@ func TestResetSecondCheckOrcaFailures1390(t *testing.T) {
 	r.joshua(idleScreen)
 	r.orca.laterReadDown = true
 	code, out := r.reset(t, true, "Joshua", "--yes")
-	if m := decode(t, out); code != exitcode.Conflict || m["result"] != "refused" || m["reason"] == nil {
+	if m := decode(t, out); code != exitcode.Conflict || m["result"] != "refused" || m["reason"] != string(tp.Unrecognized) {
 		t.Fatalf("second read down: exit %d %v", code, m)
 	}
 	if s := r.sends(); len(s) != 0 {
@@ -275,8 +274,8 @@ func TestResetCheckedAtIsTheLastRead1390(t *testing.T) {
 	calls := 0
 	r.env.Now = func() time.Time { calls++; return clock.Add(time.Duration(calls-1) * 7 * time.Second) }
 	_, out := r.reset(t, true, "Joshua", "--yes")
-	if m := decode(t, out); m["reason"] != "busy" || m["checkedAt"] == clock.Format(time.RFC3339) {
-		t.Fatalf("checkedAt from the first read: %v", m)
+	if m := decode(t, out); m["reason"] != "busy" || m["checkedAt"] != clock.Add(7*time.Second).Format(time.RFC3339) {
+		t.Fatalf("checkedAt not from the second read: %v", m)
 	}
 }
 
@@ -303,7 +302,11 @@ func TestResetHelpNamesEveryRefusal1390(t *testing.T) {
 			t.Errorf("help misses %s", r)
 		}
 	}
-	if !slices.Contains(tp.ResetReasons, tp.TerminalChanged) {
-		t.Error("terminal_changed is a reset reason")
+}
+
+func TestContextHelpExplainsResetName1390(t *testing.T) {
+	long := newCmdContext(newRig(t).f, Env{}).Long
+	if !strings.Contains(long, "worker named reset") || !strings.Contains(long, "terminal id") {
+		t.Fatalf("context help must explain how to probe a worker named reset: %s", long)
 	}
 }
