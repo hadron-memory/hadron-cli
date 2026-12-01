@@ -333,6 +333,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 		return hostrelaunch.Runner{}, hostrelaunch.Target{}, "NO_OPEN_SESSION", false
 	} // normal worker.start owns a new session
 	var launched Agent
+	var launchedTool string
 	firstSnapshot := true
 	runner := hostrelaunch.Runner{Sweep: generation, Now: p.now, Journal: journal, BeforeAttempt: d.Ready,
 		Current: func(ctx context.Context, t hostrelaunch.Target) (hostrelaunch.Desired, error) {
@@ -399,6 +400,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 				return hostrelaunch.Prepared{}, e
 			}
 			return hostrelaunch.Prepared{Fingerprint: p.relaunchEpoch + ":" + string(fingerprint), Launch: func(ctx context.Context) (hostrelaunch.Agent, error) {
+				launchedTool = account.Tool
 				spec, e := orcaProfileLaunchSpec(ref, w, t.Worktree, "", "", profile, account, Bind{})
 				if e != nil {
 					return nil, e
@@ -430,7 +432,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 					select {
 					case <-launched.Done():
 					default:
-						p.trackAgent(t.WorkerID, token, launched)
+						p.trackAgent(t.WorkerID, token, launched, launchedTool)
 						p.mu.Lock()
 						p.agentSessions[t.WorkerID] = t.SessionID
 						p.mu.Unlock()

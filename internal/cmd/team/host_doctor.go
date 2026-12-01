@@ -240,10 +240,17 @@ func buildHostDoctor(ctx context.Context, env hostDoctorEnv, hostID string, with
 			if !a.ProgramFound {
 				a.Problems = append(a.Problems, doctorProblem{Code: hostfacts.CodeAccountProgramNotFound, Message: fmt.Sprintf("program %s is not an executable file", e.Program), Fix: "correct `program` in the accounts file, or install it"})
 			}
-		} else if p, m := progOf(e.Family); m != nil {
-			a.Problems = append(a.Problems, doctorProblem{Code: hostfacts.CodeAccountProgramNotFound, Message: m.Reason, Fix: m.Fix})
 		} else {
-			a.Program, a.ProgramFound = doctorStr(p), true
+			programFamily := e.Family
+			if hostfacts.DefaultProgramName(e.Family) == "" || e.Tool() != (hostfacts.Entry{Family: e.Family}).Tool() {
+				programFamily = e.Tool()
+			}
+			p, m := progOf(programFamily)
+			if m != nil {
+				a.Problems = append(a.Problems, doctorProblem{Code: hostfacts.CodeAccountProgramNotFound, Message: m.Reason, Fix: m.Fix})
+			} else {
+				a.Program, a.ProgramFound = doctorStr(p), true
+			}
 		}
 		if e.ConfigDir != "" {
 			a.ConfigDir = doctorStr(e.ConfigDir)
@@ -283,7 +290,13 @@ func buildHostDoctor(ctx context.Context, env hostDoctorEnv, hostID string, with
 			for _, a := range sd.Assignments {
 				w, usesDefault := evalWorker(env, a, sd.Profile, acc, accErr, apath, repos, worktrees, reposOK && worktreesOK, orcaUp)
 				if usesDefault {
-					needFamily[hostfacts.CanonicalFamily(a.Family)] = true
+					needed := hostfacts.CanonicalFamily(a.Family)
+					if a.AccountProfile != nil {
+						if e, ok := acc.Entries[*a.AccountProfile]; ok && (hostfacts.DefaultProgramName(needed) == "" || e.Tool() != (hostfacts.Entry{Family: needed}).Tool()) && e.Family == needed {
+							needed = e.Tool()
+						}
+					}
+					needFamily[needed] = true
 				}
 				problems += len(w.Problems)
 				d.Workers = append(d.Workers, w)
@@ -360,6 +373,7 @@ func evalWorker(env hostDoctorEnv, a hostAssignmentDTO, profile string, acc host
 
 	// Account.
 	progFromEntry := false
+	programFamily := fam
 	switch {
 	case profile != hostProfileAvailable:
 		w.AccountStatus = "unknown"
@@ -394,6 +408,9 @@ func evalWorker(env hostDoctorEnv, a hostAssignmentDTO, profile string, acc host
 					Fix:     "give the worker an account of its own family, or correct `family` in the entry"})
 			default:
 				w.AccountStatus = "ok"
+				if hostfacts.DefaultProgramName(fam) == "" || e.Tool() != (hostfacts.Entry{Family: fam}).Tool() {
+					programFamily = e.Tool()
+				}
 				progFromEntry = true
 				if e.Program != "" {
 					w.Program = doctorStr(e.Program)
@@ -418,7 +435,7 @@ func evalWorker(env hostDoctorEnv, a hostAssignmentDTO, profile string, acc host
 
 	// Program: the entry's own, else the family's default.
 	if !progFromEntry {
-		if p, m := env.Facts.AgentProgram(fam); m != nil {
+		if p, m := env.Facts.AgentProgram(programFamily); m != nil {
 			w.Problems = append(w.Problems, doctorProblem{Code: hostfacts.CodeProgramNotOnHost, Message: m.Reason, Fix: m.Fix})
 		} else {
 			w.Program = doctorStr(p)
@@ -597,12 +614,14 @@ names extra accounts a worker can run under:
 
   accounts:
     work:
-      family: claude            # claude, codex, glm or kimi
+      family: claude            # model family; must match the assignment
+      tool: claude-code         # optional: claude-code or codex
       program: /abs/path/claude # optional
       configDir: /abs/path      # optional
 
-It takes accounts only: a workers, worktrees, repos or host-settings key is refused. The names ` + "`tool`" + ` and ` + "`version`" + `
-are reserved for a newer hadron; a file that uses one is answered "needs a newer hadron". With no account named, claude,
+It takes accounts only: a workers, worktrees, repos or host-settings key is refused. The ` + "`version`" + ` key is reserved
+for a newer hadron. Without ` + "`tool`" + `, claude, glm and kimi use Claude Code and codex uses Codex; another family must name
+a tool. The tool selects the fixed launcher and account directory variable. With no account named, claude,
 glm and kimi use ~/.claude and codex uses Orca's active managed Codex account. Only names ever leave this machine.
 
 --host <host-id> also reads the workers assigned to that host (as you, or through the worktree's binding: the

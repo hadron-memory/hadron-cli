@@ -333,18 +333,22 @@ func (p *Poller) workerStart(ctx context.Context, op Operation) {
 	deadline := p.now().Add(LaunchGrantTTL)
 	// C3 (#2058): through an Orca terminal, from the launcher profile. A worker that cannot launch
 	// there launches nothing (the exec path it once fell back to was removed, cli#2914).
+	tool := ""
+	if run.Account != nil {
+		tool = run.Account.Tool
+	}
 	agent, err := p.orcaStart(ctx, op, ref, w, dir, run)
 	if err != nil {
 		if agent != nil {
 			// An unproven launch whose terminal could not be closed: it
 			// stays recorded, so the one-agent-per-worktree guard refuses
 			// a second launch there and a stop retries the close.
-			p.trackAgent(op.WorkerID, token, agent)
+			p.trackAgent(op.WorkerID, token, agent, tool)
 		}
 		p.finish(ctx, op, Failed, "", "launching the agent through Orca failed: "+err.Error())
 		return
 	}
-	p.trackAgent(op.WorkerID, token, agent)
+	p.trackAgent(op.WorkerID, token, agent, tool)
 	p.log("launched", op.ID, op.Type, "", fmt.Sprintf("worker %s in %s", ref, token))
 	// Unclear answers past the grant's deadline are tolerated only a bounded
 	// number of times (#1474 delta review P2-2): postDeadlineUnclearBudget.
@@ -833,7 +837,7 @@ func (p *Poller) stopWorkerProcess(ctx context.Context, op Operation, ref string
 
 // trackAgent remembers a launched agent and the worktree it runs in, in
 // memory and in the state file (it outlives a poller restart).
-func (p *Poller) trackAgent(workerID, token string, a Agent) {
+func (p *Poller) trackAgent(workerID, token string, a Agent, tool ...string) {
 	id, hasID := p.launchIdentity(a)
 	p.mu.Lock()
 	p.agents[workerID] = a
@@ -852,7 +856,7 @@ func (p *Poller) trackAgent(workerID, token string, a Agent) {
 	if hasID {
 		start = id.StartTime
 	}
-	if err := p.state.recordAgent(workerID, token, a.PID(), start); err != nil {
+	if err := p.state.recordAgent(workerID, token, a.PID(), start, tool...); err != nil {
 		p.log("state-failed", "", "", "", err.Error())
 	}
 	p.watchForExit(workerID, a)
