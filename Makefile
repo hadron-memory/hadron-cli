@@ -30,7 +30,7 @@ SDL_SOURCES   ?= src/api/graphql/schema/typeDefs.ts scripts/export-graphql-sdl.m
 # review, Codex P2 + Copilot; the same gap for split MCP modules, #901).
 TOOLS_SOURCES ?= src/mcp src/lib/runner/tools
 
-.PHONY: build cross-build cross-test-build cross-vet test lint fmt generate schema schema-check tools-manifest tools-manifest-check help-inventory help-inventory-check help-inventory-revert-check conflict-markers-check coverage-matrix coverage-matrix-check unbound-ops unbound-ops-check clean
+.PHONY: build cross-build cross-test-build cross-vet test lint fmt generate schema schema-check tools-manifest tools-manifest-check help-inventory help-inventory-check help-inventory-revert-check conflict-markers-check premerge-pin-check coverage-matrix coverage-matrix-check unbound-ops unbound-ops-check clean
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/hadron
@@ -232,6 +232,12 @@ help-inventory-revert-check:
 # it on every push and pull request; the rule and its exit codes are in the script.
 conflict-markers-check:
 	@bash scripts/check-conflict-markers.sh
+
+# cli#3393: fail while schema/SOURCE still carries a PRE-MERGE PIN block (the snapshot of an
+# unmerged server PR head). CI runs it on a pull request that is not a draft; the Release
+# workflow runs it before goreleaser. The rule and its exit codes are in the script.
+premerge-pin-check:
+	@bash scripts/check-premerge-pin.sh
 
 # The CLI coverage matrix (#1334, #66; cor:api:240:02): every Query and
 # Mutation field mapped to the command that reaches it, the issue tracking the

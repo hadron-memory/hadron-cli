@@ -9,6 +9,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # cli#3393: ready_for_review is not a default type; a draft marked ready without a new push
+    # must still be judged by the PRE-MERGE PIN step below.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # Non-PR runs need unique groups: GitHub replaces pending runs even when
 # cancel-in-progress is false, so grouping main pushes by ref would lose runs.
@@ -31,6 +34,12 @@ jobs:
       # in a command's --help. First, and cheap: it reads git only.
       - name: Committed conflict markers
         run: make conflict-markers-check
+      # cli#3393: schema/SOURCE may pin an unmerged server PR head under a PRE-MERGE PIN block
+      # while the PR is a draft; its exit is re-exporting at the server main sha before the ready
+      # call. A pull request that is not a draft must not carry the block.
+      - name: No PRE-MERGE PIN block in schema/SOURCE
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+        run: make premerge-pin-check
       - name: Build
         run: go build ./...
       # #1324: goreleaser builds darwin and windows too; build them here so a

@@ -256,12 +256,12 @@ or deleted while --all runs can move between pages.`,
 	return cmd
 }
 
-// maxRecoveryEdgeIDs is the server's bound on recoveryEdges(edgeRefs:).
-const maxRecoveryEdgeIDs = 200
+// maxRecoveryEdgeRefs is the server's bound on recoveryEdges(edgeRefs:): refs, an id or a URN each (cor:api:140:01).
+const maxRecoveryEdgeRefs = 200
 
 func newCmdRecoveryGraph(f *cmdutil.Factory) *cobra.Command {
 	var memory string
-	var edgeIDs []string
+	var edgeRefs []string
 	var pf pageFlags
 	cmd := &cobra.Command{
 		Use:   "graph -m <memory>",
@@ -281,12 +281,12 @@ for node recovery list.`,
 			if err := pf.validate(cmd); err != nil {
 				return err
 			}
-			if len(edgeIDs) > maxRecoveryEdgeIDs {
-				return exitcode.Newf(exitcode.Usage, "--edge takes at most %d ids, got %d", maxRecoveryEdgeIDs, len(edgeIDs))
+			if len(edgeRefs) > maxRecoveryEdgeRefs {
+				return exitcode.Newf(exitcode.Usage, "--edge takes at most %d edge refs, got %d", maxRecoveryEdgeRefs, len(edgeRefs))
 			}
-			for _, id := range edgeIDs {
-				if strings.TrimSpace(id) == "" {
-					return exitcode.Newf(exitcode.Usage, "--edge needs an edge id")
+			for _, ref := range edgeRefs {
+				if strings.TrimSpace(ref) == "" {
+					return exitcode.Newf(exitcode.Usage, "--edge needs an edge ref (an id or a URN)")
 				}
 			}
 			client, err := f.GraphQLClient()
@@ -294,7 +294,7 @@ for node recovery list.`,
 				return err
 			}
 			res, err := listPage(f, &pf, func(limit int, offset *int) ([]recoveryEdgeDTO, int, error) {
-				resp, err := gen.RecoveryEdges(cmd.Context(), client, memRef, limit, offset, edgeIDs)
+				resp, err := gen.RecoveryEdges(cmd.Context(), client, memRef, limit, offset, edgeRefs)
 				if err != nil {
 					return nil, 0, api.MapError(err)
 				}
@@ -332,7 +332,7 @@ for node recovery list.`,
 		},
 	}
 	cmd.Flags().StringVarP(&memory, "memory", "m", "", "Memory to read (hrn:mem:<root>:<slug>)")
-	cmd.Flags().StringArrayVar(&edgeIDs, "edge", nil, "only this edge id (repeatable, at most 200)")
+	cmd.Flags().StringArrayVar(&edgeRefs, "edge", nil, "only this edge id (repeatable, at most 200)")
 	pf.bind(cmd)
 	return cmd
 }

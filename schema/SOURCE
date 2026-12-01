@@ -11,6 +11,14 @@
 # checkout and fails when the generated client would change for an operation the CLI
 # uses; the schema-drift workflow runs it nightly against server main, and its snapshot-reproduces job exports exactly server_sha with the tool versions below and compares the bytes.
 #
+# Exiting a pin (hadron-cli#3393). While the CLI half of a paired server change is a draft, a
+# block whose first line starts with the words "PRE-MERGE PIN" (right after the comment marker)
+# may name the unmerged server PR head. scripts/check-premerge-pin.sh (make premerge-pin-check)
+# fails while any line starts that way, so do not start another comment line with those words:
+# CI runs it on a pull request that is not a draft, and the Release workflow runs it before
+# goreleaser. Exit the pin by re-exporting at the hadron-server main sha and deleting the
+# block, before marking the PR ready.
+#
 # Re-exporting at the same server_sha. The PR guard (scripts/check-schema-source-moves.sh,
 # hadron-cli#3351) refuses a change to schema/schema.graphql that leaves server_sha as it was,
 # and there is deliberately no override: the snapshot is "the export of server_sha", so
