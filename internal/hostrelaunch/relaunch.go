@@ -105,6 +105,13 @@ type Journal interface {
 	Save(string, Record) error
 }
 
+// Attempt-budget labels carried in Result.AttemptBudget. The field and its
+// copies stay plain strings so the wire types do not change.
+const (
+	AttemptBudgetCrash       string = "crash"
+	AttemptBudgetProvenReset string = "proven-reset"
+)
+
 // Result has closed status codes and optional diagnostic causes. Adapters must
 // bound and redact causes before exposing them; causes may include launcher errors.
 type Result struct {
@@ -386,11 +393,11 @@ func (r Runner) Execute(ctx context.Context, t Target) (out Result, err error) {
 	if reset {
 		rec.Resets = append(rec.Resets, now)
 		out.Attempt = len(rec.Resets)
-		out.AttemptBudget = "proven-reset"
+		out.AttemptBudget = AttemptBudgetProvenReset
 	} else {
 		rec.Attempts = append(rec.Attempts, now)
 		out.Attempt = len(rec.Attempts)
-		out.AttemptBudget = "crash"
+		out.AttemptBudget = AttemptBudgetCrash
 	}
 	if e := r.Journal.Save(t.WorkerID, rec); e != nil {
 		return out, e
@@ -523,7 +530,7 @@ func (r Runner) earlyProfileNotice(ctx context.Context, t Target, out *Result) {
 	}
 	// A refusal identifies the candidate attempt, but consumes no launch.
 	out.Attempt = 1
-	out.AttemptBudget = "crash"
+	out.AttemptBudget = AttemptBudgetCrash
 	now := r.clock()
 	for _, at := range rec.Attempts {
 		if at.IsZero() {

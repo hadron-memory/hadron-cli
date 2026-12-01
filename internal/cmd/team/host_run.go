@@ -38,6 +38,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 	"github.com/hadron-memory/hadron-cli/internal/hostpoller"
+	"github.com/hadron-memory/hadron-cli/internal/hostrelaunch"
 	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
@@ -755,7 +756,9 @@ func hostEventPrinter(f *cmdutil.Factory) func(hostpoller.Event) {
 		mu.Lock()
 		defer mu.Unlock()
 		budget := ""
-		if e.Type == "worker.relaunch" && e.Attempt > 0 && (e.AttemptBudget == "crash" || e.AttemptBudget == "proven-reset") {
+		// Allowlist: an unknown or empty label, or a zero attempt, is
+		// deliberately omitted rather than echoed.
+		if e.Type == "worker.relaunch" && e.Attempt > 0 && (e.AttemptBudget == hostrelaunch.AttemptBudgetCrash || e.AttemptBudget == hostrelaunch.AttemptBudgetProvenReset) {
 			budget = e.AttemptBudget
 		}
 		if f.JSON {
