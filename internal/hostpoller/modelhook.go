@@ -393,12 +393,16 @@ func appendExclude(file, line string) (remove func() error, err error) {
 	if err := replaceFile(root, name, old, existed, added, mode); err != nil {
 		return nil, err
 	}
-	return func() error { return removeExclude(dir, name, line, old, existed, added) }, nil
+	return func() error { return removeExclude(dir, name, old, existed, added) }, nil
 }
 
-// removeExclude undoes appendExclude: the file as it was when nothing else has
-// touched it since, else without the last copy of the added line.
-func removeExclude(dir, name, line string, old []byte, existed bool, added []byte) error {
+// removeExclude undoes appendExclude. The rule is found by where it was put:
+// what appendExclude wrote (added) is still the start of the file, and anything
+// after it is another writer's and stays. A file that no longer starts with it
+// was rewritten, and nothing in it can be told from the install's own line, so
+// it is left as it is. One the install created is removed only while it is
+// still exactly what the install wrote.
+func removeExclude(dir, name string, old []byte, existed bool, added []byte) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
@@ -408,15 +412,11 @@ func removeExclude(dir, name, line string, old []byte, existed bool, added []byt
 	if err != nil || !exists {
 		return err
 	}
-	restored := old
-	if !bytes.Equal(now, added) {
-		i := bytes.LastIndex(now, []byte("\n"+line+"\n"))
-		if i < 0 {
-			return nil
-		}
-		restored = append(bytes.Clone(now[:i+1]), now[i+len(line)+2:]...)
-	} else if !existed {
+	if !bytes.HasPrefix(now, added) {
+		return fmt.Errorf("%s was rewritten since the install added its rule; the rule was left in it", name)
+	}
+	if !existed && len(now) == len(added) {
 		return root.Remove(name)
 	}
-	return replaceFile(root, name, now, true, restored, mode)
+	return replaceFile(root, name, now, true, append(bytes.Clone(old), now[len(added):]...), mode)
 }

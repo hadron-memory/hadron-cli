@@ -68,7 +68,25 @@ func OwnTranscript(tool string) (string, bool) {
 		return "", false
 	}
 	abs, err := filepath.Abs(found[0])
-	return abs, err == nil
+	return abs, err == nil && plainBelow(top, abs)
+}
+
+// plainBelow reports whether every part of path below top is a plain
+// directory, and the last a regular file: no link, whatever replaced an entry
+// during the search. The recorded path is checked again by sync-model.
+func plainBelow(top, path string) bool {
+	rel, err := filepath.Rel(top, path)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return false
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i := range parts {
+		fi, err := os.Lstat(filepath.Join(append([]string{top}, parts[:i+1]...)...))
+		if err != nil || i < len(parts)-1 && !fi.IsDir() || i == len(parts)-1 && !fi.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
 }
 
 // beforeDescend runs between finding a directory and opening it. A variable so
