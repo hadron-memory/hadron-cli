@@ -62,15 +62,34 @@ than one agent terminal is ambiguous). The probes use both, so a probe and
   it exits 10 without a server read (as `status`).
 - **Two context measures.** Codex draws "62% context left" (a share of the
   window); Claude Code draws "Context left until auto-compact: 7%" only when it
-  is low. The figure is never printed without `measure`, and only the footer's
-  last four non-blank lines count, so a transcript quoting a footer is not a
-  figure.
+  is low. The figure is never printed without `measure`, and only the footer under
+  the composer counts (below Claude Code's bottom rule, below Codex's `›`
+  prompt line; cli#3465), so a transcript quoting a footer is not a figure,
+  and a taller or shorter footer does not move the boundary. A screen with no
+  composer has no footer to read: Claude Code's box is the last two rules
+  with the `❯` prompt (`❯` then a space or nothing) opening it, the one
+  boundary the composer parser reads too (`claudeBox`), so two transcript
+  rules with no such prompt between them are no composer (cli#3465 blind F1
+  and its delta). Limit: a transcript that draws the composer's whole shape
+  (rule, `❯ ` line, rule) at column 0 cannot be told from the composer on
+  screen text alone. Codex draws transcript prompts and menu options with `›`
+  too, so its composer is the last `›` line only when every non-blank line
+  under it is an indented footer-shaped line (`codexComposerLine`: the
+  `codexFooterOnly` shapes, the context figure, or a notice from a closed
+  glyph set; a transcript item starts at column 0, so a one-line reply
+  quoting the whole footer is not footer); a hidden composer
+  reads `not_shown` for both `context` and `model-family` (cli#3497). Orca
+  blanks a draft's text in the tail, so a multi-line draft keeps the anchor.
 - **Model and family.** `model` is the display name the screen draws (Codex's
   footer, effort word dropped; Claude Code's start banner, only until it
   scrolls away). A Codex screen is the `codex` family whatever its model. A
   Claude Code screen runs Claude, GLM and Kimi models, so its family comes only
   from a drawn model name (`ModelFamily`: opus/sonnet/haiku/fable/claude →
-  claude, glm, kimi); a name on no list is `unrecognized`. Nothing is guessed
+  claude, glm, kimi); a name on no list is `unrecognized`. Each word counts
+  only as a whole word, at the start or after a non-letter and followed by
+  the end or a non-letter, digits allowed (`glm5`, `claude-opus-5-5`); a name
+  beginning `claude` is claude whatever other family word it holds (`Claude Kimi`
+  is claude; cli#3465 blind F2). `Akimi 2` is on no list (cli#3465). Nothing is guessed
   from a worker's name, role or launcher profile.
 - **Times as `status` prints them.** `checkedAt` UTC to the second;
   `endedAt` is `LastTurnAt` (time of day on screen, the latest such time not in
@@ -123,6 +142,26 @@ the one that types.
   rule admits only claude and codex). A failed re-list survived at `2c1d4dd5`
   because it refused `terminal_changed` like a missing handle; it now exits 10,
   and `TestResetSecondCheckOrcaFailures1390` kills the old behaviour.
+
+## Follow-ups (cli#3465, as built)
+
+The P3s deferred from #3461's reviews, with no change to any contract except
+the named `family` answer above:
+
+- **Context anchoring (F6).** `orcaterm.footer` returns the lines under the
+  composer, newest first, instead of the last four non-blank lines.
+- **Typed `probeSpec[T]` (F8).** `build` returns the contract type and `text`
+  takes it, so a mismatched pair does not compile; no `any` and no type
+  assertion. `reason()` folded into `status.go`'s now generic `reasonPtr`;
+  `label` and `term` are `terminalLabel` and `terminalKey`.
+- **Lazy binding reads (F9).** Both `resolveProbe` and `terminal status` read
+  bindings through `bindings` (`status.go`): `of(t)` reads one terminal's,
+  `all()` every terminal's, each at most once. A terminal id reads its own
+  only. A name, `--all` and the App fallback read every terminal's. The fallback
+  stays: `resolveApp` takes the reader and reads all bindings only when
+  neither the terminal's binding, `--app` nor the App context names an App,
+  so `terminal status <id>` with no App context still borrows the one App
+  the other bindings name, or refuses several.
 
 ## Limits (stated, not hidden)
 

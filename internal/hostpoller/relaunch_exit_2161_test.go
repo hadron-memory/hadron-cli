@@ -194,8 +194,8 @@ func TestAContextResetExitRelaunchesAtOnceWithoutASecondSweep2161(t *testing.T) 
 	if p := f.launches[0].Prompt; !strings.Contains(p, "session recover") || !strings.Contains(p, "hadron node get "+checkpoint2161) {
 		t.Fatalf("the relaunch prompt does not point at the checkpoint: %q", p)
 	}
-	if rec := f.journal["id-iris"]; len(rec.Attempts) != 1 {
-		t.Fatalf("the relaunch was not charged to the cap: %+v", rec)
+	if rec := f.journal["id-iris"]; len(rec.Attempts) != 0 || len(rec.Resets) != 1 {
+		t.Fatalf("the relaunch was not charged to the reset cap: %+v", rec)
 	}
 }
 
@@ -219,9 +219,13 @@ func TestAnExitWithoutAMatchingFreshStampLaunchesNothing2161(t *testing.T) {
 		"a stale stamp":                  {stamp: stamp("id-iris", "still-open", 5*time.Minute), want: hostrelaunch.NoExitProof},
 		"a paused worker":                {stamp: fresh, mutate: func(f *exitFixture2161) { f.source.snapshot.Workers[0].Reason = "PAUSED" }, want: "PAUSED"},
 		"a worker C5 would not relaunch": {stamp: fresh, mutate: func(f *exitFixture2161) { f.source.snapshot.Workers[0].Desired = "STOPPED" }, want: "NOT_SHOULD_RUN"},
-		"the cap is spent": {stamp: fresh, want: hostrelaunch.RateLimited, mutate: func(f *exitFixture2161) {
+		"the reset cap is spent": {stamp: fresh, want: hostrelaunch.ResetLimited, mutate: func(f *exitFixture2161) {
 			now := f.p.now().UTC()
-			f.journal["id-iris"] = hostrelaunch.Record{Attempts: []time.Time{now.Add(-3 * time.Minute), now.Add(-2 * time.Minute), now.Add(-time.Minute)}}
+			resets := make([]time.Time, 12)
+			for i := range resets {
+				resets[i] = now.Add(-time.Minute)
+			}
+			f.journal["id-iris"] = hostrelaunch.Record{Resets: resets}
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {

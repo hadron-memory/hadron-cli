@@ -2,7 +2,6 @@ package spec
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -56,9 +55,9 @@ type specReference interface {
 
 // Required-field presence is checked before converting to the stable DTO.
 // Empty strings and nullable text/reason retain their existing semantics.
-func referenceFrom(r specReference, reason *gen.SpecReferenceProblem, invalidItem func(string) error) (referenceDTO, error) {
+func referenceFrom(r specReference, reason *gen.SpecReferenceProblem) (referenceDTO, error) {
 	if r.GetKind() == nil || r.GetField() == nil || r.GetSourceLoc() == nil || r.GetSourceNodeId() == nil || r.GetTargetLoc() == nil {
-		return referenceDTO{}, invalidItem("missing required item field")
+		return referenceDTO{}, invalidReferencePage("missing required item field")
 	}
 	d := referenceDTO{Kind: string(*r.GetKind()), Field: *r.GetField(), SourceLoc: *r.GetSourceLoc(), SourceNodeID: *r.GetSourceNodeId(), TargetLoc: *r.GetTargetLoc()}
 	if t := r.GetText(); t != nil {
@@ -183,8 +182,9 @@ included. A citation written only as bare text (a link label like
 "[pas:010:01]") is not a reference and is not listed.
 
 Results are read to completion in pages of 20 before output; a failed page
-fails the command. Older servers may use the full legacy read only when the
-page field itself is unsupported. Pages are not a cross-request snapshot.
+fails the command. A server too old to serve these pages fails it too, as a
+version mismatch (exit 2); the CLI never reads the whole list in one call.
+Pages are not a cross-request snapshot.
 
 Any memory answers, minted or not.`,
 		Example: `  hadron spec backlinks pas:010:01 -m hrn:mem:micromentor.org:specs-draft
@@ -243,8 +243,9 @@ this lists them on their own. It exits 0 either way — listing them is not a
 failure; ` + "`spec mint --dry-run`" + ` is the gate.
 
 Results are read to completion in pages of 20 before output; a failed page
-fails the command. Older servers may use the full legacy read only when the
-page field itself is unsupported. Pages are not a cross-request snapshot.
+fails the command. A server too old to serve these pages fails it too, as a
+version mismatch (exit 2); the CLI never reads the whole list in one call.
+Pages are not a cross-request snapshot.
 
 Any memory answers, minted or not.`,
 		Example: `  hadron spec unresolved -m hrn:mem:micromentor.org:specs-draft
@@ -934,12 +935,9 @@ func loadDraftInfo(ctx context.Context, client graphql.Client, memRef, prefix st
 func unresolvedFindings(ctx context.Context, client graphql.Client, memRef string, inScope map[string]bool) ([]lintFindingDTO, error) {
 	refs, err := readReferences(ctx, client, memRef, referenceUnresolved, "")
 	if err != nil {
-		// #1453 added this query after draft state and placeholders. Lint
-		// still runs its ordinary rules when this report is unavailable.
-		var unsupported *legacyUnresolvedUnsupported
-		if errors.As(err, &unsupported) {
-			return nil, nil
-		}
+		// No ordinary-rules-only fallback (cli#1766): a server that cannot
+		// serve the report fails the lint as a version mismatch, so a draft
+		// is never reported clean without its references checked.
 		return nil, api.MapError(err)
 	}
 	var out []lintFindingDTO

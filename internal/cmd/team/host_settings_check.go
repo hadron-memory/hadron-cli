@@ -1,21 +1,24 @@
 package team
 
 // `team host settings-check` — is Claude Code's idleCompaction off for every
-// worker this host runs (cli#2545, ruled in cli#2544)? Local and read-only:
-// no server, no key, no write, and the CLI never edits a settings file.
+// worker this host runs (cli#2545, ruled in cli#2544)? Read-only: --config is local;
+// --host reads platform assignments as the caller. The CLI never edits settings.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+	"github.com/hadron-memory/hadron-cli/internal/hostfacts"
 	"github.com/hadron-memory/hadron-cli/internal/hostpoller"
 	"github.com/hadron-memory/hadron-cli/internal/output"
 	"github.com/hadron-memory/hadron-cli/internal/settingscheck"
@@ -52,9 +55,9 @@ type settingsCheckDTO struct {
 }
 
 func newCmdTeamHostSettingsCheck(f *cmdutil.Factory) *cobra.Command {
-	var configPath, managedDir, claudeBin string
+	var configPath, hostID, managedDir, claudeBin string
 	cmd := &cobra.Command{
-		Use:   "settings-check --config <host.yaml>",
+		Use:   "settings-check (--config <host.yaml> | --host <host-id>)",
 		Short: "Check that idle compaction is off for this host's workers",
 		Example: `  hadron team host settings-check --config /etc/hadron/host.yaml
   hadron team host settings-check --config host.yaml --json`,
@@ -63,9 +66,10 @@ func newCmdTeamHostSettingsCheck(f *cmdutil.Factory) *cobra.Command {
 Boolean that is on (true) by default; for team workers it must be false. It
 needs Claude Code 2.1.290 or later: an older version ignores it.
 
-Run it on the host, as the user the workers run as. It reads local files only:
-no server, no sign-in, no host key. It changes nothing, starts nothing, and
-shows nothing of a settings file but this one key. Setting the value is the
+Run it on the host, as the user the workers run as. With --config it reads local
+files only. With --host it reads that host's platform assignments as you, then
+uses the local accounts file to select each worker's tool and account directory.
+It changes nothing, starts nothing, and shows nothing of a settings file but this one key. Setting the value is the
 host manager's own step, by hand; no hadron command writes these files.
 
 WHICH FILE WINS, highest first:
@@ -109,24 +113,36 @@ It checks this key only. A worker whose idle compaction is off another way
 see a --settings argument, server-managed or MDM settings, or the version of
 an agent that is already running.
 
-Exit codes: 0 no drift; 5 drift; 2 --config missing or unreadable, or
---managed-dir empty; 1 the host state file or the home directory is unreadable. With 5 the full report, --json
-included, is still printed.`,
+Exit codes: 0 no drift; 5 drift or unavailable platform accounts; 2 invalid
+--config/--host or an empty --managed-dir; 1 the host state file or the home directory is unreadable;
+10 Orca is unavailable in --host mode. An assignment read can also return its own error exit.
+With a drift exit 5 the full report, --json included, is still printed.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if configPath == "" {
-				return exitcode.Newf(exitcode.Usage, "--config is required")
+			if (configPath == "") == (strings.TrimSpace(hostID) == "") {
+				return exitcode.Newf(exitcode.Usage, "pass exactly one of --config or --host")
 			}
 			if managedDir == "" {
 				return exitcode.Newf(exitcode.Usage, "--managed-dir is empty; leave it out for %s", settingscheck.ManagedDir)
 			}
-			cfg, err := hostpoller.LoadConfig(configPath)
-			if err != nil {
-				return exitcode.New(exitcode.Usage, err)
-			}
-			state, err := hostpoller.LoadState(cfg.StateFile)
-			if err != nil {
-				return exitcode.Newf(exitcode.Error, "cannot read host state")
+			var cfg *hostpoller.Config
+			var state *hostpoller.State
+			var err error
+			if configPath != "" {
+				cfg, err = hostpoller.LoadConfig(configPath)
+				if err != nil {
+					return exitcode.New(exitcode.Usage, err)
+				}
+				state, err = hostpoller.LoadState(cfg.StateFile)
+				if err != nil {
+					return exitcode.Newf(exitcode.Error, "cannot read host state")
+				}
+			} else {
+				cfg, err = settingsPlatformConfig(cmd.Context(), newHostDoctorEnv(cmd, f), strings.TrimSpace(hostID))
+				if err != nil {
+					return err
+				}
+				state = hostpoller.EmptyState()
 			}
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -192,7 +208,8 @@ included, is still printed.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&configPath, "config", "", "host configuration (required)")
+	cmd.Flags().StringVar(&configPath, "config", "", "host configuration (alternative to --host)")
+	cmd.Flags().StringVar(&hostID, "host", "", "check platform assignments for this host id (reads setup as you)")
 	cmd.Flags().StringVar(&managedDir, "managed-dir", settingscheck.ManagedDir, "directory of Claude Code's managed settings")
 	cmd.Flags().StringVar(&claudeBin, "claude-bin", "", "Claude Code launcher link the version is read from (default ~/.local/bin/claude)")
 	return cmd
@@ -295,4 +312,60 @@ func writeSettingsCheck(w io.Writer, dto settingsCheckDTO) error {
 		t.Row(output.SafeCell(r.Worker), output.SafeCell(orDash(r.Worktree)), r.Status, eff, reasons, output.SafeCell(src))
 	}
 	return t.Flush()
+}
+
+// settingsPlatformConfig reads the platform assignments and resolves their account tools locally.
+func settingsPlatformConfig(ctx context.Context, env hostDoctorEnv, hostID string) (*hostpoller.Config, error) {
+	setup, err := env.Setup(hostID)
+	if err != nil {
+		return nil, err
+	}
+	if setup.Source != "SERVER" || setup.Profile != hostProfileAvailable {
+		return nil, exitcode.Newf(exitcode.Conflict, "host setup or account profiles are unavailable; no workers were checked")
+	}
+	path, err := env.AccountsPath()
+	if err != nil {
+		return nil, exitcode.New(exitcode.Error, err)
+	}
+	accounts, err := hostfacts.LoadAccounts(path)
+	if err != nil {
+		return nil, exitcode.New(exitcode.Conflict, err)
+	}
+	bin, missing := env.Facts.OrcaBin()
+	if missing != nil {
+		return nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
+	}
+	if env.Facts.Run == nil {
+		env.Facts.Run = hostfacts.ProductionRunner(bin)
+	}
+	repos, missing := env.Facts.Repos(ctx)
+	if missing != nil {
+		return nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
+	}
+	trees, missing := env.Facts.Worktrees(ctx)
+	if missing != nil {
+		return nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
+	}
+	assignments := make([]hostpoller.Assignment, 0, len(setup.Assignments))
+	for _, a := range setup.Assignments {
+		account := ""
+		if a.AccountProfile != nil {
+			account = *a.AccountProfile
+		}
+		if account == "" && hostfacts.DefaultProgramName(a.Family) == "" {
+			return nil, exitcode.Newf(exitcode.Conflict, "worker %q has no account tool for family %q; no workers were checked", a.WorkerID, a.Family)
+		}
+		if account != "" {
+			e, ok := accounts.Entries[account]
+			if !ok || e.Family != hostfacts.CanonicalFamily(a.Family) {
+				return nil, exitcode.Newf(exitcode.Conflict, "account %q is missing or has a different family; no workers were checked", account)
+			}
+		}
+		name := a.WorkerID
+		if a.WorkerName != nil {
+			name = *a.WorkerName
+		}
+		assignments = append(assignments, hostpoller.Assignment{WorkerID: a.WorkerID, WorkerName: name, Workdir: a.Workdir, Family: a.Family, Account: account})
+	}
+	return hostpoller.BuildPlatformConfig(setup.AppRef, hostpoller.PlatformSettings{}, assignments, hostpoller.PlatformFacts{Accounts: accounts, Repos: repos, Worktrees: trees}), nil
 }

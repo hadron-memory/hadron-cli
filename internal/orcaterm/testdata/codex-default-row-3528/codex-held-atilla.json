@@ -1,0 +1,43 @@
+{
+ "ok": true,
+ "result": {
+  "terminal": {
+   "source": "screen",
+   "draft": "",
+   "tail": [
+    "• Done.",
+    "  Worked for 12m 20s • 2:12 PM",
+    "› Ask Codex to do anything",
+    "  GPT-6.1 Terra medium · ~/orca/workspaces/hadron-server/atilla · Resume grant ceremony change · Main",
+    "  [default]",
+    "  ← for agents · ? for shortcuts                                                    ⚠ 1 warning · f2 to view"
+   ],
+   "tailRows": [
+    {
+     "wrapped": false,
+     "trailingSpaces": 0
+    },
+    {
+     "wrapped": false,
+     "trailingSpaces": 0
+    },
+    {
+     "wrapped": false,
+     "trailingSpaces": 0
+    },
+    {
+     "wrapped": false,
+     "trailingSpaces": 0
+    },
+    {
+     "wrapped": false,
+     "trailingSpaces": 0
+    },
+    {
+     "wrapped": false,
+     "trailingSpaces": 0
+    }
+   ]
+  }
+ }
+}

@@ -98,6 +98,7 @@ query SearchNodes(
   ) {
     total
     degraded
+    encryptedLeftOut
     reason
     # The scope the search ACTUALLY ran under, as the server resolved it.
     # `source` is which rung of the ladder won and `droppedCount` is what the

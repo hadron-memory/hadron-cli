@@ -298,6 +298,9 @@ mutation UpdateApp(
     id
     urn
     name
+    # cli#3481: nullable since hadron-server#5661 (withheld from a member). Kept
+    # non-pointer here so this change alters no output; #3481 handles null.
+    # @genqlient(pointer: false)
     sessionTimeoutSeconds
   }
 }

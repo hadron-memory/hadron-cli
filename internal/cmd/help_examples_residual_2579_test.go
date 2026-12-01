@@ -11,7 +11,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// cli#2579: every example in the help of the automation grant, team-snapshot-grant,
+// cli#2579: every example in the help of the automation team-snapshot-grant,
 // preview and re-adopt pages, billing grant and prices, marketplace, quota and usage
 // is run through the real command tree against a local fixture
 // server, the same mode as the app/agent walk (#1053 slice 1): the fixture
@@ -20,7 +20,7 @@ import (
 // accepted, and the command reaches the server or refuses for a reason the help
 // documents). It does not assert output shape, and it is not usability evidence:
 // a row reaches `pass` only through a named evaluator who did not write the text.
-// The money-moving and destructive examples in this set (billing grant, billing prices set, quota set, usage record, automation grant/team-snapshot-grant set|revoke, re-adopt) run ONLY against this local fixture, never a real memory, App, ledger or server (the #1053 gate amendment r2 vehicle).
+// The money-moving and destructive examples in this set (billing grant, billing prices set, quota set, usage record, automation team-snapshot-grant set|revoke, re-adopt) run ONLY against this local fixture, never a real memory, App, ledger or server (the #1053 gate amendment r2 vehicle).
 
 // knownPanics2579 lists the commands (by path) that panic on a reply with no data,
 // each tracked by a follow-up issue: a panic is a defect of the command, not of
@@ -35,7 +35,6 @@ func collectResidualPages2579(root *cobra.Command) []*cobra.Command {
 		}
 	}
 	for _, p := range [][]string{
-		{"automation", "grant"}, {"automation", "grant", "list"}, {"automation", "grant", "revoke"}, {"automation", "grant", "set"},
 		{"automation", "preview"}, {"automation", "re-adopt"},
 		{"automation", "team-snapshot-grant"}, {"automation", "team-snapshot-grant", "list"}, {"automation", "team-snapshot-grant", "revoke"}, {"automation", "team-snapshot-grant", "set"},
 		{"billing", "grant"}, {"billing", "prices", "get"}, {"billing", "prices", "set"},
@@ -53,10 +52,10 @@ func TestResidualHelpExamplesAreWired2579(t *testing.T) {
 
 	f0, _ := testFactory(t)
 	pages := collectResidualPages2579(NewRootCmd(f0))
-	// Exactly the 24 rows of the issue: a floor against a walk that silently finds
+	// Exactly the rows of the issue (24, less the 4 automation grant pages removed by cli#3489): a floor against a walk that silently finds
 	// almost nothing, and a tripwire if a row is renamed.
-	if len(pages) != 24 {
-		t.Fatalf("found %d of the 24 residual pages; the walk is wrong", len(pages))
+	if len(pages) != 20 {
+		t.Fatalf("found %d of the 20 residual pages; the walk is wrong", len(pages))
 	}
 	examples := 0
 	for _, page := range pages {

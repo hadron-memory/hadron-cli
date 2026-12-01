@@ -17,7 +17,10 @@ func NewCmdRun(f *cmdutil.Factory) *cobra.Command {
 A run executes an entry (prompt) node under an App's identity, off any
 interactive session — the same kernel a schedule or webhook drives. This group
 is the manual trigger plus the audit and control surface: what ran, why, what it
-cost, and the kill switch.`,
+cost, and the kill switch.
+
+Needs a server from 2026-10-26 or later (run failure reasons and per-run cost). An
+older server is refused with a message saying so; there is no fallback.`,
 	}
 	cmd.AddCommand(newCmdTrigger(f))
 	cmd.AddCommand(newCmdLs(f))

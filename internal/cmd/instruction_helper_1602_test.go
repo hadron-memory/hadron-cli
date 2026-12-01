@@ -22,8 +22,6 @@ func TestInstructionMinimumHelp1602(t *testing.T) {
 		{"S3_keys", []string{"app", "key", "list"}, "2026-11-03"},
 		{"S3_revoke", []string{"app", "key", "revoke"}, "2026-11-03"},
 		{"S3_scope", []string{"app", "key", "scope", "revoke"}, "2026-11-03"},
-		{"S3_grants", []string{"app", "memory-grant", "list"}, "2026-11-03"},
-		{"S3_rm", []string{"app", "memory-grant", "rm"}, "2026-11-03"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _ := testFactory(t)
@@ -43,31 +41,6 @@ func TestInstructionMinimumHelp1602(t *testing.T) {
 				if h.kind == "hash" {
 					t.Errorf("the page states a revision hash %q, not a date", h.text)
 				}
-			}
-		})
-	}
-}
-
-func TestInstructedGrantIncludeRevoked1602(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		flags   []string
-		value   any
-		present bool
-	}{
-		{"omitted", nil, nil, false}, {"true", []string{"--include-revoked"}, true, true}, {"false", []string{"--include-revoked=false"}, false, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			args := []string{"app", "memory-grant", "list", "acme.com:team", "--instruction", "task:" + taskRef1592, "--json"}
-			args = append(args, tc.flags...)
-			calls, r := (run1592{bound: true, response: map[string]string{"AppMemoryWriteGrantsInstructed": `{"data":{"appMemoryWriteGrants":[]}}`}}).exec(t, args...)
-			if r.err != nil || len(*calls) != 1 {
-				t.Fatalf("error=%v calls=%+v", r.err, *calls)
-			}
-			c := (*calls)[0]
-			v, present := c.Vars["includeRevoked"]
-			if c.Op != "AppMemoryWriteGrantsInstructed" || c.Session != "s-new" || present != tc.present || !reflect.DeepEqual(v, tc.value) || !reflect.DeepEqual(c.Vars["instruction"], map[string]any{"kind": "TASK", "ref": taskRef1592}) {
-				t.Fatalf("wire=%+v", c)
 			}
 		})
 	}

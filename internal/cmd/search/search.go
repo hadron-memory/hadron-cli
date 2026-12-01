@@ -60,11 +60,12 @@ type resultDTO struct {
 	// key is present only on such a search — as [] when nothing matched —
 	// so every other search's envelope is unchanged. A pointer, because
 	// omitempty drops an empty slice but keeps a pointer to one.
-	Passages *[]passageDTO `json:"passages,omitempty"`
-	Total    *int          `json:"total"`
-	Degraded *string       `json:"degraded,omitempty"`
-	Reason   *string       `json:"reason,omitempty"`
-	Scope    *scopeDTO     `json:"scope,omitempty"`
+	Passages         *[]passageDTO `json:"passages,omitempty"`
+	Total            *int          `json:"total"`
+	Degraded         *string       `json:"degraded,omitempty"`
+	EncryptedLeftOut []string      `json:"encryptedLeftOut,omitempty"`
+	Reason           *string       `json:"reason,omitempty"`
+	Scope            *scopeDTO     `json:"scope,omitempty"`
 }
 
 // passageDTO is one chunk result: where in which node the match sits.
@@ -202,8 +203,8 @@ JSON condition: a path plus one test (eq, ne, in, lt, lte, gt, gte, between,
 exists, contains), combined with and/or/not. It reads "properties" unless the
 condition says "field":"data". Aimed at the wrong one it usually finds
 nothing (a test such as "exists":false can instead match notes that lack the
-field), and only one case warns: a condition that names no field and returns
-an empty first page gets a note on stderr suggesting "field":"data". So when
+field). A condition that names no field and returns an empty first page gets
+a note on stderr suggesting "field":"data". So when
 a --where search is empty, check which of the two the note keeps the value in.
 --with-properties / --with-data show those fields for each hit, and
 --sort-property orders by one instead of by score.
@@ -227,7 +228,9 @@ that App.
 
 An encrypted memory's hits print ciphertext unless you add --unlock
 <memory-ref> (a global flag; see hadron memory encrypt), which asks for its
-passphrase for this one invocation. Words inside its content are not found.`,
+passphrase for this one invocation. Words inside its content are not found.
+When the server reports memories left out of a data filter or sort, text mode
+names them on stderr; --json includes their identifiers in encryptedLeftOut.`,
 		Example: `  hadron search "how do users report a bad actor" -m hrn:mem:micromentor.org:mmdata
   hadron search "needs clarification" --comments-only --mode keyword --json
   hadron search "rate limiting" -m hrn:mem:acme.com:kb -m hrn:mem:acme.com:ops --mode keyword --json
@@ -369,6 +372,13 @@ passphrase for this one invocation. Words inside its content are not found.`,
 				if note := degradedNote(page.Degraded, page.Reason); note != "" {
 					fmt.Fprintf(f.IOStreams.ErrOut, "note: %s\n", note)
 				}
+				if len(page.EncryptedLeftOut) > 0 {
+					left := make([]string, len(page.EncryptedLeftOut))
+					for i, urn := range page.EncryptedLeftOut {
+						left[i] = output.SafeCell(urn)
+					}
+					fmt.Fprintf(f.IOStreams.ErrOut, "note: search left out: %s\n", strings.Join(left, ", "))
+				}
 			}
 			// The silent-zero note (#603) is NOT text-only, unlike the one
 			// above: no field of this envelope carries it, so under --json the
@@ -390,7 +400,7 @@ passphrase for this one invocation. Words inside its content are not found.`,
 				fmt.Fprintf(f.IOStreams.ErrOut, "note: %s\n", note)
 			}
 
-			result := resultDTO{Hits: []hitDTO{}, Total: page.Total, Degraded: page.Degraded, Reason: page.Reason}
+			result := resultDTO{Hits: []hitDTO{}, Total: page.Total, Degraded: page.Degraded, Reason: page.Reason, EncryptedLeftOut: page.EncryptedLeftOut}
 			if sc := page.Scope; sc != nil {
 				urns := sc.MemoryUrns
 				if urns == nil {

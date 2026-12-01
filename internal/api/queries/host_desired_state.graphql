@@ -31,3 +31,17 @@ query HostUpWorkerRepos($ref: ID!) {
     repos
   }
 }
+
+# Optional diagnostic only: a refusal or a server predating repair fields must
+# not prevent the sweep from reporting its plan.
+query HostUpWorkerRepair($ref: ID!, $appRef: ID!) {
+  worker(ref: $ref, appRef: $appRef) {
+    id
+    terminal { host { id } checkedAt reportedAt repair repairReason repairAttempt }
+  }
+}
+
+# Status needs only the marker; its reason and author are not displayed.
+query HostStatusLeaveAlone($ref: ID!, $appRef: ID!) {
+  worker(ref: $ref, appRef: $appRef) { id leaveAlone }
+}

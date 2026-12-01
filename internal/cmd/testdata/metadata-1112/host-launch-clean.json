@@ -11,7 +11,8 @@
         "fixture"
       ],
       "end": [],
-      "worktrees": []
+      "worktrees": [],
+      "leaveAlone": null
     }
   ],
   "kept": {},

@@ -1,5 +1,9 @@
 # Snapshot-grant list/revoke instructions (#1614)
 
+> **Note (cli#3489):** the automation read-grant commands this document calls
+> separate work shipped later (#1566) and are now removed (hadron-server#5446).
+> The team snapshot grant commands stand.
+
 Schema snapshot is exported from server
 7907d93de89fd02ef14b914613485e75b86519f5 (#3379 / #3361). The refresh adds the
 four automation grant instruction arguments and provider descriptions; only

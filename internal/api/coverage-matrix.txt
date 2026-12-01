@@ -27,7 +27,7 @@
 # reached list query's filter input. A gap here is not a claim of full parity: while any line
 # says gap, the CLI does not cover the platform.
 
-[Query] 257: 228 command, 5 gap, 24 excluded
+[Query] 255: 224 command, 5 gap, 26 excluded
 accountUsageAccounts  command team usage accounts
 accountUsageProjection  command team usage project
 action  command team grant action
@@ -73,7 +73,6 @@ appKeyScopeCatalogue  command app key scope catalogue
 appKeys  excluded not-a-capability: legacy unpaged spelling; appKeysPage carries the same inventory capability (server retirement #2213); Proposed class unruled under #1334 (33-row review)
 appKeysPage  command app key list
 appMemoryScope  command app memories
-appMemoryWriteGrants  command app memory-grant list
 appNodes  excluded not-a-capability: appNodesPage returns the same rows under the same admission, filters and refusals, paged (SDL); cor:api:120:04; equivalent-form precedent cor:api:240:02; Proposed class unruled under #1334 (33-row review)
 appNodesPage  command app nodes
 appRoleLists  command team role-lists get
@@ -89,7 +88,6 @@ authContext  command auth whoami
 authenticationStatus  command auth status
 automationApproval  command automation approval
 automationApprovals  command automation approval
-automationReadGrants  command automation grant list
 automationTeamSnapshotGrant  command automation team-snapshot-grant revoke
 automationTeamSnapshotGrants  command automation team-snapshot-grant list
 calendarEvent  command calendar event get
@@ -249,10 +247,10 @@ signingRequest  command node signing-request get
 skillPlan  command skill status
 slackConnection  command slack get
 slackConnections  command slack status
-specBacklinks  command spec backlinks
+specBacklinks  excluded deprecated: unbounded full list, removed by hadron-server#5711 (R1 = A); `spec backlinks` reads specBacklinksPage (cli#1766)
 specBacklinksPage  command spec backlinks
 specDocument  command spec document
-specUnresolvedReferences  command spec unresolved
+specUnresolvedReferences  excluded deprecated: unbounded full list, removed by hadron-server#5711 (R1 = A); `spec unresolved` reads specUnresolvedReferencesPage (cli#1766)
 specUnresolvedReferencesPage  command spec unresolved
 teamAvailability  command team availability get
 teamChatMessages  command team chat check
@@ -286,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 382: 356 command, 9 gap, 17 excluded
+[Mutation] 378: 352 command, 9 gap, 17 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -541,8 +539,6 @@ revokeAgentSubscription  command agent subscription revoke
 revokeAppGrant  command team grant rm
 revokeAppKey  command app key revoke
 revokeAppKeyScope  command app key scope revoke
-revokeAppMemoryWriteGrant  command app memory-grant rm
-revokeAutomationReadGrant  command automation grant revoke
 revokeAutomationTeamSnapshotGrant  command automation team-snapshot-grant revoke
 revokeConnectionGrant  command connection grant revoke
 revokeGrant  command secret client revoke
@@ -566,14 +562,12 @@ setAiModelPrice  command billing prices set
 setAppAgentBootPrompt  command app agent set-boot-prompt
 setAppChatbotAiConfig  command app chatbot-ai-config set
 setAppDeliverySettings  command team delivery-settings set
-setAppMemoryWriteGrant  command app memory-grant add
 setAppModelGroup  command app model-group set
 setAppProperties  command app properties set
 setAppRoleList  command team role-lists set
 setAppSweepMode  command team app sweep-mode
 setAppTickerSettings  command team ticker settings set
 setAssetPublicLink  command asset public-link
-setAutomationReadGrant  command automation grant set
 setAutomationTeamSnapshotGrant  command automation team-snapshot-grant set
 setDashboardWidgets  excluded graphical: places portal dashboard widgets on a 12-column grid (position, span, rowSpan)
 setHostSetupSource  command team host setup

@@ -63,6 +63,9 @@ func hostServerFake(t *testing.T, responses map[string]string) (*httptest.Server
 		if derive {
 			resp = withEmptyRefused(resp)
 		}
+		if !ok && body.OperationName == "HostStatusLeaveAlone" {
+			resp, ok = `{"data":{"worker":null}}`, true
+		}
 		if !ok && body.OperationName == "HostRelaunchSnapshot" {
 			// Every worker launches through Orca now (cli#2914), so every host run wires the relaunch owner
 			// and reads this snapshot: unless a test stubs it, the server has no desired state for the host.
@@ -304,7 +307,7 @@ func TestTeamHostStatusShowsConfigAndRegistration(t *testing.T) {
 		t.Errorf("registration: %+v", dto.Registration)
 	}
 	for _, c := range calls() {
-		if c.op != "HostRegistrations" {
+		if c.op != "HostRegistrations" && c.op != "HostStatusLeaveAlone" {
 			t.Errorf("status changes nothing; it called %s", c.op)
 		}
 		if c.auth != "Bearer hk_host_key" {

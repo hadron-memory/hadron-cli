@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // ComposerText is the text typed into a recognized composer: Orca's draft
@@ -73,11 +74,6 @@ const (
 	UntilAutoCompact ContextMeasure = "until_auto_compact"
 )
 
-// contextFooterLines is how far up from the bottom a context figure may sit:
-// both harnesses draw it in the footer under the composer. A figure higher up
-// is transcript text (a reply quoting a footer), not the harness's own.
-const contextFooterLines = 4
-
 var (
 	claudeContextLeft = regexp.MustCompile(`Context left until auto-compact: (\d{1,3})%`)
 	codexContextLeft  = regexp.MustCompile(`(?:^|· |\s)(\d{1,3})% context left\b`)
@@ -98,7 +94,7 @@ func ContextLeft(sc *Screen, family string) (percent int, measure ContextMeasure
 	if !sc.usable() {
 		return 0, "", false
 	}
-	for _, line := range footer(sc.Tail, contextFooterLines) {
+	for _, line := range footer(sc.Tail, family) {
 		m := re.FindStringSubmatch(squash(line))
 		if m == nil {
 			continue
@@ -112,15 +108,67 @@ func ContextLeft(sc *Screen, family string) (percent int, measure ContextMeasure
 	return 0, "", false
 }
 
-// footer is the last n non-blank lines, newest first.
-func footer(tail []string, n int) []string {
-	out := make([]string, 0, n)
-	for i := len(tail) - 1; i >= 0 && len(out) < n; i-- {
-		if squash(tail[i]) != "" {
-			out = append(out, tail[i])
+// footer is the lines under the composer, newest first: below Claude Code's
+// bottom rule (claudeBox, the box the composer parser reads too) or below
+// Codex's composer line (codexComposerLine). Both harnesses draw their
+// context figure there, however many lines the footer has; a figure higher up
+// is transcript text (a reply quoting a footer), not the harness's own. No
+// composer on screen is no footer: two rules with no `❯ ` prompt opening the
+// box between them are transcript (cli#3465 blind F1), and so is a `›` line
+// with anything but footer under it (cli#3497).
+func footer(tail []string, family string) []string {
+	below := -1
+	switch family {
+	case "claude":
+		if _, closing, ok := claudeBox(tail); ok {
+			below = closing
 		}
+	case "codex":
+		below = codexComposerLine(tail)
+	}
+	if below < 0 {
+		return nil
+	}
+	var out []string
+	for i := len(tail) - 1; i > below; i-- {
+		out = append(out, tail[i])
 	}
 	return out
+}
+
+// codexNotice is a transient notice line a footer may carry under Codex's
+// composer, by its leading glyph. The set is closed: a line under the `›`
+// line that is neither footer nor one of these makes the screen read "not
+// shown", a visible miss, never a guess.
+var codexNotice = regexp.MustCompile(`^[✓✔⚠※⧉] `)
+
+// codexComposerLine is the index of Codex's composer line: the last column-0
+// `›` line, but only when every non-blank line below it is an indented
+// footer-shaped line (the shapes codexFooterOnly accepts, the context figure,
+// or a notice). Codex
+// also draws transcript prompts and menu options with `›`; under those sit a
+// reply or more options, so a hidden composer is -1 (cli#3497). Orca blanks
+// a draft's text in the tail, so a multi-line draft's continuation lines are
+// blank and keep the anchor.
+func codexComposerLine(tail []string) int {
+	at := lastPromptLine(tail)
+	if at < 0 {
+		return -1
+	}
+	for _, l := range tail[at+1:] {
+		s := squash(l)
+		if s == "" {
+			continue
+		}
+		// A footer line is indented; a transcript item ("• …") starts at
+		// column 0, whatever it quotes.
+		indented := strings.TrimLeftFunc(l, unicode.IsSpace) != l
+		if indented && (codexFooterOnly([]string{s}) || codexContextLeft.MatchString(s) || codexNotice.MatchString(s)) {
+			continue
+		}
+		return -1
+	}
+	return at
 }
 
 var (
@@ -159,7 +207,7 @@ func ShownModel(sc *Screen, family string) (model string, ok bool) {
 			}
 		}
 	case "codex":
-		at := lastPromptLine(sc.Tail)
+		at := codexComposerLine(sc.Tail)
 		if at < 0 {
 			return "", false
 		}
@@ -180,19 +228,35 @@ func ShownModel(sc *Screen, family string) (model string, ok bool) {
 	return "", false
 }
 
+// A family word counts only as a whole word: at the start of the name or
+// after a non-letter, and followed by the end or a non-letter. Digits may
+// follow ("glm5", "claude-opus-5-5"), but "Akimi 2" holds no kimi.
+var (
+	glmWord    = familyWord("glm")
+	kimiWord   = familyWord("kimi")
+	claudeWord = familyWord("opus", "sonnet", "haiku", "fable")
+)
+
+func familyWord(words ...string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|\P{L})(?:` + strings.Join(words, "|") + `)(?:\P{L}|$)`)
+}
+
 // ModelFamily is the team's family name for a model name a screen draws:
 // claude for Anthropic's model names, glm and kimi for theirs, and "" for
-// a name on no list (never guessed). A Codex screen's family is codex
-// whatever its model, so it is not asked here.
+// a name on no list (never guessed). A name beginning claude is claude
+// whatever else it holds (cli#3465 blind F2); otherwise glm, then kimi, then
+// Anthropic's model words. A Codex screen's family is codex whatever its
+// model, so it is not asked here.
 func ModelFamily(model string) string {
 	m := strings.ToLower(model)
 	switch {
-	case strings.Contains(m, "glm"):
+	case strings.HasPrefix(m, "claude"):
+		return "claude"
+	case glmWord.MatchString(m):
 		return "glm"
-	case strings.Contains(m, "kimi"):
+	case kimiWord.MatchString(m):
 		return "kimi"
-	case strings.HasPrefix(m, "claude") || strings.Contains(m, "opus") || strings.Contains(m, "sonnet") ||
-		strings.Contains(m, "haiku") || strings.Contains(m, "fable"):
+	case claudeWord.MatchString(m):
 		return "claude"
 	}
 	return ""

@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// Literal legacy output pins reason/text omission and field projection, not page metadata.
+// Literal reference row: pins reason/text omission and field projection, not page metadata.
 const referenceRow1554 = `{"kind":"EDGE","field":"edge","sourceNodeId":"n1","sourceLoc":"msg:010:02","targetLoc":"msg:020:02","text":null,"reason":"PLACEHOLDER"}`
 
 func runReferenceWire1554(t *testing.T, verb string, jsonMode bool, handler func(string, map[string]any) (string, int), extra ...string) (string, []string, error) {
@@ -123,26 +123,20 @@ func TestReferenceWireFailures1554(t *testing.T) {
 	}
 }
 
-func TestReferenceFallback1554(t *testing.T) {
+// The modern output is pinned byte-for-byte against main3edded21. The legacy
+// half of this test went with the fallback (cli#1766); old-provider skew is
+// TestReferenceOldProviderIsLoudSkew1766.
+func TestReferenceModernBaseline1554(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
 		for _, jsonMode := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s/%v", verb, jsonMode), func(t *testing.T) {
-				invoke := func(legacy bool) (string, []string, error) {
-					return runReferenceWire1554(t, verb, jsonMode, func(op string, v map[string]any) (string, int) {
-						field := "specUnresolvedReferences"
-						if verb == "backlinks" {
-							field = "specBacklinks"
-						}
-						if strings.HasSuffix(op, "Page") {
-							if legacy {
-								return absentReferenceField1554(field + "Page"), 400
-							}
-							return `{"data":{"` + field + `Page":{"items":[` + referenceRow1554 + `],"total":1,"hasMore":false}}}`, 200
-						}
-						return `{"data":{"` + field + `":[` + referenceRow1554 + `]}}`, 200
-					})
-				}
-				modern, _, err := invoke(false)
+				modern, _, err := runReferenceWire1554(t, verb, jsonMode, func(op string, v map[string]any) (string, int) {
+					field := "specUnresolvedReferencesPage"
+					if verb == "backlinks" {
+						field = "specBacklinksPage"
+					}
+					return `{"data":{"` + field + `":{"items":[` + referenceRow1554 + `],"total":1,"hasMore":false}}}`, 200
+				})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -168,20 +162,6 @@ func TestReferenceFallback1554(t *testing.T) {
 				}
 				if modern != string(baseline) {
 					t.Fatalf("output changed from main3edded21: got=%q want=%q", modern, baseline)
-				}
-
-				old, ops, err := invoke(true)
-				if err != nil || old != modern {
-					t.Fatalf("modern=%q legacy=%q err=%v", modern, old, err)
-				}
-				refs := []string{}
-				for _, op := range ops {
-					if strings.HasPrefix(op, "SpecBacklinks") || strings.HasPrefix(op, "SpecUnresolvedReferences") {
-						refs = append(refs, op)
-					}
-				}
-				if len(refs) != 2 || !strings.HasSuffix(refs[0], "Page") || strings.HasSuffix(refs[1], "Page") {
-					t.Fatal(refs)
 				}
 			})
 		}
@@ -235,7 +215,7 @@ func TestReferenceFirstPageRefusalNeverFallback1554(t *testing.T) {
 	}
 }
 
-func TestReferenceDraftScopeAndLegacyAbsence1554(t *testing.T) {
+func TestReferenceDraftScopeAndSkew1554(t *testing.T) {
 	for _, strict := range []bool{false, true} {
 		t.Run(fmt.Sprint(strict), func(t *testing.T) {
 			extra := []string{}
@@ -288,56 +268,47 @@ func TestReferenceDraftScopeAndLegacyAbsence1554(t *testing.T) {
 			}
 		})
 	}
+	// cli#1766: no ordinary-rules-only compatibility. A server without the
+	// report fails draft lint as schema skew instead of reporting it clean.
 	calls := 0
 	out, _, err := runReferenceWire1554(t, "lint", true, func(op string, v map[string]any) (string, int) {
 		calls++
-		if strings.HasSuffix(op, "Page") {
-			return absentReferenceField1554("specUnresolvedReferencesPage"), 400
-		}
-		return absentReferenceField1554("specUnresolvedReferences"), 400
+		return absentReferenceField1554("specUnresolvedReferencesPage"), 400
 	})
-	if err != nil || calls != 2 || strings.Contains(out, "unresolved-reference") {
-		t.Fatalf("ordinary-rule compatibility out=%s err=%v calls=%d", out, err, calls)
+	if exitCodeFor(err) != exitcode.Usage || calls != 1 || out != "" {
+		t.Fatalf("draft lint without the report must be skew: out=%s err=%v calls=%d", out, err, calls)
 	}
 }
 
 func TestReferenceRequiredItemFields1554(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		for _, legacy := range []bool{false, true} {
-			for _, field := range []string{"kind", "field", "sourceLoc", "sourceNodeId", "targetLoc"} {
-				for _, missing := range []bool{false, true} {
-					t.Run(fmt.Sprintf("%s/legacy=%v/%s/missing=%v", verb, legacy, field, missing), func(t *testing.T) {
-						row := map[string]any{}
-						if err := json.Unmarshal([]byte(referenceRow1554), &row); err != nil {
-							t.Fatal(err)
+		for _, field := range []string{"kind", "field", "sourceLoc", "sourceNodeId", "targetLoc"} {
+			for _, missing := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/missing=%v", verb, field, missing), func(t *testing.T) {
+					row := map[string]any{}
+					if err := json.Unmarshal([]byte(referenceRow1554), &row); err != nil {
+						t.Fatal(err)
+					}
+					if missing {
+						delete(row, field)
+					} else {
+						row[field] = nil
+					}
+					encoded, err := json.Marshal(row)
+					if err != nil {
+						t.Fatal(err)
+					}
+					out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
+						root := "specUnresolvedReferences"
+						if verb == "backlinks" {
+							root = "specBacklinks"
 						}
-						if missing {
-							delete(row, field)
-						} else {
-							row[field] = nil
-						}
-						encoded, err := json.Marshal(row)
-						if err != nil {
-							t.Fatal(err)
-						}
-						out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
-							root := "specUnresolvedReferences"
-							if verb == "backlinks" {
-								root = "specBacklinks"
-							}
-							if strings.HasSuffix(op, "Page") {
-								if legacy {
-									return absentReferenceField1554(root + "Page"), 400
-								}
-								return `{"data":{"` + root + `Page":{"items":[` + string(encoded) + `],"total":1,"hasMore":false}}}`, 200
-							}
-							return `{"data":{"` + root + `":[` + string(encoded) + `]}}`, 200
-						})
-						if err == nil || out != "" {
-							t.Fatalf("malformed item must fail whole read: out=%s err=%v", out, err)
-						}
+						return `{"data":{"` + root + `Page":{"items":[` + string(encoded) + `],"total":1,"hasMore":false}}}`, 200
 					})
-				}
+					if err == nil || out != "" {
+						t.Fatalf("malformed item must fail whole read: out=%s err=%v", out, err)
+					}
+				})
 			}
 		}
 	}
@@ -369,122 +340,49 @@ func TestReferenceEmptyStringsRemainValues1554(t *testing.T) {
 
 func TestReferenceTypedPartialErrorWins1554(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		for _, legacy := range []bool{false, true} {
-			for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
-				t.Run(fmt.Sprintf("%s/legacy=%v/%s", verb, legacy, code), func(t *testing.T) {
-					calls := 0
-					out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
-						calls++
-						field := "specUnresolvedReferences"
-						if verb == "backlinks" {
-							field = "specBacklinks"
-						}
-						if calls == 1 {
-							if legacy {
-								return absentReferenceField1554(field + "Page"), 400
-							}
-							return `{"data":{"` + field + `Page":{"items":[` + referenceRow1554 + `],"total":2,"hasMore":true}}}`, 200
-						}
-						payload := `{"` + field + `Page":{"items":[null],"total":2,"hasMore":false}}`
-						if legacy {
-							payload = `{"` + field + `":[null]}`
-						}
-						return `{"data":` + payload + `,"errors":[{"message":"refused","extensions":{"code":"` + code + `"}}]}`, 200
-					})
-					want := exitcode.Forbidden
-					if code == "NOT_FOUND" {
-						want = exitcode.NotFound
-					}
-					if exitCodeFor(err) != want || out != "" || calls != 2 {
-						t.Fatalf("out=%q err=%v code=%d want=%d calls=%d", out, err, exitCodeFor(err), want, calls)
-					}
-				})
-			}
-		}
-	}
-}
-
-func TestReferenceMissingCodeCompatibility1768(t *testing.T) {
-	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		for _, jsonMode := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/json=%v", verb, jsonMode), func(t *testing.T) {
+		for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
+			t.Run(fmt.Sprintf("%s/%s", verb, code), func(t *testing.T) {
 				calls := 0
-				out, _, err := runReferenceWire1554(t, verb, jsonMode, func(op string, _ map[string]any) (string, int) {
+				out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
 					calls++
 					field := "specUnresolvedReferences"
 					if verb == "backlinks" {
 						field = "specBacklinks"
 					}
-					if strings.HasSuffix(op, "Page") {
-						return fmt.Sprintf(`{"errors":[{"message":%q}]}`, `Cannot query field "`+field+`Page" on type "Query".`), 400
+					if calls == 1 {
+						return `{"data":{"` + field + `Page":{"items":[` + referenceRow1554 + `],"total":2,"hasMore":true}}}`, 200
 					}
-					return `{"data":{"` + field + `":[]}}`, 200
+					payload := `{"` + field + `Page":{"items":[null],"total":2,"hasMore":false}}`
+					return `{"data":` + payload + `,"errors":[{"message":"refused","extensions":{"code":"` + code + `"}}]}`, 200
 				})
-				if err != nil || calls != 2 || out == "" {
-					t.Fatalf("calls=%d out=%q err=%v", calls, out, err)
+				want := exitcode.Forbidden
+				if code == "NOT_FOUND" {
+					want = exitcode.NotFound
+				}
+				if exitCodeFor(err) != want || out != "" || calls != 2 {
+					t.Fatalf("out=%q err=%v code=%d want=%d calls=%d", out, err, exitCodeFor(err), want, calls)
 				}
 			})
 		}
 	}
 }
 
-func TestReferenceLegacyDiagnostics1768(t *testing.T) {
+// A null ORIGINAL error member takes precedence over its typed sibling; it is
+// malformed-envelope exit1, not mapped8/4, and fails closed with no retry.
+func TestReferenceNullErrorPrecedence1768(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
 		for _, jsonMode := range []bool{false, true} {
-			for _, malformed := range []string{`null`, `[null]`, `[{"kind":null}]`} {
-				t.Run(fmt.Sprintf("%s/json=%v/%s", verb, jsonMode, malformed), func(t *testing.T) {
+			for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
+				t.Run(fmt.Sprintf("%s/json=%v/%s", verb, jsonMode, code), func(t *testing.T) {
 					calls := 0
 					out, _, err := runReferenceWire1554(t, verb, jsonMode, func(op string, _ map[string]any) (string, int) {
 						calls++
-						field := "specUnresolvedReferences"
-						if verb == "backlinks" {
-							field = "specBacklinks"
-						}
-						if strings.HasSuffix(op, "Page") {
-							return absentReferenceField1554(field + "Page"), 400
-						}
-						return `{"data":{"` + field + `":` + malformed + `}}`, 200
+						return fmt.Sprintf(`{"errors":[null,{"message":"typed sibling","extensions":{"code":%q}}]}`, code), 200
 					})
-					if exitCodeFor(err) != exitcode.Error || out != "" || calls != 2 || !strings.Contains(err.Error(), "invalid legacy spec-reference list:") {
+					if exitCodeFor(err) != exitcode.Error || out != "" || calls != 1 || !strings.Contains(err.Error(), "invalid spec-reference page: null error entry") {
 						t.Fatalf("exit=%d calls=%d out=%q err=%v", exitCodeFor(err), calls, out, err)
 					}
 				})
-			}
-		}
-	}
-}
-
-// A null ORIGINAL error member takes precedence over its typed sibling; it is
-// malformed-envelope exit1, not mapped8/4. Both stages fail closed with no retry.
-func TestReferenceNullErrorPrecedence1768(t *testing.T) {
-	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		for _, legacy := range []bool{false, true} {
-			for _, jsonMode := range []bool{false, true} {
-				for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
-					t.Run(fmt.Sprintf("%s/legacy=%v/json=%v/%s", verb, legacy, jsonMode, code), func(t *testing.T) {
-						calls := 0
-						out, _, err := runReferenceWire1554(t, verb, jsonMode, func(op string, _ map[string]any) (string, int) {
-							calls++
-							field := "specUnresolvedReferencesPage"
-							if verb == "backlinks" {
-								field = "specBacklinksPage"
-							}
-							if legacy && strings.HasSuffix(op, "Page") {
-								return absentReferenceField1554(field), 400
-							}
-							return fmt.Sprintf(`{"errors":[null,{"message":"typed sibling","extensions":{"code":%q}}]}`, code), 200
-						})
-						wantCalls := 1
-						prefix := "invalid spec-reference page:"
-						if legacy {
-							wantCalls = 2
-							prefix = "invalid legacy spec-reference list:"
-						}
-						if exitCodeFor(err) != exitcode.Error || out != "" || calls != wantCalls || !strings.Contains(err.Error(), prefix+" null error entry") {
-							t.Fatalf("exit=%d calls=%d out=%q err=%v", exitCodeFor(err), calls, out, err)
-						}
-					})
-				}
 			}
 		}
 	}

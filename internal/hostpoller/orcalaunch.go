@@ -693,12 +693,16 @@ func FirstPrompt(workerRef, family, taskID string, hasGrant bool) string {
 // the model value actually passed and the effort applied, each only when the
 // start settled it. The zero Bind is the prompt as it always was.
 func firstPrompt(workerRef, family, taskID string, hasGrant bool, bind Bind) string {
+	return firstPromptWithTool(workerRef, family, taskID, hasGrant, bind, "")
+}
+
+func firstPromptWithTool(workerRef, family, taskID string, hasGrant bool, bind Bind, accountTool string) string {
 	recover := "run hadron team session recover and act on what it reports; never resume an earlier conversation."
 	if !hasGrant {
 		return "Hadron relaunched worker " + workerRef + " in its own worktree. Its worker session is still open, so do not start a new one: " + recover
 	}
 	tool := "claude-code"
-	if CanonicalFamily(family) == "codex" {
+	if accountTool == "codex" || accountTool == "" && CanonicalFamily(family) == "codex" {
 		tool = "codex"
 	}
 	next := "then " + recover
@@ -843,6 +847,6 @@ func orcaProfileLaunchSpec(ref string, w WorkerConfig, dir, grant, taskID string
 	}
 	return OrcaLaunchSpec{
 		Argv: argv, Dir: dir, Env: env, Title: ref,
-		Prompt: firstPrompt(ref, prof.Family, taskID, grant != "", bind),
+		Prompt: firstPromptWithTool(ref, prof.Family, taskID, grant != "", bind, acct.Tool),
 	}, nil
 }

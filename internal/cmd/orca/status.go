@@ -266,12 +266,7 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 	if err != nil {
 		return exitcode.Newf(exitcode.OrcaUnreachable, "Orca is not reachable on this host: `hadron orca` reads Orca terminals and needs the Orca CLI and app here")
 	}
-	bound := map[string]Bound{} // handle -> binding
-	for _, t := range terms {
-		if b, ok := env.BoundAt(ctx, t.WorktreePath); ok {
-			bound[t.Handle] = b
-		}
-	}
+	bound := newBindings(ctx, env, terms)
 	var targets []target
 	var reads Reads
 	var pinnedApp string // a terminal chosen by id is judged against its own App
@@ -291,7 +286,7 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 			reads, scope = r, "App "+host.cfg.App+" (from --config "+host.path+")"
 			return r, nil
 		}
-		app, source, err := resolveApp(f, bound, pinnedApp)
+		app, source, err := resolveApp(f, bound.all, pinnedApp)
 		if err != nil {
 			return nil, err
 		}
@@ -324,7 +319,7 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 		arg := strings.TrimSpace(args[0])
 		if t := terminalByHandle(terms, arg); t != nil {
 			w := Worker{}
-			if b, ok := bound[t.Handle]; ok {
+			if b, ok := bound.of(*t); ok {
 				w = Worker{ID: b.WorkerID, Name: b.WorkerName}
 				pinnedApp = b.AppID
 			}
@@ -382,10 +377,46 @@ func runStatus(ctx context.Context, f *cmdutil.Factory, env Env, args []string, 
 	})
 }
 
+// bindings reads terminals' worktree bindings (one git call each) only when
+// asked, and each at most once: a terminal chosen by id needs its own, while a
+// name, --all and the App fallback need every terminal's (cli#3465).
+type bindings struct {
+	ctx   context.Context
+	env   Env
+	terms []orcaterm.Terminal
+	read  map[string]bool  // handle -> its binding was read
+	got   map[string]Bound // handle -> binding, for the bound ones
+}
+
+func newBindings(ctx context.Context, env Env, terms []orcaterm.Terminal) *bindings {
+	return &bindings{ctx: ctx, env: env, terms: terms, read: map[string]bool{}, got: map[string]Bound{}}
+}
+
+// of is t's binding, reading it if it was not read yet.
+func (b *bindings) of(t orcaterm.Terminal) (Bound, bool) {
+	if !b.read[t.Handle] {
+		b.read[t.Handle] = true
+		if bd, ok := b.env.BoundAt(b.ctx, t.WorktreePath); ok {
+			b.got[t.Handle] = bd
+		}
+	}
+	bd, ok := b.got[t.Handle]
+	return bd, ok
+}
+
+// all is every terminal's binding by handle, reading those not read yet.
+func (b *bindings) all() map[string]Bound {
+	for _, t := range b.terms {
+		b.of(t)
+	}
+	return b.got
+}
+
 // resolveApp is the App a read without --config answers in: the terminal's own
 // binding when one was chosen by id (pinned), else --app or the App context,
 // else the one App the host's bindings name. source says which, for text mode.
-func resolveApp(f *cmdutil.Factory, bound map[string]Bound, pinned string) (app, source string, err error) {
+// The bindings are read only for that last fallback.
+func resolveApp(f *cmdutil.Factory, bindingsByHandle func() map[string]Bound, pinned string) (app, source string, err error) {
 	app, err = f.App()
 	if err != nil {
 		return "", "", err
@@ -401,7 +432,7 @@ func resolveApp(f *cmdutil.Factory, bound map[string]Bound, pinned string) (app,
 		// Terminals bound to several Apps make the fallback ambiguous:
 		// never pick one by map order.
 		apps := map[string]bool{}
-		for _, b := range bound {
+		for _, b := range bindingsByHandle() {
 			if b.AppID != "" {
 				apps[b.AppID] = true
 			}
@@ -459,7 +490,7 @@ func textLine(r ts.Result) string {
 
 // observe reads one target's terminal. A worker's terminal is the one in a
 // worktree whose binding names the worker.
-func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orcaterm.Terminal, bound map[string]Bound, tg target) ts.Result {
+func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orcaterm.Terminal, bound *bindings, tg target) ts.Result {
 	now := env.Now()
 	res := ts.Result{Worker: tg.worker.Name, Prompt: ts.PromptUnknown, CheckedAt: now}
 	own := []orcaterm.Terminal{}
@@ -467,7 +498,7 @@ func observe(ctx context.Context, client *orcaterm.Client, env Env, terms []orca
 		own = append(own, *tg.term)
 	} else {
 		for _, t := range terms {
-			if b, ok := bound[t.Handle]; ok && b.WorkerID == tg.worker.ID {
+			if b, ok := bound.of(t); ok && b.WorkerID == tg.worker.ID {
 				own = append(own, t)
 			}
 		}
@@ -525,7 +556,9 @@ func readOwn(ctx context.Context, client *orcaterm.Client, now time.Time, own []
 	return all[0], false
 }
 
-func reasonPtr(r ts.Reason) *ts.Reason { return &r }
+// reasonPtr is a reason as the contracts carry it: a pointer, null when none.
+// Both terminal-status@1 and the probe contracts use it.
+func reasonPtr[R ~string](r R) *R { return &r }
 
 // applyDarkRule turns a terminal that looks idle into dark when a ticker owed
 // its worker a turn and none came. Only the due-wake evidence counts. When the
