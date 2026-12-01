@@ -624,8 +624,8 @@ section between the markers.
 | `team session served-prompts` |  |  | y | #1054 | d668bb78f149 |  | unread |  |
 | `team session set-model` |  |  | y | #1054 | e51736abe5b9 |  | unread |  |
 | `team session shed` |  |  | y | #1054 | 3e8232e4830e |  | unread |  |
-| `team session start` |  |  | y | #1054 | 756fcaa0c763 |  | unread |  |
-| `team session sync-model` |  |  | y | #1054 | 28bc63be5c00 |  | unread |  |
+| `team session start` |  |  | y | #1054 | aaf3f706337f |  | unread |  |
+| `team session sync-model` |  |  | y | #1054 | 309f7eec474d |  | unread |  |
 | `team session take-checkpoint` |  |  | y | #1054 | 618014d04cb5 |  | unread |  |
 | `team session whoami` |  |  | y | #1054 | 20b80a78bd7f |  | unread |  |
 | `team session work-items` |  |  | y | #1054 | aa707c9c9f95 |  | unread |  |
