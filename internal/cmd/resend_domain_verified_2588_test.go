@@ -98,8 +98,8 @@ func TestResendSenderGetTextSaysTheDomainState2588(t *testing.T) {
 }
 
 // A selection of the field can cost the server a Resend lookup (one per sender whose answer is not held
-// from the last 60 seconds), so only `get` asks for it: list would cost a tool call per listed sender, and create and update would wait on a
-// lookup nobody shows. Parses the operations the client actually sends.
+// from the last 60 seconds), so only `get` asks for it: list would cost a tool call per listed sender, and
+// create and update would wait on a lookup nobody shows. Parses the operations the client actually sends.
 // Kills: moving domainVerified into the shared ResendSenderFields fragment (every sender operation then
 // selects it), or dropping it from the get operation.
 func TestResendSenderDomainVerifiedIsSelectedOnlyByGet2588(t *testing.T) {

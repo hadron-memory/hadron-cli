@@ -6607,10 +6607,10 @@ domain of the sender's address is verified, `true, false or null`. The answer
 comes from Resend, and the server keeps it (a failed lookup's `null` too) for
 60 seconds, so it may be up to 60 seconds old. `null` means the state could not
 be read and says nothing about the domain, and a `false` includes "Resend has
-no record of the domain". `list`, `create` and
-`update` do not carry the field. `get` does not verify a domain and there is no
-test-send: verify the domain in Resend. `get` needs server 2026-11-22 or later
-(an older server rejects the field, so the whole `get` fails).
+no record of the domain". `list`, `create` and `update` do not carry the field.
+`get` does not verify a domain and there is no test-send: verify the domain in
+Resend. `get` needs server 2026-11-22 or later (an older server rejects the
+field, so the whole `get` fails).
 
 The Resend API key is write-only. Never put it on the command line: use
 `--api-key-file ./resend.key` or `--api-key-file -` with stdin. Create with no
