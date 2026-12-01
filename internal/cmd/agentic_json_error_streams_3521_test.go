@@ -90,7 +90,11 @@ func TestSessionEndHandoffRescueJSONEnvelopeOnStdout3521(t *testing.T) {
 	if err := os.Mkdir(spill, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("TMPDIR", spill)
+	// os.TempDir reads TMPDIR on Unix and TMP/TEMP on Windows (GetTempPath):
+	// set all three so the spill lands here on every platform (PR #3525 F1 delta).
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(k, spill)
+	}
 	bindWorktree(t)
 	gql, _ := captureGraphQL(t, map[string]string{
 		"EndTeamSession": `{"errors":[{"message":"The handoff could not be written, so the session was NOT ended.",` +
