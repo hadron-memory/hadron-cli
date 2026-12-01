@@ -1092,6 +1092,7 @@ type AcknowledgeDeliveryBatchesResponse struct {
 	// #2017 (S1) — record that delivery batches were typed (hrn:node:hadronmemory.com:specs:cor:agt:080:16, :17). Only the receiving host key or the worker's own receiving live session, within 15 minutes.
 	// The delivered mark rises to the end of each rendered range; with through (one batch only), only the listed channels move, each to a
 	// rendered seq of its own. Writes no read position, tick or budget. A repeat changes nothing.
+	// #5734: an empty acknowledgement by a host key without a live registration is refused HOST_NOT_REGISTERED; register the host and retry. A batch id whose authority no longer matches is refused WAKE_PROOF_REQUESTER_MISMATCH.
 	AcknowledgeDeliveryBatches *AcknowledgeDeliveryBatchesAcknowledgeDeliveryBatchesAcknowledgeWakesResult `json:"acknowledgeDeliveryBatches"`
 }
 
@@ -1120,7 +1121,7 @@ func (v *AcknowledgeWakesAcknowledgeWakesAcknowledgeWakesResult) GetUnchanged() 
 
 // AcknowledgeWakesResponse is returned by AcknowledgeWakes on success.
 type AcknowledgeWakesResponse struct {
-	// #1748 — record that wakes were delivered (hrn:node:hadronmemory.com:specs:cor:agt:080:16). Never moves a read position.
+	// #1748 — record that wakes were delivered (hrn:node:hadronmemory.com:specs:cor:agt:080:16). Never moves a read position. #5734: a host key acknowledging its own valid proofs without a live registration is refused HOST_NOT_REGISTERED; register the host and retry.
 	AcknowledgeWakes *AcknowledgeWakesAcknowledgeWakesAcknowledgeWakesResult `json:"acknowledgeWakes"`
 }
 
@@ -1193,7 +1194,7 @@ var AllActInstructionKind = []ActInstructionKind{
 	ActInstructionKindTeamChatMessage,
 }
 
-// #3287 — one code's answer in the action-register index (hrn:node:hadronmemory.com:specs:cor:agt:110:03).
+// #3287 — one code's answer in the event code register index (hrn:node:hadronmemory.com:specs:cor:agt:110:03).
 type ActionRegisterIndexState string
 
 const (
@@ -2690,7 +2691,7 @@ func (v *AgentInstructionsResponse) GetAgentInstructions() *AgentInstructionsAge
 type AgentInstructionsRoute string
 
 const (
-	// The App's action register mapped the event code to the task.
+	// The App's event code register mapped the event code to the task.
 	AgentInstructionsRouteRegister AgentInstructionsRoute = "REGISTER"
 	// The task's abstract scored at or above the no-match floor against the phrase.
 	AgentInstructionsRouteSearch AgentInstructionsRoute = "SEARCH"
@@ -29019,15 +29020,16 @@ func (v *AttachMemoryToAppAttachMemoryToAppMemory) GetUpdatedAt() string { retur
 
 // AttachMemoryToAppResponse is returned by AttachMemoryToApp on success.
 type AttachMemoryToAppResponse struct {
-	// #5185 — LINK a memory you can read to an App. The memory is not changed: same owner, class, App, Agent, URN and name. The
-	// App's key and its userless runs may then READ it (never write it) for as long as you can read it in your own right (not
-	// through any App); when you lose read the link goes inert, and it works again if you regain it. A user, with or without the
-	// App selected, gains nothing from a link. For a 'personal' or 'private' memory the key reads it only when the memory's owner
-	// is the App's owner (a user-owned App whose owner linked their own memory); in an organization's App the link is inert for
-	// the key. The same holds for a user-owned memory of any other class (#5345): a knowledge or group memory under a user root
-	// never reaches the key through a link — attaching gives no access, and the record gate refuses it — so the link sits inert
-	// (listed with 'active: false' in attachedMemories) until it is detached. You may attach any class except 'system', in
-	// any tenant, and the attach succeeds even when the link stays inert. One memory may be linked into several Apps. A link
+	// #5185 — LINK a memory you can read to an App. The memory is not changed: same owner, class, App, Agent, URN and name. A
+	// link gives no access on its own (hrn:node:hadronmemory.com:specs:cor:dmo:060:22): the App's key and its userless runs read
+	// the memory only as they would unlinked, a memory outside the App through a live memory.read grant (#5321) that the
+	// memory's manager signs, one they read already (such as the App's own shared memories, #5398) as before; and never write it
+	// through a link. A user, with or without the App selected, gains nothing from a link. attachedMemories lists the link with 'active',
+	// whether it stands: it lapses while you cannot read the memory in your own right (not through any App) and stands again if
+	// you regain it; for a 'personal' or 'private' memory it stands only when the memory's owner is the App's owner (a user-owned
+	// App whose owner linked their own memory); a user-owned memory of any other class (#5345) never makes it stand, so it sits
+	// with 'active: false' until it is detached. You may attach any class except 'system', in any tenant, and the attach
+	// succeeds even when the link does not stand. One memory may be linked into several Apps. A link
 	// you already hold is success and writes nothing. 'agentRef' is accepted and ignored (deployed clients keep working).
 	//
 	// Person only: a signed-in user acting as themselves, and a member of the App. Typed errors, judged in this order before any
@@ -51107,6 +51109,7 @@ type DeliveryBatchesResponse struct {
 	// #2017 (S1) — the ready-to-deliver batches of the workers registered on the calling host (hrn:node:hadronmemory.com:specs:cor:agt:080:22, :26).
 	// An own live session reads only its bound worker. #5000: a session past its idle window but inside its App's dormancy period is LAPSED, not ended, and its holder's own read resumes it (same session id); a refusal is SESSION_NOT_LIVE with extensions.reason OTHER_SESSION_LIVE, LIVENESS_UNKNOWN (too many open sessions on the worker to check them all, and none of those checked is live) or NOT_OWNER (not the caller's own session to resume, or the caller can no longer drive the App); an ended or dormant session is refused earlier, at the session binding, with the generic message. A host App key needs attention:deliver AND host:operate;
 	// the host is the key's, the request names none, and a worker not on that host is absent. The text is written by the server and typed unchanged. Reading moves nothing; acknowledge the batch ids.
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DeliveryBatches *DeliveryBatchesDeliveryBatchesDeliveryBatchPage `json:"deliveryBatches"`
 }
 
@@ -52047,6 +52050,7 @@ type DueTickWakesResponse struct {
 	// while any worker it would cover is on a lane with no fresh declaration.
 	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
 	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DueWakes *DueTickWakesDueWakesDueWakePage `json:"dueWakes"`
 }
 
@@ -52782,6 +52786,7 @@ type DueWakesResponse struct {
 	// while any worker it would cover is on a lane with no fresh declaration.
 	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
 	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DueWakes *DueWakesDueWakesDueWakePage `json:"dueWakes"`
 }
 
@@ -57589,23 +57594,7 @@ type GetNodeNode struct {
 	Id string `json:"id"`
 	// Fully-qualified node URN (hrn:node:<root>:<memory>:<loc>), composed server-side from the node's memory URN + loc (#481). Carried by every Node-returning surface (findNodes, node, appNodes, nodeBatch, mutation returns).
 	Urn string `json:"urn"`
-	// #2610 — this node's action URN (hrn:action:<root>:<agent-slug>:<code>, the
-	// action-register address) when it is a register:<code> entry in an Agent's
-	// system memory; null for every other node (a register: loc in a non-Agent
-	// memory names no entry). Computed on read from the holding Agent's own URN —
-	// never stored — and a second address beside urn: the node URN keeps
-	// resolving. An unemittable stored code atom (charset/length) also reads as
-	// null; the stored loc needs repair.
-	//
-	// Two deliberate asymmetries with resolveUrn's action arm (PR #2711 §10
-	// review): (1) this field computes for ANY caller who can read the node —
-	// including an App participant of an install — while the arm resolves only
-	// under the agent arm's gate, so such a caller can SEE an address that does
-	// not resolve FOR them (it resolves for the Agent's own tenant); the field
-	// leaks nothing the node read didn't already grant. (2) After an Agent
-	// rename this field shows the CURRENT slug (computed from the live Agent's
-	// urn) while the urn field still shows the stored node URN until alias
-	// healing catches up — the computed address is the fresher one on purpose.
+	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling, never the retired hrn:action one) so installed clients that still select it keep working (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
 	ActionUrn *string `json:"actionUrn"`
 	// #881 — the portal URL that opens this node, built server-side so no client
 	// ever has to construct one (constructing means guessing which URN spelling
@@ -70964,7 +70953,7 @@ type MemoriesSharedWithMeMemoriesMemoriesPageItemsMemory struct {
 	MaxRevCount int    `json:"maxRevCount"`
 	UpdatedAt   string `json:"updatedAt"`
 	// The caller's OWN share of this memory (they are the grantee), or
-	// null. Grantee-readable — unlike shares (principal / org-admin only),
+	// null. Grantee-readable — unlike shares (strict owner only),
 	// this returns at most the single MemoryShare row keyed
 	// (memoryId, callerId), so it never leaks co-grantees. null for a
 	// non-grantee or an App-key caller. Lets the portal render
@@ -73091,8 +73080,12 @@ type MemorySharesMemory struct {
 	Id string `json:"id"`
 	// 023-app-shape US3: cross-user grants on this memory. Non-empty
 	// only when class = personal (FR-018). Includes grantee + role for
-	// each row. Visible only to the principal (memory.userId) and to
-	// ADMIN/OWNER of the memory's owning org.
+	// each row. Visible only to the memory's strict owner (memory.userId),
+	// acting as themselves: no org-admin read, no platform-admin read,
+	// no read under impersonation. Every other caller gets an empty list;
+	// an empty list does not mean the memory is unshared. A grantee reads
+	// their own row through myShare.
+	// Strict ownership: hrn:node:hadronmemory.com:specs:cor:acl:010:02.
 	Shares []*MemorySharesMemorySharesMemoryShare `json:"shares"`
 }
 
@@ -73855,6 +73848,10 @@ type MergeUsersResponse struct {
 	// Consolidate a duplicate account into a surviving user. Source-only
 	// identities and relationships move; duplicate role-bearing relationships
 	// preserve the strongest live entitlement. The source is soft-deleted.
+	// The source's API keys stay on the retired account: every live one is
+	// revoked inside the merge, and none moves to the surviving account, so
+	// issue the surviving account a fresh key if it needs one
+	// (hrn:node:hadronmemory.com:specs:cor:api:010:02).
 	// Requires platform administration, both accounts' consent proof, and an
 	// unbound user JWT; API keys, Apps, impersonation and session-bound callers
 	// cannot authorize a merge. The platform-role and missing-proof checks run
@@ -75842,23 +75839,7 @@ type NodeBatchContentNodeBatchNodeBatchResultNodesNode struct {
 	Id string `json:"id"`
 	// Fully-qualified node URN (hrn:node:<root>:<memory>:<loc>), composed server-side from the node's memory URN + loc (#481). Carried by every Node-returning surface (findNodes, node, appNodes, nodeBatch, mutation returns).
 	Urn string `json:"urn"`
-	// #2610 — this node's action URN (hrn:action:<root>:<agent-slug>:<code>, the
-	// action-register address) when it is a register:<code> entry in an Agent's
-	// system memory; null for every other node (a register: loc in a non-Agent
-	// memory names no entry). Computed on read from the holding Agent's own URN —
-	// never stored — and a second address beside urn: the node URN keeps
-	// resolving. An unemittable stored code atom (charset/length) also reads as
-	// null; the stored loc needs repair.
-	//
-	// Two deliberate asymmetries with resolveUrn's action arm (PR #2711 §10
-	// review): (1) this field computes for ANY caller who can read the node —
-	// including an App participant of an install — while the arm resolves only
-	// under the agent arm's gate, so such a caller can SEE an address that does
-	// not resolve FOR them (it resolves for the Agent's own tenant); the field
-	// leaks nothing the node read didn't already grant. (2) After an Agent
-	// rename this field shows the CURRENT slug (computed from the live Agent's
-	// urn) while the urn field still shows the stored node URN until alias
-	// healing catches up — the computed address is the fresher one on purpose.
+	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling, never the retired hrn:action one) so installed clients that still select it keep working (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
 	ActionUrn *string `json:"actionUrn"`
 	// #881 — the portal URL that opens this node, built server-side so no client
 	// ever has to construct one (constructing means guessing which URN spelling
@@ -76085,23 +76066,7 @@ type NodeBatchNodeBatchNodeBatchResultNodesNode struct {
 	Id string `json:"id"`
 	// Fully-qualified node URN (hrn:node:<root>:<memory>:<loc>), composed server-side from the node's memory URN + loc (#481). Carried by every Node-returning surface (findNodes, node, appNodes, nodeBatch, mutation returns).
 	Urn string `json:"urn"`
-	// #2610 — this node's action URN (hrn:action:<root>:<agent-slug>:<code>, the
-	// action-register address) when it is a register:<code> entry in an Agent's
-	// system memory; null for every other node (a register: loc in a non-Agent
-	// memory names no entry). Computed on read from the holding Agent's own URN —
-	// never stored — and a second address beside urn: the node URN keeps
-	// resolving. An unemittable stored code atom (charset/length) also reads as
-	// null; the stored loc needs repair.
-	//
-	// Two deliberate asymmetries with resolveUrn's action arm (PR #2711 §10
-	// review): (1) this field computes for ANY caller who can read the node —
-	// including an App participant of an install — while the arm resolves only
-	// under the agent arm's gate, so such a caller can SEE an address that does
-	// not resolve FOR them (it resolves for the Agent's own tenant); the field
-	// leaks nothing the node read didn't already grant. (2) After an Agent
-	// rename this field shows the CURRENT slug (computed from the live Agent's
-	// urn) while the urn field still shows the stored node URN until alias
-	// healing catches up — the computed address is the fresher one on purpose.
+	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling, never the retired hrn:action one) so installed clients that still select it keep working (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
 	ActionUrn *string `json:"actionUrn"`
 	// #881 — the portal URL that opens this node, built server-side so no client
 	// ever has to construct one (constructing means guessing which URN spelling
@@ -81977,7 +81942,7 @@ func (v *PRFreezeFreezePullRequestHeadPrProtocolResult) __premarshalJSON() (*__p
 
 // PRFreezeResponse is returned by PRFreeze on success.
 type PRFreezeResponse struct {
-	// #3448 — the assignee freezes a full 40-hex head on a task with a pull_request reference (hrn:node:hadronmemory.com:specs:cor:agt:050:08). Any child seat's newest negative verdict at that SHA, including a superseded seat or dropped slot, refuses REVIEW_SEAT_NOT_SUPERSEDABLE: returning to an old head cannot erase a finding. A negative withdrawn by its holder or the coordinator (#4441) no longer refuses.
+	// #3448 — the assignee freezes a full 40-hex head on a task with a pull_request reference (hrn:node:hadronmemory.com:specs:cor:agt:050:08). Any child seat's newest negative verdict at that SHA, including a superseded seat or dropped slot, refuses REVIEW_SEAT_NOT_SUPERSEDABLE: returning to an old head cannot erase a finding. A negative withdrawn by an authorized actor (#4441) no longer refuses.
 	FreezePullRequestHead *PRFreezeFreezePullRequestHeadPrProtocolResult `json:"freezePullRequestHead"`
 }
 
@@ -82425,7 +82390,7 @@ func (v *PRVerdictResponse) GetRecordReviewVerdict() *PRVerdictRecordReviewVerdi
 
 // PRWithdrawInstructedResponse is returned by PRWithdrawInstructed on success.
 type PRWithdrawInstructedResponse struct {
-	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, or the coordinator: a worker whose current role is coordinator in the App, or whoever manages the App (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
+	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, a worker in an App-listed withdrawal role, or whoever manages the App; an empty withdrawal list admits only the recorder and managers (#4921) (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
 	WithdrawReviewVerdict *PRWithdrawInstructedWithdrawReviewVerdictPrProtocolResult `json:"withdrawReviewVerdict"`
 }
 
@@ -82501,7 +82466,7 @@ func (v *PRWithdrawInstructedWithdrawReviewVerdictPrProtocolResult) __premarshal
 
 // PRWithdrawResponse is returned by PRWithdraw on success.
 type PRWithdrawResponse struct {
-	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, or the coordinator: a worker whose current role is coordinator in the App, or whoever manages the App (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
+	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, a worker in an App-listed withdrawal role, or whoever manages the App; an empty withdrawal list admits only the recorder and managers (#4921) (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
 	WithdrawReviewVerdict *PRWithdrawWithdrawReviewVerdictPrProtocolResult `json:"withdrawReviewVerdict"`
 }
 
@@ -93126,7 +93091,11 @@ type ResolveUrnResponse struct {
 	// Access is checked by kind: memory records use the memory-record read gate; nodes use the
 	// readable-memory set; organizations require membership (or platform administration);
 	// agents admit public visibility or owner/org access; Apps admit owner/org access;
-	// workers use the shared worker-read gate; App events (hrn:appevent) use the gate of agentTeamEvents. Users resolve for themselves, a platform
+	// workers use the shared worker-read gate; App events (hrn:appevent) use the gate of
+	// agentTeamEvents; App keys (#4528, kind appkey) resolve only for
+	// whoever manages the App, as themselves, never through a worker session, the key list's
+	// gate; event code register entries (kind eventcode, #3669) use the Agent gate, then the
+	// entry's memory; the retired hrn:action spelling names nothing. Users resolve for themselves, a platform
 	// administrator, or a caller who shares an organization with them. App runs require org
 	// access, and node revisions use their captured memory (falling back to the current
 	// node's memory); a retracted comment's revision history resolves only for memory
@@ -95042,7 +95011,7 @@ type RevokeAppKeyInstructedResponse struct {
 	// `instruction` (hrn:node:hadronmemory.com:specs:cor:dmo:050:12 S6, ruling 0098; hrn:node:hadronmemory.com:specs:cor:dmo:050:05;
 	// hrn:node:hadronmemory.com:specs:cor:acl:010:01). Never an App key, a host-launched or uninstructed worker session, an impersonation, or a run that carries a worker session; a plain user-backed run is admitted, as before, when the user it carries manages the App (#3340). A worker session that is refused cannot tell a missing key from an existing one.
 	// An admitted instructed revoke records one team event (never the key id); a key already revoked records none.
-	// AppKey has no URN; the id is raw ID-only. An unknown key id answers APP_KEY_NOT_FOUND to a person (#5266); it never quotes the id.
+	// Takes the key's id, not its URN (AppKey.urn). An unknown key id answers APP_KEY_NOT_FOUND to a person (#5266); it never quotes the id.
 	RevokeAppKey bool `json:"revokeAppKey"`
 }
 
@@ -95055,7 +95024,7 @@ type RevokeAppKeyResponse struct {
 	// `instruction` (hrn:node:hadronmemory.com:specs:cor:dmo:050:12 S6, ruling 0098; hrn:node:hadronmemory.com:specs:cor:dmo:050:05;
 	// hrn:node:hadronmemory.com:specs:cor:acl:010:01). Never an App key, a host-launched or uninstructed worker session, an impersonation, or a run that carries a worker session; a plain user-backed run is admitted, as before, when the user it carries manages the App (#3340). A worker session that is refused cannot tell a missing key from an existing one.
 	// An admitted instructed revoke records one team event (never the key id); a key already revoked records none.
-	// AppKey has no URN; the id is raw ID-only. An unknown key id answers APP_KEY_NOT_FOUND to a person (#5266); it never quotes the id.
+	// Takes the key's id, not its URN (AppKey.urn). An unknown key id answers APP_KEY_NOT_FOUND to a person (#5266); it never quotes the id.
 	RevokeAppKey bool `json:"revokeAppKey"`
 }
 
@@ -99415,6 +99384,7 @@ type SessionInboxResponse struct {
 	// #2017 (S1) — the ready-to-deliver batches of the workers registered on the calling host (hrn:node:hadronmemory.com:specs:cor:agt:080:22, :26).
 	// An own live session reads only its bound worker. #5000: a session past its idle window but inside its App's dormancy period is LAPSED, not ended, and its holder's own read resumes it (same session id); a refusal is SESSION_NOT_LIVE with extensions.reason OTHER_SESSION_LIVE, LIVENESS_UNKNOWN (too many open sessions on the worker to check them all, and none of those checked is live) or NOT_OWNER (not the caller's own session to resume, or the caller can no longer drive the App); an ended or dormant session is refused earlier, at the session binding, with the generic message. A host App key needs attention:deliver AND host:operate;
 	// the host is the key's, the request names none, and a worker not on that host is absent. The text is written by the server and typed unchanged. Reading moves nothing; acknowledge the batch ids.
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DeliveryBatches *SessionInboxDeliveryBatchesDeliveryBatchPage `json:"deliveryBatches"`
 }
 
@@ -101256,10 +101226,12 @@ func (v *SetAgentModelGroupSetAgentModelGroup) GetUpdatedAt() string { return v.
 
 type SetAiModelPriceInput struct {
 	// When the row takes effect: an ISO 8601 date or date-time (a date alone is midnight UTC, no offset is UTC). It
-	// must be at least 65 seconds from now (the 60-second price-row lead plus a 5-second margin for a clock difference
-	// with the database), so every server applies the row from that instant and no row is ever dated in the past; an
-	// earlier time is BAD_USER_INPUT. Defaults to now plus 65 seconds. Appends a new row: price rows are never changed
-	// or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	// must be at least 65 seconds after the server's clock when it checks the request (the 60-second price-row lead
+	// plus a 5-second margin); an earlier time is BAD_USER_INPUT, and an omitted one defaults to that check time plus
+	// 65 seconds. The margin tolerates up to 5 seconds of combined delay before the write and clock difference with the
+	// database; beyond that, a row can take effect less than 60 seconds after it is written. The database itself refuses
+	// only a row dated in the past. Appends a new row: price rows are never changed or deleted
+	// (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
 	EffectiveAt            *string `json:"effectiveAt,omitempty"`
 	InputMicroCentsPerMTok string  `json:"inputMicroCentsPerMTok"`
 	// Per-tier debit markup in basis points (2500 = 25%); omit to fall
@@ -101295,7 +101267,7 @@ func (v *SetAiModelPriceInput) GetTier() *int { return v.Tier }
 
 // SetAiModelPriceResponse is returned by SetAiModelPrice on success.
 type SetAiModelPriceResponse struct {
-	// Append an effective-dated provider rate row (spec 046). PLATFORM ADMIN - org admins must never set the prices they are billed at. The row takes effect at least 65 seconds after it is written (the 60-second lead plus a 5-second margin) and is never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
+	// Append an effective-dated provider rate row (spec 046). PLATFORM ADMIN - org admins must never set the prices they are billed at. Its effectiveAt must be at least 65 seconds after the server's clock when it checks the request (the 60-second lead plus a 5-second margin that tolerates up to 5 seconds of delay before the write and clock difference with the database), and the row is never changed or deleted (hrn:node:hadronmemory.com:specs:cor:dmo:170:06).
 	SetAiModelPrice *SetAiModelPriceSetAiModelPrice `json:"setAiModelPrice"`
 }
 
@@ -105344,12 +105316,14 @@ func (v *SoftDeleteAssetSoftDeleteAsset) GetDeletedAt() *string { return v.Delet
 
 // SpecBacklinksPageResponse is returned by SpecBacklinksPage on success.
 type SpecBacklinksPageResponse struct {
-	// #3222 (#2213 S3, hrn:node:hadronmemory.com:specs:cor:api:120:04): specBacklinks as a page. Same
-	// read gate and refusals as specBacklinks, and the same list in the same order, so the pages
-	// concatenate to exactly what specBacklinks returns. total counts that whole list and hasMore says
-	// whether rows remain past this page. Default page 20, limit: 0 is count-only, a negative limit is
-	// 0, a limit over 200 is served as 200, a negative offset is 0. Paging bounds the response, not the
-	// work: each page still scans the whole corpus. memoryRef accepts the memory's ID or URN.
+	// #1449 / #3222 (hrn:node:hadronmemory.com:specs:cor:api:120:04): what refers to the spec at loc
+	// in a spec corpus (any memory since #1591): node URNs in the corpus text (inside URLs too) plus
+	// real edges from corpus nodes. Exact citation, not descendants. One page at a time, in a stable
+	// order: text references by node id, then field, then position, followed by edges by id. total
+	// counts the whole list and hasMore says whether rows remain past this page. Default page 20,
+	// limit: 0 is count-only, a negative limit is 0, a limit over 200 is served as 200, a negative
+	// offset is 0. Paging bounds the response, not the work: each page still scans the whole corpus.
+	// memoryRef accepts the memory's ID or URN.
 	SpecBacklinksPage *SpecBacklinksPageSpecBacklinksPageSpecReferencePage `json:"specBacklinksPage"`
 }
 
@@ -105484,7 +105458,7 @@ type SpecDocumentResponse struct {
 	// the server for the CLI and the portal. loc names the Feature (any live spec is accepted, and the document starts with
 	// it); the document covers it and its live descendants on colon boundaries. markdown is the whole document in the form
 	// of hrn:node:hadronmemory.com:specs:cor:spc:030:02; entries are the same specs with their records, in document order. Same read gate and refusals as
-	// specBacklinks: an unreadable and a missing memory answer alike, and an encrypted readable one refuses with
+	// specBacklinksPage: an unreadable and a missing memory answer alike, and an encrypted readable one refuses with
 	// SPEC_CORPUS_ENCRYPTED_UNSUPPORTED. A readable memory with no live spec at loc answers NODE_NOT_FOUND (a deleted spec
 	// and a never-written loc alike). Over 300 specs it refuses with SPEC_DOCUMENT_TOO_LARGE and extensions.cap, and never
 	// returns part of the document. Reads only: nothing is stored, approved or minted. The render time is the only part of
@@ -106214,13 +106188,15 @@ var AllSpecTextField = []SpecTextField{
 
 // SpecUnresolvedReferencesPageResponse is returned by SpecUnresolvedReferencesPage on success.
 type SpecUnresolvedReferencesPageResponse struct {
-	// #3222 (#2213 S3, hrn:node:hadronmemory.com:specs:cor:api:120:04): specUnresolvedReferences as a
-	// page. Same read gate and refusals as specUnresolvedReferences, and the same list in the same
-	// order, so the pages concatenate to exactly what specUnresolvedReferences returns. total counts
-	// that whole list and hasMore says whether rows remain past this page. Default page 20, limit: 0 is
-	// count-only, a negative limit is 0, a limit over 200 is served as 200, a negative offset is 0.
-	// Paging bounds the response, not the work: each page still scans the whole corpus. memoryRef
-	// accepts the memory's ID or URN.
+	// #1449 / #3222 (hrn:node:hadronmemory.com:specs:cor:api:120:04): references in a spec corpus (any
+	// memory since #1591) that do not reach a written spec: URNs citing a missing loc or a placeholder,
+	// edges to a placeholder or to a deleted spec of the corpus, and pending edges (field pendingEdge)
+	// whose target is not a written node yet. Minting refuses while any remain. One page at a time, in
+	// a stable order. Same read gate and refusals as specBacklinksPage. total counts the whole list and
+	// hasMore says whether rows remain past this page. Default page 20, limit: 0 is count-only, a
+	// negative limit is 0, a limit over 200 is served as 200, a negative offset is 0. Paging bounds the
+	// response, not the work: each page still scans the whole corpus. memoryRef accepts the memory's ID
+	// or URN.
 	SpecUnresolvedReferencesPage *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePage `json:"specUnresolvedReferencesPage"`
 }
 
@@ -106264,7 +106240,7 @@ type SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageIt
 	Kind *SpecReferenceKind `json:"kind"`
 	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
 	Field *string `json:"field"`
-	// Set only by specUnresolvedReferences and specUnresolvedReferencesPage.
+	// Set only by specUnresolvedReferencesPage.
 	Reason       *SpecReferenceProblem `json:"reason"`
 	SourceLoc    *string               `json:"sourceLoc"`
 	SourceNodeId *string               `json:"sourceNodeId"`
@@ -107555,7 +107531,7 @@ func (v *TaskLinkDefectInstructedLinkDefectToPullRequestDefectLink) GetCreated()
 
 // TaskLinkDefectInstructedResponse is returned by TaskLinkDefectInstructed on success.
 type TaskLinkDefectInstructedResponse struct {
-	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current Worker.role is qa-engineer or coordinator, a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
+	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current role the App lists for defect linking (or a lead when the list is empty), a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
 	LinkDefectToPullRequest *TaskLinkDefectInstructedLinkDefectToPullRequestDefectLink `json:"linkDefectToPullRequest"`
 }
 
@@ -107604,7 +107580,7 @@ func (v *TaskLinkDefectLinkDefectToPullRequestDefectLink) GetCreated() bool { re
 
 // TaskLinkDefectResponse is returned by TaskLinkDefect on success.
 type TaskLinkDefectResponse struct {
-	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current Worker.role is qa-engineer or coordinator, a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
+	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current role the App lists for defect linking (or a lead when the list is empty), a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
 	LinkDefectToPullRequest *TaskLinkDefectLinkDefectToPullRequestDefectLink `json:"linkDefectToPullRequest"`
 }
 
@@ -107661,7 +107637,7 @@ var AllTaskWakeEvent = []TaskWakeEvent{
 // TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPage includes the requested fields of the GraphQL type ActionRegisterIndexPage.
 // The GraphQL type's documentation follows.
 //
-// #3287 — a page of the action-register index; total and hasMore count after the read gate and the filters.
+// #3287 — a page of the event code register index; total and hasMore count after the read gate and the filters.
 type TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPage struct {
 	Entries []*TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry `json:"entries"`
 	Total   int                                                                                                 `json:"total"`
@@ -107686,11 +107662,11 @@ func (v *TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPage) GetH
 // TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry includes the requested fields of the GraphQL type ActionRegisterIndexEntry.
 // The GraphQL type's documentation follows.
 //
-// #3287 — one row of the action-register index: one code, its winning entry and its task for the asking Agent.
+// #3287 — one row of the event code register index: one code, its winning entry and its task for the asking Agent.
 type TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry struct {
 	Code  string                   `json:"code"`
 	State ActionRegisterIndexState `json:"state"`
-	// hrn:action:<root>:<agent-slug>:<code>, keyed on the Agent whose system memory holds the winning entry. Null when UNMAPPED.
+	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling).
 	ActionUrn *string `json:"actionUrn"`
 	// The winning register:<code> node's URN. Null when UNMAPPED.
 	EntryUrn *string `json:"entryUrn"`
@@ -107739,7 +107715,7 @@ func (v *TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntrie
 
 // TeamActionRegisterIndexResponse is returned by TeamActionRegisterIndex on success.
 type TeamActionRegisterIndexResponse struct {
-	// #3287 — an App's action-register index, computed at read: every code the App's Team Agent's
+	// #3287 — an App's event code register index, computed at read: every code the App's Team Agent's
 	// chain maps, one row per code in code order, with its task loc resolved through the asking
 	// Agent's chain (hrn:node:hadronmemory.com:specs:cor:agt:110:03,
 	// hrn:node:hadronmemory.com:specs:cor:agt:110:04 Relationships; rulings 0101 A and 0102 A: no
@@ -112767,6 +112743,7 @@ type TeamDueWakesInstructedResponse struct {
 	// while any worker it would cover is on a lane with no fresh declaration.
 	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
 	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DueWakes *TeamDueWakesInstructedDueWakesDueWakePage `json:"dueWakes"`
 }
 
@@ -112964,6 +112941,7 @@ type TeamDueWakesPreviewInstructedResponse struct {
 	// while any worker it would cover is on a lane with no fresh declaration.
 	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
 	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DueWakes *TeamDueWakesPreviewInstructedDueWakesDueWakePage `json:"dueWakes"`
 }
 
@@ -112983,6 +112961,7 @@ type TeamDueWakesPreviewResponse struct {
 	// while any worker it would cover is on a lane with no fresh declaration.
 	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
 	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DueWakes *TeamDueWakesPreviewDueWakesDueWakePage `json:"dueWakes"`
 }
 
@@ -113002,6 +112981,7 @@ type TeamDueWakesResponse struct {
 	// while any worker it would cover is on a lane with no fresh declaration.
 	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
 	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
 	DueWakes *TeamDueWakesDueWakesDueWakePage `json:"dueWakes"`
 }
 
@@ -116504,7 +116484,7 @@ func (v *TeamMetricsTeamMetricsWorkersOverdueTeamMetricsCount) __premarshalJSON(
 // TeamRegisterCandidatesRegisterRoleCandidatesRegisterRoleCandidatePage includes the requested fields of the GraphQL type RegisterRoleCandidatePage.
 // The GraphQL type's documentation follows.
 //
-// Experimental action register role-picking projection. No routing or assignment.
+// Experimental event code register role-picking projection. No routing or assignment.
 type TeamRegisterCandidatesRegisterRoleCandidatesRegisterRoleCandidatePage struct {
 	AppId   string  `json:"appId"`
 	Code    string  `json:"code"`
@@ -117842,7 +117822,7 @@ func (v *TeamRoleFieldsRoleAgent) GetPersonaRole() *string { return v.PersonaRol
 
 // TeamRoleListSetInstructedResponse is returned by TeamRoleListSetInstructed on success.
 type TeamRoleListSetInstructedResponse struct {
-	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. Stores the list only: no door reads it yet.
+	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. DEFECT_LINK controls defect linking (empty: every lead); REVIEW_WITHDRAW controls withdrawal in addition to the recorder and App managers (empty: only the recorder and managers); REGISTER_PICK is stored but not read by the register pick yet (#5776).
 	SetAppRoleList *TeamRoleListSetInstructedSetAppRoleList `json:"setAppRoleList"`
 }
 
@@ -117924,7 +117904,7 @@ func (v *TeamRoleListSetInstructedSetAppRoleList) __premarshalJSON() (*__premars
 
 // TeamRoleListSetResponse is returned by TeamRoleListSet on success.
 type TeamRoleListSetResponse struct {
-	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. Stores the list only: no door reads it yet.
+	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. DEFECT_LINK controls defect linking (empty: every lead); REVIEW_WITHDRAW controls withdrawal in addition to the recorder and App managers (empty: only the recorder and managers); REGISTER_PICK is stored but not read by the register pick yet (#5776).
 	SetAppRoleList *TeamRoleListSetSetAppRoleList `json:"setAppRoleList"`
 }
 
@@ -123317,7 +123297,7 @@ type TickerFields struct {
 	LastTickAt *string `json:"lastTickAt"`
 	CreatedAt  string  `json:"createdAt"`
 	UpdatedAt  *string `json:"updatedAt"`
-	// Permanent stored action-register code; generated copies retain their template's code at generation (hrn:node:hadronmemory.com:specs:cor:agt:110:01).
+	// Permanent stored event code register code; generated copies retain their template's code at generation (hrn:node:hadronmemory.com:specs:cor:agt:110:01).
 	TickCode string `json:"tickCode"`
 	// The readable Team Agent register entry's loc, without resolving any worker's task; null on absence, refusal or read failure (hrn:node:hadronmemory.com:specs:cor:agt:080:01).
 	RegisterTaskLoc *string `json:"registerTaskLoc"`
