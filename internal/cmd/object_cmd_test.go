@@ -206,7 +206,7 @@ func TestObjectDeleteRequiresYes(t *testing.T) {
 
 func TestObjectFind(t *testing.T) {
 	gql, captured := captureGraphQL(t, map[string]string{
-		"FindObjects": `{"data":{"findObjects":{"objects":[{"id":"o1","type":"competitor"},{"id":"o2","type":"competitor"}],"total":2}}}`,
+		"FindObjectsWithNotice": `{"data":{"findObjects":{"objects":[{"id":"o1","type":"competitor"},{"id":"o2","type":"competitor"}],"total":2}}}`,
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -223,7 +223,7 @@ func TestObjectFind(t *testing.T) {
 		Where      map[string]any `json:"where"`
 		Sort       map[string]any `json:"sort"`
 	}
-	if err := json.Unmarshal(captured["FindObjects"], &vars); err != nil {
+	if err := json.Unmarshal(captured["FindObjectsWithNotice"], &vars); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if vars.ObjectType != "competitor" || vars.Match["stage"] != "series-a" {

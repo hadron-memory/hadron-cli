@@ -187,7 +187,7 @@ func TestMemoryShareRejectsOwnerRole(t *testing.T) {
 
 func TestMemoryShareLs(t *testing.T) {
 	gql, _ := captureGraphQL(t, map[string]string{
-		"MemoryShares": `{"data":{"memory":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shares":[
+		"MemoryShares": `{"data":{"memory":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","canSeeShares":true,"shares":[
 			{"role":"reader","createdAt":"2026-06-19T00:00:00Z","grantee":` + memUserJSON + `}
 		]}}}`,
 	})

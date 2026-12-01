@@ -73,8 +73,9 @@ refused); server/auth failures use the usual codes.
 LIMITS, DISCLOSED. Last arrival wins: a delayed hook or a manual
 ` + "`set-model`" + ` can overwrite a newer report; there is no monotonic or
 latest-observation guarantee. This command parses Claude/GLM and Codex
-transcript formats; it does not install any native hook — wiring it into a
-tool's settings is the operator's step.
+transcript formats; it does not install any native hook. The host poller
+(` + "`team host run`" + `) installs it for the agents it launches; anywhere
+else, wiring it into a tool's settings is the operator's step.
 
 SETUP, IN ORDER: start the session WITH --transcript
 (` + "`session start --as <w> --transcript <file>`" + `), so there is a recorded file
