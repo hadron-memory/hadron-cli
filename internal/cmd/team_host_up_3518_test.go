@@ -55,7 +55,7 @@ func TestHostUpRepairReportingHostIndicator3518(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := repairFixture3518(t, tc.host)
 			got := humanRepair3518(t, fx)
-			for _, want := range []string{"RELAUNCH_UNPROVEN", "open", fmt.Sprintf("last recorded repair: RELAUNCH_REFUSED, NO_LAUNCHER_PROFILE, attempt 2, reporting host %s, checked 2026-01-01T00:00:00Z, reported 2026-01-01T00:00:01Z", tc.want)} {
+			for _, want := range []string{"RELAUNCH_UNPROVEN", "the session is open and its agent is missing; the sweep does not relaunch it; the host poller owns relaunch", fmt.Sprintf("last recorded repair: RELAUNCH_REFUSED, NO_LAUNCHER_PROFILE, attempt 2, reporting host %s, checked 2026-01-01T00:00:00Z, reported 2026-01-01T00:00:01Z", tc.want)} {
 				if !strings.Contains(got, want) {
 					t.Errorf("missing %q in %s", want, got)
 				}
