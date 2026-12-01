@@ -196,7 +196,7 @@ func TestSpecDraftCommandsOnMintedCorpusExit5(t *testing.T) {
 func TestSpecBacklinksEmptyIsArrayNotNull(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
 		"Memories":          memListJSON,
-		"SpecBacklinksPage": referencePage1766("specBacklinksPage", ""),
+		"SpecBacklinksPage": referencePage1766("specBacklinksPage"),
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -696,7 +696,7 @@ func TestDraftCorpusFlagIsNotDocumentedAsLive3292(t *testing.T) {
 func TestSpecCorpusEmptyCollectionsAreArrays(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
 		"Memories":                     memListJSON,
-		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage", ""),
+		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage"),
 		"RenumberSpec":                 `{"data":{"renumberSpec":{"dryRun":true,"moved":[],"rewrites":[],"textCitations":[]}}}`,
 	})
 	for _, c := range []struct {
@@ -807,8 +807,8 @@ func TestSpecLintDraftReportsPlaceholdersAndUnresolved(t *testing.T) {
 		"SpecCorpusState":     draftStateJSON,
 		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{written: false, placeholder: true}),
 		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage",
-			`{"kind":"URN","field":"content","reason":"MISSING","sourceLoc":"`+written+`","sourceNodeId":"n1","targetLoc":"msg:010:09","text":"x"},`+
-				`{"kind":"EDGE","field":"edge","reason":"PLACEHOLDER","sourceLoc":"zzz:out:of:scope","sourceNodeId":"n2","targetLoc":"`+placeholder+`","text":"cites"}`),
+			`{"kind":"URN","field":"content","reason":"MISSING","sourceLoc":"`+written+`","sourceNodeId":"n1","targetLoc":"msg:010:09","text":"x"}`,
+			`{"kind":"EDGE","field":"edge","reason":"PLACEHOLDER","sourceLoc":"zzz:out:of:scope","sourceNodeId":"n2","targetLoc":"`+placeholder+`","text":"cites"}`),
 	}
 	gql := fakeGraphQL(t, responses)
 	f, out := testFactory(t)

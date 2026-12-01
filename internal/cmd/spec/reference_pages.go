@@ -68,9 +68,7 @@ const (
 // the unbounded fields are removed by hadron-server#5711, R1 = A).
 func readReferences(ctx context.Context, client graphql.Client, memory string, operation referenceOperation, loc string) ([]referenceDTO, error) {
 	ctx, shape := api.WithGraphQLErrorShape(ctx)
-	switch operation {
-	case referenceBacklinks, referenceUnresolved:
-	default:
+	if operation != referenceBacklinks && operation != referenceUnresolved {
 		return nil, invalidReferencePage("unknown reference operation")
 	}
 	return drainReferences(func(limit, offset int) (*referencePage, error) {
