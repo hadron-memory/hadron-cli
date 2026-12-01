@@ -45,7 +45,7 @@ func TestPackageClearsAnInheritedAgentPID3516(t *testing.T) {
 		want string
 	}{
 		{"inherited from outside the run is cleared", append(outside, AgentPIDEnv+"=424242"), "<unset>"},
-		{"set by a test inside the run is kept", append(os.Environ(), AgentPIDEnv+"=424242"), "424242"},
+		{"set by a test inside the run is kept", append(os.Environ(), AgentPIDEnv+"=424242", testagentpid.Blessed("424242")), "424242"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bin, err := os.Executable()
