@@ -3,6 +3,7 @@ package hostpoller
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -11,7 +12,7 @@ import (
 
 func toolAccount3227(t *testing.T, body string) hostfacts.Entry {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "acct-3227-")
+	dir, err := os.MkdirTemp(toolTempRoot3227(), "acct-3227-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +103,7 @@ func TestDeliveryKeepsToolOfTheLaunchedAccount3227(t *testing.T) {
 func TestUnimpliedAndUnknownToolRefuseStart3227(t *testing.T) {
 	for _, body := range []string{"family: deepseek", "family: deepseek\n    tool: mystery"} {
 		t.Run(strings.ReplaceAll(body, "\n", "_"), func(t *testing.T) {
-			dir, err := os.MkdirTemp("/tmp", "acct-refuse-")
+			dir, err := os.MkdirTemp(toolTempRoot3227(), "acct-refuse-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -127,4 +128,12 @@ func TestUnimpliedAndUnknownToolRefuseStart3227(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Unix uses sticky /tmp so the loader's ancestor trust check accepts the fixture.
+func toolTempRoot3227() string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
+	return "/tmp"
 }

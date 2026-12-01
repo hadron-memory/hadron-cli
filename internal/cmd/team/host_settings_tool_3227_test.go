@@ -4,12 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestSettingsPlatformUsesAccountTool3227(t *testing.T) {
 	env := doctorEnv3236(true, "ext4")
-	dir, err := os.MkdirTemp("/tmp", "settings-3227-")
+	dir, err := os.MkdirTemp(settingsTempRoot3227(), "settings-3227-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestSettingsPlatformRefusesMissingAccount3227(t *testing.T) {
 
 func TestSettingsPlatformRejectsUnreadableTool3227(t *testing.T) {
 	env := doctorEnv3236(true, "ext4")
-	dir, err := os.MkdirTemp("/tmp", "settings-invalid-3227-")
+	dir, err := os.MkdirTemp(settingsTempRoot3227(), "settings-invalid-3227-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,4 +65,11 @@ func TestSettingsPlatformRejectsUnreadableTool3227(t *testing.T) {
 	if _, err := settingsPlatformConfig(context.Background(), env, "host"); err == nil {
 		t.Fatal("invalid tool must never pass the settings check")
 	}
+}
+
+func settingsTempRoot3227() string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
+	return "/tmp"
 }
