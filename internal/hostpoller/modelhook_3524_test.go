@@ -408,3 +408,18 @@ func TestCodexHookWithNoKnownHomeSaysSo3524(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// The install has its own deadline: when its Git runs outlast it the hook is
+// skipped and the start goes on.
+func TestStartGoesOnWhenTheHookInstallTimesOut3524(t *testing.T) {
+	old := modelHookTimeout
+	modelHookTimeout = 0
+	t.Cleanup(func() { modelHookTimeout = old })
+	r, rec, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) { gitInit3524(t, dir) })
+	if r.outcome != Succeeded || len(rec.specs) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := os.Stat(claudeHookFile(dir)); !os.IsNotExist(err) {
+		t.Fatalf("written after the deadline: %v", err)
+	}
+}

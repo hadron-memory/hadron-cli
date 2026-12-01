@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // The model-report Stop hook (hadron-cli#3524): before it launches an agent,
@@ -75,6 +76,10 @@ func modelHookFor(prof LauncherProfile, acct AccountProfile, w WorkerConfig, dir
 // shared by every worker on its account.
 var modelHookMu sync.Mutex
 
+// modelHookTimeout bounds the install's Git runs, so a stalled one costs the
+// hook and not the launch. A variable so a test need not wait it out.
+var modelHookTimeout = 30 * time.Second
+
 // writeModelHook installs the hook and logs what happened.
 func (p *Poller) writeModelHook(ctx context.Context, opID, opType string, t modelHookTarget) {
 	if t.skip != "" {
@@ -84,6 +89,8 @@ func (p *Poller) writeModelHook(ctx context.Context, opID, opType string, t mode
 	if t.root == "" {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, modelHookTimeout)
+	defer cancel()
 	wrote, err := installModelHook(ctx, t)
 	name := filepath.Join(t.root, filepath.FromSlash(t.rel))
 	switch {
