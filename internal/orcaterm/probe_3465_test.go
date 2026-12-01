@@ -34,6 +34,9 @@ func TestContextLeftAnchoredToComposer3465(t *testing.T) {
 		// them is not the footer.
 		"claude, two transcript rules and no composer": {[]string{"⏺ Section one", probeRule, "  some reply text", probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
 		"claude, two adjacent transcript rules":        {[]string{"⏺ Done.", probeRule, probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
+		// Blind delta F1 at 418c32ee: a line that only starts with `❯` is
+		// not the composer's prompt, which is `❯` then a space or nothing.
+		"claude, a ❯-prefixed transcript line between rules": {[]string{probeRule, "❯quoted text", probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pct, m, ok := ContextLeft(probeScreen(c.lines...), c.family)
