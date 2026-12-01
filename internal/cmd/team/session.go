@@ -1309,8 +1309,8 @@ ends the recovered session: run start again to pick it up.`,
 			}
 			// hadron-cli#3523: report only a full model id, and never the
 			// start's requested model when the host could not apply it. Judged
-			// here, after every refusal above, so a rejected command never
-			// prints the note.
+			// here, after every local refusal above, so those refusals never
+			// print the note.
 			model = bindModel(f.IOStreams.ErrOut, model, startSettingsNotApplied(grant, os.Getenv(hostpoller.StartSettingsAppliedEnvVar)) != nil)
 			input := &gen.SessionInput{
 				Id:          newSessionID(),
