@@ -42,7 +42,8 @@ func TestInstructionRecordParagraphMatchesTheAct1053(t *testing.T) {
 			t.Errorf("%s carries the --instruction help but its verb %q is neither list nor revoke: classify it", page.CommandPath(), verb)
 		}
 	}
-	if seen < 5 {
+	// app key list, app key revoke and app key scope revoke; cli#3489 removed the two app memory-grant pages.
+	if seen < 3 {
 		t.Fatalf("found only %d pages with the --instruction help; the walk or the marker is wrong", seen)
 	}
 }

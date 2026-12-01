@@ -10,7 +10,7 @@ import (
 )
 
 // cli#3489 (hadron-server#5446): the server removed the retired unsigned-grant doors, so the commands that called them are
-// gone. Each old spelling answers as an unknown command (exit 2) and sends nothing.
+// gone. Each old spelling answers as an unknown command (exit 2) before anything is dispatched.
 func TestRemovedGrantCommandsAreUnknown3489(t *testing.T) {
 	for _, argv := range [][]string{
 		{"automation", "grant"},
@@ -24,19 +24,17 @@ func TestRemovedGrantCommandsAreUnknown3489(t *testing.T) {
 		{"app", "memory-grant", "rm", "g1", "--yes"},
 	} {
 		t.Run(strings.Join(argv[:min(len(argv), 3)], " "), func(t *testing.T) {
-			calls, out, err := runTeamTask(t, map[string]string{}, argv...)
+			// The same pre-dispatch check Execute runs (#232): it refuses before any command exists to send a
+			// request. Cobra alone would print the parent's help and exit 0.
+			_, err := checkUnknownSubcommand(argv)
 			if err == nil {
-				t.Fatalf("the command still runs: %q", out)
+				t.Fatal("the removed command is not refused")
 			}
 			if code := exitCodeFor(err); code != exitcode.Usage {
-				t.Errorf("exit %d, want %d (unknown command or flag): %v", code, exitcode.Usage, err)
+				t.Errorf("exit %d, want %d: %v", code, exitcode.Usage, err)
 			}
-			// The group name is what cobra cannot find; a flag the parent does not have is reported first.
-			if msg := err.Error(); !strings.HasPrefix(msg, "unknown command") && !strings.HasPrefix(msg, "unknown flag") {
-				t.Errorf("want an unknown-command or unknown-flag refusal, got %q", msg)
-			}
-			if len(*calls) != 0 {
-				t.Errorf("a removed command sent %d request(s): %+v", len(*calls), *calls)
+			if msg := err.Error(); !strings.HasPrefix(msg, "unknown command") {
+				t.Errorf("want an unknown-command refusal, got %q", msg)
 			}
 		})
 	}
