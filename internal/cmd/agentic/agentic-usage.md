@@ -583,6 +583,7 @@ hadron channel list [--owner-app <ref>] [-m <memory>] | get <id|address> | creat
 # channel get records a node read and may decrypt internally during its optional authorized root read; identity/URL selection does not imply no provider read effects. It also emits a best-effort chat-root node portalUrl (nullable JSON key; text URL: only when supplied). One authorized node read by chatRootNodeId; missing/concealed/failed pointer read gives null without failing the Channel read. List is unchanged; no transcript fetch. Portal-tab destination and default-team shortcut are not delivered by this pointer.
 
 hadron search <query> [-m <memory>]... [--scope <name|id|app|global>] [--mode hybrid|keyword|vector|regex] [--prefix <loc>] [--type <type>] [--object-type <t>] [--tag <t>]... [--where <json>] [--sort-property <json>] [--with-properties] [--with-data] [--comments-only] [--expand 0-3] [--field <f>]... [--granularity node|chunk] [--min-score <x>] [--limit N] [--offset N] [-l|--long] [--json]
+  A search that leaves encrypted memories out of a data filter or sort reports the server-supplied identifiers in `encryptedLeftOut` (only when non-empty); text mode adds `note: search left out: ...` on stderr. A server that rejects only this field (before hadron-server#5632) is retried once with the prior query, omitting the field.
 hadron replace text <old> <new> --field <f> (--node <urn> | -m <memory>) [--prefix <loc>] [--regex] [-i] [--dry-run] [--yes] [--max-nodes N]   # --json results is [] (never null) when no nodes change, for both --dry-run and a real no-op; --json also carries nodesSelected and nodesSkipped (always present, 0 included), and text mode prints "Skipped N node(s): ..." under the totals only when N > 0
 hadron edge list <node-urn> | <loc> -m <memory> | <node-id> [--direction incoming|outgoing] [--name <substr>] [--to <ref>] [--from <ref>] | list [-m <memory>] [--source <node>] [--target <node>] [--runnable[=false]] [--include-deleted] [--org <org>] [--limit N] [--offset N] | get <edge-id>|<edge-urn> | add | update <edge-id> | rm <edge-id>
 hadron spec label-report [-m <memory>] [--prefix <citation>] | list [-m <memory>] | get <citation> [--body-only] |--prefix <prefix> | describe | use [<memory>] | register [--check] | find <query> [--match-exactly] | grep <pattern> [--regex] [-i] [--field content|abstract] [--prefix <loc>] | replace <pattern> <replacement> [--regex] [--word-boundary=false] [--field content|abstract] [--dry-run] [--yes] [--max-specs N] | new [<loc>] ... | edit <citation> [--content-file <path> [--allow-empty]] [--title <title>] [--force] [--dry-run] [--expected-revision N --expected-node-id ID --expected-proposal-hash HASH] | extract <citation> --to-feature <fff> | link <from> <to> | lint [<citation>] | check-tools [--prefix <loc>] | citations [--src <path>]... [--exclude <glob>]... [--loose] [--stale-abstracts] [--strict] | ledger [-m <memory>] [--registry <file>] | supersede <citation> (--title <title> [--to <loc>] | --by <existing-citation>) [--summary <text>] | rescind <citation> --reason <text> (--summary <text|-> | --summary-file <path>) [--withdrawn] [--yes] [--dry-run] | import spec-kit|code | reserve <citation> [--name <name>] | renumber <from> <to> [--dry-run] | document <citation> [-m <memory>] [-o <file>] | backlinks <citation> | unresolved | mint [--dry-run] [--yes]
@@ -6607,10 +6608,10 @@ domain of the sender's address is verified, `true, false or null`. The answer
 comes from Resend, and the server keeps it (a failed lookup's `null` too) for
 60 seconds, so it may be up to 60 seconds old. `null` means the state could not
 be read and says nothing about the domain, and a `false` includes "Resend has
-no record of the domain". `list`, `create` and
-`update` do not carry the field. `get` does not verify a domain and there is no
-test-send: verify the domain in Resend. `get` needs server 2026-11-22 or later
-(an older server rejects the field, so the whole `get` fails).
+no record of the domain". `list`, `create` and `update` do not carry the field.
+`get` does not verify a domain and there is no test-send: verify the domain in
+Resend. `get` needs server 2026-11-22 or later (an older server rejects the
+field, so the whole `get` fails).
 
 The Resend API key is write-only. Never put it on the command line: use
 `--api-key-file ./resend.key` or `--api-key-file -` with stdin. Create with no
