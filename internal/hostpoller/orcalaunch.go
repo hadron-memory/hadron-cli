@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
 	"github.com/hadron-memory/hadron-cli/internal/hostrelaunch"
+	"github.com/hadron-memory/hadron-cli/internal/modelreport"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -74,6 +75,9 @@ type OrcaLaunchSpec struct {
 	Env []string
 	// Prompt is the first prompt (never typed).
 	Prompt string
+	// ModelHook is the tool config file the poller adds the model-report Stop
+	// hook to before it launches (cli#3524). The launcher itself ignores it.
+	ModelHook modelHookTarget
 	// Title is the terminal tab's title.
 	Title string
 }
@@ -690,8 +694,8 @@ func FirstPrompt(workerRef, family, taskID string, hasGrant bool) string {
 }
 
 // firstPrompt is FirstPrompt with what the bind reports (#2199): the family,
-// the model value actually passed and the effort applied, each only when the
-// start settled it. The zero Bind is the prompt as it always was.
+// the model value actually passed when it is a full model id (cli#3524) and
+// the effort applied, each only when the start settled it. The zero Bind is the prompt as it always was.
 func firstPrompt(workerRef, family, taskID string, hasGrant bool, bind Bind) string {
 	return firstPromptWithTool(workerRef, family, taskID, hasGrant, bind, "")
 }
@@ -711,6 +715,11 @@ func firstPromptWithTool(workerRef, family, taskID string, hasGrant bool, bind B
 	}
 	report := ""
 	for _, f := range []struct{ flag, v string }{{"family", bind.Family}, {"model", bind.Model}, {"effort", bind.Effort}} {
+		// cli#3524: an alias (a tier launch's "sonnet") names no model the
+		// session runs, so the bind says none; the Stop hook reports it.
+		if f.flag == "model" && modelreport.IsAlias(f.v) {
+			continue
+		}
 		if f.v != "" && profileTokenRE.MatchString(f.v) {
 			report += " --" + f.flag + " " + f.v
 		}
@@ -788,6 +797,7 @@ func (p *Poller) orcaStart(ctx context.Context, op Operation, ref string, w Work
 	if err != nil {
 		return nil, err
 	}
+	p.writeModelHook(ctx, op.ID, op.Type, spec.ModelHook)
 	return p.orcaLaunch(ctx, spec)
 }
 
@@ -845,8 +855,14 @@ func orcaProfileLaunchSpec(ref string, w WorkerConfig, dir, grant, taskID string
 		// replaces whatever Orca exported first; only an accounts-file entry sets it, never the host file.
 		env = append(env, "CLAUDE_CONFIG_DIR="+acct.ClaudeConfigDir)
 	}
+	if tool := launchTool(prof, acct); tool != "" {
+		// cli#3524: the bind records this tool's transcript, which is what the
+		// model-report hook reads.
+		env = append(env, modelreport.RecordTranscriptEnv+"="+tool)
+	}
 	return OrcaLaunchSpec{
 		Argv: argv, Dir: dir, Env: env, Title: ref,
-		Prompt: firstPromptWithTool(ref, prof.Family, taskID, grant != "", bind, acct.Tool),
+		Prompt:    firstPromptWithTool(ref, prof.Family, taskID, grant != "", bind, acct.Tool),
+		ModelHook: modelHookFor(prof, acct, w, dir),
 	}, nil
 }

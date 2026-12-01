@@ -97,7 +97,8 @@ func TestStartTierMapsToTheClaudeAlias2199(t *testing.T) {
 		if len(rec.specs) != 1 || !reflect.DeepEqual(rec.specs[0].Argv, []string{"claude-holger", "--dangerously-skip-permissions", "--model", alias, PromptArg}) {
 			t.Fatalf("tier %s: %+v", tier, rec.specs)
 		}
-		if !strings.Contains(rec.specs[0].Prompt, "--model "+alias) {
+		// The agent launches the alias; the bind reports no model for it (cli#3524).
+		if strings.Contains(rec.specs[0].Prompt, "--model") {
 			t.Fatalf("tier %s prompt = %q", tier, rec.specs[0].Prompt)
 		}
 	}

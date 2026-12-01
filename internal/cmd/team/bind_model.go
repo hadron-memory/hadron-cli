@@ -3,31 +3,11 @@ package team
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
+
+	"github.com/hadron-memory/hadron-cli/internal/modelreport"
 )
-
-// claudeModelAliases are the names that follow the newest model of a tier,
-// so they never say which model a session runs; a bind that passed one on
-// would record "sonnet" as the worker's model (hadron-cli#3523,
-// hadron-server#5791 R14). The list is Claude Code's own alias table
-// (2.1.333: sonnet, opus, haiku, fable, best, opusplan, and the "[1m]" forms,
-// which isModelAlias strips), plus "default" (Claude Code's account default)
-// and the tier name "mythos". A "[1m]" context suffix on an alias is still an
-// alias.
-var claudeModelAliases = map[string]bool{
-	"sonnet": true, "opus": true, "haiku": true, "fable": true, "mythos": true,
-	"best": true, "opusplan": true, "default": true,
-}
-
-// isModelAlias reports whether a --model value is a bare alias rather than a
-// full model id.
-func isModelAlias(model string) bool {
-	m := strings.ToLower(strings.TrimSpace(model))
-	if i := strings.IndexByte(m, '['); i > 0 && strings.HasSuffix(m, "]") {
-		m = strings.TrimSpace(m[:i])
-	}
-	return claudeModelAliases[m]
-}
 
 // bindModel is the model a bind (session start or resume) reports, given the
 // --model it was passed (hadron-cli#3523). The bind reports a model only when
@@ -54,7 +34,7 @@ func bindModel(errOut io.Writer, model string, settingsNotApplied bool) string {
 	case settingsNotApplied:
 		_, _ = fmt.Fprintln(errOut, noteModelNotApplied)
 		return ""
-	case isModelAlias(model):
+	case modelreport.IsAlias(model):
 		_, _ = fmt.Fprintln(errOut, noteModelAlias)
 		return ""
 	}
@@ -65,3 +45,22 @@ const (
 	noteModelNotApplied = "note: --model not reported: this launch's run settings were not applied, so it may name the model the start asked for rather than the one running; the running model is recorded only once `hadron team session sync-model` or `set-model` reports it"
 	noteModelAlias      = "note: --model not reported: it is a model alias (such as sonnet or fable), not a full model id; the running model is recorded only once `hadron team session sync-model` or `set-model` reports it"
 )
+
+// bindTranscript is the transcript a bind records: --transcript as given, and
+// otherwise, on a launch the host poller marked (HADRON_RECORD_TRANSCRIPT,
+// hadron-cli#3524), the file this tool's own session id names. A marked launch
+// whose file cannot be named says so and records none.
+func bindTranscript(errOut io.Writer, transcript string, given bool) string {
+	tool := os.Getenv(modelreport.RecordTranscriptEnv)
+	if given || tool != "claude" && tool != "codex" {
+		return transcript
+	}
+	own, ok := modelreport.OwnTranscript(tool)
+	if !ok {
+		_, _ = fmt.Fprintln(errOut, noteNoTranscript)
+		return ""
+	}
+	return own
+}
+
+const noteNoTranscript = "note: transcript not recorded: no single transcript file matches this tool's session id, so the model-report hook cannot report this session's model"
