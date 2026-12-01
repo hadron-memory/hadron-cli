@@ -18,9 +18,12 @@ const (
 	LastTurnContract    = "terminal-last-turn@1"
 	ContextContract     = "terminal-context@1"
 	ModelFamilyContract = "terminal-model-family@1"
+	// ContextResetContract is `terminal context reset`'s receipt, the one
+	// command here that types into a terminal.
+	ContextResetContract = "terminal-context-reset@1"
 )
 
-// Reason is why a probe answered unknown. It is null whenever the probe
+// Reason is why a probe answered unknown, or why a context reset refused. It is null whenever the probe
 // answered.
 type Reason string
 
@@ -45,6 +48,21 @@ const (
 	// (no finished-turn stamp, no context figure, no model name).
 	NotShown Reason = "not_shown"
 )
+
+// The reasons only a context reset refuses with, beside the ones above.
+const (
+	// Busy: a turn is running.
+	Busy Reason = "busy"
+	// Draft: text sits in the prompt box.
+	Draft Reason = "draft"
+	// TerminalChanged: between the check and the send the terminal went
+	// away, or Orca named another process behind it, or the identity that
+	// would prove it unchanged was missing.
+	TerminalChanged Reason = "terminal_changed"
+)
+
+// ResetReasons is the closed list a context reset refuses with.
+var ResetReasons = []Reason{Busy, Draft, MenuOrQuestion, RateLimited, NoAgent, NoScreen, BareShell, MultipleTerminals, Unrecognized, TerminalChanged}
 
 // Reasons is the closed list, in documentation order.
 var Reasons = []Reason{NoAgent, NoScreen, BareShell, MultipleTerminals, Unrecognized, RateLimited, MenuOrQuestion, NotShown}
@@ -125,3 +143,29 @@ const (
 	AgentClaudeCode = "claude-code"
 	AgentCodex      = "codex"
 )
+
+// ResetOutcome is what a context reset did.
+type ResetOutcome string
+
+const (
+	// ResetSent: the clear command was typed and Orca accepted it. It says
+	// the keystrokes landed, not what the agent did with them.
+	ResetSent ResetOutcome = "sent"
+	// ResetRefused: nothing was typed (see reason).
+	ResetRefused ResetOutcome = "refused"
+	// ResetSendFailed: every check passed and Orca did not accept the send.
+	ResetSendFailed ResetOutcome = "send_failed"
+)
+
+// ContextResetResult is terminal-context-reset@1. Command is the clear
+// command for the agent shown ("/clear" for Claude Code, "/new" for Codex),
+// null when none was chosen.
+type ContextResetResult struct {
+	Contract  string       `json:"contract"`
+	Worker    *string      `json:"worker"`
+	Terminal  *string      `json:"terminal"`
+	Result    ResetOutcome `json:"result"`
+	Command   *string      `json:"command"`
+	Reason    *Reason      `json:"reason"`
+	CheckedAt time.Time    `json:"checkedAt"`
+}

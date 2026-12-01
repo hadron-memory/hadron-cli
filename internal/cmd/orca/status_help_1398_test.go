@@ -293,7 +293,28 @@ func TestOrcaGroupHelp(t *testing.T) {
 			term = c.Long
 		}
 	}
-	mustContain(t, "orca terminal", term, "status", "Orca is", "reads only")
+	mustContain(t, "orca terminal", term, "status", "Orca is", "context reset")
+}
+
+// cli#1390 ruling R7: context reset types into a terminal, so no group page
+// may still promise the group never types, and each names the one that does.
+func TestOrcaGroupHelpNamesTheOneThatTypes1390(t *testing.T) {
+	root := NewCmdOrca(&cmdutil.Factory{})
+	pages := map[string]string{"orca": root.Long}
+	for _, c := range root.Commands() {
+		if c.Name() == "terminal" {
+			pages["orca terminal"] = c.Long
+		}
+	}
+	for name, page := range pages {
+		flat := strings.Join(strings.Fields(page), " ")
+		for _, promise := range []string{"never type", "types nothing into a terminal", "reads only"} {
+			if strings.Contains(flat, promise) {
+				t.Errorf("%s still promises %q", name, promise)
+			}
+		}
+		mustContain(t, name, flat, "context reset", "empty prompt")
+	}
 }
 
 // George's P2-2: every agentic-usage mention of the --all array must say it is
