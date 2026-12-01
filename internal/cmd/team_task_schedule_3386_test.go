@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -102,8 +104,16 @@ func TestTaskScheduleAbsentAndBatch3386(t *testing.T) {
 	if _, ok := result["schedule"]; ok {
 		t.Fatalf("unexpected schedule: %s", out)
 	}
-	calls, _, err = runTeamTask(t, taskResponses(), "team", "task", "create", "--batch-file", "-", "--schedule", "local")
-	if exitCodeFor(err) != 2 || len(callsOf1565(calls, "AgentTaskCreateBatch")) != 0 {
+	path := filepath.Join(t.TempDir(), "batch.json")
+	if err := os.WriteFile(path, []byte(`[{"task":{"title":"build"}}]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	calls, _, err = runTeamTask(t, batchResponses1565(1, ""), "team", "task", "create", "--batch-file", path)
+	if err != nil || len(callsOf1565(calls, "AgentTaskCreateBatch")) != 1 {
+		t.Fatalf("valid batch: err=%v calls=%+v", err, *calls)
+	}
+	calls, _, err = runTeamTask(t, batchResponses1565(1, ""), "team", "task", "create", "--batch-file", path, "--schedule", "local")
+	if exitCodeFor(err) != 2 || !strings.Contains(errText(err), "--schedule") || len(callsOf1565(calls, "AgentTaskCreateBatch")) != 0 {
 		t.Fatalf("err=%v calls=%+v", err, *calls)
 	}
 }
