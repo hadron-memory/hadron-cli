@@ -51174,7 +51174,9 @@ var AllDesiredStateReason = []DesiredStateReason{
 type DetachMemoryFromAppResponse struct {
 	// #5185 — remove the link of a memory to an App; the memory is never changed. The person who attached it removes their own
 	// link (even after losing read); the memory's owner and the person who manages the App remove every link of that memory in
-	// that App. No link to remove is success. The memory is judged first. A caller with authority over a link in a live App
+	// that App. So does an administrator of the memory's organization (an ADMIN or OWNER member), for that organization's
+	// shared memories only (knowledge, group and app), never a personal or private memory, even one anchored in the
+	// organization (hrn:node:hadronmemory.com:specs:cor:dmo:060:22, Decided, D-2026-12-01-R2). No link to remove is success. The memory is judged first. A caller with authority over a link in a live App
 	// needs no read. A caller with no authority gets FORBIDDEN if they can read the memory, and MEMORY_NOT_FOUND (the same
 	// answer as an unknown memory) if they cannot. An unknown or deleted App is answered by read alone, for every caller:
 	// FORBIDDEN or that MEMORY_NOT_FOUND, so the App side tells a caller who cannot read the memory nothing. The links of a
@@ -77475,6 +77477,19 @@ type NodeFilter struct {
 	// #2999 — runnability is tri-state. true returns only runnable rows; false returns only rows explicitly marked not runnable. A row never marked (NULL) matches neither, and only an omitted filter returns it. (hrn:node:hadronmemory.com:specs:cor:api:060:04)
 	IsRunnable *bool   `json:"isRunnable,omitempty"`
 	LocPrefix  *string `json:"locPrefix,omitempty"`
+	// #5556 — an explicit, bounded list of locs, a union of exact loc equality: only nodes whose loc is one of them,
+	// never a prefix or a child (hrn:node:hadronmemory.com:specs:cor:api:090:02). Built to read the node data behind one
+	// memoryLocSegments page (hrn:node:hadronmemory.com:specs:cor:api:090:05) and join on (memoryId, loc), instead of
+	// lining up a second, windowed read. It ANDs every other filter (locPrefix and childrenOf included), applies in
+	// every mode (keyword, regex, vector, hybrid and filter-only) and adds no count (total stays null). Access,
+	// inheritance and the defaults are the rest of findNodes' unchanged: soft-deleted, system, chat-message and comment
+	// nodes are left out, as the segment read leaves them out, so a hasNode segment comes back with its node and an
+	// overridden base node never does; adding nodeTypes steps outside that agreement. One loc can match one node per
+	// memory in scope, so with several memories the caller pages or reads one memory at a time. The result keeps the
+	// existing browse order. null is the same as omitted. Refused with BAD_USER_INPUT, naming the field and never
+	// echoing a value: an empty list, more than 200 entries (the segment page's cap, counted before duplicates are
+	// dropped), and an entry that is not a well-formed loc. Not supported by appNodes.
+	Locs gqltypes.LocList `json:"locs,omitempty"`
 	// Restrict by memory class. SYSTEM is excluded by default; passing this (or naming a system memory in memoryRefs) overrides that.
 	MemoryClasses []MemoryClass `json:"memoryClasses,omitempty"`
 	// Memory scope — a mix of memory IDs and fully-qualified URNs; intersected with the caller's access.
@@ -77527,6 +77542,9 @@ func (v *NodeFilter) GetIsRunnable() *bool { return v.IsRunnable }
 
 // GetLocPrefix returns NodeFilter.LocPrefix, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetLocPrefix() *string { return v.LocPrefix }
+
+// GetLocs returns NodeFilter.Locs, and is useful for accessing the field via an interface.
+func (v *NodeFilter) GetLocs() gqltypes.LocList { return v.Locs }
 
 // GetMemoryClasses returns NodeFilter.MemoryClasses, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetMemoryClasses() []MemoryClass { return v.MemoryClasses }
@@ -128899,9 +128917,10 @@ type UpdateMemoryResponse struct {
 	// the full four-point disclosure on `error.disclosure` (single source of
 	// truth in `FR_026_DISCLOSURE` — see `src/lib/entityRef/errors.ts`). The
 	// disclosure states that the vectors are stored unencrypted, that the passage
-	// text is not stored for an encrypted memory (#5094), and that revoking
-	// removes the stored vectors. On a
-	// non-encrypted memory the flag is a no-op.
+	// text is not stored for an encrypted memory (#5094). Its remaining points are:
+	// (c) Anyone with database access is therefore a potential viewer of the stored vectors and of whatever inversion recovers from them, even though the content column itself is encrypted.
+	// (d) The opt-in is revocable; revoking stops further indexing AND removes the memory's already-stored vectors.
+	// On a non-encrypted memory the flag is a no-op.
 	UpdateMemory *UpdateMemoryUpdateMemory `json:"updateMemory"`
 }
 
