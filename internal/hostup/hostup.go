@@ -474,7 +474,7 @@ func (e Engine) plan(ctx context.Context, sweepMode string, w Worker) ([]Step, *
 		if obs.PollerConnected {
 			return skip(ReasonRelaunchPendingPoller, ActionWorkerRelaunch, "the session is open and its agent is missing; the connected poller owns relaunch")
 		}
-		return skip(ReasonRelaunchUnproven, ActionWorkerRelaunch, "the session is open and its agent is missing; no connected poller proves a safe relaunch")
+		return skip(ReasonRelaunchUnproven, ActionWorkerRelaunch, "the session is open and its agent is missing; the sweep does not relaunch it; the host poller owns relaunch")
 	default:
 		if w.Setup.Worktree == "" || w.Setup.Family == "" {
 			return skip(ReasonSetupInvalid, "", "the setup names no worktree or no model family")

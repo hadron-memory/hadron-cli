@@ -13,7 +13,8 @@
       "end": [],
       "worktrees": [
         "a\nb\u001b[31mc‮\u2028\u2029​"
-      ]
+      ],
+      "leaveAlone": null
     }
   ],
   "kept": {},
