@@ -89,6 +89,11 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 	if wire.Code != nil && !vocab.reportCodes[*wire.Code] {
 		return nil, syncReportUnavailable
 	}
+	// A failed-only code on another outcome contradicts itself (cli#3506
+	// blind F1); the older codes keep their outcome-independent rule.
+	if wire.Code != nil && syncFailedOnlyReportCodes[*wire.Code] && *wire.Outcome != "failed" {
+		return nil, syncReportUnavailable
+	}
 	rep := &syncReportDTO{
 		Version:    *wire.Version,
 		Outcome:    *wire.Outcome,
@@ -141,14 +146,19 @@ var (
 	syncEntryCodesV3 = mergeEntryCodes(syncEntryCodesV2, map[string]map[string]bool{
 		"oversize": {"NODE_CONTENT_TOO_LARGE": true},
 	})
-	syncReportCodesV1 = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true}
-	syncReportCodesV3 = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true, "OWNER_LIMIT_REACHED": true}
+	// syncReportCodesBase is the report-level code set of versions 1 and 2.
+	syncReportCodesBase = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true}
+	syncReportCodesV3   = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true, "OWNER_LIMIT_REACHED": true}
+	// syncFailedOnlyReportCodes are admitted only on a failed report:
+	// cor:int:010:01 Version 3 opens the failed-attempt code set to
+	// OWNER_LIMIT_REACHED, and the producer writes it only on a failed report.
+	syncFailedOnlyReportCodes = map[string]bool{"OWNER_LIMIT_REACHED": true}
 
 	// syncVocabularies is the closed set of versions the CLI reads; any other
 	// version is unavailable. Version 4 is hadron-cli#3527.
 	syncVocabularies = map[int]syncVocabulary{
-		1: {entryCodes: syncEntryCodesV1, reportCodes: syncReportCodesV1},
-		2: {entryCodes: syncEntryCodesV2, reportCodes: syncReportCodesV1},
+		1: {entryCodes: syncEntryCodesV1, reportCodes: syncReportCodesBase},
+		2: {entryCodes: syncEntryCodesV2, reportCodes: syncReportCodesBase},
 		3: {entryCodes: syncEntryCodesV3, reportCodes: syncReportCodesV3},
 	}
 )
