@@ -257,7 +257,8 @@ reset that comes back at once in the same session. It writes the checkpoint as `
 under `checkpoints:<YYYY-MM-DD-HHMMSS>`, then the resume claim, then a relaunch stamp beside the
 binding, and then sends SIGTERM to exactly the pid the host's Orca launch exported as
 `HADRON_AGENT_PID`, only while that pid is the command's ancestor. The host's poller relaunches the
-worker when that agent exits, through its periodic relaunch's own guards and hourly cap. Otherwise
+worker when that agent exits, through the same guards and a separate cap of 12 proven resets per
+worker per rolling hour. Ordinary sweep relaunches use the separate crash cap of 3. Otherwise
 the ordinary sweep brings the worker back. `--json`: `{status: written|failed, node, claim:
 written|failed|none, relaunch: pending|failed|none, exit: signal-pending|helper-pending|exit-now|none, reason, handover: registered|cleared|failed|none,
 promptFile: written|failed|none}` (`handover` as `shed` reports it, cli#3341 item 6; `promptFile`, cli#3346: the exit helper's prompt file below, `none` when no helper runs).

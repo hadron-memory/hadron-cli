@@ -21,6 +21,7 @@ const (
 	Failed            = "failed"
 	Pending           = "RELAUNCH_PENDING_CONTINUITY"
 	RateLimited       = "RELAUNCH_RATE_LIMITED"
+	ResetLimited      = "RELAUNCH_RESET_LIMITED"
 	IdentityChanged   = "RELAUNCH_IDENTITY_CHANGED"
 	Unproven          = "RELAUNCH_UNPROVEN"
 	CensusUnavailable = "RELAUNCH_CENSUS_UNAVAILABLE"
@@ -94,6 +95,7 @@ type Record struct {
 	AbsentFor   string      `json:"absentFor"`
 	AbsentSweep uint64      `json:"absentSweep"`
 	Attempts    []time.Time `json:"attempts"`
+	Resets      []time.Time `json:"resets,omitempty"`
 	Notice      string      `json:"notice"`
 }
 
@@ -141,7 +143,7 @@ type Runner struct {
 	Notice      func(context.Context, Target, Result) error
 	Log         func(Target, Result)
 	// ExitProof, when set, makes this an exit pass (cli#2161, C12): it is
-	// asked under the lock, after every guard and the cap, in place of the
+	// asked under the lock, after every guard and before selecting the cap, in place of the
 	// two-consecutive-sweep absence rule and nothing else. True means the
 	// agent this host launched has exited for a context reset of this exact
 	// session. An exit pass never records an absence observation: it saw one
@@ -319,31 +321,47 @@ func (r Runner) Execute(ctx context.Context, t Target) (out Result, err error) {
 		return out, e
 	}
 	now := r.clock()
-	active := make([]time.Time, 0, len(rec.Attempts))
-	for _, at := range rec.Attempts {
-		if at.IsZero() {
-			return out, errors.New("invalid relaunch attempt timestamp")
+	prune := func(entries []time.Time) ([]time.Time, error) {
+		active := make([]time.Time, 0, len(entries))
+		for _, at := range entries {
+			if at.IsZero() {
+				return nil, errors.New("invalid relaunch attempt timestamp")
+			}
+			if now.Sub(at) < time.Hour {
+				active = append(active, at)
+			}
 		}
-		if now.Sub(at) < time.Hour {
-			active = append(active, at)
-		}
+		return active, nil
 	}
-	rec.Attempts = active
+	if rec.Attempts, e = prune(rec.Attempts); e != nil {
+		return out, e
+	}
+	if rec.Resets, e = prune(rec.Resets); e != nil {
+		return out, e
+	}
 	notify := func(code string) { r.notifyResult(ctx, t, &out, &rec, code) }
 
-	if len(rec.Attempts) >= 3 {
-		out.Reason = RateLimited
-		notify(RateLimited + ":" + rec.Attempts[0].Format(time.RFC3339Nano))
-		return out, nil
-	}
-	fp := fingerprint(t, prepared.Fingerprint)
+	reset := false
 	if r.ExitProof != nil {
 		proven, e := r.ExitProof(ctx, t)
 		if e != nil || !proven {
 			out.Reason = NoExitProof
 			return out, e
 		}
-	} else if rec.AbsentFor != fp || rec.AbsentSweep+1 != r.Sweep {
+		reset = true
+	}
+	if reset && len(rec.Resets) >= 12 {
+		out.Reason = ResetLimited
+		notify(ResetLimited + ":" + rec.Resets[0].Format(time.RFC3339Nano))
+		return out, nil
+	}
+	if !reset && len(rec.Attempts) >= 3 {
+		out.Reason = RateLimited
+		notify(RateLimited + ":" + rec.Attempts[0].Format(time.RFC3339Nano))
+		return out, nil
+	}
+	fp := fingerprint(t, prepared.Fingerprint)
+	if !reset && (rec.AbsentFor != fp || rec.AbsentSweep+1 != r.Sweep) {
 		rec.AbsentFor, rec.AbsentSweep = fp, r.Sweep
 		if e := r.Journal.Save(t.WorkerID, rec); e != nil {
 			return out, e
@@ -359,11 +377,16 @@ func (r Runner) Execute(ctx context.Context, t Target) (out Result, err error) {
 	}
 	// Claim before even the last guard. A refused/failed attempt is not free.
 	rec.AbsentFor, rec.AbsentSweep = "", 0
-	rec.Attempts = append(rec.Attempts, now)
+	if reset {
+		rec.Resets = append(rec.Resets, now)
+		out.Attempt = len(rec.Resets)
+	} else {
+		rec.Attempts = append(rec.Attempts, now)
+		out.Attempt = len(rec.Attempts)
+	}
 	if e := r.Journal.Save(t.WorkerID, rec); e != nil {
 		return out, e
 	}
-	out.Attempt = len(rec.Attempts)
 	if reason, e := r.guard(ctx, t); reason != "" {
 		out.Reason = reason
 		notify(reason)
