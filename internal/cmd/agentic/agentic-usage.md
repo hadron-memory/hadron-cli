@@ -2073,9 +2073,10 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
     listed under `skipped[]`; loc collisions are suffixed (`setup`, `setup-2`)
     and listed under `collisions[]`. Import is create-only: an existing loc is an
     error unless `--on-conflict skip` (which leaves it in place and lists it under
-    `existing[]`). When that refusal leaves nothing created, stdout stays empty
-    in both modes (exit 5, error on stderr); a failure after some node landed
-    still prints the summary of what landed, then the error (#1231). `--under <loc>` roots the tree under a prefix; `--include`/
+    `existing[]`). When that refusal leaves nothing created, text mode writes the
+    error to stderr; with `--json`, the error envelope is written to stdout
+    (exit 5). A failure after some node landed still prints the summary of what
+    landed, then the error (#1231). `--under <loc>` roots the tree under a prefix; `--include`/
     `--exclude` globs, `--hidden` (dotfiles; `.git` always skipped), and
     `--max-file-size` filter the walk (globs are root-relative and validated up
     front; symlinks/special files are skipped); `--dry-run` prints the plan
@@ -3891,12 +3892,12 @@ withheld or deleted. The URN is read from `Worker.agent.urn`, never composed.
   appending a duplicate (`cor:agt:020:10`).
   **IF THE END FAILS WHILE CARRYING A HANDOFF, THE CLI SAVES THE PROSE** to a
   temp file and reports the path with the retry that recovers it (ready-to-run
-  on POSIX; raw argument values on Windows — see below). **Under `--json` those
-  details are folded into the error's `message`**, not printed beside it: in
-  JSON mode the `{"error":{…}}` envelope is written to STDERR, so a plain-text
-  notice on the same stream would leave stderr unparseable on exactly the
-  recovery path an agent needs to read. Without `--json` it goes to stderr as
-  human text. The guarantee above protects the SESSION;
+  on POSIX; raw argument values on Windows — see below). **Under `--json` the
+  saved-file path and retry details are folded into the error envelope's
+  `message`** and the envelope is written to stdout, not printed beside it: a
+  separate notice could land on a stream the caller is not reading, on exactly
+  the recovery path an agent needs to read. Without `--json` the notice goes to
+  stderr as human text. The guarantee above protects the SESSION;
   it cannot protect text that only ever existed in this process, which is
   exactly the case for `--handoff -` once the pipe has been drained. This holds
   for EVERY failure that can happen once the handoff has been taken — no
