@@ -2657,10 +2657,9 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   way. Backlinks/unresolved and draft-lint reference enrichment drain 20-row
   pages by served count/hasMore before rendering or deciding; provider order
   and duplicate rows survive. A failed/malformed/later-refused page fails with
-  no partial output or all-clear. Only an exact first-request unknown-page-field
-  validation permits one full legacy read; never on auth/transport/5xx or a later
-  page. If the legacy unresolved report is also unsupported, draft lint keeps
-  ordinary rules only. Paging bounds responses, not whole-corpus scan work;
+  no partial output or all-clear. There is no full-list fallback (cli#1766): a
+  server without the page fields is schema skew, exit 2 with no output, and
+  draft lint fails the same way rather than skip the reference check. Paging bounds responses, not whole-corpus scan work;
   totals defend against some changes, not same-count edits or a snapshot.
   `spec document <citation> [-m] [-o <file>]` prints a feature's specs as
   ONE document the SERVER assembles (cor:spc:030:02; read-only, no MCP tool):

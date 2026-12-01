@@ -33,43 +33,6 @@ mutation ReserveSpecCitation(
   }
 }
 
-# #1449 — what refers to the spec at loc: node URNs in the corpus text
-# (inside URLs too) plus real edges from corpus nodes. Exact citation only.
-query SpecBacklinks($memoryRef: ID!, $loc: String!) {
-  specBacklinks(memoryRef: $memoryRef, loc: $loc) {
-    # @genqlient(pointer: true)
-    kind
-    # @genqlient(pointer: true)
-    field
-    # @genqlient(pointer: true)
-    sourceLoc
-    # @genqlient(pointer: true)
-    sourceNodeId
-    # @genqlient(pointer: true)
-    targetLoc
-    text
-  }
-}
-
-# #1449 — references that do not reach a written spec. Minting refuses while
-# any remain.
-query SpecUnresolvedReferences($memoryRef: ID!) {
-  specUnresolvedReferences(memoryRef: $memoryRef) {
-    # @genqlient(pointer: true)
-    kind
-    # @genqlient(pointer: true)
-    field
-    reason
-    # @genqlient(pointer: true)
-    sourceLoc
-    # @genqlient(pointer: true)
-    sourceNodeId
-    # @genqlient(pointer: true)
-    targetLoc
-    text
-  }
-}
-
 # #1449 — renumber a spec (and its subtree) and rewrite the URN references to
 # it. dryRun returns the plan and writes nothing.
 mutation RenumberSpec(

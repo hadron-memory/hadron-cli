@@ -178,12 +178,12 @@ func TestSpecDraftCommandsOnMintedCorpusExit5(t *testing.T) {
 		args []string
 	}{
 		{"ReserveSpecCitation", []string{"spec", "reserve", "pas:010:04"}},
-		{"SpecBacklinks", []string{"spec", "backlinks", "pas:010:04"}},
-		{"SpecUnresolvedReferences", []string{"spec", "unresolved"}},
+		{"SpecBacklinksPage", []string{"spec", "backlinks", "pas:010:04"}},
+		{"SpecUnresolvedReferencesPage", []string{"spec", "unresolved"}},
 		{"RenumberSpec", []string{"spec", "renumber", "pas:010:04", "pas:010:05"}},
 		{"MintSpecCorpus", []string{"spec", "mint", "--dry-run"}},
 	} {
-		gql := fakeGraphQL(t, map[string]string{"Memories": memListJSON, "SpecBacklinksPage": absentReferenceField1554("specBacklinksPage"), "SpecUnresolvedReferencesPage": absentReferenceField1554("specUnresolvedReferencesPage"), c.op: notDraftErr})
+		gql := fakeGraphQL(t, map[string]string{"Memories": memListJSON, c.op: notDraftErr})
 		f, _ := testFactory(t)
 		root := NewRootCmd(f)
 		root.SetArgs(append(c.args, "-m", "mem1", "--server", gql.URL))
@@ -196,7 +196,7 @@ func TestSpecDraftCommandsOnMintedCorpusExit5(t *testing.T) {
 func TestSpecBacklinksEmptyIsArrayNotNull(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
 		"Memories":          memListJSON,
-		"SpecBacklinksPage": absentReferenceField1554("specBacklinksPage"), "SpecBacklinks": `{"data":{"specBacklinks":[]}}`,
+		"SpecBacklinksPage": referencePage1766("specBacklinksPage", ""),
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -213,9 +213,9 @@ func TestSpecBacklinksAndUnresolvedCarryTheReference(t *testing.T) {
 	ref := `{"kind":"URN","field":"content","sourceLoc":"pas:010","sourceNodeId":"n9","targetLoc":"pas:010:01",` +
 		`"text":"hrn:node:micromentor.org:specs-draft:pas:010:01"`
 	gql := fakeGraphQL(t, map[string]string{
-		"Memories":          memListJSON,
-		"SpecBacklinksPage": absentReferenceField1554("specBacklinksPage"), "SpecBacklinks": `{"data":{"specBacklinks":[` + ref + `}]}}`,
-		"SpecUnresolvedReferencesPage": absentReferenceField1554("specUnresolvedReferencesPage"), "SpecUnresolvedReferences": `{"data":{"specUnresolvedReferences":[` + ref + `,"reason":"PLACEHOLDER"}]}}`,
+		"Memories":                     memListJSON,
+		"SpecBacklinksPage":            referencePage1766("specBacklinksPage", ref+`}`),
+		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage", ref+`,"reason":"PLACEHOLDER"}`),
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -696,8 +696,8 @@ func TestDraftCorpusFlagIsNotDocumentedAsLive3292(t *testing.T) {
 func TestSpecCorpusEmptyCollectionsAreArrays(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
 		"Memories":                     memListJSON,
-		"SpecUnresolvedReferencesPage": absentReferenceField1554("specUnresolvedReferencesPage"), "SpecUnresolvedReferences": `{"data":{"specUnresolvedReferences":[]}}`,
-		"RenumberSpec": `{"data":{"renumberSpec":{"dryRun":true,"moved":[],"rewrites":[],"textCitations":[]}}}`,
+		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage", ""),
+		"RenumberSpec":                 `{"data":{"renumberSpec":{"dryRun":true,"moved":[],"rewrites":[],"textCitations":[]}}}`,
 	})
 	for _, c := range []struct {
 		args []string
@@ -802,13 +802,13 @@ func TestSpecLintDraftReportsPlaceholdersAndUnresolved(t *testing.T) {
 		"FindNodes": `{"data":{"nodes":[` + specNodeList(written, `["spec","p1"]`) + `,` + specNodeList(placeholder, `[]`) + `]}}`,
 		"NodeBatch": `{"data":{"nodeBatch":{"truncated":false,"omitted":[],"unavailable":[],"nodes":[` +
 			specBatchNode(written) + `,` + specBatchNodeWithTags(placeholder, `[]`) + `]}}}`,
-		"Memories":                     memListMicromentorJSON,
-		"GetMemory":                    memGetVectorEnabledJSON,
-		"SpecCorpusState":              draftStateJSON,
-		"SpecPlaceholderScan":          placeholderScanJSON(map[string]bool{written: false, placeholder: true}),
-		"SpecUnresolvedReferencesPage": absentReferenceField1554("specUnresolvedReferencesPage"), "SpecUnresolvedReferences": `{"data":{"specUnresolvedReferences":[` +
-			`{"kind":"URN","field":"content","reason":"MISSING","sourceLoc":"` + written + `","sourceNodeId":"n1","targetLoc":"msg:010:09","text":"x"},` +
-			`{"kind":"EDGE","field":"edge","reason":"PLACEHOLDER","sourceLoc":"zzz:out:of:scope","sourceNodeId":"n2","targetLoc":"` + placeholder + `","text":"cites"}]}}`,
+		"Memories":            memListMicromentorJSON,
+		"GetMemory":           memGetVectorEnabledJSON,
+		"SpecCorpusState":     draftStateJSON,
+		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{written: false, placeholder: true}),
+		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage",
+			`{"kind":"URN","field":"content","reason":"MISSING","sourceLoc":"`+written+`","sourceNodeId":"n1","targetLoc":"msg:010:09","text":"x"},`+
+				`{"kind":"EDGE","field":"edge","reason":"PLACEHOLDER","sourceLoc":"zzz:out:of:scope","sourceNodeId":"n2","targetLoc":"`+placeholder+`","text":"cites"}`),
 	}
 	gql := fakeGraphQL(t, responses)
 	f, out := testFactory(t)
@@ -864,7 +864,7 @@ func TestSpecLintMintedCorpusSkipsTheDraftScans(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("lint: %v", err)
 	}
-	for _, op := range []string{"SpecPlaceholderScan", "SpecUnresolvedReferences"} {
+	for _, op := range []string{"SpecPlaceholderScan", "SpecUnresolvedReferencesPage"} {
 		if _, sent := captured[op]; sent {
 			t.Errorf("a minted corpus must not be scanned with %s", op)
 		}

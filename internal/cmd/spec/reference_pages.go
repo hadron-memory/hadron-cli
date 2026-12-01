@@ -9,13 +9,6 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// A missing legacy report is tolerated by draft lint only after that exact
-// compatibility operation was attempted. An unrelated validation error from
-// the page request must remain a failed read, even if it names this field.
-type legacyUnresolvedUnsupported struct{ error }
-
-func (e *legacyUnresolvedUnsupported) Unwrap() error { return e.error }
-
 type referencePage struct {
 	items []referenceDTO
 	total *int
@@ -69,34 +62,24 @@ const (
 	referenceUnresolved
 )
 
-func invalidLegacyReferenceList(why string) error {
-	return exitcode.Newf(exitcode.Error, "server returned an invalid legacy spec-reference list: %s", why)
-}
-
-// readReferences uses a page field normally. A field-specific first-request
-// validation rejection alone selects the full legacy twin once; no restart
-// after accepted pages, and no fallback on a populated data+errors answer.
+// readReferences drains a page field. There is no full-list fallback: a
+// server without the page field (one that predates hadron-server#3226) is
+// schema skew, which the caller's api.MapError reports as exit 2 (cli#1766;
+// the unbounded fields are removed by hadron-server#5711, R1 = A).
 func readReferences(ctx context.Context, client graphql.Client, memory string, operation referenceOperation, loc string) ([]referenceDTO, error) {
 	ctx, shape := api.WithGraphQLErrorShape(ctx)
-	var field string
 	switch operation {
-	case referenceBacklinks:
-		field = "specBacklinksPage"
-	case referenceUnresolved:
-		field = "specUnresolvedReferencesPage"
+	case referenceBacklinks, referenceUnresolved:
 	default:
 		return nil, invalidReferencePage("unknown reference operation")
 	}
-	first := true
-	legacy := false
-	rows, err := drainReferences(func(limit, offset int) (*referencePage, error) {
+	return drainReferences(func(limit, offset int) (*referencePage, error) {
 		var p *referencePage
 		var err error
 		if operation == referenceBacklinks {
 			r, e := gen.SpecBacklinksPage(ctx, client, memory, loc, limit, offset)
 			err = e
 			// Preserve a server error before interpreting any partial payload.
-			// Its presence still forbids capability fallback.
 			if err != nil {
 				if r != nil && r.SpecBacklinksPage != nil {
 					p = &referencePage{}
@@ -110,7 +93,7 @@ func readReferences(ctx context.Context, client graphql.Client, memory string, o
 						if it == nil {
 							return nil, invalidReferencePage("null item")
 						}
-						item, e := referenceFrom(it, nil, invalidReferencePage)
+						item, e := referenceFrom(it, nil)
 						if e != nil {
 							return nil, e
 						}
@@ -122,7 +105,6 @@ func readReferences(ctx context.Context, client graphql.Client, memory string, o
 			r, e := gen.SpecUnresolvedReferencesPage(ctx, client, memory, limit, offset)
 			err = e
 			// Preserve a server error before interpreting any partial payload.
-			// Its presence still forbids capability fallback.
 			if err != nil {
 				if r != nil && r.SpecUnresolvedReferencesPage != nil {
 					p = &referencePage{}
@@ -136,7 +118,7 @@ func readReferences(ctx context.Context, client graphql.Client, memory string, o
 						if it == nil {
 							return nil, invalidReferencePage("null item")
 						}
-						item, e := referenceFrom(it, it.Reason, invalidReferencePage)
+						item, e := referenceFrom(it, it.Reason)
 						if e != nil {
 							return nil, e
 						}
@@ -148,61 +130,6 @@ func readReferences(ctx context.Context, client graphql.Client, memory string, o
 		if shape.HadNullEntry() {
 			return nil, invalidReferencePage("null error entry")
 		}
-		if first && p == nil && api.IsUnknownQueryField(err, field) {
-			legacy = true
-		}
-		first = false
 		return p, err
 	})
-	if !legacy {
-		return rows, err
-	}
-	out := []referenceDTO{}
-	if operation == referenceBacklinks {
-		r, e := gen.SpecBacklinks(ctx, client, memory, loc)
-		if shape.HadNullEntry() {
-			return nil, invalidLegacyReferenceList("null error entry")
-		}
-		if e != nil {
-			return nil, e
-		}
-		if r == nil || r.SpecBacklinks == nil {
-			return nil, invalidLegacyReferenceList("missing legacy items")
-		}
-		for _, it := range r.SpecBacklinks {
-			if it == nil {
-				return nil, invalidLegacyReferenceList("null legacy item")
-			}
-			item, e := referenceFrom(it, nil, invalidLegacyReferenceList)
-			if e != nil {
-				return nil, e
-			}
-			out = append(out, item)
-		}
-	} else {
-		r, e := gen.SpecUnresolvedReferences(ctx, client, memory)
-		if shape.HadNullEntry() {
-			return nil, invalidLegacyReferenceList("null error entry")
-		}
-		if e != nil {
-			if (r == nil || r.SpecUnresolvedReferences == nil) && api.IsUnknownQueryField(e, "specUnresolvedReferences") {
-				return nil, &legacyUnresolvedUnsupported{e}
-			}
-			return nil, e
-		}
-		if r == nil || r.SpecUnresolvedReferences == nil {
-			return nil, invalidLegacyReferenceList("missing legacy items")
-		}
-		for _, it := range r.SpecUnresolvedReferences {
-			if it == nil {
-				return nil, invalidLegacyReferenceList("null legacy item")
-			}
-			item, e := referenceFrom(it, it.Reason, invalidLegacyReferenceList)
-			if e != nil {
-				return nil, e
-			}
-			out = append(out, item)
-		}
-	}
-	return out, nil
 }
