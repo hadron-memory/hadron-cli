@@ -72,7 +72,14 @@ than one agent terminal is ambiguous). The probes use both, so a probe and
   rules with no such prompt between them are no composer (cli#3465 blind F1
   and its delta). Limit: a transcript that draws the composer's whole shape
   (rule, `❯ ` line, rule) at column 0 cannot be told from the composer on
-  screen text alone.
+  screen text alone. Codex draws transcript prompts and menu options with `›`
+  too, so its composer is the last `›` line only when every non-blank line
+  under it is an indented footer-shaped line (`codexComposerLine`: the
+  `codexFooterOnly` shapes, the context figure, or a notice from a closed
+  glyph set; a transcript item starts at column 0, so a one-line reply
+  quoting the whole footer is not footer); a hidden composer
+  reads `not_shown` for both `context` and `model-family` (cli#3497). Orca
+  blanks a draft's text in the tail, so a multi-line draft keeps the anchor.
 - **Model and family.** `model` is the display name the screen draws (Codex's
   footer, effort word dropped; Claude Code's start banner, only until it
   scrolls away). A Codex screen is the `codex` family whatever its model. A
