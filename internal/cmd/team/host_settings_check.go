@@ -100,7 +100,12 @@ REASONS for drift (a worktree may have several):
   UNREADABLE        the deciding file or directory, or the worktree's .git
                     file or the gitdir it names (missing included), could not
                     be read
-  ACCOUNT_UNKNOWN   the account is not known and the accounts disagree
+  ACCOUNT_UNKNOWN   the account is not known and the accounts disagree; with
+                    --host, also an assignment whose account tool cannot be
+                    resolved (its account is missing or of another family, or
+                    its family is unknown and it names no account): that row
+                    has no effective value or source, and the other workers
+                    are still checked
   VERSION_TOO_OLD   the installed Claude Code is older than 2.1.290
   VERSION_UNKNOWN   --claude-bin is not a link to a versions/<version> file
   WORKTREE_MISSING  the worktree directory is not there
@@ -113,8 +118,9 @@ It checks this key only. A worker whose idle compaction is off another way
 see a --settings argument, server-managed or MDM settings, or the version of
 an agent that is already running.
 
-Exit codes: 0 no drift; 5 drift or unavailable platform accounts; 2 invalid
---config/--host or an empty --managed-dir; 1 the host state file or the home directory is unreadable;
+Exit codes: 0 no drift; 5 drift, an unreadable accounts file, HOST-sourced setup,
+or a server without account profiles; 2 invalid --config/--host or an empty
+--managed-dir; 1 the host state file or the home directory is unreadable;
 10 Orca is unavailable in --host mode. An assignment read can also return its own error exit.
 With a drift exit 5 the full report, --json included, is still printed.`,
 		Args: cobra.NoArgs,
@@ -127,6 +133,7 @@ With a drift exit 5 the full report, --json included, is still printed.`,
 			}
 			var cfg *hostpoller.Config
 			var state *hostpoller.State
+			var unresolved map[string]bool // --host: workers whose account tool cannot be resolved
 			var err error
 			if configPath != "" {
 				cfg, err = hostpoller.LoadConfig(configPath)
@@ -138,7 +145,7 @@ With a drift exit 5 the full report, --json included, is still printed.`,
 					return exitcode.Newf(exitcode.Error, "cannot read host state")
 				}
 			} else {
-				cfg, err = settingsPlatformConfig(cmd.Context(), newHostDoctorEnv(cmd, f), strings.TrimSpace(hostID))
+				cfg, unresolved, err = settingsPlatformConfig(cmd.Context(), newHostDoctorEnv(cmd, f), strings.TrimSpace(hostID))
 				if err != nil {
 					return err
 				}
@@ -194,7 +201,12 @@ With a drift exit 5 the full report, --json included, is still printed.`,
 					if tree != "" {
 						row.Path = cfg.WorktreePath(tree)
 					}
-					checkWorktreeSettings(&row, w, managedDir, home, version, dirs)
+					if unresolved[ref] {
+						// Its tool is unknown, so neither OFF nor NOT_APPLICABLE can be said (cli#3534).
+						row.Status, row.Reasons = "DRIFT", []string{"ACCOUNT_UNKNOWN"}
+					} else {
+						checkWorktreeSettings(&row, w, managedDir, home, version, dirs)
+					}
 					dto.Drift = dto.Drift || row.Status == "DRIFT"
 					dto.Worktrees = append(dto.Worktrees, row)
 				}
@@ -314,51 +326,58 @@ func writeSettingsCheck(w io.Writer, dto settingsCheckDTO) error {
 	return t.Flush()
 }
 
-// settingsPlatformConfig reads the platform assignments and resolves their account tools locally.
-func settingsPlatformConfig(ctx context.Context, env hostDoctorEnv, hostID string) (*hostpoller.Config, error) {
+// settingsPlatformConfig reads the platform assignments and resolves their account tools locally. Every
+// assignment is kept (cli#3534): one whose account tool cannot be resolved (a missing account, an account
+// of another family, or an unknown family with no account) is named in unresolved, by worker ref, and
+// reported as drift rather than stopping the check.
+func settingsPlatformConfig(ctx context.Context, env hostDoctorEnv, hostID string) (*hostpoller.Config, map[string]bool, error) {
 	setup, err := env.Setup(hostID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if setup.Source != "SERVER" || setup.Profile != hostProfileAvailable {
-		return nil, exitcode.Newf(exitcode.Conflict, "host setup or account profiles are unavailable; no workers were checked")
+	if setup.Source != "SERVER" {
+		return nil, nil, exitcode.Newf(exitcode.Conflict, "App uses HOST-sourced setup; use --config <host.yaml>; no workers were checked")
+	}
+	if setup.Profile != hostProfileAvailable {
+		return nil, nil, exitcode.Newf(exitcode.Conflict, "this server reports no account profile for the assignments, so no account tool can be selected; no workers were checked")
 	}
 	path, err := env.AccountsPath()
 	if err != nil {
-		return nil, exitcode.New(exitcode.Error, err)
+		return nil, nil, exitcode.New(exitcode.Error, err)
 	}
 	accounts, err := hostfacts.LoadAccounts(path)
 	if err != nil {
-		return nil, exitcode.New(exitcode.Conflict, err)
+		return nil, nil, exitcode.New(exitcode.Conflict, err)
 	}
 	bin, missing := env.Facts.OrcaBin()
 	if missing != nil {
-		return nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
+		return nil, nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
 	}
 	if env.Facts.Run == nil {
 		env.Facts.Run = hostfacts.ProductionRunner(bin)
 	}
 	repos, missing := env.Facts.Repos(ctx)
 	if missing != nil {
-		return nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
+		return nil, nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
 	}
 	trees, missing := env.Facts.Worktrees(ctx)
 	if missing != nil {
-		return nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
+		return nil, nil, exitcode.Newf(exitcode.OrcaUnreachable, "%s", missing.Error())
 	}
 	assignments := make([]hostpoller.Assignment, 0, len(setup.Assignments))
+	unresolved := map[string]bool{}
 	for _, a := range setup.Assignments {
 		account := ""
 		if a.AccountProfile != nil {
 			account = *a.AccountProfile
 		}
 		if account == "" && hostfacts.DefaultProgramName(a.Family) == "" {
-			return nil, exitcode.Newf(exitcode.Conflict, "worker %q has no account tool for family %q; no workers were checked", a.WorkerID, a.Family)
+			unresolved[a.WorkerID] = true
 		}
 		if account != "" {
 			e, ok := accounts.Entries[account]
 			if !ok || e.Family != hostfacts.CanonicalFamily(a.Family) {
-				return nil, exitcode.Newf(exitcode.Conflict, "account %q is missing or has a different family; no workers were checked", account)
+				unresolved[a.WorkerID] = true
 			}
 		}
 		name := a.WorkerID
@@ -367,5 +386,5 @@ func settingsPlatformConfig(ctx context.Context, env hostDoctorEnv, hostID strin
 		}
 		assignments = append(assignments, hostpoller.Assignment{WorkerID: a.WorkerID, WorkerName: name, Workdir: a.Workdir, Family: a.Family, Account: account})
 	}
-	return hostpoller.BuildPlatformConfig(setup.AppRef, hostpoller.PlatformSettings{}, assignments, hostpoller.PlatformFacts{Accounts: accounts, Repos: repos, Worktrees: trees}), nil
+	return hostpoller.BuildPlatformConfig(setup.AppRef, hostpoller.PlatformSettings{}, assignments, hostpoller.PlatformFacts{Accounts: accounts, Repos: repos, Worktrees: trees}), unresolved, nil
 }

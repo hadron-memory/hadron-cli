@@ -43,6 +43,7 @@ type fakeOrcaRunner struct {
 	tree   string
 	screen []string
 	sent   []string
+	agent  string // the terminal's agentIdentity; "" is claude
 }
 
 func (f *fakeOrcaRunner) run(_ context.Context, argv []string) orcaterm.Result {
@@ -54,7 +55,11 @@ func (f *fakeOrcaRunner) run(_ context.Context, argv []string) orcaterm.Result {
 	}
 	switch strings.Join(argv[:2], " ") {
 	case "terminal list":
-		return reply(map[string]any{"terminals": []map[string]any{{"handle": "term_iris", "worktreePath": f.tree, "agentIdentity": "claude"}}})
+		agent := f.agent
+		if agent == "" {
+			agent = "claude"
+		}
+		return reply(map[string]any{"terminals": []map[string]any{{"handle": "term_iris", "worktreePath": f.tree, "agentIdentity": agent}}})
 	case "terminal read":
 		return reply(map[string]any{"terminal": map[string]any{"source": "screen", "tail": f.screen}})
 	case "terminal send":
