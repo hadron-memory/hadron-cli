@@ -43,7 +43,8 @@ func newCmdShareLs(f *cmdutil.Factory) *cobra.Command {
 		Long: `List the people a personal memory is shared with: their user id, name,
 email and role. These are shares of this memory, given by its owner. To see
 the memories other people have shared with you, use memory list
---shared-with-me.`,
+--shared-with-me. Only the memory's owner can list its shares; anyone else gets
+exit 8, not an empty list.`,
 		Example: `  hadron memory share list hrn:mem:jane:notes
   hadron memory share list hrn:mem:jane:notes --json`,
 		Args: cobra.ExactArgs(1),
@@ -62,6 +63,11 @@ the memories other people have shared with you, use memory list
 			}
 			if resp.Memory == nil {
 				return exitcode.Newf(exitcode.NotFound, "memory not found (the memory ref given is not shown)")
+			}
+			// shares is [] for everyone but the owner, so an empty list is only
+			// real when the server says the caller may see it (cli#3565).
+			if !resp.Memory.CanSeeShares {
+				return exitcode.Newf(exitcode.Forbidden, "memory share list: only this memory's owner can see who it is shared with (exit 8)")
 			}
 			shares := make([]shareDTO, 0, len(resp.Memory.Shares))
 			for _, s := range resp.Memory.Shares {

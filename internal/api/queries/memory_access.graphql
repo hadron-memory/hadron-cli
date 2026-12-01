@@ -24,9 +24,12 @@ query MemoryMembers($ref: ID!) {
   }
 }
 
+# canSeeShares (hadron-server#5840, cli#3565): shares answers [] to everyone but
+# the strict owner, so this says whether that [] is real. Only this read selects it.
 query MemoryShares($ref: ID!) {
   memory(ref: $ref) {
     id
+    canSeeShares
     shares {
       role
       createdAt

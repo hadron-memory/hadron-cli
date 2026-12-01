@@ -73134,6 +73134,8 @@ var AllMemoryShareRole = []MemoryShareRole{
 // A Hadron memory (git repo + branch settings).
 type MemorySharesMemory struct {
 	Id string `json:"id"`
+	// True only when the caller is the strict owner of this personal memory (the same rule `shares` applies); false for everyone else, including impersonation and platform admins. Answers whether the caller may read the share list; do not use it to offer share changes.
+	CanSeeShares bool `json:"canSeeShares"`
 	// 023-app-shape US3: cross-user grants on this memory. Non-empty
 	// only when class = personal (FR-018). Includes grantee + role for
 	// each row. Visible only to the memory's strict owner (memory.userId),
@@ -73147,6 +73149,9 @@ type MemorySharesMemory struct {
 
 // GetId returns MemorySharesMemory.Id, and is useful for accessing the field via an interface.
 func (v *MemorySharesMemory) GetId() string { return v.Id }
+
+// GetCanSeeShares returns MemorySharesMemory.CanSeeShares, and is useful for accessing the field via an interface.
+func (v *MemorySharesMemory) GetCanSeeShares() bool { return v.CanSeeShares }
 
 // GetShares returns MemorySharesMemory.Shares, and is useful for accessing the field via an interface.
 func (v *MemorySharesMemory) GetShares() []*MemorySharesMemorySharesMemoryShare { return v.Shares }
@@ -182145,6 +182150,7 @@ const MemoryShares_Operation = `
 query MemoryShares ($ref: ID!) {
 	memory(ref: $ref) {
 		id
+		canSeeShares
 		shares {
 			role
 			createdAt
@@ -182162,6 +182168,8 @@ fragment MemUserFields on User {
 }
 `
 
+// canSeeShares (hadron-server#5840, cli#3565): shares answers [] to everyone but
+// the strict owner, so this says whether that [] is real. Only this read selects it.
 func MemoryShares(
 	ctx_ context.Context,
 	client_ graphql.Client,
