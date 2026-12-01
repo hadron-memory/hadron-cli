@@ -84,23 +84,18 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, client *orca
 	if err != nil {
 		return probed{}, exitcode.Newf(exitcode.OrcaUnreachable, "Orca is not reachable on this host: `hadron orca` reads Orca terminals and needs the Orca CLI and app here")
 	}
-	bound := map[string]Bound{}
-	for _, t := range terms {
-		if b, ok := env.BoundAt(ctx, t.WorktreePath); ok {
-			bound[t.Handle] = b
-		}
-	}
+	bound := newBindings(ctx, env, terms)
 	p := probed{now: env.Now()}
 	var own []orcaterm.Terminal
 	arg = strings.TrimSpace(arg)
 	if t := terminalByHandle(terms, arg); t != nil {
 		own = []orcaterm.Terminal{*t}
-		if b, ok := bound[t.Handle]; ok && b.WorkerName != "" {
+		if b, ok := bound.of(*t); ok && b.WorkerName != "" {
 			name := b.WorkerName
 			p.worker = &name
 		}
 	} else {
-		app, source, err := resolveApp(f, bound, "")
+		app, source, err := resolveApp(f, bound.all, "")
 		if err != nil {
 			return probed{}, err
 		}
@@ -120,7 +115,7 @@ func resolveProbe(ctx context.Context, f *cmdutil.Factory, env Env, client *orca
 			return probed{}, err
 		}
 		for _, t := range terms {
-			if b, ok := bound[t.Handle]; ok && b.WorkerID == found.ID {
+			if b, ok := bound.of(t); ok && b.WorkerID == found.ID {
 				own = append(own, t)
 			}
 		}
@@ -191,16 +186,17 @@ func (p probed) unreadable(strict bool) *tp.Reason {
 	return nil
 }
 
-// probeSpec is one probe command: its help, how it builds its contract from a
-// read terminal, and its text line.
-type probeSpec struct {
+// probeSpec is one probe command: its help, how it builds its contract T from
+// a read terminal, and T's text line. One type parameter ties build to text,
+// so a mismatched pair does not compile.
+type probeSpec[T any] struct {
 	use, short, long, example string
-	build                     func(p probed) any
-	text                      func(dto any) string
+	build                     func(p probed) T
+	text                      func(dto T) string
 	subs                      []*cobra.Command
 }
 
-func newProbeCmd(f *cmdutil.Factory, env Env, s probeSpec) *cobra.Command {
+func newProbeCmd[T any](f *cmdutil.Factory, env Env, s probeSpec[T]) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     s.use,
 		Short:   s.short,
@@ -229,8 +225,9 @@ func newProbeCmd(f *cmdutil.Factory, env Env, s probeSpec) *cobra.Command {
 	return cmd
 }
 
-// label is how a text line names the terminal: the worker, else the handle.
-func label(worker, terminal *string) string {
+// terminalLabel is how a text line names the terminal: the worker, else the
+// handle.
+func terminalLabel(worker, terminal *string) string {
 	if worker != nil {
 		return output.SafeCell(*worker)
 	}
@@ -278,7 +275,7 @@ recognized but does not draw this fact now). Exit 0 whenever a contract was
 printed, unknown included.`
 
 func newCmdInput(f *cmdutil.Factory, env Env) *cobra.Command {
-	return newProbeCmd(f, env, probeSpec{
+	return newProbeCmd(f, env, probeSpec[tp.InputResult]{
 		use:   "input <worker|terminal-id>",
 		short: "Show what sits in a worker's prompt box (terminal-input@1)",
 		long: `Reads what sits in the prompt box of one worker's agent terminal and prints the
@@ -299,10 +296,9 @@ the screen shows it, and text mode makes it safe for a terminal.
 ` + probeCommon,
 		example: `  hadron orca terminal input Joshua
   hadron orca terminal input term_50a6 --json`,
-		build: func(p probed) any { return buildInput(p) },
-		text: func(dto any) string {
-			r := dto.(tp.InputResult)
-			line := label(r.Worker, r.Terminal) + " " + string(r.Input) + reasonNote(r.Reason)
+		build: buildInput,
+		text: func(r tp.InputResult) string {
+			line := terminalLabel(r.Worker, r.Terminal) + " " + string(r.Input) + reasonNote(r.Reason)
 			if r.Text != nil {
 				line += ": " + output.SafeCell(*r.Text)
 			}
@@ -312,13 +308,13 @@ the screen shows it, and text mode makes it safe for a terminal.
 }
 
 func buildInput(p probed) tp.InputResult {
-	res := tp.InputResult{Contract: tp.InputContract, Worker: p.worker, Terminal: p.term(), Input: tp.InputUnknown, CheckedAt: p.checkedAt()}
+	res := tp.InputResult{Contract: tp.InputContract, Worker: p.worker, Terminal: p.terminalKey(), Input: tp.InputUnknown, CheckedAt: p.checkedAt()}
 	if r := p.unreadable(false); r != nil {
 		res.Reason = r
 		return res
 	}
 	if p.obs.Reason == ts.RateLimited {
-		res.Reason = reason(tp.RateLimited)
+		res.Reason = reasonPtr(tp.RateLimited)
 		return res
 	}
 	state, _ := orcaterm.ReadComposerAt(p.sc, p.family, p.now)
@@ -333,13 +329,13 @@ func buildInput(p probed) tp.InputResult {
 	case orcaterm.ComposerQuestion:
 		res.Input = tp.InputMenu
 	default:
-		res.Reason = reason(tp.Unrecognized)
+		res.Reason = reasonPtr(tp.Unrecognized)
 	}
 	return res
 }
 
 func newCmdLastTurn(f *cmdutil.Factory, env Env) *cobra.Command {
-	return newProbeCmd(f, env, probeSpec{
+	return newProbeCmd(f, env, probeSpec[tp.LastTurnResult]{
 		use:   "last-turn <worker|terminal-id>",
 		short: "Show whether a worker's turn runs and when its last one ended (terminal-last-turn@1)",
 		long: `Reads the latest turn of one worker's agent terminal and prints the versioned
@@ -367,10 +363,9 @@ durationSeconds, reason, checkedAt.
 ` + probeCommon,
 		example: `  hadron orca terminal last-turn Joshua
   hadron orca terminal last-turn term_50a6 --json`,
-		build: func(p probed) any { return buildLastTurn(p) },
-		text: func(dto any) string {
-			r := dto.(tp.LastTurnResult)
-			line := label(r.Worker, r.Terminal) + " " + string(r.Turn) + reasonNote(r.Reason)
+		build: buildLastTurn,
+		text: func(r tp.LastTurnResult) string {
+			line := terminalLabel(r.Worker, r.Terminal) + " " + string(r.Turn) + reasonNote(r.Reason)
 			if r.EndedAt != nil {
 				line += ", ended " + r.EndedAt.UTC().Format(time.RFC3339)
 			}
@@ -383,7 +378,7 @@ durationSeconds, reason, checkedAt.
 }
 
 func buildLastTurn(p probed) tp.LastTurnResult {
-	res := tp.LastTurnResult{Contract: tp.LastTurnContract, Worker: p.worker, Terminal: p.term(), Turn: tp.TurnUnknown, CheckedAt: p.checkedAt()}
+	res := tp.LastTurnResult{Contract: tp.LastTurnContract, Worker: p.worker, Terminal: p.terminalKey(), Turn: tp.TurnUnknown, CheckedAt: p.checkedAt()}
 	if r := p.unreadable(true); r != nil {
 		res.Reason = r
 		return res
@@ -395,13 +390,13 @@ func buildLastTurn(p probed) tp.LastTurnResult {
 		return res
 	case orcaterm.Idle:
 	default:
-		res.Reason = reason(tp.Unrecognized)
+		res.Reason = reasonPtr(tp.Unrecognized)
 		return res
 	}
 	anchor := p.lastOutput()
 	at := orcaterm.LastTurnAt(p.sc, p.family, anchor)
 	if at == nil {
-		res.Reason = reason(tp.NotShown)
+		res.Reason = reasonPtr(tp.NotShown)
 		return res
 	}
 	utc := at.UTC()
@@ -413,7 +408,7 @@ func buildLastTurn(p probed) tp.LastTurnResult {
 }
 
 func newCmdContext(f *cmdutil.Factory, env Env) *cobra.Command {
-	return newProbeCmd(f, env, probeSpec{
+	return newProbeCmd(f, env, probeSpec[tp.ContextResult]{
 		use:   "context <worker|terminal-id>",
 		short: "Show how much context a worker's agent says is left (terminal-context@1)",
 		long: `Reads the context figure the agent draws in its footer and prints the versioned
@@ -435,27 +430,26 @@ measure, reason, checkedAt.
 ` + probeCommon,
 		example: `  hadron orca terminal context Jibril
   hadron orca terminal context term_80ae --json`,
-		build: func(p probed) any { return buildContext(p) },
+		build: buildContext,
 		subs:  []*cobra.Command{newCmdContextReset(f, env)},
-		text: func(dto any) string {
-			r := dto.(tp.ContextResult)
+		text: func(r tp.ContextResult) string {
 			if r.PercentLeft == nil || r.Measure == nil {
-				return label(r.Worker, r.Terminal) + " unknown" + reasonNote(r.Reason)
+				return terminalLabel(r.Worker, r.Terminal) + " unknown" + reasonNote(r.Reason)
 			}
-			return fmt.Sprintf("%s %d%% left (%s)", label(r.Worker, r.Terminal), *r.PercentLeft, *r.Measure)
+			return fmt.Sprintf("%s %d%% left (%s)", terminalLabel(r.Worker, r.Terminal), *r.PercentLeft, *r.Measure)
 		},
 	})
 }
 
 func buildContext(p probed) tp.ContextResult {
-	res := tp.ContextResult{Contract: tp.ContextContract, Worker: p.worker, Terminal: p.term(), CheckedAt: p.checkedAt()}
+	res := tp.ContextResult{Contract: tp.ContextContract, Worker: p.worker, Terminal: p.terminalKey(), CheckedAt: p.checkedAt()}
 	if r := p.unreadable(true); r != nil {
 		res.Reason = r
 		return res
 	}
 	n, measure, ok := orcaterm.ContextLeft(p.sc, p.family)
 	if !ok {
-		res.Reason = reason(tp.NotShown)
+		res.Reason = reasonPtr(tp.NotShown)
 		return res
 	}
 	m := string(measure)
@@ -464,7 +458,7 @@ func buildContext(p probed) tp.ContextResult {
 }
 
 func newCmdModelFamily(f *cmdutil.Factory, env Env) *cobra.Command {
-	return newProbeCmd(f, env, probeSpec{
+	return newProbeCmd(f, env, probeSpec[tp.ModelFamilyResult]{
 		use:   "model-family <worker|terminal-id>",
 		short: "Show which agent and model family a worker's terminal shows (terminal-model-family@1)",
 		long: `Reads which agent and model one worker's terminal shows and prints the versioned
@@ -488,10 +482,9 @@ worker, terminal, agent, family, model, reason, checkedAt.
 ` + probeCommon,
 		example: `  hadron orca terminal model-family Joshua
   hadron orca terminal model-family term_50a6 --json`,
-		build: func(p probed) any { return buildModelFamily(p) },
-		text: func(dto any) string {
-			r := dto.(tp.ModelFamilyResult)
-			line := label(r.Worker, r.Terminal)
+		build: buildModelFamily,
+		text: func(r tp.ModelFamilyResult) string {
+			line := terminalLabel(r.Worker, r.Terminal)
 			if r.Agent != nil {
 				line += " " + *r.Agent
 			}
@@ -509,7 +502,7 @@ worker, terminal, agent, family, model, reason, checkedAt.
 }
 
 func buildModelFamily(p probed) tp.ModelFamilyResult {
-	res := tp.ModelFamilyResult{Contract: tp.ModelFamilyContract, Worker: p.worker, Terminal: p.term(), CheckedAt: p.checkedAt()}
+	res := tp.ModelFamilyResult{Contract: tp.ModelFamilyContract, Worker: p.worker, Terminal: p.terminalKey(), CheckedAt: p.checkedAt()}
 	if r := p.unreadable(false); r != nil {
 		res.Reason = r
 		return res
@@ -526,14 +519,14 @@ func buildModelFamily(p probed) tp.ModelFamilyResult {
 		res.Agent = str(tp.AgentClaudeCode)
 		switch fam := orcaterm.ModelFamily(model); {
 		case !shown:
-			res.Reason = reason(tp.NotShown)
+			res.Reason = reasonPtr(tp.NotShown)
 		case fam == "":
-			res.Reason = reason(tp.Unrecognized)
+			res.Reason = reasonPtr(tp.Unrecognized)
 		default:
 			res.Family = str(fam)
 		}
 	default:
-		res.Reason = reason(tp.Unrecognized)
+		res.Reason = reasonPtr(tp.Unrecognized)
 	}
 	return res
 }
@@ -554,8 +547,9 @@ func (p probed) lastOutput() time.Time {
 	return at
 }
 
-// term is the terminal key: null when no single terminal was read.
-func (p probed) term() *string {
+// terminalKey is the contract's terminal key: null when no single terminal
+// was read.
+func (p probed) terminalKey() *string {
 	if p.terminal == "" {
 		return nil
 	}
@@ -566,5 +560,3 @@ func (p probed) term() *string {
 // checkedAt is when the screen was read, in UTC to the second, as
 // terminal-status@1 prints it.
 func (p probed) checkedAt() time.Time { return p.now.UTC().Truncate(time.Second) }
-
-func reason(r tp.Reason) *tp.Reason { return &r }

@@ -93,10 +93,16 @@ func TestStatusTerminalIDKeepsTheBindingFallback3465(t *testing.T) {
 	}
 	t.Run("one App among the others", func(t *testing.T) {
 		r, asked := setup(t, "app1")
+		calls := countBindings(r)
 		code, out := r.run(t, true, "term_j")
 		m := decode(t, out)
 		if code != 0 || m["status"] != "idle" || *asked != "app1" {
 			t.Fatalf("exit %d, App %q: %v", code, *asked, m)
+		}
+		// The fallback reads the others' bindings, and the target's is
+		// not read twice.
+		if *calls != 3 {
+			t.Fatalf("%d binding reads, want 3", *calls)
 		}
 	})
 	t.Run("several Apps among the others", func(t *testing.T) {

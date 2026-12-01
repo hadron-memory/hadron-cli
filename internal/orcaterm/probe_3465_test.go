@@ -27,6 +27,8 @@ func TestContextLeftAnchoredToComposer3465(t *testing.T) {
 		// No composer, no footer to read.
 		"claude, no composer box": {[]string{"  Context left until auto-compact: 7%"}, "claude", 0, "", false},
 		"codex, no prompt line":   {[]string{"  62% context left"}, "codex", 0, "", false},
+		// One rule is no composer box: the box is the last two.
+		"claude, one rule is no box": {[]string{probeRule, "  Context left until auto-compact: 7%"}, "claude", 0, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pct, m, ok := ContextLeft(probeScreen(c.lines...), c.family)
