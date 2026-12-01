@@ -91,7 +91,7 @@ func runContextReset(ctx context.Context, f *cmdutil.Factory, env Env, arg strin
 	if err != nil {
 		return err
 	}
-	res := tp.ContextResetResult{Contract: tp.ContextResetContract, Worker: p.worker, Terminal: p.term(), Result: tp.ResetRefused, CheckedAt: p.checkedAt()}
+	res := tp.ContextResetResult{Contract: tp.ContextResetContract, Worker: p.worker, Terminal: p.terminalKey(), Result: tp.ResetRefused, CheckedAt: p.checkedAt()}
 	if p.scope != "" && !f.JSON {
 		if _, err := fmt.Fprintln(f.IOStreams.ErrOut, "scope:", output.SafeCell(p.scope)); err != nil {
 			return err
@@ -102,7 +102,7 @@ func runContextReset(ctx context.Context, f *cmdutil.Factory, env Env, arg strin
 	}
 	command := clearCommand[p.family]
 	res.Command = &command
-	if err := cmdutil.Confirm(f.IOStreams, yes, fmt.Sprintf("Type %s into %s and clear its agent's conversation?", command, label(p.worker, p.term()))); err != nil {
+	if err := cmdutil.Confirm(f.IOStreams, yes, fmt.Sprintf("Type %s into %s and clear its agent's conversation?", command, terminalLabel(p.worker, p.terminalKey()))); err != nil {
 		return err
 	}
 	// The second check, on a fresh list and screen: the same handle, the
@@ -113,7 +113,7 @@ func runContextReset(ctx context.Context, f *cmdutil.Factory, env Env, arg strin
 	}
 	now := terminalByHandle(terms, p.t.Handle)
 	if now == nil || p.t.IncarnationID == "" || now.IncarnationID != p.t.IncarnationID || now.WorktreePath != p.t.WorktreePath {
-		return writeReset(f, res, reason(tp.TerminalChanged))
+		return writeReset(f, res, reasonPtr(tp.TerminalChanged))
 	}
 	sc := client.ReadScreen(ctx, now.Handle)
 	again := probed{worker: p.worker, now: env.Now()}
@@ -123,7 +123,7 @@ func runContextReset(ctx context.Context, f *cmdutil.Factory, env Env, arg strin
 		return writeReset(f, res, r)
 	}
 	if again.family != p.family {
-		return writeReset(f, res, reason(tp.TerminalChanged))
+		return writeReset(f, res, reasonPtr(tp.TerminalChanged))
 	}
 	if rc := client.Send(ctx, now.Handle, command, orcaterm.SendOptions{}); !rc.Accepted {
 		res.Result = tp.ResetSendFailed
@@ -140,15 +140,15 @@ func resetRefusal(p probed) *tp.Reason {
 		return r
 	}
 	if _, ok := clearCommand[p.family]; !ok {
-		return reason(tp.Unrecognized)
+		return reasonPtr(tp.Unrecognized)
 	}
 	switch {
 	case p.obs.Status == ts.Busy:
-		return reason(tp.Busy)
+		return reasonPtr(tp.Busy)
 	case p.obs.Prompt == ts.PromptNotEmpty:
-		return reason(tp.Draft)
+		return reasonPtr(tp.Draft)
 	case p.obs.Status != ts.Idle || p.obs.Prompt != ts.PromptEmpty:
-		return reason(tp.Unrecognized)
+		return reasonPtr(tp.Unrecognized)
 	}
 	return nil
 }
@@ -176,7 +176,7 @@ func writeReset(f *cmdutil.Factory, res tp.ContextResetResult, r *tp.Reason) err
 }
 
 func resetLine(r tp.ContextResetResult) string {
-	line := label(r.Worker, r.Terminal) + " " + string(r.Result)
+	line := terminalLabel(r.Worker, r.Terminal) + " " + string(r.Result)
 	if r.Command != nil {
 		line += " " + *r.Command
 	}
