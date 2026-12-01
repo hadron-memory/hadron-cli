@@ -5084,9 +5084,13 @@ session is never started again: with its agent terminal gone it is reported
 association, so it does not report `RELAUNCH_PENDING_POLLER` or trigger a
 recovery. Only the periodic poller relaunches an agent; reconciliation reports.
 For a skipped relaunch, a readable server terminal report's recorded refusal or
-failure appears as `repair: {repair, repairReason, repairAttempt}` in JSON and
-in the human detail. Null means no record was readable now, not that no refusal
-occurred. These optional reads share a five-second budget per sweep.
+failure appears in the human detail and as `repair: {repair, repairReason,
+repairAttempt, hostId, checkedAt, reportedAt}` in JSON. `hostId` is the reporting
+host's id or null when unavailable; `checkedAt` is when the host checked, and
+`reportedAt` is when the server stored the report. Judge its age and reporting
+host before treating it as relevant: it may be stale or from another host. A null
+`repair` means no record was readable now, not that no refusal occurred. These
+optional reads share a five-second budget per sweep.
 `team host status` reads each configured worker's leave-alone marker using the
 host key: its worker row adds `leaveAlone: true | false | null`; null (human
 `unknown`) means the marker could not be read. All marker reads share a
