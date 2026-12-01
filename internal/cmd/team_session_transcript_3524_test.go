@@ -134,7 +134,6 @@ func TestSessionStartRecordsOnlyOneExactMatch3524(t *testing.T) {
 	}
 }
 
-
 func TestSessionResumeRecordsTheLaunchedToolsTranscript3524(t *testing.T) {
 	claudeFile, _ := transcripts3524(t)
 	t.Setenv(recordEnvVar3524, "claude")

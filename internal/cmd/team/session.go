@@ -929,6 +929,15 @@ or lapsed binding once the server confirms it is not live; --force
 replaces a live one. Either way the rule above ends your old session. It
 never separates two live agents working in one tree.
 
+A LAUNCH THAT RECORDS ITS TRANSCRIPT. The host poller sets
+HADRON_RECORD_TRANSCRIPT=claude or codex in the agent it launches. With it
+set and no --transcript, a start (or its resume) records the file named by
+that tool's own session id: Claude Code's
+$CLAUDE_CONFIG_DIR/projects/<project>/<CLAUDE_CODE_SESSION_ID>.jsonl, or
+Codex's rollout-…-<CODEX_THREAD_ID>.jsonl under $CODEX_HOME/sessions. Only
+exactly one matching file is recorded, never the newest; otherwise one stderr
+note, no transcript, and the bind goes on. ` + "`sync-model`" + ` reads that file.
+
 A LAUNCHED AGENT binds with --launch-grant instead. The host poller
 (` + "`team host run`" + `) hands the agent it starts
 a single-use grant in HADRON_LAUNCH_GRANT, and this command reads it from
@@ -1019,7 +1028,7 @@ ends the recovered session: run start again to pick it up.`,
 			if grant == "" && strings.TrimSpace(as) == "" {
 				// hadron-cli#842: no worker named and no grant is a RESUME.
 				return runSessionResume(cmd, f, resumeFlags{
-					pick: pick, tool: tool, host: host, model: model, transcript: transcript, description: changedString1337(cmd, "description", extra.description), family: changedString1337(cmd, "family", extra.family), effort: extra.effortLevel(cmd),
+					pick: pick, tool: tool, host: host, model: model, transcript: transcript, transcriptGiven: cmd.Flags().Changed("transcript"), description: changedString1337(cmd, "description", extra.description), family: changedString1337(cmd, "family", extra.family), effort: extra.effortLevel(cmd),
 				})
 			}
 			if cmd.Flags().Changed("session") {
@@ -1312,6 +1321,7 @@ ends the recovered session: run start again to pick it up.`,
 			// here, after every refusal above, so a rejected command never
 			// prints the note.
 			model = bindModel(f.IOStreams.ErrOut, model, startSettingsNotApplied(grant, os.Getenv(hostpoller.StartSettingsAppliedEnvVar)) != nil)
+			transcript = bindTranscript(f.IOStreams.ErrOut, transcript, cmd.Flags().Changed("transcript"))
 			input := &gen.SessionInput{
 				Id:          newSessionID(),
 				ReportsTo:   optStr(reportsTo),

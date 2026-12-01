@@ -855,6 +855,11 @@ func orcaProfileLaunchSpec(ref string, w WorkerConfig, dir, grant, taskID string
 		// replaces whatever Orca exported first; only an accounts-file entry sets it, never the host file.
 		env = append(env, "CLAUDE_CONFIG_DIR="+acct.ClaudeConfigDir)
 	}
+	if tool := launchTool(prof, acct); tool != "" {
+		// cli#3524: the bind records this tool's transcript, which is what the
+		// model-report hook reads.
+		env = append(env, modelreport.RecordTranscriptEnv+"="+tool)
+	}
 	return OrcaLaunchSpec{
 		Argv: argv, Dir: dir, Env: env, Title: ref,
 		Prompt:    firstPromptWithTool(ref, prof.Family, taskID, grant != "", bind, acct.Tool),

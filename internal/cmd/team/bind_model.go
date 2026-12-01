@@ -3,6 +3,7 @@ package team
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/hadron-memory/hadron-cli/internal/modelreport"
@@ -44,3 +45,22 @@ const (
 	noteModelNotApplied = "note: --model not reported: this launch's run settings were not applied, so it may name the model the start asked for rather than the one running; the running model is recorded only once `hadron team session sync-model` or `set-model` reports it"
 	noteModelAlias      = "note: --model not reported: it is a model alias (such as sonnet or fable), not a full model id; the running model is recorded only once `hadron team session sync-model` or `set-model` reports it"
 )
+
+// bindTranscript is the transcript a bind records: --transcript as given, and
+// otherwise, on a launch the host poller marked (HADRON_RECORD_TRANSCRIPT,
+// hadron-cli#3524), the file this tool's own session id names. A marked launch
+// whose file cannot be named says so and records none.
+func bindTranscript(errOut io.Writer, transcript string, given bool) string {
+	tool := os.Getenv(modelreport.RecordTranscriptEnv)
+	if given || tool != "claude" && tool != "codex" {
+		return transcript
+	}
+	own, ok := modelreport.OwnTranscript(tool)
+	if !ok {
+		_, _ = fmt.Fprintln(errOut, noteNoTranscript)
+		return ""
+	}
+	return own
+}
+
+const noteNoTranscript = "note: transcript not recorded: no single transcript file matches this tool's session id, so the model-report hook cannot report this session's model"

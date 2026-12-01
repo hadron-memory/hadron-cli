@@ -43,14 +43,25 @@ type modelHookTarget struct {
 	skip      string
 }
 
-// modelHookFor picks the target from the launch's tool, the same way LaunchArgv
-// picks its template.
-func modelHookFor(prof LauncherProfile, acct AccountProfile, w WorkerConfig, dir string) modelHookTarget {
+// launchTool is the tool a launch runs, "claude" or "codex" ("" for neither),
+// picked the way LaunchArgv picks its template.
+func launchTool(prof LauncherProfile, acct AccountProfile) string {
 	fam := CanonicalFamily(prof.Family)
 	switch {
 	case acct.Tool == "claude" || acct.Tool == "" && claudeFamily[fam]:
-		return modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}
+		return "claude"
 	case acct.Tool == "codex" || acct.Tool == "" && fam == "codex":
+		return "codex"
+	}
+	return ""
+}
+
+// modelHookFor picks the target from the launch's tool.
+func modelHookFor(prof LauncherProfile, acct AccountProfile, w WorkerConfig, dir string) modelHookTarget {
+	switch launchTool(prof, acct) {
+	case "claude":
+		return modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}
+	case "codex":
 		home := firstNonEmpty(acct.CodexHome, w.CodexHome)
 		if home == "" {
 			return modelHookTarget{skip: "the account and the worker name no codex_home, so the Codex hooks.json the launched agent reads is unknown"}
