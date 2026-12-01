@@ -168,6 +168,41 @@ func TestMakeTargetRunsThePreMergePinGate3393(t *testing.T) {
 	}
 }
 
+// pinIf3393 is the whole condition of the CI step: a pull request that is not a draft.
+const pinIf3393 = "github.event_name == 'pull_request' && github.event.pull_request.draft == false"
+
+// pinIfOK3393 reports whether a step condition is exactly pinIf3393, whitespace aside.
+func pinIfOK3393(cond string) bool {
+	norm := strings.Join(strings.Fields(cond), " ")
+	return strings.Contains(norm, "github.event_name == 'pull_request'") && strings.Contains(norm, "github.event.pull_request.draft == false")
+}
+
+// cli#3571 item 2 (blind #3570 F6): a condition that merely contains both clauses can still run
+// the gate on a draft or always, so the comparison is equality, not containment.
+func TestPreMergePinIfComparisonIsEquality3571(t *testing.T) {
+	for name, cond := range map[string]string{
+		"unmutated": pinIf3393,
+		"rewrapped": "github.event_name == 'pull_request' &&\n  github.event.pull_request.draft == false",
+	} {
+		if !pinIfOK3393(cond) {
+			t.Errorf("%s: %q must pass", name, cond)
+		}
+	}
+	for name, cond := range map[string]string{
+		"or true":        pinIf3393 + " || true",
+		"or always":      pinIf3393 + " || always()",
+		"dropped !draft": "github.event_name == 'pull_request'",
+		"dropped event":  "github.event.pull_request.draft == false",
+		"draft inverted": "github.event_name == 'pull_request' && github.event.pull_request.draft == true",
+		"empty":          "",
+		"or other event": "github.event_name == 'push' || " + pinIf3393,
+	} {
+		if pinIfOK3393(cond) {
+			t.Errorf("%s: %q must fail the pin", name, cond)
+		}
+	}
+}
+
 // CI: one step in the build job, only for a pull request that is not a draft, and a PR that turns
 // ready without a new push is judged too (ready_for_review is not a default pull_request type).
 func TestCIRunsThePreMergePinGateOnNonDraftPullRequests3393(t *testing.T) {
@@ -188,9 +223,8 @@ func TestCIRunsThePreMergePinGateOnNonDraftPullRequests3393(t *testing.T) {
 		if strings.TrimSpace(st.Run) != "make premerge-pin-check" {
 			t.Errorf("the step runs %q, want exactly the make target", st.Run)
 		}
-		cond := strings.Join(strings.Fields(st.If), " ")
-		if !strings.Contains(cond, "github.event_name == 'pull_request'") || !strings.Contains(cond, "github.event.pull_request.draft == false") {
-			t.Errorf("the step runs only if %q, want a pull request that is not a draft", st.If)
+		if !pinIfOK3393(st.If) {
+			t.Errorf("the step runs only if %q, want exactly %q", st.If, pinIf3393)
 		}
 		if st.ContinueOnError != nil && st.ContinueOnError != false {
 			t.Errorf("the step has continue-on-error %v", st.ContinueOnError)
