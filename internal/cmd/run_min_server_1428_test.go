@@ -34,7 +34,9 @@ func runRejectingServer(t *testing.T, body string) (*httptest.Server, *atomic.In
 		var req struct {
 			OperationName string `json:"operationName"`
 		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("undecodable request body: %v", err)
+		}
 		n.Add(1)
 		mu.Lock()
 		ops = append(ops, req.OperationName)
@@ -50,9 +52,9 @@ func runRejectingServer(t *testing.T, body string) (*httptest.Server, *atomic.In
 }
 
 var runCommands1428 = []struct {
-	name string
-	op   string // the GraphQL operation the command must send (cli#3529)
-	args []string
+	name              string
+	wantOperationName string // the GraphQL operation the command must send (cli#3529)
+	args              []string
 }{
 	{"get", "AppRun", []string{"run", "get", "run1"}},
 	{"list", "AppRuns", []string{"run", "list", "--app", "acme.com:ops"}},
@@ -89,8 +91,8 @@ func TestRunCommandsNameMinimumServer1428(t *testing.T) {
 			if got := n.Load(); got != 1 {
 				t.Fatalf("made %d GraphQL requests, want exactly 1 (no fallback)", got)
 			}
-			if got := ops(); len(got) != 1 || got[0] != c.op {
-				t.Fatalf("sent operations %v, want [%s]", got, c.op)
+			if got := ops(); len(got) != 1 || got[0] != c.wantOperationName {
+				t.Fatalf("sent operations %v, want [%s]", got, c.wantOperationName)
 			}
 		})
 	}

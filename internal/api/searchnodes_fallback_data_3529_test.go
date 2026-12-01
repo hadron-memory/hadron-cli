@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -15,27 +16,37 @@ const searchPayload3529 = `{"findNodes":{"total":1,"degraded":null,"reason":null
 
 // searchFallbackServer3529 answers every search with body (HTTP 200) and
 // records each request's query.
-func searchFallbackServer3529(t *testing.T, body func(query string) string) (*httptest.Server, *[]string, *atomic.Int32) {
+func searchFallbackServer3529(t *testing.T, body func(query string) string) (*httptest.Server, func() []string, *atomic.Int32) {
 	t.Helper()
 	var n atomic.Int32
-	queries := &[]string{}
+	var mu sync.Mutex
+	var queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Query string `json:"query"`
 		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("undecodable request body: %v", err)
+		}
 		n.Add(1)
-		*queries = append(*queries, req.Query)
+		mu.Lock()
+		queries = append(queries, req.Query)
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(body(req.Query)))
 	}))
 	t.Cleanup(srv.Close)
-	return srv, queries, &n
+	return srv, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), queries...)
+	}, &n
 }
 
 // cli#3529 (a): a response that carried search data beside the exact
-// missing-field refusal is not one we can vouch for. Hardening: no retry, the
-// original error comes back, and the data is not replaced.
+// missing-field refusal is not one we can vouch for. Hardening: no retry and
+// the original refusal comes back (asserted on its text and the request count;
+// the page is nil because the call fails).
 func TestSearchFallbackDoesNotRetryAResponseThatCarriedData3529(t *testing.T) {
 	srv, _, n := searchFallbackServer3529(t, func(string) string {
 		return `{"data":` + searchPayload3529 + `,"errors":[` + encryptedLeftOutRefusal3529 + `]}`
@@ -79,7 +90,7 @@ func TestSearchFallbackStillRetriesARefusalWithNoData3529(t *testing.T) {
 	if got := n.Load(); got != 2 {
 		t.Fatalf("made %d requests, want 2 (original + one retry)", got)
 	}
-	if strings.Contains((*queries)[1], "encryptedLeftOut") {
+	if qs := queries(); len(qs) != 2 || strings.Contains(qs[1], "encryptedLeftOut") {
 		t.Fatal("the retry still selects encryptedLeftOut")
 	}
 }
