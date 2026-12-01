@@ -583,7 +583,7 @@ section between the markers.
 | `team init` |  |  | y | #1054 | 28b798b2fe94 |  | unread |  |
 | `team metrics` |  |  | y | #1054 | 648a01704e51 |  | unread |  |
 | `team pause` |  |  | y | #1054 | b2d114ef7480 |  | unread |  |
-| `team pr` |  |  | y | #1054 | 28eb77314660 |  | unread |  |
+| `team pr` |  |  | y | #1054 | 0a0db70c89b5 |  | unread |  |
 | `team pr freeze` |  |  | y | #1054 | db75d8f4345a |  | unread |  |
 | `team pr readiness` |  |  | y | #1054 | e82cbdf736a7 |  | unread |  |
 | `team pr ready` |  |  | y | #1054 | 601744d45cc2 |  | unread |  |
@@ -645,7 +645,7 @@ section between the markers.
 | `team task assign` |  |  | y | #1054 | 5788b2abae89 |  | unread |  |
 | `team task cancel` |  |  | y | #1054 | 5ee9935e400a | Jill | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7112564967) |
 | `team task clone` |  |  | y | #1054 | b37d6c14cbb7 |  | unread |  |
-| `team task create` |  |  | y | #1054 | 219d4c7a01f1 |  | unread |  |
+| `team task create` |  |  | y | #1054 | 9ed7fa2f69d6 |  | unread |  |
 | `team task dependencies` |  |  | y | #1054 | f8736a762e4d | Jill | pass | [Jill 24/24 pass summary, evaluator task AT0.10234 (#1054 comment)](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7113509589) |
 | `team task dispose-finding` |  |  | y | #1054 | f713057fa30a | Jill | pass | [Jill 24/24 pass summary, evaluator task AT0.10234 (#1054 comment)](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7113509589) |
 | `team task find-untracked` |  |  | y | #1054 | 5971e4ea9b9e |  | unread |  |

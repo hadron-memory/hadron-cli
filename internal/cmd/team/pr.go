@@ -367,7 +367,8 @@ task's events (hadron team events) before repeating a write. Evidence links
 are recorded as text and never fetched: put no secrets in them. A server
 without this protocol refuses the commands.`
 
-const prGroupExample = `  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa
+const prGroupExample = `  # At task creation: hadron team task create "Build" --schedule local,blind,qa
+  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa
   hadron team pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567
   hadron team pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567
   hadron team pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE

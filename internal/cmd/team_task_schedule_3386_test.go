@@ -14,6 +14,17 @@ func TestTaskScheduleCreate3386(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v output=%s", err, out)
 	}
+	var result map[string]any
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatal(err)
+	}
+	schedule, ok := result["schedule"].(map[string]any)
+	if !ok || schedule["recorded"] != true || schedule["retryCommand"] != nil || !reflect.DeepEqual(schedule["slots"], []any{"local", "qa:portal", "custom"}) {
+		t.Fatalf("schedule: %v", result["schedule"])
+	}
+	if _, ok := schedule["error"]; ok {
+		t.Fatalf("unexpected error: %v", schedule)
+	}
 	if len(callsOf1565(calls, "AgentTaskCreate")) != 1 || len(callsOf1565(calls, "PRSchedule")) != 1 {
 		t.Fatalf("calls: %+v", *calls)
 	}
@@ -49,8 +60,67 @@ func TestTaskScheduleRefusalReportsCreatedTask3386(t *testing.T) {
 		if err == nil || len(callsOf1565(calls, "AgentTaskCreate")) != 1 || len(callsOf1565(calls, "PRSchedule")) != 1 || !strings.Contains(out, "task1") || !strings.Contains(out, "team pr schedule") {
 			t.Fatalf("json=%t err=%v out=%q calls=%+v", jsonFlag, err, out, *calls)
 		}
-		if jsonFlag && !json.Valid([]byte(out)) {
-			t.Fatalf("invalid JSON: %q", out)
+		if jsonFlag {
+			var result map[string]any
+			if err := json.Unmarshal([]byte(out), &result); err != nil {
+				t.Fatalf("invalid JSON %q: %v", out, err)
+			}
+			schedule, ok := result["schedule"].(map[string]any)
+			if !ok || schedule["recorded"] != false || !reflect.DeepEqual(schedule["slots"], []any{"local", "blind"}) || !strings.Contains(schedule["retryCommand"].(string), "--slot local --slot blind") || !reflect.DeepEqual(schedule["error"], map[string]any{"code": "TASK_NOT_OWNER", "message": "schedule refused"}) {
+				t.Fatalf("schedule: %v", result["schedule"])
+			}
 		}
+	}
+}
+
+func TestTaskScheduleUnknownOutcome3386(t *testing.T) {
+	r := taskResponses()
+	r["PRSchedule"] = `{"data":{"setReviewSchedule":null}}`
+	calls, out, err := runTeamTask(t, r, "team", "task", "create", "build", "--schedule", "local", "--json")
+	if exitCodeFor(err) == 0 || len(callsOf1565(calls, "AgentTaskCreate")) != 1 {
+		t.Fatalf("err=%v calls=%+v", err, *calls)
+	}
+	var result map[string]any
+	if e := json.Unmarshal([]byte(out), &result); e != nil {
+		t.Fatalf("json %q: %v", out, e)
+	}
+	schedule, ok := result["schedule"].(map[string]any)
+	if !ok || schedule["recorded"] != nil || schedule["retryCommand"] == nil {
+		t.Fatalf("unknown schedule: %v", result["schedule"])
+	}
+}
+
+func TestTaskScheduleAbsentAndBatch3386(t *testing.T) {
+	calls, out, err := runTeamTask(t, taskResponses(), "team", "task", "create", "build", "--json")
+	if err != nil || len(callsOf1565(calls, "PRSchedule")) != 0 {
+		t.Fatalf("err=%v calls=%+v", err, *calls)
+	}
+	var result map[string]any
+	if e := json.Unmarshal([]byte(out), &result); e != nil {
+		t.Fatal(e)
+	}
+	if _, ok := result["schedule"]; ok {
+		t.Fatalf("unexpected schedule: %s", out)
+	}
+	calls, _, err = runTeamTask(t, taskResponses(), "team", "task", "create", "--batch-file", "-", "--schedule", "local")
+	if exitCodeFor(err) != 2 || len(callsOf1565(calls, "AgentTaskCreateBatch")) != 0 {
+		t.Fatalf("err=%v calls=%+v", err, *calls)
+	}
+}
+
+func TestTaskScheduleInternalErrorIsUnknown3386(t *testing.T) {
+	r := taskResponses()
+	r["PRSchedule"] = errorResponse1565("INTERNAL_SERVER_ERROR", "internal failure", nil)
+	_, out, err := runTeamTask(t, r, "team", "task", "create", "build", "--schedule", "local", "--json")
+	if err == nil {
+		t.Fatal("expected non-zero exit")
+	}
+	var result map[string]any
+	if e := json.Unmarshal([]byte(out), &result); e != nil {
+		t.Fatal(e)
+	}
+	schedule := result["schedule"].(map[string]any)
+	if schedule["recorded"] != nil {
+		t.Fatalf("internal error cannot prove refusal: %v", schedule)
 	}
 }
