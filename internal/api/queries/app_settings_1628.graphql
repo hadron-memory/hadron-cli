@@ -69,7 +69,11 @@ mutation UpdateAppSettings(
   $surfaces: [String!]
 ) {
   updateApp(ref: $ref, name: $name, description: $description, sessionTimeoutSeconds: $sessionTimeoutSeconds, urn: $urn, appType: $appType, expiresAt: $expiresAt, sessionDormancyDays: $sessionDormancyDays, agentSessionsExpire: $agentSessionsExpire, createUserPermission: $createUserPermission, identifyUserMethod: $identifyUserMethod, anonymousTtlDays: $anonymousTtlDays, trainingMode: $trainingMode, agentTools: $agentTools, surfaces: $surfaces) {
-    id urn name sessionTimeoutSeconds
+    id urn name
+    # cli#3481: nullable since hadron-server#5661 (withheld from a member). Kept
+    # non-pointer here so this change alters no output; #3481 handles null.
+    # @genqlient(pointer: false)
+    sessionTimeoutSeconds
   }
 }
 

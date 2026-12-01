@@ -180,26 +180,6 @@ func revokeScope(ctx context.Context, c graphql.Client, id, scope string, i *gen
 	}
 	return &gen.RevokeAppKeyScopeResponse{RevokeAppKeyScope: r.RevokeAppKeyScope}, nil
 }
-func memoryGrantsCurrent(ctx context.Context, c graphql.Client, ref string, revoked *bool, i *gen.ActInstructionInput) (*gen.AppMemoryWriteGrantsResponse, error) {
-	if i == nil {
-		return gen.AppMemoryWriteGrants(ctx, c, ref, revoked)
-	}
-	r, e := gen.AppMemoryWriteGrantsInstructed(ctx, c, i, ref, revoked)
-	if r == nil {
-		return nil, e
-	}
-	return &gen.AppMemoryWriteGrantsResponse{AppMemoryWriteGrants: r.AppMemoryWriteGrants}, e
-}
-func revokeMemoryGrantCurrent(ctx context.Context, c graphql.Client, id string, i *gen.ActInstructionInput) (*gen.RevokeAppMemoryWriteGrantResponse, error) {
-	if i == nil {
-		return gen.RevokeAppMemoryWriteGrant(ctx, c, id)
-	}
-	r, e := gen.RevokeAppMemoryWriteGrantInstructed(ctx, c, id, i)
-	if r == nil {
-		return nil, e
-	}
-	return &gen.RevokeAppMemoryWriteGrantResponse{RevokeAppMemoryWriteGrant: r.RevokeAppMemoryWriteGrant}, e
-}
 
 // credentialClient checks the original snapshot again after credential-store
 // setup, which may block. It never adopts a successor binding as the caller.

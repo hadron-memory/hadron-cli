@@ -48,9 +48,6 @@ func TestSlice2PagesSayWhatRound1FoundMissing1053(t *testing.T) {
 		{[]string{"app", "key", "list"}, []string{"a host is a machine that launches a team App's workers", "PREVIEW"}},
 		// the Agents an App runs, and the column that is a plan not a promise
 		{[]string{"app", "agent", "list"}, []string{"which Agents does this App run?", "BOOT PROMPT (NEXT BIND)", "Approval is never inferred from a pointer"}},
-		{[]string{"app", "memory-grant", "rm"}, []string{"list with --include-revoked to check the outcome before retrying", "userless runs"}},
-		// what a grant is comes before the page's own details
-		{[]string{"app", "memory-grant", "list"}, []string{`"hadron app memory-grant add"`, "REGISTER"}},
 		// what properties hold, with a minimal object
 		{[]string{"app", "properties", "set"}, []string{`{"team": {"note": "hello"}}`, "no key of it and keeps every key as written"}},
 	} {
@@ -86,7 +83,7 @@ func TestInstructionBlockIsShortAndPointsAtTheLongerExplanation1053(t *testing.T
 	for _, page := range [][]string{
 		{"app", "member", "add"}, {"app", "member", "remove"}, {"app", "leave"},
 		{"app", "model-group", "set"}, {"app", "properties", "set"},
-		{"app", "key", "revoke"}, {"app", "memory-grant", "list"},
+		{"app", "key", "revoke"},
 	} {
 		f, out := testFactory(t)
 		root := NewRootCmd(f)
@@ -205,8 +202,7 @@ func TestInstructionBlockPointersResolveInAgenticUsage1053(t *testing.T) {
 	}
 }
 
-// The record paragraph is its own paragraph after the --instruction block, and on
-// memory-grant pages what a grant is comes before the page's own details.
+// The record paragraph is its own paragraph after the --instruction block.
 func TestInstructionBlockParagraphsAreSeparated1053(t *testing.T) {
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
@@ -216,19 +212,6 @@ func TestInstructionBlockParagraphsAreSeparated1053(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "\n\nA changing instructed revoke records one app.credential-act event") {
 		t.Errorf("the record paragraph is not set off from the --instruction block")
-	}
-	for _, verb := range []string{"list", "rm"} {
-		h := flatHelp1053S2(t, "app", "memory-grant", verb)
-		i, j := strings.Index(h, "Manage the server's memory write grants"), strings.Index(h, "--instruction <kind>:<ref>")
-		if i < 0 {
-			t.Errorf("app memory-grant %s: the 'what a grant is' paragraph is missing", verb)
-		}
-		if j < 0 {
-			t.Errorf("app memory-grant %s: the --instruction block is missing", verb)
-		}
-		if i >= 0 && j >= 0 && i > j {
-			t.Errorf("app memory-grant %s: what a grant is must come before the --instruction block (%d, %d)", verb, i, j)
-		}
 	}
 }
 

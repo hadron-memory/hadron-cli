@@ -108,11 +108,11 @@ func TestHelpPagesNameCommandsThatExist2601(t *testing.T) {
 	}
 }
 
-// cli#2601 item 7: team-snapshot-grant set's --trigger-id flag line carries the
-// same pointer grant set's does.
+// cli#2601 item 7: team-snapshot-grant set's --trigger-id flag line points at
+// the listings.
 func TestTeamSnapshotGrantTriggerIDFlagPointsAtTheListings2601(t *testing.T) {
 	f, _ := testFactory(t)
-	for _, path := range [][]string{{"automation", "grant", "set"}, {"automation", "team-snapshot-grant", "set"}} {
+	for _, path := range [][]string{{"automation", "team-snapshot-grant", "set"}} {
 		c, _, err := NewRootCmd(f).Find(path)
 		if err != nil {
 			t.Fatal(err)

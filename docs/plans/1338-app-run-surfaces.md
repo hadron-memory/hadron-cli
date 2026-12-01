@@ -1,5 +1,9 @@
 # App grant, identity and latest-run surfaces (#1338)
 
+> **Partly superseded (cli#3489):** the `app memory-grant` commands described
+> here are removed (hadron-server#5446 removed their operations); an App's write
+> grants go through `hadron team grant`. The identity and latest-run surfaces stand.
+
 ## Scope and authority
 
 Six existing GraphQL operations become curated CLI commands. No schema, server,
