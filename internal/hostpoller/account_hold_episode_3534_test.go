@@ -240,3 +240,27 @@ func TestWakeOnlyHoldIsSaid3534(t *testing.T) {
 		t.Fatalf("a held wake is neither skipped as unregistered (%d) nor delivered (%d)", n, len(wd.deliveries()))
 	}
 }
+
+// cli#3566: the batch path says the hold on its own, with no wake due; it never logs delivery-skipped for a
+// registered worker held for its account tool, and delivers nothing to it. Batch-only twin of
+// TestWakeOnlyHoldIsSaid3534: replacing the batch loop's `miss == missAccountTool` with false sends that
+// recipient to delivery-skipped, which only this test notices.
+func TestBatchOnlyHoldIsSaid3566(t *testing.T) {
+	fx := newPlatform3237(t, iris3237())
+	fx.tree("r1", "/orca/hadron-cli/iris")
+	src, d := &fakeBatches{}, &fakeDeliverer{}
+	for i := 0; i < 3; i++ {
+		src.queue = append(src.queue, []delivery.Batch{batchFor("id-w-iris", i)})
+	}
+	fx.p.EnableDelivery(src, d)
+	fx.p.EnableWakes(&fakeWakes{}, &fakeWakeDeliverer{})
+	for i := 0; i < 3; i++ {
+		step(t, fx.p)
+	}
+	if n := heldFor3534(fx, "id-w-iris"); n != 1 {
+		t.Fatalf("batches only: want 1 held event, got %d", n)
+	}
+	if n := len(fx.events3534("delivery-skipped")); n != 0 || len(d.deliveries()) != 0 {
+		t.Fatalf("a held batch is neither skipped as unregistered (%d) nor delivered (%d)", n, len(d.deliveries()))
+	}
+}
