@@ -51,7 +51,6 @@ hadron_get_run
 hadron_get_secret
 hadron_get_signing_request
 hadron_list_apps
-hadron_list_automation_read_grants
 hadron_list_automation_team_snapshot_grants
 hadron_list_comments
 hadron_list_grants
@@ -79,7 +78,6 @@ hadron_resolve_comment_thread
 hadron_restore_node
 hadron_retire_spec
 hadron_retract_question_answer
-hadron_revoke_automation_read_grant
 hadron_revoke_automation_team_snapshot_grant
 hadron_run_action
 hadron_run_task
@@ -93,7 +91,6 @@ hadron_set_active_memory
 hadron_set_active_org
 hadron_set_active_scope
 hadron_set_asset_public_link
-hadron_set_automation_read_grant
 hadron_set_automation_team_snapshot_grant
 hadron_spawn
 hadron_start_session
