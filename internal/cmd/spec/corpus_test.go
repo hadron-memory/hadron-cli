@@ -9,6 +9,7 @@ import (
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
 type draftReadClient func(*graphql.Request, *graphql.Response) error
@@ -27,10 +28,6 @@ func TestDraftReadsFallBackAcrossServerSlices(t *testing.T) {
 			return nil
 		case "SpecPlaceholderScan":
 			return gqlerror.List{{Message: `Cannot query field "isPlaceholder" on type "Node".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}}
-		case "SpecUnresolvedReferencesPage":
-			return gqlerror.List{{Message: `Cannot query field "specUnresolvedReferencesPage" on type "Query".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}}
-		case "SpecUnresolvedReferences":
-			return gqlerror.List{{Message: `Cannot query field "specUnresolvedReferences" on type "Query".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}}
 		default:
 			t.Fatalf("unexpected operation %s", req.OpName)
 			return nil
@@ -43,9 +40,27 @@ func TestDraftReadsFallBackAcrossServerSlices(t *testing.T) {
 	if len(ops) != 2 || ops[0] != "SpecCorpusState" || ops[1] != "SpecPlaceholderScan" {
 		t.Fatalf("unexpected draft-read operations: %v", ops)
 	}
+}
+
+// cli#1766: a server that reports a DRAFT and serves placeholders but lacks
+// the unresolved page field gets no ordinary-rules-only fallback: the report is
+// schema skew (exit 2), from one request.
+func TestUnresolvedFindingsSkewIsExit2(t *testing.T) {
+	var ops []string
+	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+		ops = append(ops, req.OpName)
+		if req.OpName == "SpecUnresolvedReferencesPage" {
+			return gqlerror.List{{Message: `Cannot query field "specUnresolvedReferencesPage" on type "Query".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}}
+		}
+		t.Fatalf("unexpected operation %s", req.OpName)
+		return nil
+	})
 	findings, err := unresolvedFindings(context.Background(), client, "hrn:mem:example:specs", map[string]bool{"pas:010": true})
-	if err != nil || len(findings) != 0 {
-		t.Fatalf("pre-#1453 lint should keep ordinary findings: findings=%v err=%v", findings, err)
+	if exitcode.FromError(err) != exitcode.Usage || findings != nil {
+		t.Fatalf("a draft without the page field must fail as schema skew: findings=%v err=%v", findings, err)
+	}
+	if len(ops) != 1 || ops[0] != "SpecUnresolvedReferencesPage" {
+		t.Fatalf("unexpected reference operations: %v", ops)
 	}
 }
 
