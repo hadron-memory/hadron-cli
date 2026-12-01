@@ -29,7 +29,7 @@ The snapshot was refreshed to exactly that revision.
   *disabled* config can be stored by id. The argument is sent as given (no trimming). `default` is a marker, not a config: it
   never matches by name, even an own config so named (that is set by its id) (usage error, no mutation); an empty value is a usage error before any request.
   If the choices read fails, set says so on stderr and sends the value as given.
-- **`clear`** sends an explicit `configId: null` (the operation is not omitempty) and
+- **`clear`** sends an explicit `configRef: null` (the operation is not omitempty) and
   removes only the selection. No confirmation: nothing is deleted.
 - **Set and clear cannot be combined** by construction (separate subcommands), which
   replaces the proposed `--chatbot-ai-config` / `--clear-chatbot-ai-config` flag pair.

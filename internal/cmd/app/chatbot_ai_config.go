@@ -367,7 +367,7 @@ chatbotAiConfigId, chatbotAiConfigName, chatbotAiConfigListed} with a null id.
 			if err != nil {
 				return err
 			}
-			// A nil configId is sent as an explicit null: that is the clear.
+			// A nil configRef is sent as an explicit null: that is the clear.
 			resp, err := gen.SetAppChatbotAiConfig(cmd.Context(), client, ref, nil)
 			if err != nil {
 				return api.MapErrorKeepingCode(err)
