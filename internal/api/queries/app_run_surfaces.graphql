@@ -1,42 +1,3 @@
-fragment AppMemoryGrantFields on AppMemoryWriteGrant {
-  id appId memoryUrn
-  # prefix and registerNodeUrn are null when the target memory is concealed from the
-  # viewer (hadron-server#4734, cor:agt:010:01), whatever the SDL says today, so
-  # prefix is read as a pointer: null stays null instead of decoding to "" (cli#2868).
-  # @genqlient(pointer: true)
-  prefix
-  registerNodeUrn grantedBy createdAt revokedAt revokedBy
-  notEffective notEffectiveReason
-}
-
-query AppMemoryWriteGrants(
-  $appRef: String!
-  # @genqlient(omitempty: true)
-  $includeRevoked: Boolean
-) {
- # @genqlient(typename: "AppMemoryWriteGrantsRows1595")
-  appMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked) {
-    ...AppMemoryGrantFields
-  }
-}
-
-mutation SetAppMemoryWriteGrant(
-  $appRef: String!, $memoryRef: String!, $prefix: String!
-  # @genqlient(omitempty: true)
-  $registerNodeUrn: String
-) {
-  setAppMemoryWriteGrant(appRef: $appRef, memoryRef: $memoryRef, prefix: $prefix, registerNodeUrn: $registerNodeUrn) {
-    ...AppMemoryGrantFields
-  }
-}
-
-mutation RevokeAppMemoryWriteGrant($id: ID!) {
- # @genqlient(typename: "RevokeAppMemoryWriteGrantRow1595")
-  revokeAppMemoryWriteGrant(id: $id) {
-    ...AppMemoryGrantFields
-  }
-}
-
 query LatestAppRun(
   $appRef: String!
   # @genqlient(omitempty: true)
@@ -51,25 +12,4 @@ query MyApp {
 
 mutation SetAgentAssetUploadEnabled($input: SetAgentAssetUploadEnabledInput!) {
   setAgentAssetUploadEnabled(input: $input) { id urn agentTools }
-}
-
-# cli#1595: explicitly instructed documents; legacy instruction arguments stay unchanged.
-# cli#1945 extends the shared grant projection on both paths.
-query AppMemoryWriteGrantsInstructed(
- $instruction: ActInstructionInput!
-  $appRef: String!
-  # @genqlient(omitempty: true)
-  $includeRevoked: Boolean
-) {
- # @genqlient(typename: "AppMemoryWriteGrantsRows1595")
-  appMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked, instruction: $instruction) {
-    ...AppMemoryGrantFields
-  }
-}
-
-mutation RevokeAppMemoryWriteGrantInstructed($id: ID!, $instruction: ActInstructionInput!) {
- # @genqlient(typename: "RevokeAppMemoryWriteGrantRow1595")
-  revokeAppMemoryWriteGrant(id: $id, instruction: $instruction) {
-    ...AppMemoryGrantFields
-  }
 }

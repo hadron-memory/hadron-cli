@@ -31,7 +31,7 @@ func pageText2579(t *testing.T, path ...string) (long, example string) {
 }
 
 func TestGrantSetPagesSayWhereTheTriggerIDComesFrom2579(t *testing.T) {
-	for _, path := range [][]string{{"automation", "grant", "set"}, {"automation", "team-snapshot-grant", "set"}} {
+	for _, path := range [][]string{{"automation", "team-snapshot-grant", "set"}} {
 		long, _ := pageText2579(t, path...)
 		usage := page2579(t, path...).Flags().Lookup("trigger-id").Usage
 		text := long + " " + usage

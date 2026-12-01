@@ -754,8 +754,6 @@ hadron schedule preview --app <ref> --entry <node-urn> (--cron '<expr>' | --run-
 hadron schedule create [--scope <id|name>] --app <ref> --name <n> (--cron '<expr>' | --run-at <RFC3339>) [--tz <zone>] --entry <node-urn> [--as-self] [--policy <json>] [--ai-config <n>] [--arg k=v]... [--budget-tokens N] [--budget-actions N] | list --app <ref> | update <id> [--run-at <RFC3339>] [--scope <id|name|"">] [--agent <ref>] ... [--budget-tokens N|--clear-budget-tokens] [--budget-actions N|--clear-budget-actions] | rm <id> --yes
 hadron automation preview <kind> <ref> | re-adopt <kind> <ref> --expected-hash <digest> [--yes] | list | approval (<name> | --run <run-id>) [--depth] | approve (<name> | --run <run-id>) [--yes] | decline (<name> | --run <run-id>) [--yes]   # cli#1071: an App owner reviews and approves schedules/webhooks without a row id or hash; name is schedule/<name>, webhook/<name> or a bare <name> that exactly one trigger has; --app on every subcommand
 hadron automation team-snapshot-grant set <app-ref> --trigger-kind SCHEDULE|WEBHOOK --trigger-id <id> [--yes] | revoke <grant-id> [--yes] [--instruction <kind>:<ref>] | list <app-ref> [--include-revoked] [--trigger-kind <k> [--trigger-id <id>]] [--limit n] [--offset n] [--instruction <kind>:<ref>]
-hadron automation grant set <app-ref> --memory <ref> --trigger-kind SCHEDULE|WEBHOOK --trigger-id <id> [--prefix <loc>] [--yes] | revoke <grant-id> [--yes] [--instruction <kind>:<ref>] | list [--app <ref>] [--memory <ref>] [--include-revoked] [--instruction <kind>:<ref>]
-  # DEPRECATED, no longer works (cli#3319): the server retired per-automation read grants and answers DOOR_RETIRED (exit 2, its message kept). Each verb prints a "warning:" line on stderr first (never stdout, so --json stays one document) naming the replacement: a signed memory.read grant held by the App. Give it with `hadron team grant create --app <app> --holder app --action memory.read --values '{"memory":["<memory-id>"]}' --reason <text>` (or `{"memory":"<org-id>"}`, every organization memory, signed by an organization ADMIN or OWNER), ask the signer with `hadron team grant request-signature <grant-id>` (run it unbound: a bound worker's session cannot see an App-held grant a person created), list with `team grant app-list <app>`, revoke with `team grant revoke <grant-id>`. The verbs go when the server removes the doors.
 hadron webhook create [--scope <id|name>] --app <ref> --name <n> --entry <node-urn> [--as-self] [--policy <json>] [--args-schema <json>] [--ai-config <n>] [--budget-tokens N] [--budget-actions N] | rotate <id> --yes | list --app <ref> | rm <id> --yes
 hadron ticket mint --org <ref> [--app <ref>] --action comm.outbound --count <n> [--note <why>] [--expires <iso>] | list --org <ref>
 hadron billing prices [--provider <p>] [--model <m>] [--tier <n>] [--limit N] [--offset N] | prices get <id> | balance <owner> | ledger <owner> [--limit N] [--offset N] | prices set --provider <p> --model <m> --input <n> --output <n> [--tier 1-3] [--markup-bp N] [--effective-at <t>] [--yes] | spend <owner> --from <t> --to <t> --group-by <day|app|model|key-owner> | grant <owner> --amount <n> --source-type <t> --source-id <i> [--expires-at <t>] [--note <s>] [--yes] | adjust <owner> --amount <signed n> --source-type <t> --source-id <i> --note <s> [--yes] | correct-costs --wrong <price-row-id> --corrected <price-row-id> --reason <s> [--batch <n>] [--yes] | limits <owner> | limits set <owner> --limit <key>=<n|unlimited>... --source-type <t> --source-id <i> --note <s> [--replace] [--only-source-type <t>] [--yes] | limits clear <owner> [--key <k>...] --source-type <t> --source-id <i> --note <s> [--only-source-type <t>] [--yes]   # <owner> is an <org>, --user <person> or --owner-me (exactly one); AI credit (cli#215, cli#3071, cli#3073; cor:dmo:170): READS, then WRITES; <org> is an ID or hrn:org:<slug>. Money fields (inputMicroCentsPerMTok, outputMicroCentsPerMTok, balanceMicroCents, amountMicroCents) are base-10 integer STRINGS of micro-cents (1e-8 USD), signed on the ledger and unbounded, passed through byte for byte: parse with a bigint, never a float. Null markupBasisPoints = the server's default markup. prices get <id>: one row (the id is the ID column of the prices table, or "id" in prices --json), the same DTO as a prices row as one object; a null row exits 4 NotFound "not found or not visible" (the server does not say which); an empty id exits 2 with no request. prices and prices get: any signed-in caller; balance/ledger/spend: org ADMIN, else FORBIDDEN exit 8. No --limit/--offset lists everything. balance --json {organizationId,ownerUserId,balanceMicroCents,expiring:[{amountMicroCents,expiresAt}]}: what is left of each unexpired expiring grant, soonest first, [] when none; the parts are inside the balance, and a balance read may make the server settle expired grants. spend --json {from,to,groupBy,truncated,totalGroups,rows:[{key,events,tokensIn,tokensOut,costMicroCents,correctionMicroCents,unpricedEvents,chargedMicroCents}]}: correctionMicroCents is a SIGNED string, corrected minus original cost (negative = overpriced, "0" = none corrected; costMicroCents stays the original; table column CORRECTION); chargedMicroCents is net of what corrections returned or took; cost and charged are SEPARATE figures; costMicroCents covers priced units only, so when unpricedEvents equals events the row is unpriced, NEVER a cost of 0 (the table prints "unpriced"); truncated:true = more groups exist than rows (totalGroups counts them; also said on stderr). --from inclusive, --to exclusive: YYYY-MM-DD (sent as midnight UTC) or an ISO date-time with Z or an offset; a missing/bad --from, --to or --group-by exits 2 with no request. WRITES (`prices set`, `correct-costs`: platform admin; `grant`, `adjust`: platform admin or the billing role; else FORBIDDEN exit 8): they change money records, so each asks y/N on a terminal and, without one, REFUSES with exit 2 and ZERO requests unless --yes (the `adjust` prompt shows the --note, which is kept for good); a null element in the `balance` expiring list or the `spend` rows (the schema forbids one) exits 1 and prints no result (the org is never echoed; with --json only the failure envelope); required flags absent or empty exit 2 with no request. Money flags (--input, --output, --amount) are opaque strings sent byte for byte: the CLI does not parse or range-check them (the server owns positivity/domain and its refusal passes through, exit per error class). Optional flags (--tier, --markup-bp, --effective-at, --expires-at, and --note on `grant` only) are OMITTED when unset so server defaults apply (for `prices set --effective-at` the default is the earliest time the server allows, never now: a price row is never dated in the past (hadron-server#5021, cor:dmo:170:06), an earlier --effective-at is sent as typed and refused by the server with BAD_USER_INPUT, exit 2, its message naming the earliest allowed time); an explicit `--markup-bp 0` is a value; an empty string flag exits 2. `grant` and `adjust` REQUIRE --source-type and --source-id (adjust also --note), else exit 2 before any request; repeating the same pair, organization, amount and kind makes the server return the EXISTING entry instead of writing twice, any other entry on that pair is IDEMPOTENCY_CONFLICT (exit 5, --json error serverCode "IDEMPOTENCY_CONFLICT"), and the response carries no created/reused flag, so the CLI prints the returned entry identically either way and never claims 'already granted'. The CLI NEVER retries a write. For `prices set`, `grant` and `adjust`, --json prints one DTO (a rate row as in `prices`, or a ledger entry as in `ledger`) with money as strings. grant --expires-at must be later than now and is enforced: what is left then stops counting and the server removes it with a settling entry. --note is kept for good and must not hold personal data. `correct-costs` (platform admin ONLY, the billing role gets FORBIDDEN exit 8) corrects the units priced from --wrong to --corrected's prices (ids from `prices`): all three of --wrong, --corrected, --reason are required (absent or empty: exit 2, nothing sent), --reason is kept for good (no personal data), --batch is sent as `limit` only when given (the server owns the range). It asks ONCE (or --yes), then repeats the same input until `remaining` is 0, one progress line per call on stderr, and prints ONE object {wrongPriceRowId,correctedPriceRowId,corrected,remaining,calls} (corrected = total over all calls). A first answer of 0 corrected and 0 remaining exits 0 with a stderr note (nothing priced from that row now, or only units from before price rows were recorded on units, which cannot be corrected). A call that corrects 0 while remaining > 0 stops with exit 1. Any refusal or lost response stops the loop with that error's exit code (BAD_USER_INPUT 2, e.g. same row twice, rows of different provider/model/tier, blank reason; transport 7), prints the confirmed totals on stderr, no result object, and is NOT retried: a lost call may have applied; re-running the same command finishes the rest. A new row applies only from its effective time, and usage is priced from the wrong row while that row is in effect: run it afterwards, or run it again. There is no cap on the number of calls. A call over the 30s request timeout is such a lost answer (exit 7): re-run, with a smaller --batch if it repeats. OWNERS AND LIMITS (cli#3072, cor:dmo:170:01, cor:acl:150): balance, ledger, spend, grant, adjust and limits take the ORGANIZATION as the argument, or `--user <person>` (an id, @handle, hrn:user: URN or email, matched EXACTLY through the shared user lookup; a service credential that cannot search users passes an id) or `--owner-me` (one `me` read; a credential that is not a person exits 8 before any billing request); EXACTLY ONE of the three, else exit 2 with ZERO requests (none, two, an empty argument or an empty `--user`). The request carries the one ref and OMITS the other, never null. Every balance, ledger entry and write result carries BOTH `organizationId` and `ownerUserId` (one is null: a person's ledger has `organizationId` null). `billing limits <owner> [--json]` is a bare array of {key,limit,used} with the server's base-10 strings and `limit` null when unlimited (the table says `unlimited`), `[]` when none; the CLI keeps NO list of keys and passes an unknown one through. `limits set` takes repeatable `--limit key=value` (a whole number or `unlimited`, sent as null; each key once; no `=`, an empty key or value or a repeat is exit 2), required `--source-type`, `--source-id` and `--note` (logged or kept: no personal data), optional `--replace` and `--only-source-type` (sent only when given); `limits clear` takes `--key` (repeatable; omitted clears EVERY limit and the prompt says so). Both ask y/N, or need `--yes` (exit 2, nothing sent) and print the owner's limits after the change. Refusals: `OWNER_LIMIT_REACHED` (a creation or asset begin over an owner's limit, on every command that reaches a gated door) exits 5, `NODE_CONTENT_TOO_LARGE` exits 2; both put `serverCode` and `extensions` in the `--json` failure, exactly the keys the server sent (`limitKey`, `limit`, `ownerType`, `callerCanManageOwner`, `ownerId`; `maxBytes`), each omitted when the server omitted it (a caller who cannot manage the owner is not told `limit` or `ownerId`), never null and never computed by the CLI.
@@ -6521,49 +6519,13 @@ FORBIDDEN/caller cannot manage the Agent. Standard auth/transport errors retain 
 success payloads are errors, not fabricated success.
 
 
-## App write grants and credential identity (#1338)
+## Credential identity, latest run and asset upload (#1338)
 
 ```text
-hadron app memory-grant add <app-ref> --memory <ref> --prefix <loc> [--register-node <node-urn>] [--yes]
-hadron app memory-grant list <app-ref> [--include-revoked] [--instruction <kind>:<ref>]
-hadron app memory-grant rm <grant-id> [--yes] [--instruction <kind>:<ref>]
-  # DEPRECATED, no longer works (cli#3319): the server retired App memory write grants (DOOR_RETIRED, exit 2). add, list and rm print a "warning:" line on stderr naming the replacement: a signed memory.write grant held by the App, `hadron team grant create --app <app> --holder app --action memory.write --values '{"memory":["<memory-id>"],"prefix":"<loc>"}' --reason <text>`, then `team grant request-signature <grant-id>` (unbound), `team grant app-list <app>`, `team grant revoke <grant-id>`.
-  # list/add/rm grant JSON adds server-derived notEffective (bool|null) and
-  # notEffectiveReason (string|null). Text marks true rows as not-effective,
-  # with the reason when returned; false/null rows have no mark. A concealed
-  # memoryUrn has both fields null, and so do prefix and registerNodeUrn
-  # (hadron-server#4734, cor:agt:010:01; cli#2868): JSON `prefix` is a string or
-  # null, never "" (an empty prefix from the server is refused as an incomplete
-  # grant, exit 1), and a null prefix never rejects the row. Text shows ? for
-  # memory, prefix and register on a concealed row (a null register on a visible
-  # row stays -); the CLI never infers a withheld value. A not-effective grant is still unrevoked:
-  # it stays in the default list until a manager revokes it; the mark can go
-  # away if its target qualifies again. Older providers lacking the fields
-  # still support list/add/rm; both metadata fields are then null (unknown).
-  # Only a typed pre-execution validation refusal for these exact fields on
-  # AppMemoryWriteGrant permits one legacy-document attempt, same inputs/actor.
-  # No transport/runtime/mixed/partial-result error is retried.
-
 hadron app whoami
 hadron run latest <app-ref> [--previous]
 hadron app asset-upload enable|disable <agent-ref> [--yes]
 ```
-
-Memory grants let an App's userless runs create/update under one loc prefix
-and its colon-boundary descendants, never a whole memory. The server requires
-a person managing the App; list/rm also admit their held worker with
---instruction (see Instructed credential acts below). Setters must also write the
-memory. Personal/private targets and listing are owner-only, shared targets
-must belong to the App's org/team space, encrypted/system targets are refused.
-No read access or authorization bypass is created. The CLI asks once and
-reimplements none of those checks. Add/rm confirm (scripts need `--yes`), execute at most one mutation,
-and keep nullable metadata (including withheld `memoryUrn`) as null in
-JSON. Text uses `?` for a concealed/null memory and `-` for other null metadata.
-List is an array, `[]` when empty, oldest-first server order, revoked rows
-only with `--include-revoked`. Explicit `--include-revoked=false` sends false;
-when absent it is omitted. A register node is only a citation, not a lookup or
-proof; it is omitted unless supplied. Refusals preserve mapped exit/serverCode.
-If a write's answer is lost, list (including revoked rows) before retrying.
 
 `app whoami` reads `myApp`, not `--app` or a configured App: JSON is
 `{app: metadata|null}`; a null App is success and is never replaced by an
@@ -7314,9 +7276,8 @@ get; an ambiguous handle needs its fully qualified App form.
 ## Instructed credential acts (cli#1595)
 
 `--instruction <kind>:<ref>` is available on `app key list` (including --scopes
-and --scopes --host-uses N), `app key revoke`, `app key scope revoke`,
-`app memory-grant list` and `app memory-grant rm`. Needs server 2026-11-03 or
-later. Kinds: team-chat-message, task, live-chat; sent as TEAM_CHAT_MESSAGE,
+and --scopes --host-uses N), `app key revoke` and `app key scope revoke`.
+Needs server 2026-11-03 or later. Kinds: team-chat-message, task, live-chat; sent as TEAM_CHAT_MESSAGE,
 TASK, LIVE_CHAT. Split on the first colon, ref bytes unchanged; blank/unknown
 kinds or blank refs exit 2 before any request or confirmation. A ref names the
 instruction's location, never its text. The holder answers for the claim;
@@ -7337,7 +7298,7 @@ An admitted instructed list is not record-free: one app.credential-act event
 per call/page, no dedupe. A changing instructed revoke records one; a no-op
 revoke records none. Events name worker, holder, App, act kind and instruction,
 never a key/scope/grant id. Minting, rotating and granting remain person-only:
-app key create/rotate, app key scope grant and memory-grant add get no flag.
+app key create/rotate and app key scope grant get no flag.
 All three key list queries use TOP-LEVEL appKeysPage, never nested App.keys (which
 still refuses a worker). Scopes and hostUses use holder management at server
 2026-11-03; they are selected unchanged and a nested refusal fails the command,
@@ -7384,24 +7345,8 @@ FORBIDDEN exit 8, with `serverCode` in `--json` errors, which these five doors
 now carry on the no-flag path too.
 
 
-AUTOMATION READ GRANTS, --instruction (cli#2446, server 7907d93d or later):
-`automation grant list` and `automation grant revoke` accept
---instruction <kind>:<ref> (the shared parser of the team-snapshot-grant
-commands); `grant set` stays person-only. Without the flag the requests are
-byte-identical to before and no worker session header is sent. With it, the
-one call carries the instruction and this worktree's verified session. `list
---instruction` REQUIRES --app (usage error, exit 2, nothing sent): an instructed
-list is scoped to the worker's own App, memory-only lists included, and each
-admitted instructed list records one ids-only team event. A bad
-<kind>:<ref> sends nothing. A worktree that cannot carry the call (no binding,
-or one for another server) does not block it, as for the snapshot commands: it
-goes out once as the signed-in person, with a stderr note when a binding did
-not fit, and the server judges it. Revoke is one mutation, never retried; a
-server refusal is shown once (FORBIDDEN exit 8, `serverCode` in `--json`).
-
 AUTOMATION TEAM SNAPSHOT GRANTS (cli#1578, server#3363 ecdde802):
 team-snapshot-grant set/list take an explicit App ID, URN or root:slug.
-The group stands alone while automation read-grant (cli#1566) is not built.
 Only a person managing the App may give a schedule/webhook read-only own-App
 roster/task access; no default grant, no manual-run grant and no writes.
 set sends appRef, triggerKind (SCHEDULE|WEBHOOK), triggerId; an identical repeat
