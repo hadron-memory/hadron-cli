@@ -11,8 +11,10 @@ import (
 )
 
 // Memory.lastSyncReport (hadron-cli#1014; provider hadron-server#2366,
-// src/integrations/github/syncReport.ts) is JSON text — version 1, or version 2
-// since hadron-server#3612's reviewed vocabulary — the server writes after
+// src/integrations/github/syncReport.ts) is JSON text — version 1, version 2
+// since hadron-server#3612's reviewed vocabulary, or version 3 since
+// hadron-server#5154 (cor:int:010:01; read here since hadron-cli#3506) — the
+// server writes after
 // every sync attempt, or null after a clean completed one. The CLI renders it
 // and never repairs it: anything it cannot read is "report unavailable",
 // never a clean or a failed claim of its own.
@@ -43,11 +45,11 @@ const (
 )
 
 // parseSyncReport reads the stored string. A nil input is "none"; anything
-// that is not a well-formed version 1 or 2 report (bad JSON, another version,
-// a non-object, an outcome or field outside the version, an omitted or null
-// entries array) is "unavailable" with no report. Entry kinds, per-kind codes
-// and report codes are closed sets per version (v2 adds only the attestation
-// kind): unknown vocabulary makes the entire report unavailable.
+// that is not a well-formed version 1, 2 or 3 report (bad JSON, another
+// version, a non-object, an outcome or field outside the version, an omitted
+// or null entries array) is "unavailable" with no report. Entry kinds,
+// per-kind codes and report codes are closed sets per version (see
+// syncVocabularies): unknown vocabulary makes the entire report unavailable.
 func parseSyncReport(raw *string) (*syncReportDTO, string) {
 	if raw == nil {
 		return nil, syncReportNone
@@ -68,12 +70,12 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 	if len(trimmed) == 0 || trimmed[0] != '{' || json.Unmarshal(trimmed, &wire) != nil {
 		return nil, syncReportUnavailable
 	}
-	if wire.Version == nil || *wire.Version < 1 || *wire.Version > 2 || wire.Outcome == nil || wire.RecordedAt == nil || wire.Entries == nil {
+	if wire.Version == nil || wire.Outcome == nil || wire.RecordedAt == nil || wire.Entries == nil {
 		return nil, syncReportUnavailable
 	}
-	entryCodes := syncEntryCodesV1
-	if *wire.Version == 2 {
-		entryCodes = syncEntryCodesV2
+	vocab, known := syncVocabularies[*wire.Version]
+	if !known {
+		return nil, syncReportUnavailable
 	}
 	switch *wire.Outcome {
 	case "partial", "failed", "unknown":
@@ -84,7 +86,12 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 	if _, err := time.Parse(time.RFC3339Nano, *wire.RecordedAt); err != nil {
 		return nil, syncReportUnavailable
 	}
-	if wire.Code != nil && !syncReportCodes[*wire.Code] {
+	if wire.Code != nil && !vocab.reportCodes[*wire.Code] {
+		return nil, syncReportUnavailable
+	}
+	// A failed-only code on another outcome contradicts itself (cli#3506
+	// blind F1); the older codes keep their outcome-independent rule.
+	if wire.Code != nil && syncFailedOnlyReportCodes[*wire.Code] && *wire.Outcome != "failed" {
 		return nil, syncReportUnavailable
 	}
 	rep := &syncReportDTO{
@@ -95,7 +102,7 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 		Code:       wire.Code,
 	}
 	for _, e := range *wire.Entries {
-		if e.Kind == nil || e.Loc == nil || e.Code == nil || !entryCodes[*e.Kind][*e.Code] {
+		if e.Kind == nil || e.Loc == nil || e.Code == nil || !vocab.entryCodes[*e.Kind][*e.Code] {
 			return nil, syncReportUnavailable
 		}
 		rep.Entries = append(rep.Entries, syncReportEntryDTO{Kind: *e.Kind, Loc: *e.Loc, FromLoc: e.FromLoc, Code: *e.Code})
@@ -103,10 +110,12 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 	return rep, syncReportRecorded
 }
 
-// Human labels and closed per-kind vocabulary (cor:int:010:01). Version 1
-// and version 2 share the six v1 kinds; version 2 adds the reviewed
-// attestation kind (hadron-server#3612). The label map is shared: a v1 report
-// can never carry the attestation kind, because its table refuses it.
+// Human labels and closed per-kind vocabulary (cor:int:010:01). Each version
+// is the previous one plus its additions: version 2 adds the reviewed
+// attestation kind (hadron-server#3612); version 3 adds the `oversize` kind
+// and the OWNER_LIMIT_REACHED report code (hadron-server#5154). The label map
+// is shared: an earlier version can never carry a later kind or code, because
+// its table refuses it.
 var (
 	syncKindLabels = map[string]string{
 		"protected":            "protected",
@@ -116,6 +125,7 @@ var (
 		"deferred":             "deferred",
 		"held_move":            "move held",
 		"attestation_refused":  "attestation refused",
+		"oversize":             "too large",
 	}
 	syncEntryCodesV1 = map[string]map[string]bool{
 		"protected":            {"PROTECTED_LOC": true, "PROTECTED_COMMENT": true, "PROTECTED_BOOT_PROMPT": true, "PROTECTED_DECISION": true},
@@ -133,8 +143,32 @@ var (
 			"AUTHOR_TASK_BROKEN":               true,
 		},
 	})
-	syncReportCodes = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true}
+	syncEntryCodesV3 = mergeEntryCodes(syncEntryCodesV2, map[string]map[string]bool{
+		"oversize": {"NODE_CONTENT_TOO_LARGE": true},
+	})
+	// syncReportCodesBase is the report-level code set of versions 1 and 2.
+	syncReportCodesBase = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true}
+	syncReportCodesV3   = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true, "OWNER_LIMIT_REACHED": true}
+	// syncFailedOnlyReportCodes are admitted only on a failed report:
+	// cor:int:010:01 Version 3 opens the failed-attempt code set to
+	// OWNER_LIMIT_REACHED, and the producer writes it only on a failed report.
+	syncFailedOnlyReportCodes = map[string]bool{"OWNER_LIMIT_REACHED": true}
+
+	// syncVocabularies is the closed set of versions the CLI reads; any other
+	// version is unavailable. Version 4 is hadron-cli#3527.
+	syncVocabularies = map[int]syncVocabulary{
+		1: {entryCodes: syncEntryCodesV1, reportCodes: syncReportCodesBase},
+		2: {entryCodes: syncEntryCodesV2, reportCodes: syncReportCodesBase},
+		3: {entryCodes: syncEntryCodesV3, reportCodes: syncReportCodesV3},
+	}
 )
+
+// syncVocabulary is one report version's closed vocabulary: entry kind to
+// its codes, and the report-level (failed-attempt) codes.
+type syncVocabulary struct {
+	entryCodes  map[string]map[string]bool
+	reportCodes map[string]bool
+}
 
 // mergeEntryCodes returns a fresh table: base plus add, sharing the inner code
 // sets (they are read-only after construction).

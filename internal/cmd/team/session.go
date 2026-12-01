@@ -3974,11 +3974,12 @@ func rescueHandoff(f *cmdutil.Factory, r handoffRescue, cause error) error {
 	path, werr := spillHandoff(r.text)
 
 	// JSON MODE PUTS THIS INSIDE THE ERROR, NOT BESIDE IT (PR #528 review,
-	// Codex P1). Under --json the error envelope `{"error":{…}}` is written to
-	// STDERR, so a plain-text notice on the same stream leaves stderr
-	// unparseable — and it would do so on precisely the recovery path an agent
-	// most needs to read. The human branch prints separately because there
-	// stderr carries no document.
+	// Codex P1). Under --json the error envelope `{"error":{…}}` is the
+	// document the caller parses — on stdout since #334 (renderError) — so a
+	// notice printed beside it lands on a stream the caller may not be reading,
+	// on precisely the recovery path an agent most needs to read (cli#3521).
+	// The human branch prints separately because there stderr carries no
+	// document.
 	//
 	// Folded into the message rather than added as a new key: the `--json`
 	// error shape is `{code, message}` for every command, and widening it from
