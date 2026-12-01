@@ -1,5 +1,9 @@
 # Automation team snapshot grants (#1578)
 
+> **Note (cli#3489):** the automation read-grant commands mentioned here as a
+> sibling (#1566) shipped later and are now removed (hadron-server#5446). The
+> team snapshot grant commands stand.
+
 Status: implemented in this change; not a release claim.
 
 ## Contract and source

@@ -34,7 +34,6 @@ func NewCmdApp(f *cmdutil.Factory) *cobra.Command {
 	cmd.AddCommand(newCmdJoin(f))
 	cmd.AddCommand(newCmdLeave(f))
 	cmd.AddCommand(newCmdUser(f))
-	cmd.AddCommand(newCmdMemoryGrant(f))
 	cmd.AddCommand(newCmdWhoami(f))
 	cmd.AddCommand(newCmdAssetUpload(f))
 	cmd.AddCommand(newCmdModelGroup(f))

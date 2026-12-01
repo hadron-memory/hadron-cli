@@ -16,15 +16,12 @@ type credentialCase1595 struct {
 }
 
 func credentialCases1595() []credentialCase1595 {
-	grant := strings.Replace(grant1338, `"revokedAt":null`, `"revokedAt":"2026-11-03T00:00:00Z"`, 1)
 	return []credentialCase1595{
 		{"AppKeysMetadata", `{"appKeysPage":{"items":[],"total":0,"hasMore":false}}`, []string{"app", "key", "list", "acme.com:team"}},
 		{"AppKeysScopes", `{"appKeysPage":{"items":[],"total":0,"hasMore":false}}`, []string{"app", "key", "list", "acme.com:team", "--scopes"}},
 		{"AppKeysScopesHostUses", `{"appKeysPage":{"items":[],"total":0,"hasMore":false}}`, []string{"app", "key", "list", "acme.com:team", "--scopes", "--host-uses", "2"}},
 		{"RevokeAppKey", `{"revokeAppKey":true}`, []string{"app", "key", "revoke", "key1", "--yes"}},
 		{"RevokeAppKeyScope", `{"revokeAppKeyScope":{"id":"key1","appId":"a1","label":null,"revokedAt":null,"scopes":[]}}`, []string{"app", "key", "scope", "revoke", "key1", "host:operate"}},
-		{"AppMemoryWriteGrants", `{"appMemoryWriteGrants":[]}`, []string{"app", "memory-grant", "list", "acme.com:team"}},
-		{"RevokeAppMemoryWriteGrant", `{"revokeAppMemoryWriteGrant":` + grant + `}`, []string{"app", "memory-grant", "rm", "g1", "--yes"}},
 	}
 }
 func TestCredential1595InstructionWire(t *testing.T) {
@@ -88,13 +85,11 @@ func TestCredential1595MalformedBeforeRequests(t *testing.T) {
 }
 
 var ordinaryDocuments1595 = map[string]string{
-	"AppKeysMetadata":           "\nquery AppKeysMetadata ($appRef: ID!, $limit: Int!, $offset: Int!) {\n\tappKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {\n\t\thasMore\n\t\ttotal\n\t\titems {\n\t\t\tid\n\t\t\tkeyPreview\n\t\t\tlabel\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\trevokedAt\n\t\t}\n\t}\n}\n",
-	"AppKeysScopes":             "\nquery AppKeysScopes ($appRef: ID!, $limit: Int!, $offset: Int!) {\n\tappKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {\n\t\thasMore\n\t\ttotal\n\t\titems {\n\t\t\tid\n\t\t\tkeyPreview\n\t\t\tlabel\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\trevokedAt\n\t\t\tscopes {\n\t\t\t\tscope\n\t\t\t\thostId\n\t\t\t\tgrantedAt\n\t\t\t\tgrantedBy\n\t\t\t}\n\t\t}\n\t}\n}\n",
-	"AppKeysScopesHostUses":     "\nquery AppKeysScopesHostUses ($appRef: ID!, $usesLimit: Int!, $limit: Int!, $offset: Int!) {\n\tappKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {\n\t\thasMore\n\t\ttotal\n\t\titems {\n\t\t\tid\n\t\t\tkeyPreview\n\t\t\tlabel\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\trevokedAt\n\t\t\tscopes {\n\t\t\t\tscope\n\t\t\t\thostId\n\t\t\t\tgrantedAt\n\t\t\t\tgrantedBy\n\t\t\t}\n\t\t\thostUsesPage(limit: $usesLimit) {\n\t\t\t\titems {\n\t\t\t\t\thostId\n\t\t\t\t\taction\n\t\t\t\t\tcount\n\t\t\t\t\toperationId\n\t\t\t\t\trefusedCode\n\t\t\t\t\tusedAt\n\t\t\t\t}\n\t\t\t\ttotal\n\t\t\t\thasMore\n\t\t\t}\n\t\t}\n\t}\n}\n",
-	"RevokeAppKey":              "\nmutation RevokeAppKey ($id: ID!) {\n\trevokeAppKey(id: $id)\n}\n",
-	"RevokeAppKeyScope":         "\nmutation RevokeAppKeyScope ($id: ID!, $scope: String!) {\n\trevokeAppKeyScope(id: $id, scope: $scope) {\n\t\t... AppKeyScopesFields\n\t}\n}\nfragment AppKeyScopesFields on AppKey {\n\tid\n\tappId\n\tlabel\n\trevokedAt\n\tscopes {\n\t\tscope\n\t\thostId\n\t\tgrantedAt\n\t\tgrantedBy\n\t}\n}\n",
-	"AppMemoryWriteGrants":      "\nquery AppMemoryWriteGrants ($appRef: String!, $includeRevoked: Boolean) {\n\tappMemoryWriteGrants(appRef: $appRef, includeRevoked: $includeRevoked) {\n\t\t... AppMemoryGrantFields\n\t}\n}\nfragment AppMemoryGrantFields on AppMemoryWriteGrant {\n\tid\n\tappId\n\tmemoryUrn\n\tprefix\n\tregisterNodeUrn\n\tgrantedBy\n\tcreatedAt\n\trevokedAt\n\trevokedBy\n\tnotEffective\n\tnotEffectiveReason\n}\n",
-	"RevokeAppMemoryWriteGrant": "\nmutation RevokeAppMemoryWriteGrant ($id: ID!) {\n\trevokeAppMemoryWriteGrant(id: $id) {\n\t\t... AppMemoryGrantFields\n\t}\n}\nfragment AppMemoryGrantFields on AppMemoryWriteGrant {\n\tid\n\tappId\n\tmemoryUrn\n\tprefix\n\tregisterNodeUrn\n\tgrantedBy\n\tcreatedAt\n\trevokedAt\n\trevokedBy\n\tnotEffective\n\tnotEffectiveReason\n}\n",
+	"AppKeysMetadata":       "\nquery AppKeysMetadata ($appRef: ID!, $limit: Int!, $offset: Int!) {\n\tappKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {\n\t\thasMore\n\t\ttotal\n\t\titems {\n\t\t\tid\n\t\t\tkeyPreview\n\t\t\tlabel\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\trevokedAt\n\t\t}\n\t}\n}\n",
+	"AppKeysScopes":         "\nquery AppKeysScopes ($appRef: ID!, $limit: Int!, $offset: Int!) {\n\tappKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {\n\t\thasMore\n\t\ttotal\n\t\titems {\n\t\t\tid\n\t\t\tkeyPreview\n\t\t\tlabel\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\trevokedAt\n\t\t\tscopes {\n\t\t\t\tscope\n\t\t\t\thostId\n\t\t\t\tgrantedAt\n\t\t\t\tgrantedBy\n\t\t\t}\n\t\t}\n\t}\n}\n",
+	"AppKeysScopesHostUses": "\nquery AppKeysScopesHostUses ($appRef: ID!, $usesLimit: Int!, $limit: Int!, $offset: Int!) {\n\tappKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {\n\t\thasMore\n\t\ttotal\n\t\titems {\n\t\t\tid\n\t\t\tkeyPreview\n\t\t\tlabel\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\trevokedAt\n\t\t\tscopes {\n\t\t\t\tscope\n\t\t\t\thostId\n\t\t\t\tgrantedAt\n\t\t\t\tgrantedBy\n\t\t\t}\n\t\t\thostUsesPage(limit: $usesLimit) {\n\t\t\t\titems {\n\t\t\t\t\thostId\n\t\t\t\t\taction\n\t\t\t\t\tcount\n\t\t\t\t\toperationId\n\t\t\t\t\trefusedCode\n\t\t\t\t\tusedAt\n\t\t\t\t}\n\t\t\t\ttotal\n\t\t\t\thasMore\n\t\t\t}\n\t\t}\n\t}\n}\n",
+	"RevokeAppKey":          "\nmutation RevokeAppKey ($id: ID!) {\n\trevokeAppKey(id: $id)\n}\n",
+	"RevokeAppKeyScope":     "\nmutation RevokeAppKeyScope ($id: ID!, $scope: String!) {\n\trevokeAppKeyScope(id: $id, scope: $scope) {\n\t\t... AppKeyScopesFields\n\t}\n}\nfragment AppKeyScopesFields on AppKey {\n\tid\n\tappId\n\tlabel\n\trevokedAt\n\tscopes {\n\t\tscope\n\t\thostId\n\t\tgrantedAt\n\t\tgrantedBy\n\t}\n}\n",
 }
 
 func TestCredential1595BindingRefusals(t *testing.T) {
@@ -133,7 +128,7 @@ func TestCredential1595RefusalNoDowngrade(t *testing.T) {
 func TestCredential1595PersonOnlyCommandsHaveNoFlag(t *testing.T) {
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
-	for _, path := range [][]string{{"app", "key", "create"}, {"app", "key", "rotate"}, {"app", "key", "scope", "grant"}, {"app", "memory-grant", "add"}} {
+	for _, path := range [][]string{{"app", "key", "create"}, {"app", "key", "rotate"}, {"app", "key", "scope", "grant"}} {
 		c, _, err := root.Find(path)
 		if err != nil {
 			t.Fatal(err)

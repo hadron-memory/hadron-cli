@@ -33,23 +33,6 @@ func fixtureObject1468(base, field, value string) (string, error) {
 	return string(encoded), err
 }
 
-func grantFixture1468(field, value string) (string, error) {
-	row, err := fixtureObject1468(grant1338, "revokedAt", `"2026-10-31T01:00:00Z"`)
-	if err != nil {
-		return "", err
-	}
-	return fixtureObject1468(row, field, value)
-}
-
-func grant1468(t *testing.T, field, value string) string {
-	t.Helper()
-	row, err := grantFixture1468(field, value)
-	if err != nil {
-		t.Fatalf("build grant fixture: %v", err)
-	}
-	return row
-}
-
 func appIdentity1468(t *testing.T, field, value string) string {
 	t.Helper()
 	row, err := fixtureObject1468(app1338, field, value)
@@ -139,8 +122,9 @@ func refused1468(t *testing.T, op, response, message string, args ...string) {
 
 // accepted1468 proves that the same operation ran once and returned the row's
 // actual id, not merely some non-empty output from a different command.
-func accepted1468(t *testing.T, op, response, expectedID string, args ...string) {
+func accepted1468(t *testing.T, response, expectedID string, args ...string) {
 	t.Helper()
+	const op = "MyApp"
 	argv := append(append([]string{}, args...), "--json")
 	calls, out, err := runTeamTask(t, map[string]string{op: response}, argv...)
 	if err != nil {
@@ -149,71 +133,28 @@ func accepted1468(t *testing.T, op, response, expectedID string, args ...string)
 	if len(*calls) != 1 || (*calls)[0].Op != op {
 		t.Fatalf("want exactly one %s request, got %v", op, *calls)
 	}
-	var row struct {
-		ID string `json:"id"`
-	}
-	switch op {
-	case "AppMemoryWriteGrants":
-		var rows []struct {
+	var identity struct {
+		App *struct {
 			ID string `json:"id"`
-		}
-		if err := json.Unmarshal([]byte(out), &rows); err != nil {
-			t.Fatal(err)
-		}
-		if len(rows) != 1 {
-			t.Fatalf("want one grant, got %s", out)
-		}
-		row = rows[0]
-	case "MyApp":
-		var identity struct {
-			App *struct {
-				ID string `json:"id"`
-			} `json:"app"`
-		}
-		if err := json.Unmarshal([]byte(out), &identity); err != nil {
-			t.Fatal(err)
-		}
-		if identity.App == nil {
-			t.Fatalf("normal identity is absent: %s", out)
-		}
-		row = *identity.App
-	case "RevokeAppMemoryWriteGrant":
-		if err := json.Unmarshal([]byte(out), &row); err != nil {
-			t.Fatal(err)
-		}
-	default:
-		t.Fatalf("positive control has no output shape for %s", op)
+		} `json:"app"`
 	}
+	if err := json.Unmarshal([]byte(out), &identity); err != nil {
+		t.Fatal(err)
+	}
+	if identity.App == nil {
+		t.Fatalf("normal identity is absent: %s", out)
+	}
+	row := *identity.App
 	if row.ID != expectedID {
 		t.Fatalf("returned id=%q, want %q; output=%s", row.ID, expectedID, out)
 	}
 }
 
-var rm1468 = []string{"app", "memory-grant", "rm", "g1", "--yes"}
-
-const incompleteGrant1468 = "the server returned an incomplete memory write grant"
 const incompleteIdentity1468 = "the server returned an incomplete App identity"
-
-func TestMemoryGrantRm1468UnconfirmedRevocationRefused(t *testing.T) {
-	accepted1468(t, "RevokeAppMemoryWriteGrant", `{"data":{"revokeAppMemoryWriteGrant":`+grant1468(t, "", "")+`}}`, "g1", rm1468...)
-	refused1468(t, "RevokeAppMemoryWriteGrant", `{"data":{"revokeAppMemoryWriteGrant":`+grant1468(t, "revokedAt", "null")+`}}`, "the server did not confirm revocation", rm1468...)
-}
-
-func TestMemoryGrant1468IncompleteMetadataRefused(t *testing.T) {
-	list := []string{"app", "memory-grant", "list", "acme.com:team"}
-	accepted1468(t, "AppMemoryWriteGrants", `{"data":{"appMemoryWriteGrants":[`+grant1468(t, "", "")+`]}}`, "g1", list...)
-	for _, field := range []string{"id", "appId", "prefix"} {
-		t.Run(field, func(t *testing.T) {
-			row := grant1468(t, field, `""`)
-			refused1468(t, "RevokeAppMemoryWriteGrant", `{"data":{"revokeAppMemoryWriteGrant":`+row+`}}`, incompleteGrant1468, rm1468...)
-			refused1468(t, "AppMemoryWriteGrants", `{"data":{"appMemoryWriteGrants":[`+row+`]}}`, incompleteGrant1468, list...)
-		})
-	}
-}
 
 func TestAppWhoami1468IncompleteIdentityRefused(t *testing.T) {
 	whoami := []string{"app", "whoami"}
-	accepted1468(t, "MyApp", `{"data":{"myApp":`+app1338+`}}`, "a1", whoami...)
+	accepted1468(t, `{"data":{"myApp":`+app1338+`}}`, "a1", whoami...)
 	for _, field := range []string{"id", "urn"} {
 		t.Run(field, func(t *testing.T) {
 			refused1468(t, "MyApp", `{"data":{"myApp":`+appIdentity1468(t, field, `""`)+`}}`, incompleteIdentity1468, whoami...)
@@ -221,40 +162,15 @@ func TestAppWhoami1468IncompleteIdentityRefused(t *testing.T) {
 	}
 }
 
-// hadron-cli#2414: the current list guard refuses the WHOLE list, in either order.
-func TestMemoryGrant2414MixedListRefusesTheWholeAnswer(t *testing.T) {
-	for _, field := range []string{"id", "appId", "prefix"} {
-		for _, badFirst := range []bool{true, false} {
-			t.Run(fmt.Sprintf("%s/badFirst=%t", field, badFirst), func(t *testing.T) {
-				good, bad := grant1468(t, "", ""), grant1468(t, field, `""`)
-				rows := good + "," + bad
-				if badFirst {
-					rows = bad + "," + good
-				}
-				refused1468(t, "AppMemoryWriteGrants", `{"data":{"appMemoryWriteGrants":[`+rows+`]}}`, incompleteGrant1468, "app", "memory-grant", "list", "acme.com:team")
-			})
-		}
-	}
-}
-
 // These are empty-string guards, not trimming rules. Preserve that behavior.
 func TestAppGuards2414WhitespaceMetadataIsAccepted(t *testing.T) {
-	for _, field := range []string{"id", "appId", "prefix"} {
-		t.Run("grant/"+field, func(t *testing.T) {
-			id := "g1"
-			if field == "id" {
-				id = "   "
-			}
-			accepted1468(t, "AppMemoryWriteGrants", `{"data":{"appMemoryWriteGrants":[`+grant1468(t, field, `"   "`)+`]}}`, id, "app", "memory-grant", "list", "acme.com:team")
-		})
-	}
 	for _, field := range []string{"id", "urn"} {
 		t.Run("whoami/"+field, func(t *testing.T) {
 			id := "a1"
 			if field == "id" {
 				id = "   "
 			}
-			accepted1468(t, "MyApp", `{"data":{"myApp":`+appIdentity1468(t, field, `"   "`)+`}}`, id, "app", "whoami")
+			accepted1468(t, `{"data":{"myApp":`+appIdentity1468(t, field, `"   "`)+`}}`, id, "app", "whoami")
 		})
 	}
 }
@@ -263,21 +179,7 @@ func TestAppGuards2414WhitespaceMetadataIsAccepted(t *testing.T) {
 func TestAppWhoami2414OtherMetadataIsNotAnIdentityGuard(t *testing.T) {
 	for _, tc := range []struct{ field, value string }{{"name", `""`}, {"appType", `""`}, {"description", `null`}, {"description", `""`}} {
 		t.Run(tc.field+"/"+tc.value, func(t *testing.T) {
-			accepted1468(t, "MyApp", `{"data":{"myApp":`+appIdentity1468(t, tc.field, tc.value)+`}}`, "a1", "app", "whoami")
-		})
-	}
-}
-
-// A fixture edit that is not a known field, or whose value is not valid JSON,
-// is an error rather than a silently malformed fixture. An invalid value is
-// stored as a json.RawMessage, so it is rejected when the row is re-encoded
-// (json.Marshal validates RawMessage), not when it is assigned (hadron-cli#2784).
-func TestGrantFixture2414RejectsInvalidEdits(t *testing.T) {
-	for _, tc := range []struct{ name, field, value string }{{"unknown key", "not-a-grant-field", `"x"`}, {"invalid JSON value, rejected at re-encode", "id", `not-json`}} {
-		t.Run(tc.name, func(t *testing.T) {
-			if row, err := grantFixture1468(tc.field, tc.value); err == nil {
-				t.Fatalf("invalid fixture edit produced %q without an error", row)
-			}
+			accepted1468(t, `{"data":{"myApp":`+appIdentity1468(t, tc.field, tc.value)+`}}`, "a1", "app", "whoami")
 		})
 	}
 }
@@ -299,8 +201,6 @@ func TestFixtureObject2784RejectsBadEditsDirectly(t *testing.T) {
 	}{
 		{"App unknown key", app1338, "not-an-app-field", `"x"`, unknownKey},
 		{"App invalid value", app1338, "id", `not-json`, badValue},
-		{"grant unknown key", grant1338, "not-a-grant-field", `"x"`, unknownKey},
-		{"grant invalid value", grant1338, "prefix", `{`, badValue},
 		{"malformed base row", `{"id":`, "id", `"a9"`, badBase},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -363,7 +263,7 @@ func TestAppGuardHelpers2414PreserveCallerArguments(t *testing.T) {
 			args := backing[:2]
 			response := `{"data":{"myApp":` + app1338 + `}}`
 			if accepted {
-				accepted1468(t, "MyApp", response, "a1", args...)
+				accepted1468(t, response, "a1", args...)
 			} else {
 				response = `{"data":{"myApp":` + appIdentity1468(t, "id", `""`) + `}}`
 				refused1468(t, "MyApp", response, incompleteIdentity1468, args...)

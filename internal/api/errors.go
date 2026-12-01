@@ -1545,9 +1545,10 @@ func codeForExtension(code string) int {
 	// server's message, which says how, passes through. A literal row: no suffix rule matches.
 	case code == "CHAT_APP_NOT_IDENTIFIED":
 		return exitcode.Usage
-	// cli#3319: hadron-server#5404 retired the per-automation read-grant and App write-grant doors; each answers
-	// DOOR_RETIRED with extensions.replacement naming the signed grant action. Nothing was sent that a retry could
-	// change and the caller fixes it by using the replacement, so it is a usage error with the server's message.
+	// cli#3319: a server between hadron-server#5404 and #5446 answers DOOR_RETIRED, with extensions.replacement naming
+	// the signed grant action, at the retired unsigned-grant doors. The CLI's own commands for them are gone (cli#3489);
+	// the row stays for a raw `hadron api` call against such a server. Nothing a retry could change, and the caller fixes
+	// it by using the replacement, so it is a usage error with the server's message.
 	case code == "DOOR_RETIRED":
 		return exitcode.Usage
 	// Bulk template target cap is caller-correctable input, never truncation (#1701).
