@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
@@ -25,12 +26,16 @@ func repairFixture3518(t *testing.T, host any) *hostUpFixture1389 {
 }
 
 func humanRepair3518(t *testing.T, fx *hostUpFixture1389) string {
+	return humanRepairHost3518(t, fx, "orca1")
+}
+
+func humanRepairHost3518(t *testing.T, fx *hostUpFixture1389, selected string) string {
 	t.Helper()
 	writeTeamBinding(t)
 	setTeamBindingServer(t, fx.srv.URL)
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs([]string{"--server", fx.srv.URL, "team", "host", "up", "--host", "orca1", "--worktrees-root", fx.root, "--orca-bin", fx.orcaBin, "--desired-state-file", fx.desired})
+	root.SetArgs([]string{"--server", fx.srv.URL, "team", "host", "up", "--host", selected, "--worktrees-root", fx.root, "--orca-bin", fx.orcaBin, "--desired-state-file", fx.desired})
 	if err := root.Execute(); err != nil {
 		t.Fatalf("host up: %v\n%s", err, out.String())
 	}
@@ -106,7 +111,27 @@ func TestHostUpRepairHostControlSafe3518(t *testing.T) {
 	if len(doc.Skipped) != 1 || doc.Skipped[0].Repair.HostID != hostile {
 		t.Fatalf("raw host altered: %s", raw)
 	}
-	got := humanRepair3518(t, fx)
+	// Match the rendered hostile ID to the selected ID: comparing after
+	// sanitizing would incorrectly call this the same host.
+	selected := "orca1 [31m"
+	fx.registryHost = selected
+	body, err := os.ReadFile(fx.desired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var desired map[string]any
+	if err = json.Unmarshal(body, &desired); err != nil {
+		t.Fatal(err)
+	}
+	desired["hostId"] = selected
+	body, err = json.Marshal(desired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(fx.desired, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	got := humanRepairHost3518(t, fx, selected)
 	if strings.Contains(got, "\x1b") || !strings.Contains(got, "orca1 [31m (another host)") {
 		t.Fatalf("unsafe output or raw comparison lost: %q", got)
 	}
