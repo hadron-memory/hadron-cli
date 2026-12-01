@@ -816,6 +816,9 @@ App you participate in.
 --json adds appName and ownerName (nullable: null means unavailable — masked,
 an older server that predates them, or an App URN of the old shape — never
 "no such App" or "no owner"). The masked working-state keys stay null as ever.
+The agent line always shows the agent ID and adds its URN when the server serves
+it. --json keeps agentId and adds agentUrn: null means the Agent was withheld
+or deleted, not that the worker has no agent.
 
 LINT (advisory): a lint warning means a template or compiled prompt has a
 defect, for example a signature or trailer without the worker link. Fix the

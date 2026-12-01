@@ -87,6 +87,7 @@ func TestWorkerGetAgentURNOldProfileErrors3479(t *testing.T) {
 		{"served", `{"data":{"worker":{"agent":{"urn":"hrn:agent:acme.com:engineer"}}}}`, false},
 		{"forbidden", `{"errors":[{"message":"denied","extensions":{"code":"FORBIDDEN"}}]}`, true},
 		{"server", `{"errors":[{"message":"server failed","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`, true},
+		{"unknown-agent-urn", `{"errors":[{"message":"Cannot query field \"urn\" on type \"Agent\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			teamGitDir(t)
