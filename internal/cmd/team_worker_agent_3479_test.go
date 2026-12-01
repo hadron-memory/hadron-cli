@@ -78,3 +78,51 @@ func TestWorkerGetAgentURNOldProfileServer3479(t *testing.T) {
 		t.Fatalf("missing agent URN: %s", out.String())
 	}
 }
+
+func TestWorkerGetAgentURNOldProfileErrors3479(t *testing.T) {
+	for _, tc := range []struct {
+		name, response string
+		wantErr        bool
+	}{
+		{"served", `{"data":{"worker":{"agent":{"urn":"hrn:agent:acme.com:engineer"}}}}`, false},
+		{"forbidden", `{"errors":[{"message":"denied","extensions":{"code":"FORBIDDEN"}}]}`, true},
+		{"server", `{"errors":[{"message":"server failed","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			teamGitDir(t)
+			gql, _ := captureGraphQLFunc(t, func(op string) string {
+				switch op {
+				case "GetWorker":
+					return `{"data":{"worker":` + profileWorkerJSON + `}}`
+				case "GetWorkerProfile":
+					return oldServerNames
+				case "GetWorkerAgentURN":
+					return tc.response
+				}
+				return ""
+			})
+			f, out := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs([]string{"team", "worker", "get", profileHexID, "--json", "--server", gql.URL})
+			err := root.Execute()
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, want error %v", err, tc.wantErr)
+			}
+			if tc.wantErr {
+				return
+			}
+			var dto map[string]any
+			if err := json.Unmarshal([]byte(out.String()), &dto); err != nil {
+				t.Fatal(err)
+			}
+			if dto["agentUrn"] != "hrn:agent:acme.com:engineer" || dto["agentId"] != "agt1" {
+				t.Fatalf("agent fields = %v / %v", dto["agentUrn"], dto["agentId"])
+			}
+			for _, key := range []string{"appName", "ownerName"} {
+				if value, ok := dto[key]; !ok || value != nil {
+					t.Errorf("%s = %v (present %v), want null", key, value, ok)
+				}
+			}
+		})
+	}
+}
