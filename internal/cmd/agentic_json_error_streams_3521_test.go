@@ -2,9 +2,12 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -36,8 +39,12 @@ func jsonErrorEnvelope3521(t *testing.T, stdout string) (code int, message strin
 	if err := dec.Decode(&env); err != nil || env.Error == nil {
 		t.Fatalf("stdout must be one {\"error\":{code,message}} envelope, got %q (%v)", stdout, err)
 	}
-	if dec.More() {
-		t.Fatalf("stdout must hold one JSON document, got %q", stdout)
+	// Exactly one document: a second Decode must hit EOF. dec.More() is not
+	// enough at the top level, where a stray closing delimiter reads as "no more"
+	// (PR #3525 blind F2).
+	var extra json.RawMessage
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		t.Fatalf("stdout must hold one JSON document and nothing after it, got %q (%v)", stdout, err)
 	}
 	return env.Error.Code, env.Error.Message
 }
@@ -67,16 +74,23 @@ func TestImportTreeRefusalJSONEnvelopeOnStdout3521(t *testing.T) {
 	if code != exitcode.Conflict {
 		t.Errorf("envelope code: want %d, got %d", exitcode.Conflict, code)
 	}
-	if msg == "" {
-		t.Error("envelope message must carry the refusal")
-	}
-	if strings.Contains(out.String(), "nodesCreated") {
-		t.Errorf("nothing landed, so no summary may precede the envelope: %q", out.String())
+	// The server's refusal text, not merely some message (PR #3525 blind F3).
+	// Nothing may precede the envelope either: the one-document check above
+	// already refuses a summary followed by the error.
+	if !strings.Contains(msg, "exists") {
+		t.Errorf("envelope message must carry the server's conflict refusal, got %q", msg)
 	}
 }
 
 func TestSessionEndHandoffRescueJSONEnvelopeOnStdout3521(t *testing.T) {
 	const prose = "Shipped #3508. Do not re-run the register sweep."
+	// A temp dir with a space in it, owned by the test so the spill is cleaned
+	// up whatever fails (PR #3525 blind F1: a path is not one \S+ token).
+	spill := filepath.Join(t.TempDir(), "with space")
+	if err := os.Mkdir(spill, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", spill)
 	bindWorktree(t)
 	gql, _ := captureGraphQL(t, map[string]string{
 		"EndTeamSession": `{"errors":[{"message":"The handoff could not be written, so the session was NOT ended.",` +
@@ -105,16 +119,25 @@ func TestSessionEndHandoffRescueJSONEnvelopeOnStdout3521(t *testing.T) {
 		t.Errorf("envelope code %d must equal the exit code %d", code, exit)
 	}
 
-	// The recovery path: the prose is at the path the envelope names.
-	m := regexp.MustCompile(`saved to (\S+);`).FindStringSubmatch(msg)
+	// The recovery path: the prose is at the path the envelope names. The
+	// message delimits it as "saved to <path>; retry:", and the path may hold
+	// spaces.
+	m := regexp.MustCompile(`saved to (.+?); retry:`).FindStringSubmatch(msg)
 	if m == nil {
 		t.Fatalf("the envelope message must name the saved file: %s", msg)
 	}
 	path := m[1]
-	t.Cleanup(func() { _ = os.Remove(path) })
+	if filepath.Dir(path) != spill {
+		t.Errorf("the handoff must be spilled under the test's TMPDIR %q, got %q", spill, path)
+	}
 	saved, rerr := os.ReadFile(path) // #nosec G304 — path came from our own output
 	if rerr != nil || string(saved) != prose {
 		t.Fatalf("the rescued handoff must be the prose at %s: %q (%v)", path, saved, rerr)
+	}
+	// On POSIX the retry is ready-to-run, so the spaced path is one quoted
+	// argument (Windows lists raw values instead: retryLine).
+	if runtime.GOOS != "windows" && !strings.Contains(msg, "--handoff-file '"+path+"'") {
+		t.Errorf("the retry must quote the spaced path as one argument: %s", msg)
 	}
 	// The retry details, carried in the envelope.
 	for _, want := range []string{
