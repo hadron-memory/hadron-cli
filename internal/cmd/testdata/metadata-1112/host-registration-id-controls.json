@@ -15,6 +15,7 @@
       "leaveAlone": null
     }
   ],
+  "leaveAloneUnreadableCount": 1,
   "kept": {},
   "registration": {
     "hostId": "a\nb\u001b[31mc‮\u2028\u2029​",

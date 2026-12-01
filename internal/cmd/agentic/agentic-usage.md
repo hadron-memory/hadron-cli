@@ -5110,7 +5110,11 @@ optional reads share a five-second budget per sweep.
 `team host status` reads each configured worker's leave-alone marker using the
 host key: its worker row adds `leaveAlone: true | false | null`; null (human
 `unknown`) means the marker could not be read. All marker reads share a
-five-second budget, and no new server permission is assumed.
+five-second budget, and no new server permission is assumed. The top-level
+`leaveAloneUnreadableCount` (always present, an integer; human line
+`Leave-alone markers unreadable: N`) counts the workers whose marker is null,
+whether masked, failed or cut by the budget; a `false` marker is never counted
+(cli#3505). It reports completeness, not a cause.
 
 AGENTLESS SESSION END (hadron-cli#2201 C10; server `endAgentlessSession`,
 hadron-server#4292, spec cor:agt:050:10 Proposed). A SHORT_LIVED worker that

@@ -783,7 +783,12 @@ type hostStatusDTO struct {
 	PollIntervalSeconds int                   `json:"pollIntervalSeconds"`
 	StateFile           string                `json:"stateFile"`
 	Workers             []hostStatusWorkerDTO `json:"workers"`
-	Kept                map[string]string     `json:"kept"`
+	// LeaveAloneUnreadableCount is how many configured workers have an
+	// unknown (null) leave-alone marker: masked by the server, a failed read,
+	// or a read the shared deadline cut or never started (cli#3505). Always
+	// present, 0 included; a false marker is known and never counted.
+	LeaveAloneUnreadableCount int               `json:"leaveAloneUnreadableCount"`
+	Kept                      map[string]string `json:"kept"`
 	// Registration is this host's registration as the server holds it; null
 	// when the read was refused or this host has not registered yet.
 	Registration *hostRegistrationDTO `json:"registration"`
@@ -1017,6 +1022,9 @@ nothing.
 Each configured worker's leave-alone marker is read from the server: true
 means the poller leaves it alone, false means unmarked, and unknown (null in
 JSON) means the marker could not be read. Unknown is never treated as false.
+A summary line, "Leave-alone markers unreadable: N" (leaveAloneUnreadableCount
+in --json, always present), counts the workers whose marker is unknown, for
+whatever reason; it says the marker information is incomplete, not why.
 
 Displayed host/app labels, worker rows, registration metadata and read errors
 replace controls with spaces and cap each value at 256 runes. Use --json for
@@ -1084,6 +1092,11 @@ proof.`,
 				}()
 			}
 			markerReads.Wait()
+			for _, wk := range dto.Workers {
+				if wk.LeaveAlone == nil {
+					dto.LeaveAloneUnreadableCount++
+				}
+			}
 			resp, err := gen.HostRegistrations(cmd.Context(), srv.client, cfg.App)
 			if err != nil {
 				msg := api.MapError(err).Error()
@@ -1127,6 +1140,7 @@ proof.`,
 				if err := t.Flush(); err != nil {
 					return err
 				}
+				fmt.Fprintf(w, "Leave-alone markers unreadable: %d\n", dto.LeaveAloneUnreadableCount)
 				for _, tok := range sortedKeys(dto.Kept) {
 					fmt.Fprintf(w, "kept: %s (%s)\n", tok, dto.Kept[tok])
 				}
