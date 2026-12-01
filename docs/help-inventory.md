@@ -692,7 +692,7 @@ section between the markers.
 | `team worker change-agent` |  |  | y | #1054 | 39a1b59930dc |  | unread |  |
 | `team worker compile` |  |  | y | #1054 | a5272c7ca28d |  | unread |  |
 | `team worker find-filtered` |  |  | y | #1054 | bf492824353c |  | unread |  |
-| `team worker get` |  |  | y | #1054 | d24e2adbf74d |  | unread |  |
+| `team worker get` |  |  | y | #1054 | c0b2b51ed551 |  | unread |  |
 | `team worker held` |  |  | y | #1054 | 0473a1c6a70e |  | unread |  |
 | `team worker leave-alone` |  |  | y | #1054 | 5e374e052dfe |  | unread |  |
 | `team worker list` | ls |  | y | #1054 | e7047796bd62 |  | unread |  |

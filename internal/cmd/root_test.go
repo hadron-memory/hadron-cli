@@ -208,9 +208,9 @@ func unstubbedDefault(op string) (string, bool) {
 		// test keeps its meaning. The advisory's own tests stub the modern answer.
 		return `{"errors":[{"message":"Cannot query field \"continuity\" on type \"Worker\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`, true
 	case "GetWorkerProfile":
-		// `team worker get`'s separate PROFILE-names read (#1355). An older
-		// server does not know Worker.appName; the ordinary lookup must work.
-		return `{"errors":[{"message":"Cannot query field \"appName\" on type \"Worker\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`, true
+		// Default to a modern server withholding the profile values. The explicit
+		// compatibility tests exercise the older-server fallback.
+		return `{"data":{"worker":{"appName":null,"ownerName":null,"appUrn":null,"agent":null}}}`, true
 	case "GetWorkerTerminal":
 		// `team worker get`'s separate terminal-report read (#1375). An older
 		// server does not know Worker.terminal; the ordinary lookup must work.
