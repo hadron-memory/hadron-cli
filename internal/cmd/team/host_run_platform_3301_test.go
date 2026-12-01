@@ -771,3 +771,59 @@ func TestHostRunPlatformAFailedStartKeepsTheLockOnlyDir3321(t *testing.T) {
 		t.Fatalf("the claim is written: %v", err)
 	}
 }
+
+func TestAccountsReadFailureReportedOnceAndRecovers3227(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	path, err := hostfacts.AccountsPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("accounts: [broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var response gen.HostRunPlatformResponse
+	var envelope struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(platformAnswer3237("app-1", "host-1", "SERVER")), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(envelope.Data, &response); err != nil {
+		t.Fatal(err)
+	}
+	facts := facts3237(t)
+	last := &lastFacts{}
+	var events []hostpoller.Event
+	build := func() {
+		platformConfig(context.Background(), &response, hostcred.Entry{AppID: "app-1", HostID: "host-1"}, facts, "/opt/orca/bin/orca", dir, func(e hostpoller.Event) { events = append(events, e) }, last)
+	}
+	build()
+	build()
+	count := func() int {
+		n := 0
+		for _, e := range events {
+			if e.Kind == "accounts-unavailable" {
+				n++
+			}
+		}
+		return n
+	}
+	if count() != 1 {
+		t.Fatalf("want one accounts warning, got %+v", events)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	build()
+	if err := os.WriteFile(path, []byte("accounts: [broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	build()
+	if count() != 2 {
+		t.Fatalf("new failure after recovery must be reported: %+v", events)
+	}
+}

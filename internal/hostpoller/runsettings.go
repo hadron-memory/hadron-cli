@@ -103,7 +103,7 @@ type Resolved struct {
 // home: the account's own families list, else just the worker's profile
 // family. A start naming anything else is refused.
 func accountLaunches(fam, profileFam string, a AccountProfile) bool {
-	if !claudeFamily[fam] && fam != "codex" {
+	if a.Tool == "" && !claudeFamily[fam] && fam != "codex" {
 		return false // no launch template for this family at all
 	}
 	if len(a.Families) == 0 {
@@ -152,7 +152,7 @@ func ResolveRun(prof LauncherProfile, acct AccountProfile, rs RunSettings, accou
 		if !familyRE.MatchString(fam) {
 			return Resolved{}, fmt.Errorf("malformed start: family %q is not a family token", rs.Family)
 		}
-		if (!claudeFamily[fam] && fam != "codex") || !accountLaunches(fam, prof.Family, acct) {
+		if !accountLaunches(fam, prof.Family, acct) {
 			return Resolved{}, fmt.Errorf("this host cannot launch family %q on account %q (no launch template for it there); nothing was launched", fam, accountName)
 		}
 		if !SameFamily(rs.Family, prof.Family) {
@@ -177,7 +177,7 @@ func ResolveRun(prof LauncherProfile, acct AccountProfile, rs RunSettings, accou
 	}
 	applied := EffortNotApplicable
 	switch {
-	case claudeFamily[fam]:
+	case acct.Tool == "claude" || acct.Tool == "" && claudeFamily[fam]:
 		out.Profile.Effort = "" // no fixed flag carries an effort: launched without, reported NOT_APPLICABLE
 	case rs.Effort != "":
 		if v, ok := codexEfforts[rs.Effort]; ok {

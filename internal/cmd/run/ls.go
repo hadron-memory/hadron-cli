@@ -115,9 +115,10 @@ none to show); COST stays the original.`,
 			}
 			// Paged { items, total } envelope (#473), drained to exhaustion.
 			items, err := api.CollectAll(func(limit, offset int) ([]*gen.AppRunsAppRunsAppRunsPageItemsAppRun, int, error) {
-				resp, err := gen.AppRuns(cmd.Context(), client, appPtr, orgPtr, statusEnum, many, parentPtr, sortPtr, dirPtr, &limit, &offset)
+				ctx, shape := api.WithGraphQLErrorShape(cmd.Context())
+				resp, err := gen.AppRuns(ctx, client, appPtr, orgPtr, statusEnum, many, parentPtr, sortPtr, dirPtr, &limit, &offset)
 				if err != nil {
-					return nil, 0, api.MapError(err)
+					return nil, 0, api.MapAppRunFieldsError(err, shape)
 				}
 				if resp == nil || resp.AppRuns == nil {
 					return nil, 0, nil

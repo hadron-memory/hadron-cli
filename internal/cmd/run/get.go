@@ -32,9 +32,10 @@ show next to the remaining ones when recorded.`,
 			if err != nil {
 				return err
 			}
-			resp, err := gen.AppRun(cmd.Context(), client, args[0])
+			ctx, shape := api.WithGraphQLErrorShape(cmd.Context())
+			resp, err := gen.AppRun(ctx, client, args[0])
 			if err != nil {
-				return api.MapError(err)
+				return api.MapAppRunFieldsError(err, shape)
 			}
 			if resp.AppRun == nil {
 				return exitcode.Newf(exitcode.NotFound, "run not found (the id given is not shown)")

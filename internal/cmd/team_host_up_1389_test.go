@@ -70,11 +70,12 @@ type hostUpFixture1389 struct {
 	setupVars []map[string]json.RawMessage
 	// cli#2085: Worker.repos by worker id (unset = []), an error code for the
 	// read, and which workers' repos were read.
-	repos      map[string][]string
-	reposErr   string
-	reposReads []string
-	onIssue    func()   // runs after an issued operation is stored
-	registry   []string // worker ids the host registration lists
+	repos        map[string][]string
+	reposErr     string
+	reposReads   []string
+	onIssue      func()   // runs after an issued operation is stored
+	registry     []string // worker ids the host registration lists
+	registryHost string   // defaults to orca1
 	// cli#2652: the App's server sweep mode that --apply reads before it acts.
 	// newHostUpFixture1389 starts it at APPLY, so every older --apply test keeps
 	// its meaning; sweepErr is an error code the read answers instead.
@@ -178,8 +179,12 @@ func newHostUpFixture1389(t *testing.T) *hostUpFixture1389 {
 			for _, id := range fx.registry {
 				workers = append(workers, map[string]any{"workerId": id, "worker": map[string]any{"id": id, "name": id}, "family": "claude", "worktrees": []string{}})
 			}
+			host := fx.registryHost
+			if host == "" {
+				host = "orca1"
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"hostRegistrations": []any{map[string]any{
-				"hostId": "orca1", "label": "Orca box 1", "pollIntervalSeconds": 30, "registeredAt": "2026-10-14T00:00:00Z",
+				"hostId": host, "label": "Orca box 1", "pollIntervalSeconds": 30, "registeredAt": "2026-10-14T00:00:00Z",
 				"refreshedAt": "2026-10-14T01:00:00Z", "live": true, "workers": workers}}}})
 		case "HostOperations", "HostOperationsWithReason":
 			var worker string
