@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -17,8 +18,10 @@ import (
 // findDTO is the stable --json envelope for a collection query. Objects is always
 // non-nil so an empty result renders [], not null.
 type findDTO struct {
-	Objects []json.RawMessage `json:"objects"`
-	Total   *int              `json:"total"`
+	Objects          []json.RawMessage `json:"objects"`
+	Total            *int              `json:"total"`
+	Degraded         string            `json:"degraded,omitempty"`
+	EncryptedLeftOut []string          `json:"encryptedLeftOut,omitempty"`
 }
 
 func newCmdFind(f *cmdutil.Factory) *cobra.Command {
@@ -48,7 +51,11 @@ fundingUsd over 10,000,000. --where and --match can be combined (both must hold)
 At most 20 records are returned per page unless --limit says otherwise (at
 most 200). "shown" counts this page only. To page, add each page's "shown" to
 --offset and run again; stop when --offset plus "shown" reaches "total", or
-when a page shows 0.`,
+when a page shows 0.
+
+When the server reports a degraded result, text adds a note on stderr after
+this count; --json instead includes non-empty degraded and encryptedLeftOut
+fields. Older servers without these fields return the prior output.`,
 		Example: `  hadron object find -m hrn:mem:acme.com:market --type competitor --match '{"stage":"series-a"}'
   hadron object find -m hrn:mem:acme.com:market --type competitor \
     --where '{"path":["fundingUsd"],"as":"number","gt":10000000}' \
@@ -84,14 +91,28 @@ when a page shows 0.`,
 			if offset > 0 {
 				offsetArg = &offset
 			}
-			resp, err := gen.FindObjects(cmd.Context(), client, cmdutil.CanonicalMemoryRef(memory), objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
-			if err != nil {
+			memoryRef := cmdutil.CanonicalMemoryRef(memory)
+			resp, err := gen.FindObjectsWithNotice(cmd.Context(), client, memoryRef, objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
+			dto := findDTO{Objects: []json.RawMessage{}}
+			if api.IsFrameworkValidationOnlyFor(err, "degraded", "encryptedLeftOut") {
+				legacy, legacyErr := gen.FindObjects(cmd.Context(), client, memoryRef, objectType, matchArg, whereArg, sortArg, limitArg, offsetArg)
+				if legacyErr != nil {
+					return api.MapError(legacyErr)
+				}
+				dto.Objects = append(dto.Objects, legacy.FindObjects.Objects...)
+				dto.Total = legacy.FindObjects.Total
+			} else if err != nil {
 				return api.MapError(err)
+			} else {
+				dto.Objects = append(dto.Objects, resp.FindObjects.Objects...)
+				dto.Total = resp.FindObjects.Total
+				if resp.FindObjects.Degraded != nil {
+					dto.Degraded = *resp.FindObjects.Degraded
+				}
+				dto.EncryptedLeftOut = resp.FindObjects.EncryptedLeftOut
 			}
-			dto := findDTO{Objects: []json.RawMessage{}, Total: resp.FindObjects.Total}
-			dto.Objects = append(dto.Objects, resp.FindObjects.Objects...)
 
-			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
+			err = output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				for _, o := range dto.Objects {
 					if _, werr := fmt.Fprintln(w, string(o)); werr != nil {
 						return werr
@@ -104,6 +125,22 @@ when a page shows 0.`,
 				_, werr := fmt.Fprintf(w, "\n%d shown, %s total\n", len(dto.Objects), total)
 				return werr
 			})
+			if err != nil || f.JSON || (dto.Degraded == "" && len(dto.EncryptedLeftOut) == 0) {
+				return err
+			}
+			note := "note: object find degraded"
+			if dto.Degraded != "" {
+				note += ": " + output.SafeCell(dto.Degraded)
+			}
+			if len(dto.EncryptedLeftOut) > 0 {
+				left := make([]string, len(dto.EncryptedLeftOut))
+				for i, urn := range dto.EncryptedLeftOut {
+					left[i] = output.SafeCell(urn)
+				}
+				note += " (left out: " + strings.Join(left, ", ") + ")"
+			}
+			_, err = fmt.Fprintln(f.IOStreams.ErrOut, note)
+			return err
 		},
 	}
 	cmd.Flags().StringVarP(&memory, "memory", "m", "", "memory ID or fully-qualified URN (required)")
