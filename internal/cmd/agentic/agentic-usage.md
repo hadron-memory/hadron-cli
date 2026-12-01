@@ -180,6 +180,8 @@ matches `^[A-Za-z0-9._:-]{1,64}$`; otherwise it is treated as absent. Under `--j
 the failure envelope gains `serverCode` (`"INTERNAL_SERVER_ERROR"`) and, when an id is
 known, `requestId`, additively; `code` stays the exit code. `hadron api` stays verbatim.
 
+`JSON_KEY_RESERVED` (a `__proto__` key in JSON a memory, node, edge or task write sends; hadron-server#5760) exits 2 and its message names the key's path.
+
 A typed SESSION_SUPERSEDED error gains serverCode:"SESSION_SUPERSEDED".
 Only when the server supplies both a nonempty string sessionId and a valid
 RFC3339 startedAt does the curated JSON error add those two exact values;
