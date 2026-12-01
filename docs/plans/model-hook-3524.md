@@ -10,13 +10,13 @@ Design as built. Gate: CHECKED T1 (7313692697), released after #3523; scope ques
 3. **Transcript recording:** the launch sets `HADRON_RECORD_TRANSCRIPT=<tool>`; `session start` and its resume then record `modelreport.OwnTranscript(tool)`.
 
 ## Hook files
-Claude family: `<worktree>/.claude/settings.local.json`. Codex: `hooks.json` in the account profile's `codex_home`, else the worker's; with neither the launched agent's Codex home is unknown and nothing is written.
+Claude family: `<worktree>/.claude/settings.local.json`. Codex: `hooks.json` in the account profile's `codex_home`, else the worker's; with neither the launched agent's Codex home is unknown and nothing is written. A Codex home inside a Git worktree (symlinks resolved) is refused: nothing there is checked against that repository.
 
 ## Writing safely
-The hook is a report (`cor:agt:060:04`), so no failure stops a launch; each is logged. The install's Git runs share a 30 s deadline. The worktree is agent-writable: all access goes through `os.Root`, a symlinked file or directory is refused, the file is replaced by rename, and an unreadable or differently shaped config is never replaced. A tracked file is not edited. A file the poller creates that Git does not ignore is added to the repository's `info/exclude` (shared by its worktrees), because an untracked file would refuse the next workspace reset and the worktree's removal; if a negated rule still shows it, nothing is written. A rewrite keeps every key and number, not key order or comments.
+The hook is a report (`cor:agt:060:04`), so no failure stops a launch; each is logged. The install's Git runs share a 30 s deadline. The worktree is agent-writable: all access goes through `os.Root`, a symlinked file or directory is refused, the file is replaced by rename, and an unreadable, blank or differently shaped config is never replaced. Just before the rename the old file is read again; if it changed, the new one is dropped. A tracked file is not edited. A file the poller creates that Git does not ignore is added to the repository's `info/exclude` (shared by its worktrees), because an untracked file would refuse the next workspace reset and the worktree's removal; if a negated rule still shows it, nothing is written. When no hook ends up written, the added rule is taken back. A rewrite keeps every key and number, not key order or comments.
 
 ## Recording rule
-The tool's own session id (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`) names the file; the marker names the tool, so an inherited id of the other tool is never used. The id must look like a UUID; exactly one regular file must match; an unreadable directory counts as not proven. An explicit `--transcript`, empty included, wins. `sync-model`'s checks are unchanged. The marker is scrubbed from any inherited environment.
+The tool's own session id (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`) names the file; the marker names the tool, so an inherited id of the other tool is never used. The id must be a UUID; exactly one regular file must match; no symlink below the root is followed, including one swapped in during the search (the opened directory must be the one seen); an unreadable directory counts as not proven. An explicit `--transcript`, empty included, wins. `sync-model`'s checks are unchanged. The marker is scrubbed from any inherited environment.
 
 Verified on this host (2026-12-01): codex-cli 0.171.0 sets `CODEX_THREAD_ID` to the rollout's `session_meta` id and both real files were found and read; Claude Code 2.1.333 runs a Stop hook from a linked worktree's own `settings.local.json`, also when the main checkout has that file, and its payload's `transcript_path` is the `projects/<project>/<session id>.jsonl` layout.
 
@@ -28,3 +28,4 @@ No new citation: this automates the report `cor:agt:060:04` (Proposed) already d
 - A relaunch recovers and does not bind, so its new transcript is not recorded: its hook reports nothing and the recorded model stays.
 - The same holds after a context reset or `/clear` until a `session start` runs again.
 - Workers started outside the poller stay manual.
+- Neither tool offers a lock the poller could share, as far as we know (not verified): an edit landing between the last re-read and the rename is still lost.

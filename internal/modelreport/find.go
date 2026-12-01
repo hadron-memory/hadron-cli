@@ -13,9 +13,9 @@ import (
 // transcript, so without it the model-report hook has nothing to read.
 const RecordTranscriptEnv = "HADRON_RECORD_TRANSCRIPT"
 
-// nativeIDRE bounds a tool's session id (both tools use UUIDs): nothing that
-// could name a path or a pattern.
-var nativeIDRE = regexp.MustCompile(`^[0-9A-Fa-f-]{16,64}$`)
+// nativeIDRE is the shape of a tool's session id (both tools use UUIDs):
+// nothing that could name a path or a pattern.
+var nativeIDRE = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$`)
 
 // OwnTranscript is the transcript of the native session this process runs
 // inside, named by the tool's own session id: Claude Code's
@@ -26,7 +26,8 @@ var nativeIDRE = regexp.MustCompile(`^[0-9A-Fa-f-]{16,64}$`)
 //
 // The search is confined to the tool's transcript root (projects or sessions,
 // as DefaultRoots names it). The root itself may be a symlink; no symlink below
-// it is followed, so nothing outside it can match.
+// it is followed, even one swapped in while the search runs, so nothing outside
+// it can match.
 func OwnTranscript(tool string) (string, bool) {
 	var idVar, rootVar, rootDir, sub string
 	var depth int
@@ -56,7 +57,13 @@ func OwnTranscript(tool string) (string, bool) {
 			return strings.HasPrefix(name, "rollout-") && strings.HasSuffix(name, "-"+id+".jsonl")
 		}
 	}
-	found, complete := matchingFiles(filepath.Join(root, sub), depth, match)
+	top := filepath.Join(root, sub)
+	dir, err := os.OpenRoot(top)
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = dir.Close() }()
+	found, complete := matchingFiles(dir, top, depth, match)
 	if !complete || len(found) != 1 {
 		return "", false
 	}
@@ -69,26 +76,55 @@ func OwnTranscript(tool string) (string, bool) {
 var beforeDescend = func(path string) {}
 
 // matchingFiles lists the regular files match accepts exactly depth
-// directories below dir. complete is false when a directory could not be
-// read: a second match might be there.
-func matchingFiles(dir string, depth int, match func(string) bool) (found []string, complete bool) {
-	entries, err := os.ReadDir(dir)
+// directories below dir, which is at path. complete is false when a directory
+// could not be read or changed under the search: a second match might be there.
+func matchingFiles(dir *os.Root, path string, depth int, match func(string) bool) (found []string, complete bool) {
+	f, err := dir.Open(".")
+	if err != nil {
+		return nil, false
+	}
+	entries, err := f.ReadDir(-1)
+	_ = f.Close()
 	if err != nil {
 		return nil, false
 	}
 	for _, e := range entries {
-		path := filepath.Join(dir, e.Name())
+		name := filepath.Join(path, e.Name())
 		switch {
 		case depth > 0 && e.IsDir():
-			beforeDescend(path)
-			sub, ok := matchingFiles(path, depth-1, match)
+			sub, ok := openPlainDir(dir, e.Name(), name)
 			if !ok {
 				return nil, false
 			}
-			found = append(found, sub...)
+			below, ok := matchingFiles(sub, name, depth-1, match)
+			_ = sub.Close()
+			if !ok {
+				return nil, false
+			}
+			found = append(found, below...)
 		case depth == 0 && e.Type().IsRegular() && match(e.Name()):
-			found = append(found, path)
+			found = append(found, name)
 		}
 	}
 	return found, true
+}
+
+// openPlainDir opens the directory name in parent, refusing a symlink: what is
+// opened must be the very directory Lstat saw.
+func openPlainDir(parent *os.Root, name, path string) (*os.Root, bool) {
+	seen, err := parent.Lstat(name)
+	if err != nil || !seen.IsDir() {
+		return nil, false
+	}
+	beforeDescend(path)
+	sub, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, false
+	}
+	opened, err := sub.Stat(".")
+	if err != nil || !os.SameFile(seen, opened) {
+		_ = sub.Close()
+		return nil, false
+	}
+	return sub, true
 }

@@ -150,3 +150,50 @@ func TestInstallKeepsAnExcludeEditMadeWhileItRan3524(t *testing.T) {
 		t.Fatalf("the edit was replaced: %q", got)
 	}
 }
+
+// Taking the rule back keeps a line someone else added meanwhile, and removes
+// an exclude file the install created.
+func TestInstallUndoOfItsExcludeLine3524(t *testing.T) {
+	for name, c := range map[string]struct {
+		had    bool
+		edit   string
+		wanted string
+	}{
+		"edited meanwhile": {true, "/mine\n", "/mine\n"},
+		"created by it":    {false, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			gitInit3524(t, dir)
+			exclude := filepath.Join(dir, ".git", "info", "exclude")
+			if err := os.Remove(exclude); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			if c.had {
+				writeFile3524(t, exclude, "/before\n")
+			}
+			old := beforeHookReplace
+			t.Cleanup(func() { beforeHookReplace = old })
+			// Fail the config write after the rule is in, editing the exclude first.
+			beforeHookReplace = func(rel string) {
+				if rel != claudeHookRel {
+					return
+				}
+				if c.edit != "" {
+					writeFile3524(t, exclude, excludeOf(t, dir)+c.edit)
+				}
+				writeFile3524(t, claudeHookFile(dir), `{"saved":"meanwhile"}`)
+			}
+			if wrote, err := installModelHook(t.Context(), modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}); wrote || err == nil {
+				t.Fatalf("wrote %v, err %v", wrote, err)
+			}
+			if !c.had {
+				if _, err := os.Stat(exclude); !os.IsNotExist(err) {
+					t.Fatalf("the exclude file it created is still there: %v", err)
+				}
+			} else if got := excludeOf(t, dir); got != "/before\n"+c.wanted {
+				t.Fatalf("info/exclude = %q", got)
+			}
+		})
+	}
+}
