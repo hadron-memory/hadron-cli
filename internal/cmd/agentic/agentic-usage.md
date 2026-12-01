@@ -428,6 +428,12 @@ shown); did you mean "edit"?` rather than printing the group's help and exiting
 `hadron <group> <guess> --help` is a reliable way to test whether a subcommand
 exists.
 
+A **positional argument given to a command that takes none** (and has no
+subcommands) is a usage error (2) too, and is not reported as an unknown
+command: `hadron node create <loc>` answers `unexpected argument for "hadron node
+create" (the value given is not shown): this command takes no positional
+arguments; run "hadron node create --help"`.
+
 **A refusal the CLI itself raises never prints back the value you typed**
 (#2898 policy): an unknown command or flag, an invalid flag value, a malformed
 or unknown ref, each names what is wrong and says the value is not shown. Match

@@ -128,3 +128,11 @@ func TestUnresolvedPathKeepsUnknownCommand3522(t *testing.T) {
 		}
 	}
 }
+
+// Only cobra's "unknown command" wording is replaced: its other quoted refusal keeps its own on a leaf.
+func TestInvalidArgumentOnALeafKeepsItsWording3522(t *testing.T) {
+	got := withoutEchoedCommand(errors.New(`invalid argument "zz" for "hadron node create"`)).Error()
+	if want := `invalid argument for "hadron node create" (the name given is not shown)`; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
