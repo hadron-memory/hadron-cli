@@ -565,7 +565,7 @@ section between the markers.
 | `team host report-stops` |  |  | y | #1054 | 0c5db1f2f9f3 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7013649393) |
 | `team host run` |  |  | y | #1054 | 7e81c292ef83 |  | unread |  |
 | `team host set` |  |  | y | #1054 | 82ac123115a2 |  | unread |  |
-| `team host settings-check` |  |  | y | #1054 | e6db4c5e276f |  | unread |  |
+| `team host settings-check` |  |  | y | #1054 | 81bca9dfd186 |  | unread |  |
 | `team host setup` |  |  | y | #1054 | ced4dce47e88 |  | unread |  |
 | `team host show` |  |  | y | #1054 | d16273fbb8d4 |  | unread |  |
 | `team host status` |  |  | y | #1054 | 41ba931c68c5 |  | unread |  |

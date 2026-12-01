@@ -64,6 +64,8 @@ func TestSettingsCheckKeepsEveryAssignment3534(t *testing.T) {
 		{"missing account", hostAssignmentDTO{WorkerID: "w-bad", Workdir: "r/bad", Family: "claude", AccountProfile: strp3534("gone")}},
 		{"family mismatch", hostAssignmentDTO{WorkerID: "w-bad", Workdir: "r/bad", Family: "claude", AccountProfile: strp3534("cx")}},
 		{"unknown family without account", hostAssignmentDTO{WorkerID: "w-bad", Workdir: "r/bad", Family: "deepseek"}},
+		// BLIND F1: a server-sent worker name does not change the worker ref the unresolved set is keyed by.
+		{"named worker with a missing account", hostAssignmentDTO{WorkerID: "w-bad", WorkerName: strp3534("Bad"), Workdir: "r/bad", Family: "claude", AccountProfile: strp3534("gone")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := doctorEnv3236(true, "ext4")

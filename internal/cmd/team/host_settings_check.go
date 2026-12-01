@@ -119,8 +119,8 @@ see a --settings argument, server-managed or MDM settings, or the version of
 an agent that is already running.
 
 Exit codes: 0 no drift; 5 drift, an unreadable accounts file, HOST-sourced setup,
-or a server without account profiles; 2 invalid
---config/--host or an empty --managed-dir; 1 the host state file or the home directory is unreadable;
+or a server without account profiles; 2 invalid --config/--host or an empty
+--managed-dir; 1 the host state file or the home directory is unreadable;
 10 Orca is unavailable in --host mode. An assignment read can also return its own error exit.
 With a drift exit 5 the full report, --json included, is still printed.`,
 		Args: cobra.NoArgs,

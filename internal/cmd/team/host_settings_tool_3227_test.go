@@ -36,7 +36,7 @@ func TestSettingsPlatformUsesAccountTool3227(t *testing.T) {
 	}
 }
 
-func TestSettingsPlatformRefusesMissingAccount3227(t *testing.T) {
+func TestSettingsPlatformReportsMissingAccount3227(t *testing.T) {
 	env := doctorEnv3236(true, "ext4")
 	env.AccountsPath = func() (string, error) { return filepath.Join(t.TempDir(), "accounts.yaml"), nil }
 	name := "missing"
@@ -148,7 +148,7 @@ func TestSettingsPlatformOrcaUnavailable3227(t *testing.T) {
 	}
 }
 
-func TestSettingsPlatformRefusesAccountFamilyMismatch3227(t *testing.T) {
+func TestSettingsPlatformReportsAccountFamilyMismatch3227(t *testing.T) {
 	env := doctorEnv3236(true, "ext4")
 	dir, err := os.MkdirTemp(settingsTempRoot3227(), "settings-mismatch-3227-")
 	if err != nil {

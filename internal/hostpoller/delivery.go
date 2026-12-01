@@ -156,6 +156,9 @@ func (p *Poller) DeliveryEnabled() bool {
 // operations already ran. While delivery is off it still runs, but only when
 // the re-check backoff is due.
 func (p *Poller) deliverStep(ctx context.Context) {
+	// Episodes end on every poll, before any early return, so a worker that resolves while delivery is
+	// off or not due is said again if it is held later (cli#3534, BLIND F3).
+	p.endAccountEpisodes()
 	if ctx.Err() != nil {
 		return
 	}
@@ -168,7 +171,6 @@ func (p *Poller) deliverStep(ctx context.Context) {
 	if !ok {
 		return
 	}
-	p.endAccountEpisodes()
 	// The batch read is the evidence about the key's scope: wakes share the
 	// key, so a wake-only refusal beside a good batch read is that read
 	// failing, never a verdict (and never keeps an off state from healing).
@@ -343,6 +345,9 @@ func (p *Poller) resolveRecipient(workerID string) (delivery.Recipient, recipien
 	return recipient, missNone
 }
 
+// accountHeldDetail is the whole delivery-account-unavailable detail: fixed, naming no account, path or text.
+const accountHeldDetail = "Delivery held: the assigned account tool is unavailable; fix the local accounts file or assignment."
+
 // accountHeld says a worker's delivery is held for its account tool, once per episode (cli#3534): the
 // first held wake or batch of the episode logs delivery-account-unavailable; the rest are held silently.
 // The detail is fixed: it names no account, path or message text.
@@ -358,12 +363,14 @@ func (p *Poller) accountHeld(workerID string) {
 	p.mu.Unlock()
 	if !said && p.emit != nil {
 		p.emit(Event{Time: p.now().UTC(), Kind: "delivery-account-unavailable", WorkerID: workerID,
-			Detail: "Delivery held: the assigned account tool is unavailable; fix the local accounts file or assignment."})
+			Detail: accountHeldDetail})
 	}
 }
 
 // endAccountEpisodes ends the held episode of every worker that is no longer held for its account tool:
-// it resolves again, or it was removed. Such a worker that is held again later is said again.
+// it resolves again, or it was removed. Such a worker that is held again later is said again. It and
+// accountHeld run only on the poll's own goroutine (deliverStep, then its batch and wake steps, in turn;
+// the enqueued deliveries never call them), so a mark cannot be set between its snapshot and its delete.
 func (p *Poller) endAccountEpisodes() {
 	p.mu.Lock()
 	held := make([]string, 0, len(p.accountHolds))

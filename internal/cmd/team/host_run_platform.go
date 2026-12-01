@@ -628,14 +628,14 @@ type lastFacts struct {
 	trees         []hostfacts.Worktree
 }
 
-// platformConfig builds one poll's Config from the platform's answer and this machine's facts. Orca not
-// answering is not fatal: the worktrees Orca last answered are kept (none at a start with Orca silent, so the
-// workers register with no worktree and nothing starts), and the host keeps checking in, which a lapsed host
-// would not.
 // accountsUnavailableDetail is the whole accounts-unavailable event: fixed, so it never carries the file's
 // path, content, account names or the loader's raw error (cli#3534); `team host doctor` shows the cause.
 const accountsUnavailableDetail = "The accounts file is unavailable or refused; run hadron team host doctor on this host to see and fix the local cause. Delivery without a known running tool remains held."
 
+// platformConfig builds one poll's Config from the platform's answer and this machine's facts. Orca not
+// answering is not fatal: the worktrees Orca last answered are kept (none at a start with Orca silent, so the
+// workers register with no worktree and nothing starts), and the host keeps checking in, which a lapsed host
+// would not.
 func platformConfig(ctx context.Context, r *gen.HostRunPlatformResponse, e hostcred.Entry, facts *hostfacts.Facts, orcaBin, dir string, emit func(hostpoller.Event), last *lastFacts) *hostpoller.Config {
 	set := hostpoller.PlatformSettings{HostID: e.HostID, Label: e.HostID}
 	if r.AgentTeamHost != nil {

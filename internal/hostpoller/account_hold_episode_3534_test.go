@@ -166,3 +166,23 @@ func TestKnownRunningToolStillDelivers3534(t *testing.T) {
 		t.Fatal("Iris, with no recorded tool, is still held once")
 	}
 }
+
+// BLIND F3: a worker that resolves while delivery is off ends its episode then, so a later hold is said again.
+func TestEpisodeEndsWhileDeliveryIsOff3534(t *testing.T) {
+	fx, _, _ := episodeFixture3534(t)
+	step(t, fx.p)
+	off, on := false, true
+	fx.mu.Lock()
+	fx.set.DeliveryEnabled = &off
+	fx.accts.Entries["work"] = hostfacts.Entry{Family: "claude", AgentTool: "codex"}
+	fx.mu.Unlock()
+	step(t, fx.p)
+	fx.mu.Lock()
+	delete(fx.accts.Entries, "work")
+	fx.set.DeliveryEnabled = &on
+	fx.mu.Unlock()
+	step(t, fx.p)
+	if n := heldFor3534(fx, "id-w-iris"); n != 2 {
+		t.Fatalf("resolved while delivery was off, then held again: want 2 events, got %d", n)
+	}
+}
