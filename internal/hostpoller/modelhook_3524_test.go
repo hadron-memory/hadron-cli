@@ -334,3 +334,77 @@ func TestStartMarksTheLaunchForTranscriptRecording3524(t *testing.T) {
 		t.Fatalf("env = %q", env)
 	}
 }
+
+// A link that stays inside the worktree is refused too: the poller edits plain
+// files in plain directories only.
+func TestStartNeverFollowsASymlinkInsideTheWorktree3524(t *testing.T) {
+	for _, name := range []string{"the directory", "the file"} {
+		t.Run(name, func(t *testing.T) {
+			var link, target string
+			r, _, _ := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+				target = filepath.Join(dir, "other", "settings.local.json")
+				writeFile3524(t, target, `{}`)
+				to := "other"
+				link = filepath.Join(dir, ".claude")
+				if name == "the file" {
+					if err := os.Mkdir(link, 0o700); err != nil {
+						t.Fatal(err)
+					}
+					link, to = claudeHookFile(dir), "../other/settings.local.json"
+				}
+				if err := os.Symlink(to, link); err != nil {
+					t.Skip(err)
+				}
+			})
+			if r.outcome != Succeeded {
+				t.Fatalf("%+v", r)
+			}
+			if b, _ := os.ReadFile(target); string(b) != `{}` {
+				t.Fatalf("written through a symlink: %s", b)
+			}
+			if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+				t.Fatalf("the link was replaced: %v %v", fi, err)
+			}
+		})
+	}
+}
+
+func TestStartLeavesAnOversizedSettingsFile3524(t *testing.T) {
+	// Valid JSON even when cut at the limit, so only the limit refuses it.
+	big := "{}" + strings.Repeat(" ", maxHookConfig)
+	r, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) { writeFile3524(t, claudeHookFile(dir), big) })
+	if r.outcome != Succeeded {
+		t.Fatalf("%+v", r)
+	}
+	if b, _ := os.ReadFile(claudeHookFile(dir)); string(b) != big {
+		t.Fatalf("an oversized file was rewritten (%d bytes)", len(b))
+	}
+}
+
+// Git is not run in a repository whose own config could execute something.
+func TestStartWritesNothingInARepositoryWithUntrustedConfig3524(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "ran")
+	r, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+		gitInit3524(t, dir)
+		git3524(t, dir, "config", "core.fsmonitor", "touch "+marker+"; true")
+	})
+	if r.outcome != Succeeded {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := os.Stat(claudeHookFile(dir)); !os.IsNotExist(err) {
+		t.Fatalf("written: %v", err)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("the repository's command ran: %v", err)
+	}
+}
+
+func TestCodexHookWithNoKnownHomeSaysSo3524(t *testing.T) {
+	prof := LauncherProfile{Family: "codex"}
+	if got := modelHookFor(prof, AccountProfile{}, WorkerConfig{}, "/wt"); got.root != "" || got.skip == "" {
+		t.Fatalf("%+v", got)
+	}
+	if got := modelHookFor(prof, AccountProfile{}, WorkerConfig{CodexHome: "/h"}, "/wt"); got != (modelHookTarget{root: "/h", rel: codexHookRel}) {
+		t.Fatalf("%+v", got)
+	}
+}

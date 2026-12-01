@@ -116,6 +116,15 @@ func TestSessionStartRecordsOnlyOneExactMatch3524(t *testing.T) {
 				t.Skip(err)
 			}
 		}},
+		"not an id shape": {"claude", func(t *testing.T, f, _ string) {
+			t.Setenv(claudeEnvVar3524, "latest")
+			touch3524(t, filepath.Join(filepath.Dir(f), "latest.jsonl"))
+		}},
+		// A second match could hide in a directory that cannot be read.
+		"an unreadable directory": {"claude", func(t *testing.T, f, _ string) {
+			unreadable3524(t, filepath.Join(filepath.Dir(filepath.Dir(f)), "-closed"))
+		}},
+		"an unreadable day": {"codex", func(t *testing.T, _, f string) { unreadable3524(t, filepath.Join(filepath.Dir(filepath.Dir(f)), "02")) }},
 		// A Codex agent may inherit a Claude id: only the launched tool's counts.
 		"another tool's id": {"codex", func(t *testing.T, _, _ string) { t.Setenv(codexEnvVar3524, "") }},
 	} {
@@ -188,5 +197,16 @@ func TestSessionStartFollowsASymlinkedTranscriptRoot3524(t *testing.T) {
 	in, _ := bindModelStart(t, "")
 	if in["transcriptPath"] != claudeFile {
 		t.Errorf("transcriptPath = %#v, want %s", in["transcriptPath"], claudeFile)
+	}
+}
+
+func unreadable3524(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Mkdir(dir, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("this user reads any directory")
 	}
 }
