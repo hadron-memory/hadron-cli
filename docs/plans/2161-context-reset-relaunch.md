@@ -18,7 +18,7 @@ Before C12, after a shed a fresh agent appeared only when C5's periodic relaunch
 4. **The exit pass is C5.**
    - It needs the tracked agent to still be the one that exited, an Orca worker, and a stamp present. Without all three it makes no network call.
    - It reads the desired state fresh and opens the attempt journal under the same exclusive lock. The journal open (`OpenJournalHeld`) claims no generation, so the other workers' absence continuity is untouched.
-   - It then runs the same `Runner` the sweep builds (`relaunchRunner`, which both passes call). The Runner has one hook, `ExitProof`. It is asked under the binding lock, after every guard and the cap, in place of the two-sweep rule and nothing else. It holds only when:
+   - It then runs the same `Runner` the sweep builds (`relaunchRunner`, which both passes call). The Runner has one hook, `ExitProof`. It is asked under the binding lock, after the guards and before selecting the applicable cap, in place of the two-sweep rule. It holds only when:
      - the old agent's `Done` has fired;
      - the old agent is still the tracked one;
      - the stamp names this worker and session and is under two minutes old.
@@ -54,7 +54,7 @@ Each of the following launches nothing early. The ordinary sweep (two absences) 
 - a refusal or the cap.
 
 ## Decisions (reversible, Wolfgang #109662)
-- **A context reset counts toward the 3-per-hour cap.** That also stops a reset loop.
+- **A proven context reset has a separate cap of 12 per worker per rolling hour.** It does not spend the three-attempt crash budget; a reset over its bound is locally `RELAUNCH_RESET_LIMITED` and reported as `CAP_REACHED` (cli#3482). A later ordinary sweep uses the crash budget.
 - **The CLI ends the agent by exact pid.** Claude Code runs each tool command in its own session, so the session leader is not the agent. Hence the exported pid plus the ancestor check.
 - **`shed` is unchanged** until C4 rewrites the skills: it writes no stamp and ends nothing.
 - **No server change.** hadron-server#4269 is closed as not needed (Peter #109657).

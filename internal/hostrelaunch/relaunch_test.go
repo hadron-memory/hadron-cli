@@ -18,6 +18,7 @@ type memJournal struct {
 func (m *memJournal) Load(k string) (Record, error) {
 	v := m.rows[k]
 	v.Attempts = append([]time.Time(nil), v.Attempts...)
+	v.Resets = append([]time.Time(nil), v.Resets...)
 	return v, nil
 }
 func (m *memJournal) Save(k string, v Record) error {
@@ -26,6 +27,7 @@ func (m *memJournal) Save(k string, v Record) error {
 	}
 	m.saves++
 	v.Attempts = append([]time.Time(nil), v.Attempts...)
+	v.Resets = append([]time.Time(nil), v.Resets...)
 	m.rows[k] = v
 	if m.onSave != nil {
 		m.onSave(v)
@@ -85,7 +87,7 @@ func newFixture(t *testing.T) *fixture {
 			return Prepared{Fingerprint: f.profile, Launch: func(context.Context) (Agent, error) {
 				f.starts++
 				rec, _ := f.store.Load(f.target.WorkerID)
-				f.claimedAtStart = len(rec.Attempts)
+				f.claimedAtStart = len(rec.Attempts) + len(rec.Resets)
 				if f.onStart != nil {
 					f.onStart()
 				}

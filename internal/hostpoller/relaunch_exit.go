@@ -127,8 +127,8 @@ func (p *Poller) relaunchExit(ctx context.Context, workerID string, old Agent) {
 	if !ok {
 		return
 	}
-	// Asked by the Runner under the binding lock, after every guard and the
-	// cap: the agent this poller launched is gone and is still the one it
+	// Asked by the Runner under the binding lock, after every guard and before the
+	// applicable cap: the agent this poller launched is gone and is still the one it
 	// tracks, and the stamp names this exact worker and session, fresh. The
 	// stamp is used up by the reading.
 	runner.ExitProof = func(_ context.Context, t hostrelaunch.Target) (bool, error) {
