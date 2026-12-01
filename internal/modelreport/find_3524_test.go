@@ -73,3 +73,61 @@ func TestOwnTranscriptWantsAUUID3524(t *testing.T) {
 		}
 	}
 }
+
+// A directory moved away and replaced by a link to its new name is the same
+// inode, yet it is a link: it is not followed.
+func TestOwnTranscriptNeverFollowsADirectoryMovedAndLinked3524(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", home)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", findID3524)
+	projects := filepath.Join(home, "projects")
+	transcript3524(t, filepath.Join(projects, "-work", findID3524+".jsonl"))
+	old := beforeDescend
+	t.Cleanup(func() { beforeDescend = old })
+	beforeDescend = func(path string) {
+		if filepath.Base(path) != "-work" {
+			return
+		}
+		if err := os.Rename(path, filepath.Join(projects, "-moved")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("-moved", path); err != nil {
+			t.Skip(err)
+		}
+	}
+	if got, ok := OwnTranscript("claude"); ok {
+		t.Fatalf("followed a moved directory through its link: %s", got)
+	}
+}
+
+// A directory above the one being searched replaced after it was opened: the
+// path found through it is not recorded.
+func TestOwnTranscriptChecksThePathItReturns3524(t *testing.T) {
+	home := t.TempDir()
+	const id = "01a232b1-1a18-7ea3-baf1-638ebbb49c81"
+	t.Setenv("CODEX_HOME", home)
+	t.Setenv("CODEX_THREAD_ID", id)
+	sessions := filepath.Join(home, "sessions")
+	transcript3524(t, filepath.Join(sessions, "2026", "12", "01", "rollout-2026-12-01T17-39-58-"+id+".jsonl"))
+	outside := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(outside, "12", "01"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := beforeDescend
+	t.Cleanup(func() { beforeDescend = old })
+	beforeDescend = func(path string) {
+		if filepath.Base(path) != "12" {
+			return
+		}
+		year := filepath.Dir(path)
+		if err := os.Rename(year, year+"-moved"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, year); err != nil {
+			t.Skip(err)
+		}
+	}
+	if got, ok := OwnTranscript("codex"); ok {
+		t.Fatalf("recorded a path through a replaced directory: %s", got)
+	}
+}

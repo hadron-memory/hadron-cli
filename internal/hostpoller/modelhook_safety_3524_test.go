@@ -197,3 +197,70 @@ func TestInstallUndoOfItsExcludeLine3524(t *testing.T) {
 		})
 	}
 }
+
+// The rule the install added is found by where it was put, not by its text:
+// at the very top of the file, and beside another writer's identical line.
+func TestInstallUndoFindsItsOwnExcludeLine3524(t *testing.T) {
+	for name, c := range map[string]struct {
+		start, after, want string
+		gone               bool
+	}{
+		"first line, another writer after it": {"", "/theirs\n", "/theirs\n", false},
+		"the same rule from another writer":   {"/before\n", "/" + claudeHookRel + "\n", "/before\n/" + claudeHookRel + "\n", false},
+		"nothing else wrote":                  {"", "", "", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			gitInit3524(t, dir)
+			exclude := filepath.Join(dir, ".git", "info", "exclude")
+			if c.start == "" {
+				_ = os.Remove(exclude)
+			} else {
+				writeFile3524(t, exclude, c.start)
+			}
+			old := beforeHookReplace
+			t.Cleanup(func() { beforeHookReplace = old })
+			beforeHookReplace = func(rel string) {
+				if rel != claudeHookRel {
+					return
+				}
+				if c.after != "" {
+					writeFile3524(t, exclude, excludeOf(t, dir)+c.after)
+				}
+				writeFile3524(t, claudeHookFile(dir), `{"saved":"meanwhile"}`)
+			}
+			if wrote, err := installModelHook(t.Context(), modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}); wrote || err == nil {
+				t.Fatalf("wrote %v, err %v", wrote, err)
+			}
+			if c.gone {
+				if _, err := os.Stat(exclude); !os.IsNotExist(err) {
+					t.Fatalf("the exclude file it created is still there: %v", err)
+				}
+			} else if got := excludeOf(t, dir); got != c.want {
+				t.Fatalf("info/exclude = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// A file rewritten from the top cannot be told from the install's own rule:
+// it is left as it is.
+func TestInstallUndoLeavesAFileRewrittenUnderIt3524(t *testing.T) {
+	dir := t.TempDir()
+	gitInit3524(t, dir)
+	exclude := filepath.Join(dir, ".git", "info", "exclude")
+	old := beforeHookReplace
+	t.Cleanup(func() { beforeHookReplace = old })
+	beforeHookReplace = func(rel string) {
+		if rel == claudeHookRel {
+			writeFile3524(t, exclude, "/rewritten\n")
+			writeFile3524(t, claudeHookFile(dir), `{"saved":"meanwhile"}`)
+		}
+	}
+	if wrote, err := installModelHook(t.Context(), modelHookTarget{root: dir, rel: claudeHookRel, worktree: true}); wrote || err == nil {
+		t.Fatalf("wrote %v, err %v", wrote, err)
+	}
+	if got := excludeOf(t, dir); got != "/rewritten\n" {
+		t.Fatalf("info/exclude = %q", got)
+	}
+}
