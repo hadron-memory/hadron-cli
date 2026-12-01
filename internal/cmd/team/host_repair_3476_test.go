@@ -2,6 +2,7 @@ package team
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"strings"
 	"testing"
@@ -50,5 +51,19 @@ func TestHostDiagnosticSelectionsStayNarrow3476(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestHostUpRepairIncludesReportProvenance3476(t *testing.T) {
+	body := `{"data":{"worker":{"id":"w1","terminal":{"host":{"id":"other-host"},"checkedAt":"2026-01-01T00:00:00Z","reportedAt":"2026-01-01T00:00:01Z","repair":"RELAUNCH_REFUSED","repairReason":"NO_LAUNCHER_PROFILE","repairAttempt":2}}}}`
+	got := hostUpRepair(context.Background(), opClient2061{by: map[string]string{"HostUpWorkerRepair": body}}, "app", "w1")
+	b, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"other-host", "2026-01-01T00:00:00Z", "2026-01-01T00:00:01Z"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("missing %s from %s", want, b)
+		}
 	}
 }

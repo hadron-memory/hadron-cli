@@ -2,11 +2,13 @@ package cmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHostStatusLeaveAloneAndUnknown3476(t *testing.T) {
@@ -101,5 +103,51 @@ func TestHostStatusStillRefusesIncompleteLaunchProfiles3476(t *testing.T) {
 				t.Fatalf("got %v; want worker and %s", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestHostStatusLargeRosterMarkers3476(t *testing.T) {
+	var extra strings.Builder
+	extra.WriteString("    worktrees: [repo/iris]\n")
+	for i := 0; i < 105; i++ {
+		fmt.Fprintf(&extra, "  worker%03d:\n    family: codex\n    launch: [x]\n    worktrees: [repo/w%03d]\n", i, i)
+	}
+	cfg := writeHostConfig(t, extra.String())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			OperationName string `json:"operationName"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		w.Header().Set("Content-Type", "application/json")
+		if req.OperationName == "HostRegistrations" {
+			_, _ = w.Write([]byte(`{"data":{"hostRegistrations":[]}}`))
+			return
+		}
+		time.Sleep(60 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"data":{"worker":{"id":"w","leaveAlone":true}}}`))
+	}))
+	defer srv.Close()
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"team", "host", "status", "--config", cfg, "--server", srv.URL, "--json"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Workers []struct {
+			Worker     string `json:"worker"`
+			LeaveAlone *bool  `json:"leaveAlone"`
+		} `json:"workers"`
+	}
+	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Workers) != 106 {
+		t.Fatalf("got %d workers", len(got.Workers))
+	}
+	for _, w := range got.Workers {
+		if w.LeaveAlone == nil || !*w.LeaveAlone {
+			t.Fatalf("worker %s missing marker", w.Worker)
+		}
 	}
 }
