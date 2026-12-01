@@ -3,7 +3,10 @@ package hostpoller
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -228,5 +231,106 @@ func writeFile3524(t *testing.T, path, body string) {
 	}
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A tree the poller dirties would refuse its next reset and its removal.
+func TestStartKeepsAGitWorktreeCleanWhenItWritesTheHook3524(t *testing.T) {
+	r, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) { gitInit3524(t, dir) })
+	if r.outcome != Succeeded {
+		t.Fatalf("%+v", r)
+	}
+	if got := stopCommands(t, claudeHookFile(dir)); len(got) != 1 {
+		t.Fatalf("stop hooks = %q", got)
+	}
+	if status := git3524(t, dir, "status", "--porcelain", "--untracked-files=all"); status != "" {
+		t.Fatalf("the worktree is dirty: %q", status)
+	}
+}
+
+func TestStartNeverEditsATrackedSettingsFile3524(t *testing.T) {
+	r, rec, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+		gitInit3524(t, dir)
+		writeFile3524(t, claudeHookFile(dir), `{}`)
+		git3524(t, dir, "add", "-f", ".claude/settings.local.json")
+		git3524(t, dir, "commit", "-qm", "settings")
+	})
+	if r.outcome != Succeeded || len(rec.specs) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	if b, _ := os.ReadFile(claudeHookFile(dir)); string(b) != `{}` {
+		t.Fatalf("a tracked file was edited: %s", b)
+	}
+}
+
+// A repository that un-ignores the file outranks info/exclude: nothing is
+// written rather than leave the tree dirty.
+func TestStartWritesNothingWhenTheFileCannotBeIgnored3524(t *testing.T) {
+	r, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+		gitInit3524(t, dir)
+		writeFile3524(t, filepath.Join(dir, ".gitignore"), "!.claude/settings.local.json\n")
+		git3524(t, dir, "add", ".gitignore")
+		git3524(t, dir, "commit", "-qm", "ignore")
+	})
+	if r.outcome != Succeeded {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := os.Stat(claudeHookFile(dir)); !os.IsNotExist(err) {
+		t.Fatalf("written although Git would show it: %v", err)
+	}
+}
+
+func TestMergeModelHookCreatesAndKeepsAnEmptyFile3524(t *testing.T) {
+	for _, old := range []string{"", " \n", "{}"} {
+		b, changed, err := mergeModelHook([]byte(old))
+		if err != nil || !changed || !strings.Contains(string(b), wantHookCommand) {
+			t.Fatalf("%q: %v %v %s", old, changed, err, b)
+		}
+	}
+}
+
+func TestRelaunchPathWritesTheHookToo3524(t *testing.T) {
+	spec, err := orcaProfileLaunchSpec("iris", WorkerConfig{DiskTmp: t.TempDir()}, "/wt", "", "", claudeProf, claudeAcct, Bind{})
+	if err != nil || spec.ModelHook != (modelHookTarget{root: "/wt", rel: claudeHookRel, worktree: true}) {
+		t.Fatalf("%+v %v", spec.ModelHook, err)
+	}
+}
+
+func gitInit3524(t *testing.T, dir string) {
+	t.Helper()
+	git3524(t, dir, "init", "-q")
+	git3524(t, dir, "commit", "-q", "--allow-empty", "-m", "base")
+}
+
+func git3524(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// The bind learns which tool's session id names its transcript; an inherited
+// value never reaches a launch.
+func TestStartMarksTheLaunchForTranscriptRecording3524(t *testing.T) {
+	for tool, c := range map[string]struct {
+		prof LauncherProfile
+		acct AccountProfile
+	}{
+		"claude": {claudeProf, claudeAcct},
+		"codex":  {LauncherProfile{Family: "codex", Mode: ModeLong, Account: "a"}, codexAcct},
+	} {
+		args := map[string]any{"family": tool}
+		_, rec, _ := hookStart(t, c.prof, c.acct, args, nil)
+		if len(rec.specs) != 1 || !slices.Contains(rec.specs[0].Env, "HADRON_RECORD_TRANSCRIPT="+tool) {
+			t.Fatalf("%s: %+v", tool, rec.specs)
+		}
+	}
+	env := agentEnv([]string{"HADRON_RECORD_TRANSCRIPT=claude", "KEEP=1"}, hostKey)
+	if !reflect.DeepEqual(env, []string{"KEEP=1"}) {
+		t.Fatalf("env = %q", env)
 	}
 }
