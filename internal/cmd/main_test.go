@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/cmd/team"
+	"github.com/hadron-memory/hadron-cli/internal/testagentpid"
 )
 
 // #498 — every command-level test in this package runs with the worktree
@@ -32,6 +33,12 @@ import (
 //
 // "No binding" is a state that has to be ESTABLISHED, not assumed.
 func TestMain(m *testing.M) {
+	// cli#3516: no test may signal the agent running the suite. Refuse to run
+	// rather than run with the agent's pid in reach.
+	if err := testagentpid.Clear(); err != nil {
+		fmt.Fprintf(os.Stderr, "agent pid sandbox: %v\n", err)
+		os.Exit(1)
+	}
 	dir, err := os.MkdirTemp("", "hadron-cmd-tests-")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "sandbox: %v\n", err)
