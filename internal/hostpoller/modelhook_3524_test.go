@@ -1,0 +1,232 @@
+package hostpoller
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// cli#3524: the poller writes the model-report Stop hook into the worktree's
+// per-tool config, merged and never overwritten, and its first prompt passes
+// the bind's --model only for a full model id.
+
+// hookStart runs one worker.start whose worktree directory exists (the fake
+// host only pretends), after seed has prepared it.
+func hookStart(t *testing.T, prof LauncherProfile, acct AccountProfile, args map[string]any, seed func(worktree string)) (report, *recordedOrca, string) {
+	t.Helper()
+	p, srv, _ := testPoller(t)
+	orcaWorker(p, filepath.Join(t.TempDir(), "disk"), prof, acct)
+	rec := &recordedOrca{}
+	p.EnableOrcaLaunch(rec.launch, ConfigProfiles{Cfg: p.startCfg})
+	dir := p.startCfg.WorktreePath("repo/iris")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if seed != nil {
+		seed(dir)
+	}
+	srv.notDone["s1"] = 2
+	op := startOp()
+	for k, v := range args {
+		op.Args[k] = v
+	}
+	srv.batches = [][]Operation{{op}}
+	step(t, p)
+	return only(t, srv), rec, dir
+}
+
+// stopCommands are the commands of the file's Stop hooks.
+func stopCommands(t *testing.T, path string) []string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("hook config not written: %v", err)
+	}
+	var cfg struct {
+		Hooks struct {
+			Stop []struct {
+				Hooks []struct {
+					Type    string `json:"type"`
+					Command string `json:"command"`
+				} `json:"hooks"`
+			} `json:"Stop"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatalf("hook config is not JSON: %v\n%s", err, b)
+	}
+	var out []string
+	for _, g := range cfg.Hooks.Stop {
+		for _, h := range g.Hooks {
+			if h.Type != "command" {
+				t.Fatalf("hook type %q", h.Type)
+			}
+			out = append(out, h.Command)
+		}
+	}
+	return out
+}
+
+const wantHookCommand = "hadron team session sync-model --hook"
+
+func claudeHookFile(dir string) string { return filepath.Join(dir, ".claude", "settings.local.json") }
+
+func TestStartWithAFullModelWritesTheHookAndBindsTheModel3524(t *testing.T) {
+	r, rec, dir := hookStart(t, claudeProf, claudeAcct, map[string]any{"model": "claude-sonnet-5-5"}, nil)
+	if r.outcome != Succeeded || len(rec.specs) != 1 {
+		t.Fatalf("report %+v, launches %d", r, len(rec.specs))
+	}
+	if got := stopCommands(t, claudeHookFile(dir)); len(got) != 1 || got[0] != wantHookCommand {
+		t.Fatalf("stop hooks = %q", got)
+	}
+	if !strings.Contains(rec.specs[0].Prompt, "--model claude-sonnet-5-5 ") {
+		t.Fatalf("prompt = %q", rec.specs[0].Prompt)
+	}
+}
+
+func TestStartWithAnAliasWritesTheHookAndBindsNoModel3524(t *testing.T) {
+	for name, args := range map[string]map[string]any{
+		"tier":          {"tier": "mid"},
+		"alias model":   {"model": "sonnet"},
+		"profile alias": {"effort": "HIGH"}, // claudeProf launches "opus"
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, rec, dir := hookStart(t, claudeProf, claudeAcct, args, nil)
+			if r.outcome != Succeeded || len(rec.specs) != 1 {
+				t.Fatalf("report %+v, launches %d", r, len(rec.specs))
+			}
+			if got := stopCommands(t, claudeHookFile(dir)); len(got) != 1 || got[0] != wantHookCommand {
+				t.Fatalf("stop hooks = %q", got)
+			}
+			// The agent still launches the alias; only the bind says nothing.
+			if argv := strings.Join(rec.specs[0].Argv, " "); !strings.Contains(argv, "--model ") {
+				t.Fatalf("argv = %q", argv)
+			}
+			if strings.Contains(rec.specs[0].Prompt, "--model") || !strings.Contains(rec.specs[0].Prompt, "--family claude") {
+				t.Fatalf("prompt = %q", rec.specs[0].Prompt)
+			}
+		})
+	}
+}
+
+func TestStartMergesTheHookIntoExistingClaudeSettings3524(t *testing.T) {
+	const existing = `{
+  "env": {"KEEP": "me"},
+  "big": 12345678901234567890,
+  "hooks": {
+    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "guard"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "other-stop"}]}]
+  }
+}`
+	r, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+		writeFile3524(t, claudeHookFile(dir), existing)
+	})
+	if r.outcome != Succeeded {
+		t.Fatalf("%+v", r)
+	}
+	if got := stopCommands(t, claudeHookFile(dir)); strings.Join(got, "|") != "other-stop|"+wantHookCommand {
+		t.Fatalf("stop hooks = %q", got)
+	}
+	b, _ := os.ReadFile(claudeHookFile(dir))
+	for _, keep := range []string{`"KEEP": "me"`, "12345678901234567890", `"PreToolUse"`, `"matcher": "Bash"`, `"guard"`} {
+		if !strings.Contains(string(b), keep) {
+			t.Fatalf("existing setting %s did not survive:\n%s", keep, b)
+		}
+	}
+}
+
+func TestStartWritesTheHookOnceOnly3524(t *testing.T) {
+	const existing = `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"hadron team session sync-model --hook"}]}]}}`
+	_, _, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+		writeFile3524(t, claudeHookFile(dir), existing)
+	})
+	if b, _ := os.ReadFile(claudeHookFile(dir)); string(b) != existing {
+		t.Fatalf("a file that already has the hook was rewritten:\n%s", b)
+	}
+}
+
+func TestStartNeverOverwritesSettingsItCannotMerge3524(t *testing.T) {
+	for name, existing := range map[string]string{
+		"not JSON":          `{"env": `,
+		"not an object":     `["a"]`,
+		"null":              `null`,
+		"trailing content":  `{} {}`,
+		"hooks not object":  `{"hooks": "x"}`,
+		"Stop not an array": `{"hooks": {"Stop": {"a": 1}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, rec, dir := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+				writeFile3524(t, claudeHookFile(dir), existing)
+			})
+			if r.outcome != Succeeded || len(rec.specs) != 1 {
+				t.Fatalf("a report hook must never block a start: %+v", r)
+			}
+			if b, _ := os.ReadFile(claudeHookFile(dir)); string(b) != existing {
+				t.Fatalf("overwritten:\n%s", b)
+			}
+		})
+	}
+}
+
+// The worktree is the agent's to write: a symlink must never send the
+// poller's write somewhere else.
+func TestStartNeverWritesTheHookThroughASymlink3524(t *testing.T) {
+	for name, link := range map[string]func(dir, outside string) (string, string){
+		"the directory": func(dir, outside string) (string, string) { return outside, filepath.Join(dir, ".claude") },
+		"the file": func(dir, outside string) (string, string) {
+			_ = os.MkdirAll(filepath.Join(dir, ".claude"), 0o700)
+			return filepath.Join(outside, "settings.local.json"), claudeHookFile(dir)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			outside := t.TempDir()
+			writeFile3524(t, filepath.Join(outside, "settings.local.json"), `{}`)
+			r, _, _ := hookStart(t, claudeProf, claudeAcct, nil, func(dir string) {
+				from, to := link(dir, outside)
+				if err := os.Symlink(from, to); err != nil {
+					t.Skip(err)
+				}
+			})
+			if r.outcome != Succeeded {
+				t.Fatalf("%+v", r)
+			}
+			if b, _ := os.ReadFile(filepath.Join(outside, "settings.local.json")); string(b) != `{}` {
+				t.Fatalf("written through a symlink: %s", b)
+			}
+		})
+	}
+}
+
+func TestStartWritesTheCodexHookUnderTheAccountsHome3524(t *testing.T) {
+	home := t.TempDir()
+	writeFile3524(t, filepath.Join(home, "hooks.json"), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"keep"}]}]}}`)
+	prof := LauncherProfile{Family: "codex", Mode: ModeLong, Account: "a"}
+	r, rec, dir := hookStart(t, prof, AccountProfile{Bin: "codex", CodexHome: home}, map[string]any{"family": "codex", "model": "gpt-6.1-sol"}, nil)
+	if r.outcome != Succeeded || len(rec.specs) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	if got := stopCommands(t, filepath.Join(home, "hooks.json")); len(got) != 1 || got[0] != wantHookCommand {
+		t.Fatalf("stop hooks = %q", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, "hooks.json")); !strings.Contains(string(b), `"keep"`) {
+		t.Fatalf("existing hook lost: %s", b)
+	}
+	if !strings.Contains(rec.specs[0].Prompt, "--model gpt-6.1-sol ") {
+		t.Fatalf("prompt = %q", rec.specs[0].Prompt)
+	}
+	if _, err := os.Stat(claudeHookFile(dir)); !os.IsNotExist(err) {
+		t.Fatalf("a Codex start wrote Claude settings: %v", err)
+	}
+}
+
+func writeFile3524(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
