@@ -2,6 +2,7 @@ package hostrelaunch
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -118,5 +119,49 @@ func TestUnprovenExitFallsBackToCrashBudget3482(t *testing.T) {
 	rec := f.store.rows[f.target.WorkerID]
 	if len(rec.Attempts) != 1 || len(rec.Resets) != 0 {
 		t.Fatalf("unproven exit: %+v", rec)
+	}
+}
+
+func TestAttemptBudgetMixedHistories3526(t *testing.T) {
+	f := newFixture(t)
+	for n := 1; n <= 2; n++ {
+		f.launched = false
+		if r := f.run(t, uint64(2*n-1)); r.Reason != Pending {
+			t.Fatal(r)
+		}
+		r := f.run(t, uint64(2*n))
+		if r.Attempt != n || budget3526(r) != "crash" {
+			t.Errorf("crash %d: %+v budget=%q", n, r, budget3526(r))
+		}
+	}
+	f.runner.ExitProof = func(context.Context, Target) (bool, error) { return true, nil }
+	for n := 1; n <= 2; n++ {
+		f.launched = false
+		r := f.run(t, uint64(n+4))
+		if r.Attempt != n || budget3526(r) != "proven-reset" {
+			t.Errorf("reset %d: %+v budget=%q", n, r, budget3526(r))
+		}
+	}
+}
+
+func budget3526(r Result) string {
+	v := reflect.ValueOf(r).FieldByName("AttemptBudget")
+	if !v.IsValid() || v.Kind() != reflect.String {
+		return ""
+	}
+	return v.String()
+}
+
+func TestAttemptBudgetBeforeClassificationAndSaveFailure3526(t *testing.T) {
+	f := newFixture(t)
+	first := f.run(t, 1)
+	if first.Attempt != 0 || budget3526(first) != "" {
+		t.Fatalf("pending: %+v", first)
+	}
+	f.store.fail = true
+	f.runner.Sweep = 2
+	r, err := f.runner.Execute(context.Background(), f.target)
+	if err == nil || r.Attempt != 1 || budget3526(r) != "crash" || f.starts != 0 || len(f.store.rows[f.target.WorkerID].Attempts) != 0 {
+		t.Fatalf("failed save is a candidate, not a durable charge: result=%+v err=%v", r, err)
 	}
 }
