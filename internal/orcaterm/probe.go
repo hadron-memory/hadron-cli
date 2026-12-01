@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // ComposerText is the text typed into a recognized composer: Orca's draft
@@ -109,11 +110,12 @@ func ContextLeft(sc *Screen, family string) (percent int, measure ContextMeasure
 
 // footer is the lines under the composer, newest first: below Claude Code's
 // bottom rule (claudeBox, the box the composer parser reads too) or below
-// Codex's `›` prompt line. Both harnesses draw their
+// Codex's composer line (codexComposerLine). Both harnesses draw their
 // context figure there, however many lines the footer has; a figure higher up
 // is transcript text (a reply quoting a footer), not the harness's own. No
 // composer on screen is no footer: two rules with no `❯ ` prompt opening the
-// box between them are transcript (cli#3465 blind F1).
+// box between them are transcript (cli#3465 blind F1), and so is a `›` line
+// with anything but footer under it (cli#3497).
 func footer(tail []string, family string) []string {
 	below := -1
 	switch family {
@@ -122,7 +124,7 @@ func footer(tail []string, family string) []string {
 			below = closing
 		}
 	case "codex":
-		below = lastPromptLine(tail)
+		below = codexComposerLine(tail)
 	}
 	if below < 0 {
 		return nil
@@ -132,6 +134,41 @@ func footer(tail []string, family string) []string {
 		out = append(out, tail[i])
 	}
 	return out
+}
+
+// codexNotice is a transient notice line a footer may carry under Codex's
+// composer, by its leading glyph. The set is closed: a line under the `›`
+// line that is neither footer nor one of these makes the screen read "not
+// shown", a visible miss, never a guess.
+var codexNotice = regexp.MustCompile(`^[✓✔⚠※⧉] `)
+
+// codexComposerLine is the index of Codex's composer line: the last column-0
+// `›` line, but only when every non-blank line below it is an indented
+// footer-shaped line (the shapes codexFooterOnly accepts, the context figure,
+// or a notice). Codex
+// also draws transcript prompts and menu options with `›`; under those sit a
+// reply or more options, so a hidden composer is -1 (cli#3497). Orca blanks
+// a draft's text in the tail, so a multi-line draft's continuation lines are
+// blank and keep the anchor.
+func codexComposerLine(tail []string) int {
+	at := lastPromptLine(tail)
+	if at < 0 {
+		return -1
+	}
+	for _, l := range tail[at+1:] {
+		s := squash(l)
+		if s == "" {
+			continue
+		}
+		// A footer line is indented; a transcript item ("• …") starts at
+		// column 0, whatever it quotes.
+		indented := strings.TrimLeftFunc(l, unicode.IsSpace) != l
+		if indented && (codexFooterOnly([]string{s}) || codexContextLeft.MatchString(s) || codexNotice.MatchString(s)) {
+			continue
+		}
+		return -1
+	}
+	return at
 }
 
 var (
@@ -170,7 +207,7 @@ func ShownModel(sc *Screen, family string) (model string, ok bool) {
 			}
 		}
 	case "codex":
-		at := lastPromptLine(sc.Tail)
+		at := codexComposerLine(sc.Tail)
 		if at < 0 {
 			return "", false
 		}
