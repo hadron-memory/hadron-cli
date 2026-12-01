@@ -171,6 +171,10 @@ func TestPeriodicRelaunchUsesTwoSweepsFreshPromptAndTracksOpenSession2060(t *tes
 		t.Fatalf("launches=%d", len(f.launches))
 	}
 	s := f.launches[0]
+	// cli#3524: a relaunch installs the model-report hook too.
+	if got := stopCommands(t, claudeHookFile(f.p.startCfg.WorktreePath("repo/iris"))); len(got) != 1 || got[0] != wantHookCommand {
+		t.Fatalf("stop hooks = %q", got)
+	}
 	if !strings.Contains(s.Prompt, "session is still open") || !strings.Contains(s.Prompt, "session recover") || strings.Contains(s.Prompt, "session start") || strings.Contains(strings.Join(s.Argv, " "), "--resume") {
 		t.Fatalf("unsafe prompt/argv: %+v", s)
 	}

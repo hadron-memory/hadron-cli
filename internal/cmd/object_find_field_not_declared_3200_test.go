@@ -82,7 +82,7 @@ func TestObjectFindFieldNotDeclared3200(t *testing.T) {
 // given and reads no schema first.
 func TestObjectFindSendsUndeclaredFieldUnchecked3200(t *testing.T) {
 	gql, captured := captureGraphQL(t, map[string]string{
-		"FindObjects": `{"data":{"findObjects":{"objects":[{"id":"o1","type":"competitor"}],"total":1}}}`,
+		"FindObjectsWithNotice": `{"data":{"findObjects":{"objects":[{"id":"o1","type":"competitor"}],"total":1}}}`,
 	})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
@@ -93,9 +93,9 @@ func TestObjectFindSendsUndeclaredFieldUnchecked3200(t *testing.T) {
 		t.Fatalf("execute: %v", err)
 	}
 	if len(captured) != 1 {
-		t.Errorf("want only FindObjects on the wire, got %d operations", len(captured))
+		t.Errorf("want only FindObjectsWithNotice on the wire, got %d operations", len(captured))
 	}
-	sent := string(captured["FindObjects"])
+	sent := string(captured["FindObjectsWithNotice"])
 	for _, field := range []string{"nobodyDeclaredMatch", "nobodyDeclaredWhere", "nobodyDeclaredSort"} {
 		if !strings.Contains(sent, field) {
 			t.Errorf("%s was not sent: %s", field, sent)

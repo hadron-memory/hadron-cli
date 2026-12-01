@@ -40,6 +40,7 @@ func noBindingRefusal(what string, asMe bool) error {
 
 type resumeFlags struct {
 	pick, tool, host, model, transcript string
+	transcriptGiven                     bool // --transcript was passed (cli#3524)
 	description, family                 *string
 	effort                              *gen.EffortLevel // cli#2206: reported on a resume only when --effort is given
 }
@@ -138,6 +139,7 @@ func runSessionResume(cmd *cobra.Command, f *cmdutil.Factory, rf resumeFlags) er
 	// hadron-cli#3523: a bare alias is not a model id. A resume carries no
 	// launch grant, so the not-applied case never reaches here.
 	rf.model = bindModel(f.IOStreams.ErrOut, rf.model, false)
+	rf.transcript = bindTranscript(f.IOStreams.ErrOut, rf.transcript, rf.transcriptGiven)
 	resp, err := gen.ResumeTeamSession(ctx, client, &gen.ResumeSessionInput{
 		Session:     pick,
 		Description: rf.description, Family: rf.family,

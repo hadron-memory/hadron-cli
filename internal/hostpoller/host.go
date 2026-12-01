@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
+	"github.com/hadron-memory/hadron-cli/internal/modelreport"
 )
 
 // Host is everything the poller does to the machine: git worktrees and agent
@@ -80,7 +81,7 @@ type WorktreeState struct {
 // Orca agent's tree (Rook's §10 P2 on #2167): that pid is an ancestor of
 // every agent it launches, so passing it on could let a launched agent end
 // the poller's own host agent. An Orca launch sets its own.
-var scrubbedEnv = []string{HostKeyEnv, "HADRON_TOKEN", "HADRON_LAUNCH_GRANT", StartSettingsAppliedEnvVar, delivery.AgentPIDEnv}
+var scrubbedEnv = []string{HostKeyEnv, "HADRON_TOKEN", "HADRON_LAUNCH_GRANT", StartSettingsAppliedEnvVar, delivery.AgentPIDEnv, modelreport.RecordTranscriptEnv}
 
 // agentEnv builds a launched agent's environment from the poller's: every
 // variable but the scrubbed ones and any whose value carries the host key,

@@ -64,7 +64,7 @@ func TestWorkerStartLaunchesThroughOrcaFromTheProfile2058(t *testing.T) {
 		t.Fatalf("dir %q title %q", s.Dir, s.Title)
 	}
 	want := []string{"HADRON_LAUNCH_GRANT=hlg_grant", "TMPDIR=" + disk, "CLAUDE_CODE_TMPDIR=" + disk,
-		"NODE_COMPILE_CACHE=" + filepath.Join(disk, "node-compile-cache"), "CODEX_HOME=/acct/home"}
+		"NODE_COMPILE_CACHE=" + filepath.Join(disk, "node-compile-cache"), "CODEX_HOME=/acct/home", "HADRON_RECORD_TRANSCRIPT=codex"}
 	if !reflect.DeepEqual(s.Env, want) {
 		t.Fatalf("env = %q", s.Env)
 	}
