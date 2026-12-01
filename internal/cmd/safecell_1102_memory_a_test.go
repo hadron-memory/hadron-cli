@@ -58,7 +58,7 @@ func TestSafeCell1102MemoryShareLs(t *testing.T) {
 	user := func(id, name, email string) string {
 		return `{"id":"` + id + `","name":"` + name + `","email":"` + email + `","handle":"h"}`
 	}
-	resp := `{"data":{"memory":{"id":"` + memRaw1102 + `","shares":[
+	resp := `{"data":{"memory":{"id":"` + memRaw1102 + `","canSeeShares":true,"shares":[
 		{"role":"reader","createdAt":"2026-06-19T00:00:00Z","grantee":` + user("usr1", evilJSON1102, "e@acme.com") + `},
 		{"role":"writer","createdAt":"2026-06-19T00:00:00Z","grantee":` + user("usr2", "plain", longJSON1102) + `}]}}}`
 	text, js := runBoth1102(t, map[string]string{"MemoryShares": resp}, "memory", "share", "ls", memRaw1102)

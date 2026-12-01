@@ -56,7 +56,7 @@ func TestShareList3565NotVisibleIsExit8(t *testing.T) {
 				if err == nil {
 					t.Fatalf("exit 0 for a list the caller may not see; stdout:\n%s", stdout)
 				}
-				if got := exitcode.FromError(err); got != exitcode.Forbidden {
+				if got := exitCodeFor(err); got != exitcode.Forbidden {
 					t.Errorf("exit code = %d, want %d (Forbidden): %v", got, exitcode.Forbidden, err)
 				}
 				if err.Error() != refusal3565 {
@@ -149,6 +149,9 @@ func splitOperations3565(src string) []string {
 	var ops []string
 	cur := ""
 	for _, line := range strings.Split(src, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue // a comment may name the field without selecting it
+		}
 		if strings.HasPrefix(line, "query ") || strings.HasPrefix(line, "mutation ") || strings.HasPrefix(line, "subscription ") || strings.HasPrefix(line, "fragment ") {
 			if cur != "" {
 				ops = append(ops, cur)
@@ -168,4 +171,19 @@ func firstLine3565(s string) string {
 		return s[:i]
 	}
 	return s
+}
+
+// A server without the field refuses the document; that refusal is passed on,
+// never turned into an empty list (cli#3565: no fallback).
+func TestShareList3565ServerWithoutTheFieldIsNeverAnEmptyList(t *testing.T) {
+	resp := `{"errors":[{"message":"Cannot query field \"canSeeShares\" on type \"Memory\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	for _, asJSON := range []bool{false, true} {
+		stdout, err := runShareList3565(t, resp, asJSON)
+		if err == nil {
+			t.Fatalf("json=%v: exit 0 against a server without canSeeShares; stdout:\n%s", asJSON, stdout)
+		}
+		if stdout != "" {
+			t.Errorf("json=%v: nothing may reach stdout, got %q", asJSON, stdout)
+		}
+	}
 }
