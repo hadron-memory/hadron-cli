@@ -145,3 +145,48 @@ func TestSessionResumeRecordsTheLaunchedToolsTranscript3524(t *testing.T) {
 		t.Errorf("stderr = %q", stderr)
 	}
 }
+
+// Pin (g): a match reached only through a symlinked directory below the
+// transcript root lies outside it, so it is not recorded.
+func TestSessionStartRecordsNothingOutsideTheTranscriptRoot3524(t *testing.T) {
+	for _, tool := range []string{"claude", "codex"} {
+		claudeFile, codexFile := transcripts3524(t)
+		file := map[string]string{"claude": claudeFile, "codex": codexFile}[tool]
+		dir := filepath.Dir(file)
+		outside := filepath.Join(t.TempDir(), "moved")
+		if err := os.Rename(dir, outside); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, dir); err != nil {
+			t.Skip(err)
+		}
+		t.Setenv(recordEnvVar3524, tool)
+		in, stderr := bindModelStart(t, "")
+		if got, sent := in["transcriptPath"]; sent {
+			t.Errorf("%s: transcriptPath sent: %#v", tool, got)
+		}
+		if stderr != noteNoFile3524 {
+			t.Errorf("%s: stderr = %q, want %q", tool, stderr, noteNoFile3524)
+		}
+	}
+}
+
+// The root itself may be a symlink (account profiles share one projects
+// directory that way): it is still the tool's transcript root, the one
+// `sync-model` resolves too.
+func TestSessionStartFollowsASymlinkedTranscriptRoot3524(t *testing.T) {
+	claudeFile, _ := transcripts3524(t)
+	root := filepath.Dir(filepath.Dir(claudeFile))
+	shared := filepath.Join(t.TempDir(), "shared")
+	if err := os.Rename(root, shared); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(shared, root); err != nil {
+		t.Skip(err)
+	}
+	t.Setenv(recordEnvVar3524, "claude")
+	in, _ := bindModelStart(t, "")
+	if in["transcriptPath"] != claudeFile {
+		t.Errorf("transcriptPath = %#v, want %s", in["transcriptPath"], claudeFile)
+	}
+}

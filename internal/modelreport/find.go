@@ -23,6 +23,10 @@ var nativeIDRE = regexp.MustCompile(`^[0-9A-Fa-f-]{16,64}$`)
 // Codex's rollout-…-<CODEX_THREAD_ID>.jsonl under
 // $CODEX_HOME/sessions/<year>/<month>/<day>/. ok only when exactly one
 // regular file matches: it never picks among several, or by age.
+//
+// The search is confined to the tool's transcript root (projects or sessions,
+// as DefaultRoots names it). The root itself may be a symlink; no symlink below
+// it is followed, so nothing outside it can match.
 func OwnTranscript(tool string) (string, bool) {
 	var idVar, rootVar, rootDir, sub string
 	var depth int
