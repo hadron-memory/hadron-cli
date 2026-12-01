@@ -188,10 +188,18 @@ func PromptLineIsEmpty(lines []string, family string) bool {
 	return false
 }
 
+// codexDefaultRow is a row Codex 0.171.0 draws on its own between the status
+// row and the footer; every capture so far has it under a status row ending
+// in "Main" (cli#3528). Only this exact text is footer: what draws it is not
+// established (the held workers had spawned no sub-agent, and Codex's
+// collaboration modes are named "Plan" and "Default"), so a sibling such as
+// "[plan]" stays unrecognized until a capture shows it.
+const codexDefaultRow = "[default]"
+
 func codexFooterOnly(lines []string) bool {
 	for _, l := range lines {
 		s := squash(l)
-		if s != "" && s != "? for shortcuts" && !strings.Contains(s, " · ") {
+		if s != "" && s != "? for shortcuts" && s != codexDefaultRow && !strings.Contains(s, " · ") {
 			return false
 		}
 	}
