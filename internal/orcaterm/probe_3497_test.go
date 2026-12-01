@@ -22,6 +22,13 @@ func TestCodexContextNeedsARecognizedComposer3497(t *testing.T) {
 	if pct, m, ok := ContextLeft(hiddenComposer("62% context left · ? for shortcuts"), "codex"); ok {
 		t.Fatalf("ContextLeft = %d, %q, true under a transcript › line; want not shown", pct, m)
 	}
+	// A one-line reply quoting the whole footer is footer-shaped once
+	// squashed, but a transcript item starts at column 0 and a footer line is
+	// indented.
+	oneLine := probeScreen("› what does the footer say?", "• 62% context left · ? for shortcuts")
+	if pct, m, ok := ContextLeft(oneLine, "codex"); ok {
+		t.Fatalf("ContextLeft = %d, %q, true under a one-line reply; want not shown", pct, m)
+	}
 	if pct, m, ok := ContextLeft(scratchScreen(t, "x24-model-menu"), "codex"); ok {
 		t.Fatalf("ContextLeft on the model menu = %d, %q, true; want not shown", pct, m)
 	}
