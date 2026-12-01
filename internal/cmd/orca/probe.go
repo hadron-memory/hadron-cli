@@ -426,7 +426,7 @@ which one percentLeft is:
                       draws it only when the figure is low, so most of the time
                       this answers unknown (not_shown).
 
-A worker named reset must be addressed by its terminal id.
+A worker named reset can be reached by its terminal id or worker id.
 
 percentLeft and measure are both set, or both null with a reason. Only the
 footer under the prompt box counts, never a figure higher up in the

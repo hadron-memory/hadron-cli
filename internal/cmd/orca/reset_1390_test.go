@@ -306,7 +306,7 @@ func TestResetHelpNamesEveryRefusal1390(t *testing.T) {
 
 func TestContextHelpExplainsResetName1390(t *testing.T) {
 	long := newCmdContext(newRig(t).f, Env{}).Long
-	if !strings.Contains(long, "worker named reset") || !strings.Contains(long, "terminal id") {
+	if !strings.Contains(long, "worker named reset can be reached by its terminal id or worker id") {
 		t.Fatalf("context help must explain how to probe a worker named reset: %s", long)
 	}
 	if list, note := strings.Index(long, "until_auto_compact"), strings.Index(long, "worker named reset"); list < 0 || note < list {
