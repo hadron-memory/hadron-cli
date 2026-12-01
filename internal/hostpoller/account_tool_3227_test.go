@@ -12,6 +12,9 @@ import (
 
 func toolAccount3227(t *testing.T, body string) hostfacts.Entry {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses Unix program and account paths")
+	}
 	dir, err := os.MkdirTemp(toolTempRoot3227(), "acct-3227-")
 	if err != nil {
 		t.Fatal(err)
