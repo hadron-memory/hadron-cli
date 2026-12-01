@@ -1,6 +1,7 @@
 package team
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -101,7 +102,11 @@ func TestSettingsCheckKeepsEveryAssignment3534(t *testing.T) {
 				t.Fatalf("row keys moved: %v", keys)
 			}
 			for k, want := range map[string]string{"status": `"DRIFT"`, "reasons": `["ACCOUNT_UNKNOWN"]`, "effective": "null", "source": "null"} {
-				if got := string(bad[k]); got != want {
+				var c bytes.Buffer
+				if err := json.Compact(&c, bad[k]); err != nil {
+					t.Fatal(err)
+				}
+				if got := c.String(); got != want {
 					t.Fatalf("unresolved row %s = %s, want %s\n%s", k, got, want, out)
 				}
 			}
@@ -123,7 +128,7 @@ func TestSettingsCheckUnresolvedHumanRow3534(t *testing.T) {
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Fields(l)
 		if len(f) > 0 && f[0] == "w-bad" {
-			if strings.Join(f[1:], " ") != "- DRIFT unknown ACCOUNT_UNKNOWN -" {
+			if strings.Join(f[1:], " ") != "— DRIFT unknown ACCOUNT_UNKNOWN -" {
 				t.Fatalf("unresolved human row %q", l)
 			}
 			return
@@ -137,12 +142,12 @@ func TestSettingsCheckSetupRefusals3534(t *testing.T) {
 	const hostMsg = "App uses HOST-sourced setup; use --config <host.yaml>; no workers were checked"
 	env := doctorEnv3236(true, "ext4")
 	env.Setup = setup3534("HOST", hostProfileAvailable, hostAssignmentDTO{WorkerID: "w", Family: "claude"})
-	_, err := settingsPlatformConfig(t.Context(), env, "h")
+	_, _, err := settingsPlatformConfig(t.Context(), env, "h")
 	if exitcode.FromError(err) != exitcode.Conflict || err.Error() != hostMsg {
 		t.Fatalf("HOST source: %v (exit %d), want exit 5 %q", err, exitcode.FromError(err), hostMsg)
 	}
 	env.Setup = setup3534("SERVER", hostProfileUnavailable, hostAssignmentDTO{WorkerID: "w", Family: "claude"})
-	_, err = settingsPlatformConfig(t.Context(), env, "h")
+	_, _, err = settingsPlatformConfig(t.Context(), env, "h")
 	if exitcode.FromError(err) != exitcode.Conflict || err == nil || err.Error() == hostMsg || strings.Contains(err.Error(), "host setup or") {
 		t.Fatalf("unavailable profiles: %v (exit %d), want its own exit-5 refusal", err, exitcode.FromError(err))
 	}

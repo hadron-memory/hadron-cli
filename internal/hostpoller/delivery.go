@@ -118,9 +118,13 @@ func (p *Poller) wakeStep(ctx context.Context) string {
 	}
 	p.wakeRead(delivery.WakeRead{At: at, Read: delivery.StepRead, Dormant: page.Dormant, Withheld: page.Withheld})
 	for i, w := range page.Wakes {
-		r, ok := p.recipient(w.WorkerID)
-		if !ok {
-			p.log("delivery-skipped", "", "", "", "a wake for a worker not registered on this host or whose account tool is unavailable ("+w.Span()+")")
+		r, miss := p.resolveRecipient(w.WorkerID)
+		if miss == missAccountTool {
+			p.accountHeld(w.WorkerID)
+			continue
+		}
+		if miss != missNone {
+			p.log("delivery-skipped", "", "", "", "a wake for a worker not registered on this host ("+w.Span()+")")
 			continue
 		}
 		if ctx.Err() != nil {
@@ -164,6 +168,7 @@ func (p *Poller) deliverStep(ctx context.Context) {
 	if !ok {
 		return
 	}
+	p.endAccountEpisodes()
 	// The batch read is the evidence about the key's scope: wakes share the
 	// key, so a wake-only refusal beside a good batch read is that read
 	// failing, never a verdict (and never keeps an off state from healing).
@@ -270,9 +275,13 @@ func (p *Poller) batchStep(ctx context.Context) string {
 		return delivery.StepReadFailed
 	}
 	for _, b := range batches {
-		r, ok := p.recipient(b.WorkerID)
-		if !ok {
-			p.log("delivery-skipped", "", "", "", "a batch for a worker not registered on this host or whose account tool is unavailable ("+b.Span()+")")
+		r, miss := p.resolveRecipient(b.WorkerID)
+		if miss == missAccountTool {
+			p.accountHeld(b.WorkerID)
+			continue
+		}
+		if miss != missNone {
+			p.log("delivery-skipped", "", "", "", "a batch for a worker not registered on this host ("+b.Span()+")")
 			continue
 		}
 		if ctx.Err() != nil {
@@ -294,30 +303,81 @@ func (p *Poller) stepDone(read string) {
 	}
 }
 
+// recipientMiss says why a worker has no recipient.
+type recipientMiss int
+
+const (
+	missNone         recipientMiss = iota
+	missUnregistered               // not registered on this host, or not in its configuration
+	missAccountTool                // its assigned account's tool is unknown and no running tool is recorded
+)
+
 // recipient is the registered worker a batch is for, from this step's
 // registration answer and this host's configuration: its name, its
 // interface, and its worktrees as absolute paths.
 func (p *Poller) recipient(workerID string) (delivery.Recipient, bool) {
+	r, miss := p.resolveRecipient(workerID)
+	return r, miss == missNone
+}
+
+func (p *Poller) resolveRecipient(workerID string) (delivery.Recipient, recipientMiss) {
 	p.mu.Lock()
 	ref, ok := p.workerRefs[workerID]
 	p.mu.Unlock()
 	if !ok {
-		return delivery.Recipient{}, false
+		return delivery.Recipient{}, missUnregistered
 	}
 	c := p.config() // one snapshot: the lookup and the recipient see the same worker
 	w, ok := c.Worker(ref)
 	if !ok {
-		return delivery.Recipient{}, false
+		return delivery.Recipient{}, missUnregistered
 	}
 	tool := p.state.agentTool(workerID)
 	if w.accountUnavailable && tool == "" {
-		return delivery.Recipient{}, false
+		return delivery.Recipient{}, missAccountTool
 	}
 	recipient := c.Recipient(p.state, ref, workerID)
 	if tool != "" {
 		recipient.TUI = tool
 	}
-	return recipient, true
+	return recipient, missNone
+}
+
+// accountHeld says a worker's delivery is held for its account tool, once per episode (cli#3534): the
+// first held wake or batch of the episode logs delivery-account-unavailable; the rest are held silently.
+// The detail is fixed: it names no account, path or message text.
+func (p *Poller) accountHeld(workerID string) {
+	p.mu.Lock()
+	said := p.accountHolds[workerID]
+	if !said {
+		if p.accountHolds == nil {
+			p.accountHolds = map[string]bool{}
+		}
+		p.accountHolds[workerID] = true
+	}
+	p.mu.Unlock()
+	if !said && p.emit != nil {
+		p.emit(Event{Time: p.now().UTC(), Kind: "delivery-account-unavailable", WorkerID: workerID,
+			Detail: "Delivery held: the assigned account tool is unavailable; fix the local accounts file or assignment."})
+	}
+}
+
+// endAccountEpisodes ends the held episode of every worker that is no longer held for its account tool:
+// it resolves again, or it was removed. Such a worker that is held again later is said again.
+func (p *Poller) endAccountEpisodes() {
+	p.mu.Lock()
+	held := make([]string, 0, len(p.accountHolds))
+	for id := range p.accountHolds {
+		held = append(held, id)
+	}
+	p.mu.Unlock()
+	for _, id := range held {
+		if _, miss := p.resolveRecipient(id); miss != missAccountTool {
+			p.mu.Lock()
+			delete(p.accountHolds, id)
+			p.mu.Unlock()
+		}
+	}
 }
 
 // RefFor is the configured reference for a worker, matched by id, URN or

@@ -295,6 +295,8 @@ type Poller struct {
 	wakeDeliverer WakeDeliverer
 	// budgetLogged is the UTC day an exhausted wake budget was last logged.
 	budgetLogged string
+	// accountHolds is guarded by mu: the workers whose held-for-account-tool episode was said (cli#3534).
+	accountHolds map[string]bool
 
 	// Exit relaunch (cli#2161): exitWake is made by EnableRelaunch and wakes
 	// the run loop when a tracked agent exits; exited holds those agents by

@@ -493,10 +493,10 @@ func renderHostDoctor(w io.Writer, d doctorDTO) error {
 	}
 	for _, a := range d.Accounts {
 		if len(a.Problems) == 0 {
-			p("  account %s (%s): ok", output.SafeCell(a.Name), a.Family)
+			p("  account %s (%s, tool=%s): ok", output.SafeCell(a.Name), a.Family, a.Tool)
 			continue
 		}
-		p("  account %s (%s): MISSING", output.SafeCell(a.Name), a.Family)
+		p("  account %s (%s, tool=%s): MISSING", output.SafeCell(a.Name), a.Family, a.Tool)
 		for _, pr := range a.Problems {
 			p("    %s: %s", pr.Code, output.SafeCell(pr.Message))
 			fix("      ", pr.Fix)
