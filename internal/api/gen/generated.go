@@ -41022,7 +41022,7 @@ func (v *CorrectUsageCostsInput) GetWrongPriceRowId() string { return v.WrongPri
 
 // CorrectUsageCostsResponse is returned by CorrectUsageCosts on success.
 type CorrectUsageCostsResponse struct {
-	// Correct, in bounded batches, the units priced from a wrong price row (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). Platform admin only: this is a pricing act, not a payment, so the billing role is not admitted. Each unit gets a correction record (its own costMicroCents is never changed) and, where it was charged, one ledger adjustment of the difference on the account that paid, naming the correction; a charged unit whose account was deleted gets the correction and no adjustment. Units recorded before price rows were recorded on units cannot be corrected. The reason is kept for good and must hold no personal data. Call again until remaining is 0.
+	// Correct, in bounded batches, the units priced from a wrong price row (hrn:node:hadronmemory.com:specs:cor:dmo:170:06). Platform admin only: this is a pricing act, not a payment, so the billing role is not admitted. Each unit gets a correction record (its own costMicroCents is never changed) and, where it was charged, one ledger adjustment of the difference on the account that paid, naming the correction; a charged unit whose account was deleted gets the correction and no adjustment. Units with no recorded price row cannot be corrected. The reason is kept for good and must hold no personal data. Call again until remaining is 0.
 	CorrectUsageCosts *CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult `json:"correctUsageCosts"`
 }
 
