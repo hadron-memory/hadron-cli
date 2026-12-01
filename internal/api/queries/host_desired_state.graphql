@@ -37,7 +37,7 @@ query HostUpWorkerRepos($ref: ID!) {
 query HostUpWorkerRepair($ref: ID!, $appRef: ID!) {
   worker(ref: $ref, appRef: $appRef) {
     id
-    terminal { repair repairReason repairAttempt }
+    terminal { host { id } checkedAt reportedAt repair repairReason repairAttempt }
   }
 }
 

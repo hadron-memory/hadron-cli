@@ -1049,26 +1049,38 @@ proof.`,
 				App: cfg.App, Label: cfg.Label, PollIntervalSeconds: cfg.PollIntervalSeconds,
 				StateFile: cfg.StateFile, Workers: []hostStatusWorkerDTO{}, Kept: kept,
 			}
-			// Bound the whole optional marker read, not each worker's read. A
-			// slow or withheld answer leaves the remaining markers unknown.
+			// Read markers in a bounded pool under one deadline, so large hosts
+			// are not starved by serial round trips and failures remain unknown.
+			refs := cfg.WorkerRefs()
+			dto.Workers = make([]hostStatusWorkerDTO, len(refs))
 			markerCtx, cancelMarkers := context.WithTimeout(api.WithoutSession(cmd.Context()), 5*time.Second)
 			defer cancelMarkers()
-			for _, ref := range cfg.WorkerRefs() {
+			jobs := make(chan int, len(refs))
+			for i, ref := range refs {
 				w := cfg.Workers[ref]
-				var leaveAlone *bool
-				if markerCtx.Err() == nil {
-					marker, markerErr := gen.HostStatusLeaveAlone(markerCtx, srv.client, ref, cfg.App)
-					if markerErr == nil && marker != nil && marker.Worker != nil && marker.Worker.Id != "" {
-						leaveAlone = marker.Worker.LeaveAlone
-					}
-				}
 				trees := append(append([]string{}, w.Worktrees...), created[ref]...)
 				sort.Strings(trees)
-				dto.Workers = append(dto.Workers, hostStatusWorkerDTO{
-					Worker: ref, Family: w.Family, Launch: append([]string{}, w.Launch...),
-					End: append([]string{}, w.End...), Worktrees: dedupe(trees), LeaveAlone: leaveAlone,
-				})
+				dto.Workers[i] = hostStatusWorkerDTO{Worker: ref, Family: w.Family, Launch: append([]string{}, w.Launch...), End: append([]string{}, w.End...), Worktrees: dedupe(trees)}
+				jobs <- i
 			}
+			close(jobs)
+			var markerReads sync.WaitGroup
+			for i := 0; i < 16 && i < len(refs); i++ {
+				markerReads.Add(1)
+				go func() {
+					defer markerReads.Done()
+					for index := range jobs {
+						if markerCtx.Err() != nil {
+							return
+						}
+						marker, markerErr := gen.HostStatusLeaveAlone(markerCtx, srv.client, refs[index], cfg.App)
+						if markerErr == nil && marker != nil && marker.Worker != nil && marker.Worker.Id != "" {
+							dto.Workers[index].LeaveAlone = marker.Worker.LeaveAlone
+						}
+					}
+				}()
+			}
+			markerReads.Wait()
 			resp, err := gen.HostRegistrations(cmd.Context(), srv.client, cfg.App)
 			if err != nil {
 				msg := api.MapError(err).Error()

@@ -119,9 +119,12 @@ type hostUpItemDTO struct {
 }
 
 type hostUpRepairDTO struct {
-	Repair  string `json:"repair"`
-	Reason  string `json:"repairReason"`
-	Attempt int    `json:"repairAttempt"`
+	Repair     string  `json:"repair"`
+	Reason     string  `json:"repairReason"`
+	Attempt    int     `json:"repairAttempt"`
+	HostID     *string `json:"hostId"`
+	CheckedAt  string  `json:"checkedAt"`
+	ReportedAt string  `json:"reportedAt"`
 }
 
 // The terminal report is optional, masked to some readers, and replaced by
@@ -148,7 +151,11 @@ func hostUpRepair(ctx context.Context, client graphql.Client, app, worker string
 	if !valid {
 		return nil
 	}
-	return &hostUpRepairDTO{Repair: string(*t.Repair), Reason: string(*t.RepairReason), Attempt: *t.RepairAttempt}
+	var hostID *string
+	if t.Host != nil {
+		hostID = &t.Host.Id
+	}
+	return &hostUpRepairDTO{Repair: string(*t.Repair), Reason: string(*t.RepairReason), Attempt: *t.RepairAttempt, HostID: hostID, CheckedAt: t.CheckedAt, ReportedAt: t.ReportedAt}
 }
 
 func newCmdTeamHostUp(f *cmdutil.Factory) *cobra.Command {
@@ -447,7 +454,7 @@ func writeHostUp(f *cmdutil.Factory, dto hostUpDTO, appLabel func() string) erro
 			for _, it := range group.items {
 				detail := output.Dash(it.Detail)
 				if it.Repair != nil {
-					detail += fmt.Sprintf("; last recorded repair: %s, %s, attempt %d", it.Repair.Repair, it.Repair.Reason, it.Repair.Attempt)
+					detail += fmt.Sprintf("; last recorded repair: %s, %s, attempt %d, reporting host %s, checked %s, reported %s", it.Repair.Repair, it.Repair.Reason, it.Repair.Attempt, output.Dash(it.Repair.HostID), it.Repair.CheckedAt, it.Repair.ReportedAt)
 				}
 				t.Row(group.state, output.SafeCell(it.Worker), output.SafeCell(output.Dash(it.Action)), output.SafeCell(it.Reason), output.SafeCell(output.Dash(it.OperationID)), output.SafeCell(detail))
 			}

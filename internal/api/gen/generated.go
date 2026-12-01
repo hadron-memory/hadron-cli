@@ -66048,6 +66048,11 @@ func (v *HostUpWorkerRepairWorker) GetTerminal() *HostUpWorkerRepairWorkerTermin
 // server built it. It decides nothing (no check status, availability, matcher, stall rule or alarm). Judge its age
 // from checkedAt and reportedAt. Null until a host first reports; null to a reader without the Working-state gate.
 type HostUpWorkerRepairWorkerTerminal struct {
+	Host *HostUpWorkerRepairWorkerTerminalHost `json:"host"`
+	// When the host classified the terminal.
+	CheckedAt string `json:"checkedAt"`
+	// When the server stored the report.
+	ReportedAt string `json:"reportedAt"`
 	// #4247 — what the host did about this dark worker, stored for RELAUNCH_REFUSED and RELAUNCH_FAILED only. Null for the
 	// other outcomes (they are not stored) and when the report carried none; the next report replaces it.
 	Repair *WorkerTerminalRepair `json:"repair"`
@@ -66056,6 +66061,17 @@ type HostUpWorkerRepairWorkerTerminal struct {
 	// #4247 — the relaunch's attempt number, at least 1. Null exactly when repair is.
 	RepairAttempt *int `json:"repairAttempt"`
 }
+
+// GetHost returns HostUpWorkerRepairWorkerTerminal.Host, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetHost() *HostUpWorkerRepairWorkerTerminalHost {
+	return v.Host
+}
+
+// GetCheckedAt returns HostUpWorkerRepairWorkerTerminal.CheckedAt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetCheckedAt() string { return v.CheckedAt }
+
+// GetReportedAt returns HostUpWorkerRepairWorkerTerminal.ReportedAt, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminal) GetReportedAt() string { return v.ReportedAt }
 
 // GetRepair returns HostUpWorkerRepairWorkerTerminal.Repair, and is useful for accessing the field via an interface.
 func (v *HostUpWorkerRepairWorkerTerminal) GetRepair() *WorkerTerminalRepair { return v.Repair }
@@ -66067,6 +66083,17 @@ func (v *HostUpWorkerRepairWorkerTerminal) GetRepairReason() *WorkerTerminalRepa
 
 // GetRepairAttempt returns HostUpWorkerRepairWorkerTerminal.RepairAttempt, and is useful for accessing the field via an interface.
 func (v *HostUpWorkerRepairWorkerTerminal) GetRepairAttempt() *int { return v.RepairAttempt }
+
+// HostUpWorkerRepairWorkerTerminalHost includes the requested fields of the GraphQL type WorkerTerminalHost.
+// The GraphQL type's documentation follows.
+//
+// #2771 — the host that made a worker's latest terminal report: its id from the key, its label from its registration.
+type HostUpWorkerRepairWorkerTerminalHost struct {
+	Id string `json:"id"`
+}
+
+// GetId returns HostUpWorkerRepairWorkerTerminalHost.Id, and is useful for accessing the field via an interface.
+func (v *HostUpWorkerRepairWorkerTerminalHost) GetId() string { return v.Id }
 
 // HostUpWorkerReposResponse is returned by HostUpWorkerRepos on success.
 type HostUpWorkerReposResponse struct {
@@ -181074,6 +181101,11 @@ query HostUpWorkerRepair ($ref: ID!, $appRef: ID!) {
 	worker(ref: $ref, appRef: $appRef) {
 		id
 		terminal {
+			host {
+				id
+			}
+			checkedAt
+			reportedAt
 			repair
 			repairReason
 			repairAttempt
