@@ -108,21 +108,18 @@ func ContextLeft(sc *Screen, family string) (percent int, measure ContextMeasure
 }
 
 // footer is the lines under the composer, newest first: below Claude Code's
-// bottom rule (the last of the box's two, with the `❯` prompt opening the box
-// between them) or below Codex's `›` prompt line. Both harnesses draw their
+// bottom rule (claudeBox, the box the composer parser reads too) or below
+// Codex's `›` prompt line. Both harnesses draw their
 // context figure there, however many lines the footer has; a figure higher up
 // is transcript text (a reply quoting a footer), not the harness's own. No
-// composer on screen is no footer: two rules with no prompt between them are
-// transcript (cli#3465 blind F1).
+// composer on screen is no footer: two rules with no `❯ ` prompt opening the
+// box between them are transcript (cli#3465 blind F1).
 func footer(tail []string, family string) []string {
 	below := -1
 	switch family {
 	case "claude":
-		if rules := ruleIndexes(tail); len(rules) >= 2 {
-			open, closing := rules[len(rules)-2], rules[len(rules)-1]
-			if closing > open+1 && strings.HasPrefix(tail[open+1], "❯") {
-				below = closing
-			}
+		if _, closing, ok := claudeBox(tail); ok {
+			below = closing
 		}
 	case "codex":
 		below = lastPromptLine(tail)

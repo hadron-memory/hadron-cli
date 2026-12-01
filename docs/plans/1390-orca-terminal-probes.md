@@ -67,8 +67,12 @@ than one agent terminal is ambiguous). The probes use both, so a probe and
   prompt line; cli#3465), so a transcript quoting a footer is not a figure,
   and a taller or shorter footer does not move the boundary. A screen with no
   composer has no footer to read: Claude Code's box is the last two rules
-  with the `❯` prompt opening it, so two transcript rules with no prompt
-  between them are no composer (cli#3465 blind F1).
+  with the `❯` prompt (`❯` then a space or nothing) opening it, the one
+  boundary the composer parser reads too (`claudeBox`), so two transcript
+  rules with no such prompt between them are no composer (cli#3465 blind F1
+  and its delta). Limit: a transcript that draws the composer's whole shape
+  (rule, `❯ ` line, rule) at column 0 cannot be told from the composer on
+  screen text alone.
 - **Model and family.** `model` is the display name the screen draws (Codex's
   footer, effort word dropped; Claude Code's start banner, only until it
   scrolls away). A Codex screen is the `codex` family whatever its model. A
