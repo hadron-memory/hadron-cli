@@ -308,7 +308,11 @@ func (p *Poller) recipient(workerID string) (delivery.Recipient, bool) {
 	if _, ok := c.Worker(ref); !ok {
 		return delivery.Recipient{}, false
 	}
-	return c.Recipient(p.state, ref, workerID), true
+	recipient := c.Recipient(p.state, ref, workerID)
+	if tool := p.state.agentTool(workerID); tool != "" {
+		recipient.TUI = tool
+	}
+	return recipient, true
 }
 
 // RefFor is the configured reference for a worker, matched by id, URN or

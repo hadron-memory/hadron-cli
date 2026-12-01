@@ -659,6 +659,11 @@ func platformConfig(ctx context.Context, r *gen.HostRunPlatformResponse, e hostc
 		as = append(as, x)
 	}
 	pf := hostpoller.PlatformFacts{OrcaBin: orcaBin, HostDir: dir}
+	if path, err := hostfacts.AccountsPath(); err == nil {
+		if accounts, err := hostfacts.LoadAccounts(path); err == nil {
+			pf.Accounts = accounts
+		}
+	}
 	if len(as) > 0 {
 		repos, miss := facts.Repos(ctx)
 		var trees []hostfacts.Worktree

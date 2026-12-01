@@ -1,6 +1,7 @@
 package hostfacts
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -21,6 +22,10 @@ func TestAccountsTool3227(t *testing.T) {
 			if tc.wantErr {
 				if err == nil || !strings.Contains(err.Error(), "custom") || !strings.Contains(err.Error(), "tool") {
 					t.Fatalf("want entry and tool in refusal: %v", err)
+				}
+				var ae *AccountsError
+				if errors.As(err, &ae) && ae.NeedsNewer {
+					t.Fatalf("tool is recognized, not reserved: %v", err)
 				}
 				return
 			}
