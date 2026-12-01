@@ -282,35 +282,33 @@ func TestReferenceDraftScopeAndSkew1554(t *testing.T) {
 
 func TestReferenceRequiredItemFields1554(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		{
-			for _, field := range []string{"kind", "field", "sourceLoc", "sourceNodeId", "targetLoc"} {
-				for _, missing := range []bool{false, true} {
-					t.Run(fmt.Sprintf("%s/%s/missing=%v", verb, field, missing), func(t *testing.T) {
-						row := map[string]any{}
-						if err := json.Unmarshal([]byte(referenceRow1554), &row); err != nil {
-							t.Fatal(err)
+		for _, field := range []string{"kind", "field", "sourceLoc", "sourceNodeId", "targetLoc"} {
+			for _, missing := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/missing=%v", verb, field, missing), func(t *testing.T) {
+					row := map[string]any{}
+					if err := json.Unmarshal([]byte(referenceRow1554), &row); err != nil {
+						t.Fatal(err)
+					}
+					if missing {
+						delete(row, field)
+					} else {
+						row[field] = nil
+					}
+					encoded, err := json.Marshal(row)
+					if err != nil {
+						t.Fatal(err)
+					}
+					out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
+						root := "specUnresolvedReferences"
+						if verb == "backlinks" {
+							root = "specBacklinks"
 						}
-						if missing {
-							delete(row, field)
-						} else {
-							row[field] = nil
-						}
-						encoded, err := json.Marshal(row)
-						if err != nil {
-							t.Fatal(err)
-						}
-						out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
-							root := "specUnresolvedReferences"
-							if verb == "backlinks" {
-								root = "specBacklinks"
-							}
-							return `{"data":{"` + root + `Page":{"items":[` + string(encoded) + `],"total":1,"hasMore":false}}}`, 200
-						})
-						if err == nil || out != "" {
-							t.Fatalf("malformed item must fail whole read: out=%s err=%v", out, err)
-						}
+						return `{"data":{"` + root + `Page":{"items":[` + string(encoded) + `],"total":1,"hasMore":false}}}`, 200
 					})
-				}
+					if err == nil || out != "" {
+						t.Fatalf("malformed item must fail whole read: out=%s err=%v", out, err)
+					}
+				})
 			}
 		}
 	}
@@ -342,31 +340,29 @@ func TestReferenceEmptyStringsRemainValues1554(t *testing.T) {
 
 func TestReferenceTypedPartialErrorWins1554(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		{
-			for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
-				t.Run(fmt.Sprintf("%s/%s", verb, code), func(t *testing.T) {
-					calls := 0
-					out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
-						calls++
-						field := "specUnresolvedReferences"
-						if verb == "backlinks" {
-							field = "specBacklinks"
-						}
-						if calls == 1 {
-							return `{"data":{"` + field + `Page":{"items":[` + referenceRow1554 + `],"total":2,"hasMore":true}}}`, 200
-						}
-						payload := `{"` + field + `Page":{"items":[null],"total":2,"hasMore":false}}`
-						return `{"data":` + payload + `,"errors":[{"message":"refused","extensions":{"code":"` + code + `"}}]}`, 200
-					})
-					want := exitcode.Forbidden
-					if code == "NOT_FOUND" {
-						want = exitcode.NotFound
+		for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
+			t.Run(fmt.Sprintf("%s/%s", verb, code), func(t *testing.T) {
+				calls := 0
+				out, _, err := runReferenceWire1554(t, verb, true, func(op string, v map[string]any) (string, int) {
+					calls++
+					field := "specUnresolvedReferences"
+					if verb == "backlinks" {
+						field = "specBacklinks"
 					}
-					if exitCodeFor(err) != want || out != "" || calls != 2 {
-						t.Fatalf("out=%q err=%v code=%d want=%d calls=%d", out, err, exitCodeFor(err), want, calls)
+					if calls == 1 {
+						return `{"data":{"` + field + `Page":{"items":[` + referenceRow1554 + `],"total":2,"hasMore":true}}}`, 200
 					}
+					payload := `{"` + field + `Page":{"items":[null],"total":2,"hasMore":false}}`
+					return `{"data":` + payload + `,"errors":[{"message":"refused","extensions":{"code":"` + code + `"}}]}`, 200
 				})
-			}
+				want := exitcode.Forbidden
+				if code == "NOT_FOUND" {
+					want = exitcode.NotFound
+				}
+				if exitCodeFor(err) != want || out != "" || calls != 2 {
+					t.Fatalf("out=%q err=%v code=%d want=%d calls=%d", out, err, exitCodeFor(err), want, calls)
+				}
+			})
 		}
 	}
 }
@@ -375,20 +371,18 @@ func TestReferenceTypedPartialErrorWins1554(t *testing.T) {
 // malformed-envelope exit1, not mapped8/4, and fails closed with no retry.
 func TestReferenceNullErrorPrecedence1768(t *testing.T) {
 	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
-		{
-			for _, jsonMode := range []bool{false, true} {
-				for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
-					t.Run(fmt.Sprintf("%s/json=%v/%s", verb, jsonMode, code), func(t *testing.T) {
-						calls := 0
-						out, _, err := runReferenceWire1554(t, verb, jsonMode, func(op string, _ map[string]any) (string, int) {
-							calls++
-							return fmt.Sprintf(`{"errors":[null,{"message":"typed sibling","extensions":{"code":%q}}]}`, code), 200
-						})
-						if exitCodeFor(err) != exitcode.Error || out != "" || calls != 1 || !strings.Contains(err.Error(), "invalid spec-reference page: null error entry") {
-							t.Fatalf("exit=%d calls=%d out=%q err=%v", exitCodeFor(err), calls, out, err)
-						}
+		for _, jsonMode := range []bool{false, true} {
+			for _, code := range []string{"FORBIDDEN", "NOT_FOUND"} {
+				t.Run(fmt.Sprintf("%s/json=%v/%s", verb, jsonMode, code), func(t *testing.T) {
+					calls := 0
+					out, _, err := runReferenceWire1554(t, verb, jsonMode, func(op string, _ map[string]any) (string, int) {
+						calls++
+						return fmt.Sprintf(`{"errors":[null,{"message":"typed sibling","extensions":{"code":%q}}]}`, code), 200
 					})
-				}
+					if exitCodeFor(err) != exitcode.Error || out != "" || calls != 1 || !strings.Contains(err.Error(), "invalid spec-reference page: null error entry") {
+						t.Fatalf("exit=%d calls=%d out=%q err=%v", exitCodeFor(err), calls, out, err)
+					}
+				})
 			}
 		}
 	}

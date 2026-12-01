@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -126,15 +127,42 @@ func TestReferenceModernFullDrain1766(t *testing.T) {
 }
 
 // The operation documents for the unbounded fields are gone from the client,
-// so no code path can send them.
+// so no code path can send them: no operation file selects either field.
 func TestNoLegacyReferenceOperations1766(t *testing.T) {
-	doc, err := os.ReadFile("../api/queries/spec_corpus.graphql")
-	if err != nil {
-		t.Fatal(err)
+	files, err := filepath.Glob("../api/queries/*.graphql")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no operation files: %v", err)
 	}
-	for _, f := range []string{"specBacklinks(", "specUnresolvedReferences("} {
-		if strings.Contains(string(doc), f) {
-			t.Errorf("spec_corpus.graphql still selects the retired %s…) field", f)
+	for _, file := range files {
+		doc, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range []string{"specBacklinks(", "specUnresolvedReferences("} {
+			if strings.Contains(string(doc), f) {
+				t.Errorf("%s still selects the retired %s…) field", file, f)
+			}
+		}
+	}
+}
+
+// Every reference reader's help states the new rule; none still promises the
+// retired full-list read or a lint that quietly keeps only the ordinary rules.
+func TestReferenceHelpStatesNoFallback1766(t *testing.T) {
+	f, _ := testFactory(t)
+	for _, verb := range []string{"backlinks", "unresolved", "lint"} {
+		c, _, err := NewRootCmd(f).Find([]string{"spec", verb})
+		if err != nil || c.Name() != verb {
+			t.Fatalf("no spec %s command: %v", verb, err)
+		}
+		long := strings.Join(strings.Fields(c.Long), " ")
+		for _, stale := range []string{"legacy reference read", "full legacy", "only ordinary lint rules run"} {
+			if strings.Contains(long, stale) {
+				t.Errorf("spec %s help still says %q", verb, stale)
+			}
+		}
+		if !strings.Contains(long, "exit 2") {
+			t.Errorf("spec %s help does not say an old server is exit 2", verb)
 		}
 	}
 }

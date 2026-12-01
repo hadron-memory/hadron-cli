@@ -129,10 +129,11 @@ Originally planned for slice 2:
   do they scan for placeholders — a separate minimal `SpecPlaceholderScan`
   (`loc`, `isPlaceholder`), NOT a field added to the shared node projections,
   which would make an older server reject every `spec` read — and, in lint,
-  read `specUnresolvedReferencesPage` to exhaustion (cli#1766: a server
-  without it fails lint as schema skew). A minted corpus or an older server costs
-  one read and is otherwise untouched; an unscoped `spec list` (many
-  memories) reads nothing.
+  read `specUnresolvedReferencesPage` to exhaustion. A minted corpus, or a
+  server too old to report corpus state, costs one read and is otherwise
+  untouched; a server that reports a DRAFT but lacks the page field fails
+  lint as schema skew (cli#1766). An unscoped `spec list` (many memories)
+  reads nothing.
 - **A placeholder is not a malformed spec.** Lint reports it once as
   `placeholder` (warning) and does not run the per-node rules an empty,
   possibly untagged body would trip; `spec get` gives it that single finding
