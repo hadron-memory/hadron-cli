@@ -10,6 +10,7 @@ package team
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -19,6 +20,7 @@ import (
 	"github.com/Khan/genqlient/graphql"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
@@ -224,6 +226,17 @@ func writeCloseSessionLine(w io.Writer, task taskDTO) error {
 
 // ---- create ---------------------------------------------------------------
 
+type taskScheduleErrorDTO struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+type taskCreateScheduleDTO struct {
+	Recorded     *bool                 `json:"recorded"`
+	Slots        []string              `json:"slots"`
+	RetryCommand *string               `json:"retryCommand"`
+	Error        *taskScheduleErrorDTO `json:"error,omitempty"`
+}
+
 func newCmdTeamTaskCreate(f *cmdutil.Factory) *cobra.Command {
 	var runFlags taskRunSettingsFlags
 	var description, owner, assignee, parent, source, externalID, startBy, finishBy, status string
@@ -234,7 +247,7 @@ func newCmdTeamTaskCreate(f *cmdutil.Factory) *cobra.Command {
 	var match bool
 	var excludeWorkers []string
 	var closeSession, noCloseSession, project, isProject bool
-	var batchFile, rawInstruction string
+	var batchFile, rawInstruction, schedule string
 	var distinctAssignees bool
 	cmd := &cobra.Command{
 		Use:   "create <title> | create --batch-file <path|->",
@@ -405,6 +418,16 @@ single-create flags do not combine with it (--distinct-assignees does), and the
 call either creates every task or none, naming the failing position. The
 batch takes no --instruction.
 
+Review schedule: --schedule local,blind records those slot ids after the task is
+created. The ids must be unique colon-separated atoms (up to 64 characters);
+there is no fixed list of names. The owner-chain authority is checked by the
+server. If the second write is refused, the task remains and the receipt gives
+its id and a team pr schedule command; exit is non-zero. If the response is
+lost, check the task before retrying. With --json, the existing task fields gain
+schedule: {recorded, slots, retryCommand}; recorded is true on success, false
+on refusal, null when the outcome is unknown. A failed write adds error:
+{code, message}. retryCommand is null on success.
+
 Success prints the task's handle, id and status, "queued" when it has no
 assignee, the App and the close-session choice; --json returns the task with a
 warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
@@ -461,6 +484,15 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 					distinct = &distinctAssignees // presence, not value: a given =false is sent as false
 				}
 				return runTaskBatchCreate(cmd, f, batchFile, distinct)
+			}
+			if cmd.Flags().Changed("schedule") {
+				seen := map[string]bool{}
+				for _, slot := range strings.Split(schedule, ",") {
+					if !validPRSlot(slot) || seen[slot] {
+						return exitcode.Newf(exitcode.Usage, "schedule slots must be unique colon-separated atoms, at most 64 characters each")
+					}
+					seen[slot] = true
+				}
 			}
 			if cmd.Flags().Changed("distinct-assignees") {
 				return exitcode.Newf(exitcode.Usage, "--distinct-assignees needs --batch-file: it is an option of the batch create")
@@ -696,7 +728,52 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 			if match {
 				task.MatchSkipped = matchSkippedDTO(skipped)
 			}
-			err = writeTaskMutation(f, task, taskWarningsFor(sink, "createAgentTask"), func(w io.Writer) error {
+			var scheduleDTO *taskCreateScheduleDTO
+			var scheduleErr error
+			if cmd.Flags().Changed("schedule") {
+				slots := strings.Split(schedule, ",")
+				scheduleDTO = &taskCreateScheduleDTO{Slots: slots}
+				response, callErr := gen.PRSchedule(ctx, client, task.ID, slots)
+				scheduleErr = callErr
+				if scheduleErr == nil && (response == nil || response.SetReviewSchedule == nil) {
+					scheduleErr = exitcode.Newf(exitcode.Unavailable, "schedule response was empty; its outcome is unknown")
+				}
+				if scheduleErr == nil {
+					recorded := true
+					scheduleDTO.Recorded = &recorded
+				} else {
+					retry := "hadron team pr schedule " + shellQuote(task.ID)
+					if f.ServerFlag != "" {
+						retry += " --server " + shellQuote(f.ServerFlag)
+					}
+					for _, slot := range slots {
+						retry += " --slot " + shellQuote(slot)
+					}
+					scheduleDTO.RetryCommand = &retry
+					message := scheduleErr.Error()
+					var gqlErrors gqlerror.List
+					if errors.As(scheduleErr, &gqlErrors) && len(gqlErrors) > 0 && api.ServerCodeOf(scheduleErr) != "" {
+						code := api.ServerCodeOf(scheduleErr)
+						for _, gqlErr := range gqlErrors {
+							if gqlErr == nil {
+								continue
+							}
+							value, ok := gqlErr.Extensions["code"].(string)
+							if ok && value == code {
+								message = gqlErr.Message
+								break
+							}
+						}
+						mapped := exitcode.FromError(api.MapError(scheduleErr))
+						if mapped != exitcode.Error && mapped != exitcode.Unavailable && mapped != exitcode.Cancelled {
+							recorded := false
+							scheduleDTO.Recorded = &recorded
+						}
+					}
+					scheduleDTO.Error = &taskScheduleErrorDTO{Code: api.ServerCodeOf(scheduleErr), Message: message}
+				}
+			}
+			err = writeTaskMutationSchedule(f, task, taskWarningsFor(sink, "createAgentTask"), scheduleDTO, func(w io.Writer) error {
 				if _, err := fmt.Fprintf(w, "✓ created task %s (%s)\n", taskRef(task.Handle, task.ID), task.Status); err != nil {
 					return err
 				}
@@ -729,10 +806,24 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 				if _, err := fmt.Fprintf(w, "  app: %s\n", app); err != nil {
 					return err
 				}
-				return writeCloseSessionLine(w, task)
+				if err := writeCloseSessionLine(w, task); err != nil {
+					return err
+				}
+				if scheduleDTO != nil {
+					if scheduleDTO.Recorded != nil && *scheduleDTO.Recorded {
+						_, err := fmt.Fprintf(w, "  review schedule: %s\n", strings.Join(scheduleDTO.Slots, ", "))
+						return err
+					}
+					_, err := fmt.Fprintf(w, "  schedule not confirmed: %s\n  check task before retrying: %s\n", output.SafeCell(scheduleDTO.Error.Message), *scheduleDTO.RetryCommand)
+					return err
+				}
+				return nil
 			})
 			if err != nil {
 				return err
+			}
+			if scheduleErr != nil {
+				return exitcode.Silent(exitcode.FromError(api.MapError(scheduleErr)))
 			}
 			if match && task.MatchFailure != nil {
 				return exitcode.Silent(exitcode.Conflict)
@@ -740,6 +831,7 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&schedule, "schedule", "", "comma-separated review slot ids to record after creating the task")
 	cmd.Flags().IntVar(&priority, "priority", 1, "matching priority: 1-5, 1 = highest")
 	cmd.Flags().StringArrayVar(&blockedBy, "blocked-by", nil, "task id or handle that blocks this task (repeatable; same-App/cycle rules are server-owned)")
 	cmd.Flags().StringVar(&description, "description", "", "what the task asks for")
