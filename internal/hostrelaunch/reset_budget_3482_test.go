@@ -3,6 +3,7 @@ package hostrelaunch
 import (
 	"context"
 	"testing"
+	"time"
 )
 
 func TestProvenResetsHaveTheirOwnBudget3482(t *testing.T) {
@@ -34,5 +35,67 @@ func TestProvenResetStillRunsWhenCrashBudgetFull3482(t *testing.T) {
 	f.runner.ExitProof = func(context.Context, Target) (bool, error) { return true, nil }
 	if r := f.run(t, 7); r.Status != Applied {
 		t.Fatalf("reset after 3 crashes: %+v", r)
+	}
+}
+
+func TestResetBudgetRollingHour3482(t *testing.T) {
+	f := newFixture(t)
+	now := f.runner.Now()
+	f.runner.Now = func() time.Time { return now }
+	f.runner.ExitProof = func(context.Context, Target) (bool, error) { return true, nil }
+	for n := 0; n < 12; n++ {
+		f.launched = false
+		if r := f.run(t, uint64(n+1)); r.Status != Applied {
+			t.Fatalf("reset %d: %+v", n+1, r)
+		}
+		now = now.Add(time.Minute)
+	}
+	f.launched = false
+	if r := f.run(t, 13); r.Reason != ResetLimited {
+		t.Fatalf("13th reset: %+v", r)
+	}
+	rec := f.store.rows[f.target.WorkerID]
+	if len(rec.Resets) != 12 || len(rec.Attempts) != 0 || f.notices[ResetLimited] != 1 {
+		t.Fatalf("record=%+v notices=%v", rec, f.notices)
+	}
+	now = now.Add(49 * time.Minute)
+	if r := f.run(t, 14); r.Status != Applied {
+		t.Fatalf("aged reset: %+v", r)
+	}
+}
+
+func TestMixedCrashAndResetBudgets3482(t *testing.T) {
+	f := newFixture(t)
+	for n := 0; n < 2; n++ {
+		f.launched = false
+		if r := f.run(t, uint64(n*2+1)); r.Reason != Pending {
+			t.Fatal(r)
+		}
+		if r := f.run(t, uint64(n*2+2)); r.Status != Applied {
+			t.Fatal(r)
+		}
+	}
+	f.runner.ExitProof = func(context.Context, Target) (bool, error) { return true, nil }
+	for n := 0; n < 2; n++ {
+		f.launched = false
+		if r := f.run(t, uint64(5+n)); r.Status != Applied {
+			t.Fatal(r)
+		}
+	}
+	rec := f.store.rows[f.target.WorkerID]
+	if len(rec.Attempts) != 2 || len(rec.Resets) != 2 {
+		t.Fatalf("mixed record: %+v", rec)
+	}
+	f.runner.ExitProof = nil
+	f.launched = false
+	if r := f.run(t, 7); r.Reason != Pending {
+		t.Fatal(r)
+	}
+	if r := f.run(t, 8); r.Status != Applied {
+		t.Fatal(r)
+	}
+	f.launched = false
+	if r := f.run(t, 9); r.Reason != RateLimited {
+		t.Fatal(r)
 	}
 }

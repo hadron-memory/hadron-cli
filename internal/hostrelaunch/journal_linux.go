@@ -160,10 +160,10 @@ func (s *FileJournal) validate() error {
 		return errors.New("unsupported or corrupt relaunch journal")
 	}
 	for key, rec := range s.state.Records {
-		if strings.TrimSpace(key) == "" || len(rec.Attempts) > 10000 || rec.AbsentSweep > s.state.Generation {
+		if strings.TrimSpace(key) == "" || len(rec.Attempts) > 10000 || len(rec.Resets) > 10000 || rec.AbsentSweep > s.state.Generation {
 			return errors.New("invalid relaunch record")
 		}
-		for _, at := range rec.Attempts {
+		for _, at := range append(append([]time.Time(nil), rec.Attempts...), rec.Resets...) {
 			if at.IsZero() {
 				return errors.New("invalid relaunch timestamp")
 			}
@@ -178,6 +178,7 @@ func (s *FileJournal) Load(worker string) (Record, error) {
 	}
 	rec := s.state.Records[worker]
 	rec.Attempts = append([]time.Time(nil), rec.Attempts...)
+	rec.Resets = append([]time.Time(nil), rec.Resets...)
 	return rec, nil
 }
 func (s *FileJournal) Save(worker string, rec Record) error {
@@ -189,6 +190,7 @@ func (s *FileJournal) Save(worker string, rec Record) error {
 	}
 	old, exists := s.state.Records[worker]
 	rec.Attempts = append([]time.Time(nil), rec.Attempts...)
+	rec.Resets = append([]time.Time(nil), rec.Resets...)
 	s.state.Records[worker] = rec
 	if err := s.persist(); err != nil {
 		if exists {
