@@ -54,9 +54,9 @@ query RecoveryEdges(
   # @genqlient(omitempty: true)
   $offset: Int
   # @genqlient(omitempty: true)
-  $edgeIds: [ID!]
+  $edgeRefs: [ID!]
 ) {
-  recoveryEdges(memoryRef: $memoryRef, limit: $limit, offset: $offset, edgeIds: $edgeIds) {
+  recoveryEdges(memoryRef: $memoryRef, limit: $limit, offset: $offset, edgeRefs: $edgeRefs) {
     total
     items {
       id

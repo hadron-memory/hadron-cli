@@ -9,7 +9,7 @@ import (
 )
 
 // cli#1238: `node recovery graph --edge <id>` (repeatable) restricts the result
-// to those edges by sending recoveryEdges(edgeIds:) (hadron-server#2818).
+// to those edges by sending recoveryEdges(edgeRefs:) (hadron-server#2818).
 
 const c1238Empty = `{"data":{"recoveryEdges":{"total":0,"items":[]}}}`
 
@@ -33,21 +33,21 @@ func TestRecoveryGraphEdgeFlagSendsExactlyTheIDs(t *testing.T) {
 			if len(got) != 1 {
 				t.Fatalf("requests = %d, want 1", len(got))
 			}
-			if !reflect.DeepEqual(got[0].vars["edgeIds"], tc.want) {
-				t.Errorf("edgeIds = %#v, want %#v", got[0].vars["edgeIds"], tc.want)
+			if !reflect.DeepEqual(got[0].vars["edgeRefs"], tc.want) {
+				t.Errorf("edgeRefs = %#v, want %#v", got[0].vars["edgeRefs"], tc.want)
 			}
 		})
 	}
 }
 
-func TestRecoveryGraphWithoutEdgeFlagSendsNoEdgeIdsKey(t *testing.T) {
+func TestRecoveryGraphWithoutEdgeFlagSendsNoEdgeRefsKey(t *testing.T) {
 	srv, calls := recoveryServer(t, func(c recCall) string { return c1238Empty })
 	if _, _, _, err := recRun(t, srv, "node", "recovery", "graph", "-m", recMemory, "--json"); err != nil {
 		t.Fatal(err)
 	}
 	vars := recOnly(t, calls(), "RecoveryEdges")[0].vars
-	if _, has := vars["edgeIds"]; has {
-		t.Errorf("edgeIds must be omitted without --edge (the server refuses an empty list): %v", vars)
+	if _, has := vars["edgeRefs"]; has {
+		t.Errorf("edgeRefs must be omitted without --edge (the server refuses an empty list): %v", vars)
 	}
 }
 
@@ -78,7 +78,7 @@ func TestRecoveryGraphEdgeLimitIs200AndRefusalsSendNothing(t *testing.T) {
 	if _, _, _, err := recRun(t, srv, append(base, ids(200)...)...); err != nil {
 		t.Fatalf("200 --edge must be accepted: %v", err)
 	}
-	if got := recOnly(t, calls(), "RecoveryEdges")[0].vars["edgeIds"].([]any); len(got) != 200 {
+	if got := recOnly(t, calls(), "RecoveryEdges")[0].vars["edgeRefs"].([]any); len(got) != 200 {
 		t.Errorf("sent %d ids, want 200", len(got))
 	}
 }
