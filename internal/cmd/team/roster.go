@@ -83,6 +83,7 @@ it the same way (the handle) without masking or filling anything itself.
 Read it with lastActiveAt: nothing clears a reportsTo claim automatically,
 and a state is a fact about now, not a judgement. The as-of value uses
 control-free display text capped at 256 runes; --json preserves the original.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			b, err := readBindingOrNilWithApp(ctx, f)

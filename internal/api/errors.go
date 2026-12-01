@@ -1337,7 +1337,10 @@ func codeForExtension(code string) int {
 	//     V45 point 13): 8.
 	//   - GitHub itself unreachable: 7, the retry-later class.
 	case code == "TASK_INTEGRATION_INVALID" || code == "TASK_INTEGRATION_REPOSITORY_NOT_CONNECTED" ||
-		code == "TASK_INTEGRATION_TEAM_UNKNOWN" || code == "GITHUB_INVALID_ARGUMENT" || code == "PROPERTIES_KEY_RESERVED":
+		code == "TASK_INTEGRATION_TEAM_UNKNOWN" || code == "GITHUB_INVALID_ARGUMENT" || code == "PROPERTIES_KEY_RESERVED" ||
+		// cli#3551: a __proto__ key in JSON a memory, node, edge or task write sends (hadron-server#5760),
+		// the same caller-input refusal as PROPERTIES_KEY_RESERVED from the other writers: 2.
+		code == "JSON_KEY_RESERVED":
 		return exitcode.Usage
 	case code == "GITHUB_PERMISSION_MISSING" || code == "GITHUB_REPOSITORY_NOT_ALLOWED" || code == "TASK_CLAIM_PRINCIPAL_UNSUPPORTED":
 		return exitcode.Forbidden

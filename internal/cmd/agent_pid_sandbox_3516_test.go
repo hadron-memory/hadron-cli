@@ -13,8 +13,9 @@ import (
 
 // cli#3516, acceptance 2: TestMain clears a HADRON_AGENT_PID inherited from
 // outside the test run, once for the whole package, so a test added later
-// cannot reach the real agent. A value a test sets itself (a stand-in agent
-// that re-runs this binary) is kept.
+// cannot reach the real agent. A value a test sets itself is kept
+// only when its stand-in blesses that exact pid (testagentpid.Blessed,
+// StandInExport): an inherited mark alone keeps nothing (cli#3536).
 
 // TestAgentPIDProbe3516 is not a test on its own: the pin below runs it in a
 // fresh copy of this binary and reads what TestMain left in the variable.
@@ -40,8 +41,10 @@ func TestPackageClearsAnInheritedAgentPID3516(t *testing.T) {
 	}{
 		// What `go test` run by an Orca-launched agent sees: the agent's pid, no mark.
 		{"inherited from outside the run is cleared", outsideRunEnv3516(team.AgentPIDEnv + "=424242"), "<unset>"},
-		// A stand-in inside the run: the mark is inherited from this process, the value is the test's own.
-		{"set by a test inside the run is kept", append(os.Environ(), team.AgentPIDEnv+"=424242"), "424242"},
+		// A stand-in inside the run: the harness blesses its own pid (cli#3536); the inherited mark alone keeps nothing.
+		{"set by a test inside the run is kept", append(os.Environ(), team.AgentPIDEnv+"=424242", testagentpid.Blessed("424242")), "424242"},
+		// cli#3536: a run that inherits this process's mark, given a new pid nobody blessed.
+		{"an inherited mark with an unblessed pid is cleared", append(os.Environ(), team.AgentPIDEnv+"=424242"), "<unset>"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := probeAgentPID3516(t, tc.env); got != tc.want {

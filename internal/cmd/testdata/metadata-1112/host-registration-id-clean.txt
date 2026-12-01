@@ -1,5 +1,6 @@
 host fixture-host for hrn:app:acme.com:eng-team, checking in every 30s
 WORKER  FAMILY  LAUNCH          WORKTREES  LEAVE ALONE
 iris    claude  fixture-worker             unknown
+Leave-alone markers unreadable: 1
 registration: host fixture, live, refreshed 2026-10-27T00:00:00Z
 delivery: disabled, ack-mixed off

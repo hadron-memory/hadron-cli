@@ -346,7 +346,7 @@ func TestNoProfileNoticeUsesProvenDarkCandidateWithoutSpendingBudget2060(t *test
 		if err == nil {
 			t.Fatal("missing profile lost its refusal error")
 		}
-		if r.Reason != NoProfile || r.Attempt != 1 {
+		if r.Reason != NoProfile || r.Attempt != 1 || budget3526(r) != "crash" {
 			t.Fatal(r)
 		}
 	}

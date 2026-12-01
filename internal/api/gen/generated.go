@@ -29020,15 +29020,16 @@ func (v *AttachMemoryToAppAttachMemoryToAppMemory) GetUpdatedAt() string { retur
 
 // AttachMemoryToAppResponse is returned by AttachMemoryToApp on success.
 type AttachMemoryToAppResponse struct {
-	// #5185 — LINK a memory you can read to an App. The memory is not changed: same owner, class, App, Agent, URN and name. The
-	// App's key and its userless runs may then READ it (never write it) for as long as you can read it in your own right (not
-	// through any App); when you lose read the link goes inert, and it works again if you regain it. A user, with or without the
-	// App selected, gains nothing from a link. For a 'personal' or 'private' memory the key reads it only when the memory's owner
-	// is the App's owner (a user-owned App whose owner linked their own memory); in an organization's App the link is inert for
-	// the key. The same holds for a user-owned memory of any other class (#5345): a knowledge or group memory under a user root
-	// never reaches the key through a link — attaching gives no access, and the record gate refuses it — so the link sits inert
-	// (listed with 'active: false' in attachedMemories) until it is detached. You may attach any class except 'system', in
-	// any tenant, and the attach succeeds even when the link stays inert. One memory may be linked into several Apps. A link
+	// #5185 — LINK a memory you can read to an App. The memory is not changed: same owner, class, App, Agent, URN and name. A
+	// link gives no access on its own (hrn:node:hadronmemory.com:specs:cor:dmo:060:22): the App's key and its userless runs read
+	// the memory only as they would unlinked, a memory outside the App through a live memory.read grant (#5321) that the
+	// memory's manager signs, one they read already (such as the App's own shared memories, #5398) as before; and never write it
+	// through a link. A user, with or without the App selected, gains nothing from a link. attachedMemories lists the link with 'active',
+	// whether it stands: it lapses while you cannot read the memory in your own right (not through any App) and stands again if
+	// you regain it; for a 'personal' or 'private' memory it stands only when the memory's owner is the App's owner (a user-owned
+	// App whose owner linked their own memory); a user-owned memory of any other class (#5345) never makes it stand, so it sits
+	// with 'active: false' until it is detached. You may attach any class except 'system', in any tenant, and the attach
+	// succeeds even when the link does not stand. One memory may be linked into several Apps. A link
 	// you already hold is success and writes nothing. 'agentRef' is accepted and ignored (deployed clients keep working).
 	//
 	// Person only: a signed-in user acting as themselves, and a member of the App. Typed errors, judged in this order before any
@@ -73847,6 +73848,10 @@ type MergeUsersResponse struct {
 	// Consolidate a duplicate account into a surviving user. Source-only
 	// identities and relationships move; duplicate role-bearing relationships
 	// preserve the strongest live entitlement. The source is soft-deleted.
+	// The source's API keys stay on the retired account: every live one is
+	// revoked inside the merge, and none moves to the surviving account, so
+	// issue the surviving account a fresh key if it needs one
+	// (hrn:node:hadronmemory.com:specs:cor:api:010:02).
 	// Requires platform administration, both accounts' consent proof, and an
 	// unbound user JWT; API keys, Apps, impersonation and session-bound callers
 	// cannot authorize a merge. The platform-role and missing-proof checks run
@@ -77449,7 +77454,7 @@ type NodeFilter struct {
 	// existing browse order. null is the same as omitted. Refused with BAD_USER_INPUT, naming the field and never
 	// echoing a value: an empty list, more than 200 entries (the segment page's cap, counted before duplicates are
 	// dropped), and an entry that is not a well-formed loc. Not supported by appNodes.
-	Locs []string `json:"locs,omitempty"`
+	Locs gqltypes.LocList `json:"locs,omitempty"`
 	// Restrict by memory class. SYSTEM is excluded by default; passing this (or naming a system memory in memoryRefs) overrides that.
 	MemoryClasses []MemoryClass `json:"memoryClasses,omitempty"`
 	// Memory scope — a mix of memory IDs and fully-qualified URNs; intersected with the caller's access.
@@ -77504,7 +77509,7 @@ func (v *NodeFilter) GetIsRunnable() *bool { return v.IsRunnable }
 func (v *NodeFilter) GetLocPrefix() *string { return v.LocPrefix }
 
 // GetLocs returns NodeFilter.Locs, and is useful for accessing the field via an interface.
-func (v *NodeFilter) GetLocs() []string { return v.Locs }
+func (v *NodeFilter) GetLocs() gqltypes.LocList { return v.Locs }
 
 // GetMemoryClasses returns NodeFilter.MemoryClasses, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetMemoryClasses() []MemoryClass { return v.MemoryClasses }
@@ -81937,7 +81942,7 @@ func (v *PRFreezeFreezePullRequestHeadPrProtocolResult) __premarshalJSON() (*__p
 
 // PRFreezeResponse is returned by PRFreeze on success.
 type PRFreezeResponse struct {
-	// #3448 — the assignee freezes a full 40-hex head on a task with a pull_request reference (hrn:node:hadronmemory.com:specs:cor:agt:050:08). Any child seat's newest negative verdict at that SHA, including a superseded seat or dropped slot, refuses REVIEW_SEAT_NOT_SUPERSEDABLE: returning to an old head cannot erase a finding. A negative withdrawn by its holder or the coordinator (#4441) no longer refuses.
+	// #3448 — the assignee freezes a full 40-hex head on a task with a pull_request reference (hrn:node:hadronmemory.com:specs:cor:agt:050:08). Any child seat's newest negative verdict at that SHA, including a superseded seat or dropped slot, refuses REVIEW_SEAT_NOT_SUPERSEDABLE: returning to an old head cannot erase a finding. A negative withdrawn by an authorized actor (#4441) no longer refuses.
 	FreezePullRequestHead *PRFreezeFreezePullRequestHeadPrProtocolResult `json:"freezePullRequestHead"`
 }
 
@@ -82385,7 +82390,7 @@ func (v *PRVerdictResponse) GetRecordReviewVerdict() *PRVerdictRecordReviewVerdi
 
 // PRWithdrawInstructedResponse is returned by PRWithdrawInstructed on success.
 type PRWithdrawInstructedResponse struct {
-	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, or the coordinator: a worker whose current role is coordinator in the App, or whoever manages the App (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
+	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, a worker in an App-listed withdrawal role, or whoever manages the App; an empty withdrawal list admits only the recorder and managers (#4921) (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
 	WithdrawReviewVerdict *PRWithdrawInstructedWithdrawReviewVerdictPrProtocolResult `json:"withdrawReviewVerdict"`
 }
 
@@ -82461,7 +82466,7 @@ func (v *PRWithdrawInstructedWithdrawReviewVerdictPrProtocolResult) __premarshal
 
 // PRWithdrawResponse is returned by PRWithdraw on success.
 type PRWithdrawResponse struct {
-	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, or the coordinator: a worker whose current role is coordinator in the App, or whoever manages the App (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
+	// #4441 — withdraw a FINISHED review seat's negative verdict (CHANGES_REQUESTED, FAIL or REFUSED) at the head it was recorded at, on evidence (Holger's ruling, the withdraw verb). Who: the actor who recorded that verdict, a worker in an App-listed withdrawal role, or whoever manages the App; an empty withdrawal list admits only the recorder and managers (#4921) (hrn:node:hadronmemory.com:specs:cor:dmo:050:12; a worker whose holder manages it, with an instruction). Records one review.verdict.withdrawn event on the seat task naming the verdict event; the verdict event and the finished task are unchanged. A withdrawn negative no longer blocks the head: the head may be frozen again, a schedule may drop its slot, and a superseding seat may bind to its slot at the same head. It never counts as a positive verdict: the slot counts only through a superseding seat's APPROVE, PASS or CARRY. Refusals: TASK_NOT_FOUND (a caller who may not read the App's tasks), REVIEW_SEAT_UNASSIGNED, TASK_INVALID_TRANSITION (the seat is not FINISHED; a STARTED seat's holder re-rates instead), REVIEW_HEAD_MISMATCH, REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN, REVIEW_WITHDRAW_FORBIDDEN, BAD_USER_INPUT; each writes nothing.
 	WithdrawReviewVerdict *PRWithdrawWithdrawReviewVerdictPrProtocolResult `json:"withdrawReviewVerdict"`
 }
 
@@ -107526,7 +107531,7 @@ func (v *TaskLinkDefectInstructedLinkDefectToPullRequestDefectLink) GetCreated()
 
 // TaskLinkDefectInstructedResponse is returned by TaskLinkDefectInstructed on success.
 type TaskLinkDefectInstructedResponse struct {
-	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current Worker.role is qa-engineer or coordinator, a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
+	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current role the App lists for defect linking (or a lead when the list is empty), a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
 	LinkDefectToPullRequest *TaskLinkDefectInstructedLinkDefectToPullRequestDefectLink `json:"linkDefectToPullRequest"`
 }
 
@@ -107575,7 +107580,7 @@ func (v *TaskLinkDefectLinkDefectToPullRequestDefectLink) GetCreated() bool { re
 
 // TaskLinkDefectResponse is returned by TaskLinkDefect on success.
 type TaskLinkDefectResponse struct {
-	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current Worker.role is qa-engineer or coordinator, a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
+	// #4280 (S12b) — record that a defect found after a pull request merged traces back to it: one review.defect-linked event on the PR's build task (prTaskRef, which needs a pull_request reference: PR_REFERENCE_MISSING). defectRef is the defect's issue URL, under the same rules as a task reference of kind issue, stored as given. introducedAtHead, when given, is a full 40-hex head frozen on that task (DEFECT_HEAD_NOT_FROZEN otherwise); the review-quality report counts the defect against approving reviews at that head or a later one. Who: a worker through its bound session whose current role the App lists for defect linking (or a lead when the list is empty), a person who manages the App, or a worker whose holder manages it, with an instruction. The App's key and a run may not. A caller who may not read the App is answered as for a task that does not exist (TASK_NOT_FOUND); one who may read it but not link gets DEFECT_LINK_FORBIDDEN, with nothing written. One link per (defect, task): linking the same pair again returns the existing link with created false and writes nothing. A retry is checked like a first call: an introducedAtHead that was never frozen is still refused DEFECT_HEAD_NOT_FROZEN, not answered with the existing link (#4286). A link never changes a verdict, a seat, readiness or the task.
 	LinkDefectToPullRequest *TaskLinkDefectLinkDefectToPullRequestDefectLink `json:"linkDefectToPullRequest"`
 }
 
@@ -117817,7 +117822,7 @@ func (v *TeamRoleFieldsRoleAgent) GetPersonaRole() *string { return v.PersonaRol
 
 // TeamRoleListSetInstructedResponse is returned by TeamRoleListSetInstructed on success.
 type TeamRoleListSetInstructedResponse struct {
-	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. Stores the list only: no door reads it yet.
+	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. DEFECT_LINK controls defect linking (empty: every lead); REVIEW_WITHDRAW controls withdrawal in addition to the recorder and App managers (empty: only the recorder and managers); REGISTER_PICK is stored but not read by the register pick yet (#5776).
 	SetAppRoleList *TeamRoleListSetInstructedSetAppRoleList `json:"setAppRoleList"`
 }
 
@@ -117899,7 +117904,7 @@ func (v *TeamRoleListSetInstructedSetAppRoleList) __premarshalJSON() (*__premars
 
 // TeamRoleListSetResponse is returned by TeamRoleListSet on success.
 type TeamRoleListSetResponse struct {
-	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. Stores the list only: no door reads it yet.
+	// #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. DEFECT_LINK controls defect linking (empty: every lead); REVIEW_WITHDRAW controls withdrawal in addition to the recorder and App managers (empty: only the recorder and managers); REGISTER_PICK is stored but not read by the register pick yet (#5776).
 	SetAppRoleList *TeamRoleListSetSetAppRoleList `json:"setAppRoleList"`
 }
 

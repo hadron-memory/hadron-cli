@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/hadron-memory/hadron-cli/internal/testagentpid"
 )
 
 // cli#2161 (C12): `session reset-context` ends its own agent by exact pid
@@ -41,7 +43,7 @@ func TestResetContextEndsItsOwnAgentByExactPID2161(t *testing.T) {
 	}
 	// bash is the "agent": it exports its own $$, runs the command as a child
 	// (as Claude Code runs a tool), and would otherwise live on.
-	cmd := exec.Command("bash", "-c", `export HADRON_AGENT_PID=$$; "$0" -test.run='^TestEndAgentHelper2161$' >/dev/null 2>&1; sleep 30`, bin)
+	cmd := exec.Command("bash", "-c", testagentpid.StandInExport+`; "$0" -test.run='^TestEndAgentHelper2161$' >/dev/null 2>&1; sleep 30`, bin)
 	cmd.Env = append(os.Environ(), "HADRON_TEST_END_AGENT_2161=1")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -98,7 +100,7 @@ func TestResetContextReportsExitNowWhenTheSignalFails2161(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The helper's verdict decides bash's exit status; bash then ends itself.
-	cmd := exec.Command("bash", "-c", `export HADRON_AGENT_PID=$$; "$0" -test.run='^TestEndAgentHelper2161$' >/dev/null 2>&1; exit $?`, bin)
+	cmd := exec.Command("bash", "-c", testagentpid.StandInExport+`; "$0" -test.run='^TestEndAgentHelper2161$' >/dev/null 2>&1; exit $?`, bin)
 	cmd.Env = append(os.Environ(), "HADRON_TEST_END_AGENT_2161=1", "HADRON_TEST_SIGNAL_FAILS_2161=1")
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("a failed signal was not reported exit-now (or the agent was signalled anyway): %v", err)
