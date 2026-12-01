@@ -75,5 +75,36 @@ query FindObjects(
   ) {
     objects
     total
+    degraded
+    encryptedLeftOut
+  }
+}
+
+# Older servers do not expose the notice fields.
+query FindObjectsLegacy(
+  $memoryRef: String!
+  $objectType: String!
+  # @genqlient(omitempty: true)
+  $match: JSON
+  # @genqlient(omitempty: true)
+  $where: JSON
+  # @genqlient(omitempty: true)
+  $sort: JSON
+  # @genqlient(omitempty: true)
+  $limit: Int
+  # @genqlient(omitempty: true)
+  $offset: Int
+) {
+  findObjects(
+    memoryRef: $memoryRef
+    type: $objectType
+    match: $match
+    where: $where
+    sort: $sort
+    limit: $limit
+    offset: $offset
+  ) {
+    objects
+    total
   }
 }

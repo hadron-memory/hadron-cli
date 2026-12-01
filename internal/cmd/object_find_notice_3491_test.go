@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func runObjectNotice3491(t *testing.T, response func(string, json.RawMessage) string, asJSON bool) (string, string, error, []json.RawMessage) {
+func runObjectNotice3491(t *testing.T, response func(string, json.RawMessage) string, asJSON bool) (string, string, []json.RawMessage, error) {
 	t.Helper()
 	var requests []json.RawMessage
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +37,7 @@ func runObjectNotice3491(t *testing.T, response func(string, json.RawMessage) st
 	root := NewRootCmd(f)
 	root.SetArgs(args)
 	err := root.Execute()
-	return out.String(), stderr.String(), err, requests
+	return out.String(), stderr.String(), requests, err
 }
 
 func TestObjectFindNotice3491(t *testing.T) {
@@ -50,10 +50,13 @@ func TestObjectFindNotice3491(t *testing.T) {
 		{"absent", ``, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			reply := func(_ string, _ json.RawMessage) string {
+			reply := func(query string, _ json.RawMessage) string {
+				if !strings.Contains(query, "degraded") || !strings.Contains(query, "encryptedLeftOut") {
+					t.Errorf("notice query omits fields: %s", query)
+				}
 				return `{"data":{"findObjects":{"objects":[],"total":0` + tc.fields + `}}}`
 			}
-			out, stderr, err, _ := runObjectNotice3491(t, reply, false)
+			out, stderr, _, err := runObjectNotice3491(t, reply, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +71,7 @@ func TestObjectFindNoticeJSON3491(t *testing.T) {
 	reply := func(_ string, _ json.RawMessage) string {
 		return `{"data":{"findObjects":{"objects":[],"total":0,"degraded":"encrypted_data_left_out","encryptedLeftOut":["hrn:mem:a:x"]}}}`
 	}
-	out, stderr, err, _ := runObjectNotice3491(t, reply, true)
+	out, stderr, _, err := runObjectNotice3491(t, reply, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +83,7 @@ func TestObjectFindNoticeJSON3491(t *testing.T) {
 		t.Fatalf("output %q stderr %q", out, stderr)
 	}
 	for _, field := range []string{`"degraded"`, `"encryptedLeftOut"`} {
-		no, e, err, _ := runObjectNotice3491(t, func(_ string, _ json.RawMessage) string { return `{"data":{"findObjects":{"objects":[],"total":0}}}` }, true)
+		no, e, _, err := runObjectNotice3491(t, func(_ string, _ json.RawMessage) string { return `{"data":{"findObjects":{"objects":[],"total":0}}}` }, true)
 		if err != nil || e != "" || strings.Contains(no, field) {
 			t.Fatalf("no notice: %q %q %v", no, e, err)
 		}
@@ -100,7 +103,7 @@ func TestObjectFindOldServer3491(t *testing.T) {
 				}
 				return `{"data":{"findObjects":{"objects":[],"total":0}}}`
 			}
-			out, stderr, err, req := runObjectNotice3491(t, response, false)
+			out, stderr, req, err := runObjectNotice3491(t, response, false)
 			if mixed {
 				if err == nil || len(req) != 1 {
 					t.Fatalf("mixed: err=%v requests=%d", err, len(req))
