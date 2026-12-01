@@ -89,6 +89,7 @@ func newCmdLs(f *cmdutil.Factory) *cobra.Command {
 		childrenOf            string
 		nodeType              string
 		nodeTypes             []string
+		locs                  []string
 		objectType            string
 		runnable              bool
 		hasUnresolvedComments bool
@@ -131,6 +132,14 @@ excluded (--children-of "" lists the top-level nodes). It is judged on loc text 
 so a child whose parent has no node of its own is still listed, and it
 combines with --prefix and the other filters (all must match). --type, --tag, --runnable and --search
 (words in the name or description) narrow it further.
+
+--locs keeps the nodes whose loc is exactly one of the given locs: never a
+prefix or a child, any one of the list, and combined with every other filter
+(all must match). The server refuses an empty list, more than 200 entries and a
+malformed loc. One loc can match one node in each memory in scope, so up to
+200 locs can match more rows than one page: --limit still applies, and with it
+one call may not return every match. Without --limit or --offset every page is
+read.
 
 Without --limit or --offset you get every matching node. --limit and --offset
 fetch one page instead.
@@ -186,6 +195,7 @@ Details:
   hadron node list -m hrn:mem:hadronmemory.com:dev --prefix findings: --json
   hadron node list -m hrn:mem:hadronmemory.com:dev --children-of findings
   hadron node list -m hrn:mem:hadronmemory.com:dev --children-of ""
+  hadron node list -m hrn:mem:hadronmemory.com:dev --locs preflight,instructions
   hadron node list -m hrn:mem:hadronmemory.com:dev --seq-gt 42 --sort-seq asc
   hadron node list -m hrn:mem:acme.com:kb --object-type insight --where '{"path":["source"],"eq":"substack"}'
   hadron node list -m hrn:mem:acme.com:team --where '{"field":"data","path":["authorName"],"exists":true}' --with-data
@@ -260,6 +270,12 @@ Details:
 			}
 			if cmd.Flags().Changed("types") {
 				filter.NodeTypes = &nodeTypes
+				filterSet = true
+			}
+			// Presence from Changed, as --types: --locs "" must arrive as []
+			// (the server refuses it); an absent or null key lists everything.
+			if cmd.Flags().Changed("locs") {
+				filter.Locs = &locs
 				filterSet = true
 			}
 			if objectType != "" {
@@ -542,6 +558,7 @@ Details:
 	cmd.Flags().StringVar(&childrenOf, "children-of", "", "list only the direct children of this loc (grandchildren excluded); \"\" is the top level")
 	cmd.Flags().StringVar(&nodeType, "type", "", "filter by node type")
 	cmd.Flags().StringSliceVar(&nodeTypes, "types", nil, "filter by a union of node types (repeatable or comma-separated; exact values; server validates empty lists, --type conflicts, comment and the 20-entry cap)")
+	cmd.Flags().StringSliceVar(&locs, "locs", nil, "only nodes at exactly one of the given locs (repeatable or comma-separated; the server validates the list and caps it at 200 entries)")
 	cmd.Flags().StringVar(&objectType, "object-type", "", "filter by objectType collection facet (e.g. competitor)")
 	cmd.Flags().BoolVar(&runnable, "runnable", false, "filter by runnable status (--runnable / --runnable=false); omit for all")
 	cmd.Flags().Lookup("runnable").NoOptDefVal = "true"

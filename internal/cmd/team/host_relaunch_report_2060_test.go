@@ -1,8 +1,10 @@
 package team
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -116,5 +118,48 @@ func TestRelaunchRepairWireUsesOnlyHonestClosedOutcomes2060(t *testing.T) {
 				t.Fatalf("mutations=%d queries=%d want%d", mutations, queries, want)
 			}
 		})
+	}
+}
+
+func TestAttemptBudgetNeverChangesRepairRequest3526(t *testing.T) {
+	var bodies [][]byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		var request struct{ OperationName string }
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if request.OperationName == "HostRelaunchWorker" {
+			_, _ = w.Write([]byte(`{"data":{"myApp":{"id":"app-id"},"hostDesiredState":{"hostId":"h1","sweepMode":"APPLY","workers":[{"workerId":"w","family":"claude","reason":"LONG_LIVED","desired":"RUNNING","openSessionId":"still-open","worktrees":["repo/w"]}]}}}`))
+			return
+		}
+		if request.OperationName != "HealthSweepSetTerminals" {
+			t.Errorf("unexpected operation %s", request.OperationName)
+			return
+		}
+		bodies = append(bodies, append([]byte(nil), body...))
+		_, _ = w.Write([]byte(`{"data":{"setHostWorkerTerminals":{"stored":[{"id":"w","urn":"private"}],"refused":[]}}}`))
+	}))
+	defer srv.Close()
+	client, err := api.NewClient(srv.URL, "private-host-key", srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := &hostServer{client: client, app: "app-ref", serverURL: srv.URL}
+	target := hostrelaunch.Target{AppID: "app-id", HostID: "h1", WorkerID: "w", SessionID: "still-open", Server: srv.URL, Worktree: "/private/worktree"}
+	for _, budget := range []string{"", "proven-reset", "crash"} {
+		r := hostrelaunch.Result{Status: hostrelaunch.Applied, Reason: "TERMINAL_MISSING", Attempt: 2, AttemptBudget: budget, Reference: "own-terminal", AbsentObservedAt: time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)}
+		if err := source.ReportRelaunch(context.Background(), target, r); err != nil {
+			t.Fatalf("%q: %v", budget, err)
+		}
+	}
+	if len(bodies) != 3 || !bytes.Equal(bodies[0], bodies[1]) || !bytes.Equal(bodies[0], bodies[2]) || bytes.Contains(bodies[0], []byte("attemptBudget")) {
+		t.Fatalf("repair request changed: %q", bodies)
 	}
 }
