@@ -420,13 +420,13 @@ func newCmdContext(f *cmdutil.Factory, env Env) *cobra.Command {
 terminal-context@1 contract. The agents draw different figures, so measure says
 which one percentLeft is:
 
-A worker named reset must be addressed by its terminal id.
-
   context_window      Codex: "62% context left", a share of the whole window
   until_auto_compact  Claude Code: "Context left until auto-compact: 7%", what
                       is left before it compacts the conversation. Claude Code
                       draws it only when the figure is low, so most of the time
                       this answers unknown (not_shown).
+
+A worker named reset must be addressed by its terminal id.
 
 percentLeft and measure are both set, or both null with a reason. Only the
 footer under the prompt box counts, never a figure higher up in the

@@ -878,7 +878,7 @@ section between the markers.
 | `orca host` |  |  | n | #1396 | e77c3c207ec4 |  | unread |  |
 | `orca host plan` |  |  | n | #1396 | 262800770765 |  | unread |  |
 | `orca terminal` |  |  | n | #1396 | 9f0590b640a8 |  | unread |  |
-| `orca terminal context` |  |  | y | #1396 | 1ec6acd39637 |  | unread |  |
+| `orca terminal context` |  |  | y | #1396 | 916c1667c8c2 |  | unread |  |
 | `orca terminal context reset` |  |  | y | #1396 | 2a6bc2ebbb8b |  | unread |  |
 | `orca terminal input` |  |  | y | #1396 | 8ccc1bd060cc |  | unread |  |
 | `orca terminal last-turn` |  |  | y | #1396 | de8c470745b3 |  | unread |  |

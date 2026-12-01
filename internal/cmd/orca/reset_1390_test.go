@@ -309,4 +309,7 @@ func TestContextHelpExplainsResetName1390(t *testing.T) {
 	if !strings.Contains(long, "worker named reset") || !strings.Contains(long, "terminal id") {
 		t.Fatalf("context help must explain how to probe a worker named reset: %s", long)
 	}
+	if list, note := strings.Index(long, "until_auto_compact"), strings.Index(long, "worker named reset"); list < 0 || note < list {
+		t.Fatal("the reset-name note must follow the context measures it would otherwise interrupt")
+	}
 }
