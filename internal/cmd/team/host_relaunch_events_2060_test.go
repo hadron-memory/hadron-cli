@@ -89,3 +89,36 @@ func TestRelaunchAttemptBudgetOutput3526(t *testing.T) {
 		}
 	}
 }
+
+func TestRelaunchAttemptBudgetOmissionAndJSONCompatibility3526(t *testing.T) {
+	stamp := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
+	base := hostpoller.Event{Time: stamp, Kind: "relaunch", Type: "worker.relaunch", WorkerID: "w", Outcome: "applied", Detail: "ok", Attempt: 2}
+	printEvent := func(e hostpoller.Event, jsonMode bool) string {
+		var out bytes.Buffer
+		hostEventPrinter(&cmdutil.Factory{JSON: jsonMode, IOStreams: &output.IOStreams{Out: &out}})(e)
+		return out.String()
+	}
+	baseline := printEvent(base, true)
+	for _, budget := range []string{"crash", "proven-reset"} {
+		e := base
+		e.AttemptBudget = budget
+		got := printEvent(e, true)
+		if strings.Replace(got, `,"attemptBudget":"`+budget+`"`, "", 1) != baseline {
+			t.Fatalf("other JSON fields changed: %s vs %s", got, baseline)
+		}
+	}
+	for _, tc := range []struct {
+		budget  string
+		attempt int
+		typ     string
+	}{{"", 2, "worker.relaunch"}, {"unknown", 2, "worker.relaunch"}, {"crash", 0, "worker.relaunch"}, {"crash", 2, "other"}} {
+		e := base
+		e.AttemptBudget, e.Attempt, e.Type = tc.budget, tc.attempt, tc.typ
+		if got := printEvent(e, true); strings.Contains(got, "attemptBudget") {
+			t.Errorf("unexpected JSON kind: %s", got)
+		}
+		if got := printEvent(e, false); strings.Contains(got, "attemptBudget") {
+			t.Errorf("unexpected text kind: %s", got)
+		}
+	}
+}

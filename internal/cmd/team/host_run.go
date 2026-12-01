@@ -716,6 +716,7 @@ type hostEventDTO struct {
 	TerminalHandle    string `json:"terminalHandle,omitempty"`
 	Reason            string `json:"reason,omitempty"`
 	Attempt           int    `json:"attempt,omitempty"`
+	AttemptBudget     string `json:"attemptBudget,omitempty"`
 	CheckedAt         string `json:"checkedAt,omitempty"`
 	NoticeFailed      bool   `json:"noticeFailed,omitempty"`
 	// HostID is set only by `host run` with no --config, which may run several hosts in one stream (#3237).
@@ -735,13 +736,17 @@ func hostEventPrinter(f *cmdutil.Factory) func(hostpoller.Event) {
 	return func(e hostpoller.Event) {
 		mu.Lock()
 		defer mu.Unlock()
+		budget := ""
+		if e.Type == "worker.relaunch" && e.Attempt > 0 && (e.AttemptBudget == "crash" || e.AttemptBudget == "proven-reset") {
+			budget = e.AttemptBudget
+		}
 		if f.JSON {
 			checkedAt := ""
 			if !e.CheckedAt.IsZero() {
 				checkedAt = e.CheckedAt.Format(time.RFC3339Nano)
 			}
 			b, _ := json.Marshal(hostEventDTO{
-				ForeignUIDSkipped: e.ForeignUIDSkipped, LocalCause: e.LocalCause, NoticeCause: e.NoticeCause, FailureReason: e.FailureReason, WorkerID: e.WorkerID, SessionID: e.SessionID, TerminalHandle: e.TerminalHandle, Reason: e.Reason, Attempt: e.Attempt, CheckedAt: checkedAt, NoticeFailed: e.NoticeFailed, HostID: e.HostID,
+				ForeignUIDSkipped: e.ForeignUIDSkipped, LocalCause: e.LocalCause, NoticeCause: e.NoticeCause, FailureReason: e.FailureReason, WorkerID: e.WorkerID, SessionID: e.SessionID, TerminalHandle: e.TerminalHandle, Reason: e.Reason, Attempt: e.Attempt, AttemptBudget: budget, CheckedAt: checkedAt, NoticeFailed: e.NoticeFailed, HostID: e.HostID,
 				Time: e.Time.Format(time.RFC3339), Kind: e.Kind, Operation: e.Operation,
 				Type: e.Type, Outcome: e.Outcome, Detail: e.Detail,
 			})
@@ -763,6 +768,9 @@ func hostEventPrinter(f *cmdutil.Factory) func(hostpoller.Event) {
 		}
 		if e.ForeignUIDSkipped > 0 {
 			line += fmt.Sprintf(" (foreignUidSkipped=%d)", e.ForeignUIDSkipped)
+		}
+		if budget != "" {
+			line += fmt.Sprintf(" (attemptBudget=%s, attempt=%d)", budget, e.Attempt)
 		}
 		fmt.Fprintln(f.IOStreams.Out, line)
 	}

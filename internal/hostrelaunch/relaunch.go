@@ -114,6 +114,7 @@ type Result struct {
 	Status, Reason, Reference string
 	FailureReason             string
 	Attempt                   int
+	AttemptBudget             string
 	NoticeFailed              bool
 	AbsentObservedAt          time.Time
 }
@@ -380,9 +381,11 @@ func (r Runner) Execute(ctx context.Context, t Target) (out Result, err error) {
 	if reset {
 		rec.Resets = append(rec.Resets, now)
 		out.Attempt = len(rec.Resets)
+		out.AttemptBudget = "proven-reset"
 	} else {
 		rec.Attempts = append(rec.Attempts, now)
 		out.Attempt = len(rec.Attempts)
+		out.AttemptBudget = "crash"
 	}
 	if e := r.Journal.Save(t.WorkerID, rec); e != nil {
 		return out, e
@@ -515,6 +518,7 @@ func (r Runner) earlyProfileNotice(ctx context.Context, t Target, out *Result) {
 	}
 	// A refusal identifies the candidate attempt, but consumes no launch.
 	out.Attempt = 1
+	out.AttemptBudget = "crash"
 	now := r.clock()
 	for _, at := range rec.Attempts {
 		if at.IsZero() {
