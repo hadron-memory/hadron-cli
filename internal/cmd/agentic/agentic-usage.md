@@ -583,6 +583,7 @@ hadron channel list [--owner-app <ref>] [-m <memory>] | get <id|address> | creat
 # channel get records a node read and may decrypt internally during its optional authorized root read; identity/URL selection does not imply no provider read effects. It also emits a best-effort chat-root node portalUrl (nullable JSON key; text URL: only when supplied). One authorized node read by chatRootNodeId; missing/concealed/failed pointer read gives null without failing the Channel read. List is unchanged; no transcript fetch. Portal-tab destination and default-team shortcut are not delivered by this pointer.
 
 hadron search <query> [-m <memory>]... [--scope <name|id|app|global>] [--mode hybrid|keyword|vector|regex] [--prefix <loc>] [--type <type>] [--object-type <t>] [--tag <t>]... [--where <json>] [--sort-property <json>] [--with-properties] [--with-data] [--comments-only] [--expand 0-3] [--field <f>]... [--granularity node|chunk] [--min-score <x>] [--limit N] [--offset N] [-l|--long] [--json]
+  A search that leaves encrypted memories out of a data filter or sort reports the server-supplied identifiers in `encryptedLeftOut` (only when non-empty); text mode adds `note: search left out: ...` on stderr. A server that rejects only this field (before hadron-server#5632) is retried once with the prior query, omitting the field.
 hadron replace text <old> <new> --field <f> (--node <urn> | -m <memory>) [--prefix <loc>] [--regex] [-i] [--dry-run] [--yes] [--max-nodes N]   # --json results is [] (never null) when no nodes change, for both --dry-run and a real no-op; --json also carries nodesSelected and nodesSkipped (always present, 0 included), and text mode prints "Skipped N node(s): ..." under the totals only when N > 0
 hadron edge list <node-urn> | <loc> -m <memory> | <node-id> [--direction incoming|outgoing] [--name <substr>] [--to <ref>] [--from <ref>] | list [-m <memory>] [--source <node>] [--target <node>] [--runnable[=false]] [--include-deleted] [--org <org>] [--limit N] [--offset N] | get <edge-id>|<edge-urn> | add | update <edge-id> | rm <edge-id>
 hadron spec label-report [-m <memory>] [--prefix <citation>] | list [-m <memory>] | get <citation> [--body-only] |--prefix <prefix> | describe | use [<memory>] | register [--check] | find <query> [--match-exactly] | grep <pattern> [--regex] [-i] [--field content|abstract] [--prefix <loc>] | replace <pattern> <replacement> [--regex] [--word-boundary=false] [--field content|abstract] [--dry-run] [--yes] [--max-specs N] | new [<loc>] ... | edit <citation> [--content-file <path> [--allow-empty]] [--title <title>] [--force] [--dry-run] [--expected-revision N --expected-node-id ID --expected-proposal-hash HASH] | extract <citation> --to-feature <fff> | link <from> <to> | lint [<citation>] | check-tools [--prefix <loc>] | citations [--src <path>]... [--exclude <glob>]... [--loose] [--stale-abstracts] [--strict] | ledger [-m <memory>] [--registry <file>] | supersede <citation> (--title <title> [--to <loc>] | --by <existing-citation>) [--summary <text>] | rescind <citation> --reason <text> (--summary <text|-> | --summary-file <path>) [--withdrawn] [--yes] [--dry-run] | import spec-kit|code | reserve <citation> [--name <name>] | renumber <from> <to> [--dry-run] | document <citation> [-m <memory>] [-o <file>] | backlinks <citation> | unresolved | mint [--dry-run] [--yes]
@@ -2655,11 +2656,11 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   way. Backlinks/unresolved and draft-lint reference enrichment drain 20-row
   pages by served count/hasMore before rendering or deciding; provider order
   and duplicate rows survive. A failed/malformed/later-refused page fails with
-  no partial output or all-clear. Only an exact first-request unknown-page-field
-  validation permits one full legacy read; never on auth/transport/5xx or a later
-  page. If the legacy unresolved report is also unsupported, draft lint keeps
-  ordinary rules only. Paging bounds responses, not whole-corpus scan work;
-  totals defend against some changes, not same-count edits or a snapshot.
+  no partial output or all-clear. There is no full-list fallback (cli#1766): a
+  server without the page fields is schema skew, exit 2 with no output, and
+  draft lint fails the same way rather than skip the reference check. Paging
+  bounds responses, not whole-corpus scan work; totals defend against some
+  changes, not same-count edits or a snapshot.
   `spec document <citation> [-m] [-o <file>]` prints a feature's specs as
   ONE document the SERVER assembles (cor:spc:030:02; read-only, no MCP tool):
   stdout is the server's Markdown byte for byte (a newline added only on a
@@ -4917,7 +4918,7 @@ fact), `not_shown` (a recognized screen that does not draw this fact now). A bre
 |-------|-----------------|
 | `input` | `input`: `empty` · `draft` · `menu` (a menu or question instead of the prompt box) · `unknown`. `text`: a draft's typed text when the screen shows it, else `null`. A draft may be private text someone typed; text mode makes it safe for a terminal |
 | `last-turn` | `turn`: `running` · `finished` · `unknown`. `endedAt` (RFC 3339 UTC; the screen draws a time of day only, so it is the latest such time not in the future, in the host's zone) and `durationSeconds`: set only for a finished turn whose stamp the screen shows |
-| `context` | `percentLeft` and `measure`, both set or both `null`: `context_window` (Codex: "62% context left", a share of the window) or `until_auto_compact` (Claude Code: "Context left until auto-compact: 7%", drawn only when low, so usually `not_shown`). Only the footer under the prompt box counts (below Claude Code's bottom rule of a box the `❯` prompt opens, below Codex's `›` line, however tall), never the transcript; no prompt box on screen is `not_shown` (cli#3465) |
+| `context` | `percentLeft` and `measure`, both set or both `null`: `context_window` (Codex: "62% context left", a share of the window) or `until_auto_compact` (Claude Code: "Context left until auto-compact: 7%", drawn only when low, so usually `not_shown`). Only the footer under the prompt box counts (below Claude Code's bottom rule of a box the `❯` prompt opens, below Codex's `›` line when only footer sits under it, however tall), never the transcript; no prompt box on screen is `not_shown` (cli#3465; a Codex `›` line with a reply or menu under it is no prompt box, for `model-family` too, cli#3497) |
 | `model-family` | `agent`: `claude-code` · `codex`. `model`: the display name drawn (Codex footer; Claude Code start banner only, until it scrolls away). `family`: `claude` · `codex` · `glm` · `kimi`; a Codex screen is `codex` whatever its model; a Claude Code screen's family is known only while the banner shows the model (`not_shown` otherwise; a name on no list: `unrecognized`). A family word counts only as a whole word, digits may follow (`glm5`, `claude-opus-5-5`), so `Akimi 2` is on no list, and a name beginning `claude` is claude whatever else it holds (cli#3465). Never guessed from the worker's name or role |
 
 ### `context reset`: the one that types
@@ -6569,10 +6570,10 @@ domain of the sender's address is verified, `true, false or null`. The answer
 comes from Resend, and the server keeps it (a failed lookup's `null` too) for
 60 seconds, so it may be up to 60 seconds old. `null` means the state could not
 be read and says nothing about the domain, and a `false` includes "Resend has
-no record of the domain". `list`, `create` and
-`update` do not carry the field. `get` does not verify a domain and there is no
-test-send: verify the domain in Resend. `get` needs server 2026-11-22 or later
-(an older server rejects the field, so the whole `get` fails).
+no record of the domain". `list`, `create` and `update` do not carry the field.
+`get` does not verify a domain and there is no test-send: verify the domain in
+Resend. `get` needs server 2026-11-22 or later (an older server rejects the
+field, so the whole `get` fails).
 
 The Resend API key is write-only. Never put it on the command line: use
 `--api-key-file ./resend.key` or `--api-key-file -` with stdin. Create with no

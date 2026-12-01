@@ -96872,7 +96872,9 @@ type SearchNodesFindNodesFindNodesResult struct {
 	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
 	// returns no hits with the same notice).
 	Degraded *string `json:"degraded"`
-	Reason   *string `json:"reason"`
+	// #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out; set with the degraded code encrypted_data_left_out, null otherwise.
+	EncryptedLeftOut []string `json:"encryptedLeftOut"`
+	Reason           *string  `json:"reason"`
 	// Spec 049 (D-2026-09-13-002): what this search was produced under. Null when no scope applied (the pre-049 accessible set, optionally org-narrowed).
 	Scope    *SearchNodesFindNodesFindNodesResultScopeSearchScopeInfo `json:"scope"`
 	Passages []*SearchNodesFindNodesFindNodesResultPassagesPassage    `json:"passages"`
@@ -96884,6 +96886,11 @@ func (v *SearchNodesFindNodesFindNodesResult) GetTotal() *int { return v.Total }
 
 // GetDegraded returns SearchNodesFindNodesFindNodesResult.Degraded, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetDegraded() *string { return v.Degraded }
+
+// GetEncryptedLeftOut returns SearchNodesFindNodesFindNodesResult.EncryptedLeftOut, and is useful for accessing the field via an interface.
+func (v *SearchNodesFindNodesFindNodesResult) GetEncryptedLeftOut() []string {
+	return v.EncryptedLeftOut
+}
 
 // GetReason returns SearchNodesFindNodesFindNodesResult.Reason, and is useful for accessing the field via an interface.
 func (v *SearchNodesFindNodesFindNodesResult) GetReason() *string { return v.Reason }
@@ -105215,55 +105222,6 @@ func (v *SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference) 
 	return v.Text
 }
 
-// SpecBacklinksResponse is returned by SpecBacklinks on success.
-type SpecBacklinksResponse struct {
-	// #1449 — what refers to the spec at loc in a spec corpus (any memory since
-	// #1591): node URNs in the corpus text (inside URLs too) plus real edges from
-	// corpus nodes. Exact citation, not descendants. memoryRef accepts the
-	// memory's ID or URN.
-	SpecBacklinks []*SpecBacklinksSpecBacklinksSpecReference `json:"specBacklinks"`
-}
-
-// GetSpecBacklinks returns SpecBacklinksResponse.SpecBacklinks, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksResponse) GetSpecBacklinks() []*SpecBacklinksSpecBacklinksSpecReference {
-	return v.SpecBacklinks
-}
-
-// SpecBacklinksSpecBacklinksSpecReference includes the requested fields of the GraphQL type SpecReference.
-// The GraphQL type's documentation follows.
-//
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
-// the text field it was found in and text the URN as written; for kind EDGE,
-// field is 'edge' and text the edge's relationship name.
-type SpecBacklinksSpecBacklinksSpecReference struct {
-	Kind *SpecReferenceKind `json:"kind"`
-	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
-	Field        *string `json:"field"`
-	SourceLoc    *string `json:"sourceLoc"`
-	SourceNodeId *string `json:"sourceNodeId"`
-	// The cited loc; for an edge into another memory, the target's node URN; for a pendingEdge not yet resolved to a node, its target as recorded (a loc, file id or URN).
-	TargetLoc *string `json:"targetLoc"`
-	Text      *string `json:"text"`
-}
-
-// GetKind returns SpecBacklinksSpecBacklinksSpecReference.Kind, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetKind() *SpecReferenceKind { return v.Kind }
-
-// GetField returns SpecBacklinksSpecBacklinksSpecReference.Field, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetField() *string { return v.Field }
-
-// GetSourceLoc returns SpecBacklinksSpecBacklinksSpecReference.SourceLoc, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetSourceLoc() *string { return v.SourceLoc }
-
-// GetSourceNodeId returns SpecBacklinksSpecBacklinksSpecReference.SourceNodeId, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetSourceNodeId() *string { return v.SourceNodeId }
-
-// GetTargetLoc returns SpecBacklinksSpecBacklinksSpecReference.TargetLoc, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetTargetLoc() *string { return v.TargetLoc }
-
-// GetText returns SpecBacklinksSpecBacklinksSpecReference.Text, and is useful for accessing the field via an interface.
-func (v *SpecBacklinksSpecBacklinksSpecReference) GetText() *string { return v.Text }
-
 // SpecCorpusStateMemory includes the requested fields of the GraphQL type Memory.
 // The GraphQL type's documentation follows.
 //
@@ -106143,74 +106101,6 @@ func (v *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePa
 
 // GetText returns SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageItemsSpecReference.Text, and is useful for accessing the field via an interface.
 func (v *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageItemsSpecReference) GetText() *string {
-	return v.Text
-}
-
-// SpecUnresolvedReferencesResponse is returned by SpecUnresolvedReferences on success.
-type SpecUnresolvedReferencesResponse struct {
-	// #1449 — references in a spec corpus (any memory since #1591) that do not reach a written
-	// spec: URNs citing a missing loc or a placeholder, edges to a
-	// placeholder or to a deleted spec of the corpus, and pending edges (field pendingEdge) whose target is not
-	// a written node yet. Minting refuses while any remain.
-	SpecUnresolvedReferences []*SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference `json:"specUnresolvedReferences"`
-}
-
-// GetSpecUnresolvedReferences returns SpecUnresolvedReferencesResponse.SpecUnresolvedReferences, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesResponse) GetSpecUnresolvedReferences() []*SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference {
-	return v.SpecUnresolvedReferences
-}
-
-// SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference includes the requested fields of the GraphQL type SpecReference.
-// The GraphQL type's documentation follows.
-//
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
-// the text field it was found in and text the URN as written; for kind EDGE,
-// field is 'edge' and text the edge's relationship name.
-type SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference struct {
-	Kind *SpecReferenceKind `json:"kind"`
-	// The scanned field; edge for a real edge; pendingEdge for an edge whose target is not a node yet.
-	Field *string `json:"field"`
-	// Set only by specUnresolvedReferences and specUnresolvedReferencesPage.
-	Reason       *SpecReferenceProblem `json:"reason"`
-	SourceLoc    *string               `json:"sourceLoc"`
-	SourceNodeId *string               `json:"sourceNodeId"`
-	// The cited loc; for an edge into another memory, the target's node URN; for a pendingEdge not yet resolved to a node, its target as recorded (a loc, file id or URN).
-	TargetLoc *string `json:"targetLoc"`
-	Text      *string `json:"text"`
-}
-
-// GetKind returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Kind, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetKind() *SpecReferenceKind {
-	return v.Kind
-}
-
-// GetField returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Field, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetField() *string {
-	return v.Field
-}
-
-// GetReason returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Reason, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetReason() *SpecReferenceProblem {
-	return v.Reason
-}
-
-// GetSourceLoc returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.SourceLoc, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetSourceLoc() *string {
-	return v.SourceLoc
-}
-
-// GetSourceNodeId returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.SourceNodeId, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetSourceNodeId() *string {
-	return v.SourceNodeId
-}
-
-// GetTargetLoc returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.TargetLoc, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetText returns SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference.Text, and is useful for accessing the field via an interface.
-func (v *SpecUnresolvedReferencesSpecUnresolvedReferencesSpecReference) GetText() *string {
 	return v.Text
 }
 
@@ -149010,18 +148900,6 @@ type __SoftDeleteAssetInput struct {
 // GetAssetId returns __SoftDeleteAssetInput.AssetId, and is useful for accessing the field via an interface.
 func (v *__SoftDeleteAssetInput) GetAssetId() string { return v.AssetId }
 
-// __SpecBacklinksInput is used internally by genqlient
-type __SpecBacklinksInput struct {
-	MemoryRef string `json:"memoryRef"`
-	Loc       string `json:"loc"`
-}
-
-// GetMemoryRef returns __SpecBacklinksInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SpecBacklinksInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetLoc returns __SpecBacklinksInput.Loc, and is useful for accessing the field via an interface.
-func (v *__SpecBacklinksInput) GetLoc() string { return v.Loc }
-
 // __SpecBacklinksPageInput is used internally by genqlient
 type __SpecBacklinksPageInput struct {
 	MemoryRef string `json:"memoryRef"`
@@ -149089,14 +148967,6 @@ func (v *__SpecPlaceholderScanInput) GetLimit() int { return v.Limit }
 
 // GetOffset returns __SpecPlaceholderScanInput.Offset, and is useful for accessing the field via an interface.
 func (v *__SpecPlaceholderScanInput) GetOffset() int { return v.Offset }
-
-// __SpecUnresolvedReferencesInput is used internally by genqlient
-type __SpecUnresolvedReferencesInput struct {
-	MemoryRef string `json:"memoryRef"`
-}
-
-// GetMemoryRef returns __SpecUnresolvedReferencesInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__SpecUnresolvedReferencesInput) GetMemoryRef() string { return v.MemoryRef }
 
 // __SpecUnresolvedReferencesPageInput is used internally by genqlient
 type __SpecUnresolvedReferencesPageInput struct {
@@ -190431,6 +190301,7 @@ query SearchNodes ($query: String!, $mode: FindNodesMode, $filter: NodeFilter, $
 	findNodes(query: $query, mode: $mode, filter: $filter, sortProperty: $sortProperty, limit: $limit, offset: $offset, scope: $scope, appRef: $appRef, orgRef: $orgId, expand: $expand, fields: $fields, granularity: $granularity, minScore: $minScore) {
 		total
 		degraded
+		encryptedLeftOut
 		reason
 		scope {
 			kind
@@ -193549,49 +193420,6 @@ func SoftDeleteAsset(
 	return data_, err_
 }
 
-// The query executed by SpecBacklinks.
-const SpecBacklinks_Operation = `
-query SpecBacklinks ($memoryRef: ID!, $loc: String!) {
-	specBacklinks(memoryRef: $memoryRef, loc: $loc) {
-		kind
-		field
-		sourceLoc
-		sourceNodeId
-		targetLoc
-		text
-	}
-}
-`
-
-// #1449 — what refers to the spec at loc: node URNs in the corpus text
-// (inside URLs too) plus real edges from corpus nodes. Exact citation only.
-func SpecBacklinks(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-	loc string,
-) (data_ *SpecBacklinksResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecBacklinks",
-		Query:  SpecBacklinks_Operation,
-		Variables: &__SpecBacklinksInput{
-			MemoryRef: memoryRef,
-			Loc:       loc,
-		},
-	}
-
-	data_ = &SpecBacklinksResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by SpecBacklinksPage.
 const SpecBacklinksPage_Operation = `
 query SpecBacklinksPage ($memoryRef: ID!, $loc: String!, $limit: Int!, $offset: Int!) {
@@ -193868,48 +193696,6 @@ func SpecPlaceholderScan(
 	}
 
 	data_ = &SpecPlaceholderScanResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by SpecUnresolvedReferences.
-const SpecUnresolvedReferences_Operation = `
-query SpecUnresolvedReferences ($memoryRef: ID!) {
-	specUnresolvedReferences(memoryRef: $memoryRef) {
-		kind
-		field
-		reason
-		sourceLoc
-		sourceNodeId
-		targetLoc
-		text
-	}
-}
-`
-
-// #1449 — references that do not reach a written spec. Minting refuses while
-// any remain.
-func SpecUnresolvedReferences(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-) (data_ *SpecUnresolvedReferencesResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecUnresolvedReferences",
-		Query:  SpecUnresolvedReferences_Operation,
-		Variables: &__SpecUnresolvedReferencesInput{
-			MemoryRef: memoryRef,
-		},
-	}
-
-	data_ = &SpecUnresolvedReferencesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

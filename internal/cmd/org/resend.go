@@ -254,13 +254,13 @@ organization access; missing and inaccessible senders both exit 4. Text shows
 ID, organization, sender identity, enabled, hasApiKey and domain verified;
 --json adds creation and update metadata. No API key is returned.
 
-Domain verified is Resend's answer for the domain of the sender address. The
-server keeps each answer for 60 seconds, so it may be up to 60 seconds old:
-yes, no (Resend reports it not verified, or has no record of the domain), or
+Domain verified is Resend's answer for the domain of the sender address: yes,
+no (Resend reports it not verified, or has no record of the domain), or
 unknown (the lookup could not be made, for example it failed or timed out);
-unknown says nothing about the domain. In --json it is domainVerified: true, false or null. It only reports:
-get sends no mail and changes nothing at Resend. To verify the domain, do it
-in Resend.
+unknown says nothing about the domain. In --json it is domainVerified: true,
+false or null. The server keeps each answer for 60 seconds, so it may be up to
+60 seconds old. It only reports: get sends no mail and changes nothing at
+Resend. To verify the domain, do it in Resend.
 
 Needs server ` + resendDomainVerifiedFloor + ` or later: the query asks for domain verified, which
 an older server rejects as an unknown field, so get fails there.`, Example: "  hadron org resend-sender get <sender-id> --json", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
