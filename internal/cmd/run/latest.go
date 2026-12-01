@@ -37,9 +37,10 @@ The server decides access; the CLI does not fall back to a different App.`, Exam
 		if err != nil {
 			return err
 		}
-		r, err := gen.LatestAppRun(cmd.Context(), client, ref, before)
+		ctx, shape := api.WithGraphQLErrorShape(cmd.Context())
+		r, err := gen.LatestAppRun(ctx, client, ref, before)
 		if err != nil {
-			return api.MapErrorKeepingCode(err)
+			return api.WithServerCode(api.MapAppRunFieldsError(err, shape), err)
 		}
 		if r == nil || r.LatestAppRun == nil {
 			return exitcode.Newf(exitcode.NotFound, "no readable run was returned for this App")

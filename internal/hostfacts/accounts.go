@@ -20,33 +20,39 @@ import (
 //
 //	accounts:
 //	  work:
-//	    family: claude          # claude, codex, glm or kimi (required)
+//	    family: claude          # model family token (required)
 //	    program: /abs/path      # optional; the family's default program otherwise
 //	    configDir: /abs/path    # optional; the tool's default account otherwise
 //
-// Accounts only: a workers, worktrees, repos or host-settings key is refused. `tool` and `version` are
-// RESERVED names a newer hadron will use, so a file written for it is answered "needs a newer hadron", never
-// "unknown key". An absent `tool` means the tool the family implies, so no file written today changes meaning
-// when `tool` exists. Only names ever leave the machine. The file is read at the moment of use, never cached.
+// Accounts only: a workers, worktrees, repos or host-settings key is refused. `version` is reserved.
+// `tool` selects claude-code or codex; absent means the tool the known family implies.
+// Only names ever leave the machine. The file is read at the moment of use, never cached.
 
 var (
-	accountNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	programRE     = regexp.MustCompile("^[^ \t\r\n'\"\\\\$`;&|<>*?(){}\\[\\]!#~]+$")
-	reservedKeys  = map[string]bool{"tool": true, "version": true}
-	entryKeys     = map[string]bool{"family": true, "program": true, "configDir": true}
-	knownFamilies = map[string]bool{"claude": true, "codex": true, "glm": true, "kimi": true}
+	accountNameRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	accountFamilyRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+	programRE       = regexp.MustCompile("^[^ \t\r\n'\"\\\\$`;&|<>*?(){}\\[\\]!#~]+$")
+	reservedKeys    = map[string]bool{"version": true}
+	entryKeys       = map[string]bool{"family": true, "program": true, "configDir": true, "tool": true}
+	knownFamilies   = map[string]bool{"claude": true, "codex": true, "glm": true, "kimi": true}
 )
 
 // Entry is one named account.
 type Entry struct {
 	Family    string
+	AgentTool string
 	Program   string
 	ConfigDir string
 }
 
-// Tool is the tool the entry's family runs: claude for claude, glm and kimi; codex for codex. A later `tool`
-// key (hadron-cli#3227) overrides it; today it is only the family's.
+// Tool is the selected screen/launcher interface: claude or codex. An explicit accounts-file tool overrides the family default.
 func (e Entry) Tool() string {
+	if e.AgentTool == "claude-code" {
+		return "claude"
+	}
+	if e.AgentTool == "codex" {
+		return "codex"
+	}
 	if e.Family == "codex" {
 		return "codex"
 	}
@@ -232,12 +238,19 @@ func loadEntry(path, name string, n *yaml.Node) (Entry, error) {
 	}
 	fam := CanonicalFamily(vals["family"])
 	if vals["family"] == "" {
-		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "family", Msg: fmt.Sprintf("entry %q: family is required (claude, codex, glm or kimi)", name)}
+		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "family", Msg: fmt.Sprintf("entry %q: family is required", name)}
 	}
-	if !knownFamilies[fam] {
-		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "family", Msg: fmt.Sprintf("entry %q: family %q is not one of claude, codex, glm or kimi", name, vals["family"])}
+	if !accountFamilyRE.MatchString(fam) {
+		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "family", Msg: fmt.Sprintf("entry %q: family must be a family token", name)}
 	}
-	e := Entry{Family: fam, Program: vals["program"], ConfigDir: vals["configDir"]}
+	tool, toolPresent := vals["tool"]
+	if toolPresent && tool != "claude-code" && tool != "codex" {
+		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "tool", Msg: fmt.Sprintf("entry %q: unknown tool %q; use claude-code or codex", name, tool)}
+	}
+	if tool == "" && !knownFamilies[fam] {
+		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "tool", Msg: fmt.Sprintf("entry %q: family %q has no implied tool; add tool: claude-code or tool: codex", name, fam)}
+	}
+	e := Entry{Family: fam, AgentTool: tool, Program: vals["program"], ConfigDir: vals["configDir"]}
 	if e.Program != "" && (!filepath.IsAbs(e.Program) || !programRE.MatchString(e.Program)) {
 		return Entry{}, &AccountsError{Path: path, Entry: name, Key: "program", Msg: fmt.Sprintf("entry %q: program %q must be an absolute path with no spaces or shell characters", name, e.Program)}
 	}

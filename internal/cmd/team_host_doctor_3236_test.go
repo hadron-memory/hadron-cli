@@ -273,7 +273,7 @@ func TestDoctorRefusesAnAccountsFileWithAWorkersKey(t *testing.T) {
 		t.Fatalf("exit %d, the refusal names the key:\n%s", code, out)
 	}
 	h2 := newDoctorHost3236(t, true, "claude")
-	h2.accounts(t, "accounts:\n  w:\n    family: claude\n    tool: claude-code\n", 0o600)
+	h2.accounts(t, "accounts:\n  w:\n    family: claude\n    version: 2\n", 0o600)
 	out, code, _ = doctor3236(t, nil)
 	if code != exitcode.Conflict || !strings.Contains(out, "needs a newer hadron") || strings.Contains(strings.ToLower(out), "unknown key") {
 		t.Fatalf("a reserved key is answered 'needs a newer hadron' (exit %d):\n%s", code, out)

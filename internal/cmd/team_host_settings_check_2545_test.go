@@ -371,3 +371,16 @@ func TestTeamHostSettingsCheckMissingGitdir3201(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingsCheckHostConfigExclusive3227(t *testing.T) {
+	for _, args := range [][]string{{}, {"--host", " "}, {"--host", "h", "--config", "host.yaml"}} {
+		t.Run(strings.Join(args, "_"), func(t *testing.T) {
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs(append([]string{"team", "host", "settings-check"}, args...))
+			if err := root.Execute(); err == nil || exitCodeFor(err) != exitcode.Usage {
+				t.Fatalf("args %q: expected usage error, got %v", args, err)
+			}
+		})
+	}
+}

@@ -44,6 +44,8 @@ type LauncherProfile struct {
 // binary and directory hold an account is this host's business, and the
 // server never names a command (cor:agt:070:03).
 type AccountProfile struct {
+	// Tool is the locally resolved launcher and screen interface; host files cannot set it.
+	Tool string `yaml:"-"`
 	// Bin is a bare command name found on PATH, or an absolute path.
 	Bin string `yaml:"bin"`
 	// CodexHome is CODEX_HOME for a Codex account (Orca keeps one per
@@ -140,8 +142,16 @@ func LaunchArgv(p LauncherProfile, a AccountProfile) ([]string, error) {
 	if !validLauncherBin(a.Bin) {
 		return nil, fmt.Errorf("account launcher %q must be a bare command name or an absolute path", a.Bin)
 	}
-	switch {
-	case claudeFamily[fam]:
+	tool := a.Tool
+	if tool == "" {
+		if claudeFamily[fam] {
+			tool = "claude"
+		} else if fam == "codex" {
+			tool = "codex"
+		}
+	}
+	switch tool {
+	case "claude":
 		// No fixed Claude Code flag carries an effort: it launches without one
 		// and the bind reports NOT_APPLICABLE (#2199), never a refusal.
 		argv := []string{a.Bin, "--dangerously-skip-permissions"}
@@ -149,7 +159,7 @@ func LaunchArgv(p LauncherProfile, a AccountProfile) ([]string, error) {
 			argv = append(argv, "--model", p.Model)
 		}
 		return append(argv, PromptArg), nil
-	case fam == "codex":
+	case "codex":
 		argv := []string{a.Bin, "--no-daemon", "--dangerously-bypass-approvals-and-sandbox"}
 		if p.Model != "" {
 			argv = append(argv, "-m", p.Model)
