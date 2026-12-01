@@ -2,7 +2,6 @@ package hostpoller
 
 import (
 	"github.com/hadron-memory/hadron-cli/internal/hostrelaunch"
-	"reflect"
 	"testing"
 )
 
@@ -28,17 +27,12 @@ func TestRelaunchAttemptBudgetPropagates3526(t *testing.T) {
 			p, _, _ := testPoller(t)
 			var events []Event
 			p.emit = func(e Event) { events = append(events, e) }
-			r := hostrelaunch.Result{Attempt: 2}
-			field := reflect.ValueOf(&r).Elem().FieldByName("AttemptBudget")
-			if field.IsValid() && field.CanSet() {
-				field.SetString(budget)
-			}
+			r := hostrelaunch.Result{Attempt: 2, AttemptBudget: budget}
 			p.logRelaunch(hostrelaunch.Target{WorkerID: "worker"}, r)
 			if len(events) != 1 {
 				t.Fatalf("events=%v", events)
 			}
-			got := reflect.ValueOf(events[0]).FieldByName("AttemptBudget")
-			if !got.IsValid() || got.String() != budget {
+			if events[0].AttemptBudget != budget {
 				t.Fatalf("event lost %q: %+v", budget, events[0])
 			}
 		})

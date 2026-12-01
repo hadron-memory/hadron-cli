@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -67,11 +66,7 @@ func TestRelaunchAttemptBudgetOutput3526(t *testing.T) {
 	for _, budget := range []string{"crash", "proven-reset"} {
 		for _, jsonMode := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/json=%t", budget, jsonMode), func(t *testing.T) {
-				e := hostpoller.Event{Time: stamp, Kind: "relaunch", Type: "worker.relaunch", WorkerID: "w", Outcome: "applied", Detail: "ok", Attempt: 2}
-				v := reflect.ValueOf(&e).Elem().FieldByName("AttemptBudget")
-				if v.IsValid() && v.CanSet() {
-					v.SetString(budget)
-				}
+				e := hostpoller.Event{Time: stamp, Kind: "relaunch", Type: "worker.relaunch", WorkerID: "w", Outcome: "applied", Detail: "ok", Attempt: 2, AttemptBudget: budget}
 				var out bytes.Buffer
 				hostEventPrinter(&cmdutil.Factory{JSON: jsonMode, IOStreams: &output.IOStreams{Out: &out}})(e)
 				if jsonMode {
