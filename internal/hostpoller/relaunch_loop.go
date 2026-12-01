@@ -408,6 +408,7 @@ func (p *Poller) relaunchRunner(d *RelaunchDependencies, initial RelaunchSnapsho
 				if checkpoint != nil && *checkpoint != "" {
 					spec.Prompt = RelaunchPromptWithCheckpoint(spec.Prompt, *checkpoint)
 				}
+				p.writeModelHook(ctx, "", "worker.relaunch", spec.ModelHook)
 				launched, e = p.orcaLaunch(ctx, spec)
 				if launched == nil {
 					return nil, e
