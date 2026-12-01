@@ -77,8 +77,12 @@ func (l AccountLookup) Resolve(family, name string) (AccountProfile, error) {
 	if err != nil {
 		why := "it is refused"
 		var ae *hostfacts.AccountsError
-		if errors.As(err, &ae) && ae.NeedsNewer {
-			why = "it needs a newer hadron"
+		if errors.As(err, &ae) {
+			if ae.NeedsNewer {
+				why = "it needs a newer hadron"
+			} else if ae.Key == "tool" {
+				why = fmt.Sprintf("account %q: fix the tool key", ae.Entry)
+			}
 		}
 		return AccountProfile{}, &LaunchRefusal{Code: hostfacts.CodeAccountNotOnHost, Local: err.Error(),
 			Msg: fmt.Sprintf("family %s, account %q: this host's accounts file cannot be used (%s); run hadron team host doctor on the host, which names the problem; nothing was launched", fam, name, why)}
@@ -96,9 +100,13 @@ func (l AccountLookup) Resolve(family, name string) (AccountProfile, error) {
 		return AccountProfile{}, &LaunchRefusal{Code: hostfacts.CodeAccountNotOnHost,
 			Msg: fmt.Sprintf("family %s, account %q: the entry is for family %s, not %s; use an account of family %s; nothing was launched", fam, name, e.Family, fam, fam)}
 	}
-	a := AccountProfile{Bin: e.Program, Families: []string{fam}}
+	a := AccountProfile{Bin: e.Program, Families: []string{fam}, Tool: e.Tool()}
 	if a.Bin == "" {
-		bin, miss := l.Program(fam)
+		programFamily := fam
+		if hostfacts.DefaultProgramName(fam) == "" || e.Tool() != (hostfacts.Entry{Family: fam}).Tool() {
+			programFamily = e.Tool()
+		}
+		bin, miss := l.Program(programFamily)
 		if miss != nil {
 			return AccountProfile{}, &LaunchRefusal{Code: hostfacts.CodeProgramNotOnHost,
 				Msg: fmt.Sprintf("family %s, account %q: %s; %s; nothing was launched", fam, name, miss.Reason, miss.Fix)}
@@ -113,7 +121,7 @@ func (l AccountLookup) Resolve(family, name string) (AccountProfile, error) {
 			return AccountProfile{}, &LaunchRefusal{Code: hostfacts.CodeAccountNotOnHost, Local: e.ConfigDir,
 				Msg: fmt.Sprintf("family %s, account %q: the entry's configDir is not a directory on this host; create it and log the account in there, or correct configDir; nothing was launched", fam, name)}
 		}
-		if fam == "codex" {
+		if e.Tool() == "codex" {
 			a.CodexHome = e.ConfigDir
 		} else {
 			a.ClaudeConfigDir = e.ConfigDir

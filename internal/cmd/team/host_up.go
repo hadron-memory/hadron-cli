@@ -230,6 +230,11 @@ WHAT IT NEVER DOES:
   When readable, the latest server terminal report's recorded refusal or
   failure is shown with its reason and attempt. A missing record may mean it
   was replaced or withheld; it is not evidence that no refusal happened.
+  JSON ` + "`" + `repair` + "`" + ` includes ` + "`" + `hostId` + "`" + ` (the reporting host id or null), ` + "`" + `checkedAt` + "`" + ` (when
+  the host checked) and ` + "`" + `reportedAt` + "`" + ` (when the server stored the report).
+  Human detail identifies the reporting host as this host, another host, or
+  unknown. A report can be stale or from another host; it is not proof of the
+  poller's present state.
   A worker it could not observe is reported as failed and not acted on.
   An unidentified terminal counts as a possible agent unless the strict Linux
   process census proves no agent beyond those already accounted for by
@@ -452,11 +457,21 @@ func writeHostUp(f *cmdutil.Factory, dto hostUpDTO, appLabel func() string) erro
 			items []hostUpItemDTO
 		}{{"planned", dto.Planned}, {"applied", dto.Applied}, {"failed", dto.Failed}, {"skipped", dto.Skipped}} {
 			for _, it := range group.items {
-				detail := output.Dash(it.Detail)
+				detail := output.SafeCell(output.Dash(it.Detail))
 				if it.Repair != nil {
-					detail += fmt.Sprintf("; last recorded repair: %s, %s, attempt %d, reporting host %s, checked %s, reported %s", it.Repair.Repair, it.Repair.Reason, it.Repair.Attempt, output.Dash(it.Repair.HostID), it.Repair.CheckedAt, it.Repair.ReportedAt)
+					host, label := "-", "unknown host"
+					if it.Repair.HostID != nil {
+						host = output.SafeCell(*it.Repair.HostID)
+						label = "another host"
+						if *it.Repair.HostID == dto.HostID {
+							label = "this host"
+						}
+					}
+					// Bound and neutralize each server-sent component separately: capping
+					// the combined detail would cut off the report's timestamps.
+					detail += fmt.Sprintf("; last recorded repair: %s, %s, attempt %d, reporting host %s (%s), checked %s, reported %s", output.SafeCell(it.Repair.Repair), output.SafeCell(it.Repair.Reason), it.Repair.Attempt, host, label, output.SafeCell(it.Repair.CheckedAt), output.SafeCell(it.Repair.ReportedAt))
 				}
-				t.Row(group.state, output.SafeCell(it.Worker), output.SafeCell(output.Dash(it.Action)), output.SafeCell(it.Reason), output.SafeCell(output.Dash(it.OperationID)), output.SafeCell(detail))
+				t.Row(group.state, output.SafeCell(it.Worker), output.SafeCell(output.Dash(it.Action)), output.SafeCell(it.Reason), output.SafeCell(output.Dash(it.OperationID)), detail)
 			}
 		}
 		if err := t.Flush(); err != nil {
