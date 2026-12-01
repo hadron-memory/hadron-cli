@@ -182,3 +182,16 @@ func TestSyncReportV3UnknownVocabulary3506(t *testing.T) {
 		t.Run(name, func(t *testing.T) { wantUnavailable(t, raw) })
 	}
 }
+
+// Version 3 vocabulary in an earlier version stays unavailable: the
+// stand-alone controls behind acceptance 3 (green on main, where no version
+// admits it; mutant (b), OWNER_LIMIT_REACHED in every version, turns the
+// first red).
+func TestSyncReportV3VocabularyRefusedInV1V2_3506(t *testing.T) {
+	for _, v := range []int{1, 2} {
+		t.Run("v"+strconv.Itoa(v), func(t *testing.T) {
+			wantUnavailable(t, v3Report(v, "failed", "", "OWNER_LIMIT_REACHED"))
+			wantUnavailable(t, v3Report(v, "partial", `{"kind":"oversize","loc":"DO_NOT_PRINT","code":"NODE_CONTENT_TOO_LARGE"}`, ""))
+		})
+	}
+}
