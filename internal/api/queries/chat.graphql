@@ -23,6 +23,7 @@
 # @genqlient(for: "NodeFilter.isRunnable", omitempty: true)
 # @genqlient(for: "NodeFilter.hasOpenThreads", omitempty: true)
 # @genqlient(for: "NodeFilter.locPrefix", omitempty: true)
+# @genqlient(for: "NodeFilter.locs", omitempty: true)
 # @genqlient(for: "NodeFilter.childrenOf", omitempty: true)
 # @genqlient(for: "NodeFilter.createdBy", omitempty: true)
 # @genqlient(for: "NodeFilter.updatedAfter", omitempty: true)
