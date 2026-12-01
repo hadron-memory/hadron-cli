@@ -1342,7 +1342,9 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   and its attachments to other Apps are untouched, and detaching an attachment
   that is not there succeeds. One `detachMemoryFromApp` mutation; the server
   decides who may detach (whoever attached it, the memory's owner, whoever
-  manages the App) and the CLI checks nothing. Asks on a terminal, needs `--yes`
+  manages the App, and an administrator or owner of the memory's organization,
+  for knowledge, group and app memories only, never a personal or private
+  memory) and the CLI checks nothing. Asks on a terminal, needs `--yes`
   otherwise (exit 2, nothing sent). Text `✓ detached <memory> from <app>`; `--json`
   `{memory, app, detached}` with the refs as sent. A false answer exits 1 with
   no success claim. Refusals print the server's code and message as they come
