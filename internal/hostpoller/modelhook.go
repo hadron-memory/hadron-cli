@@ -418,5 +418,9 @@ func removeExclude(dir, name string, old []byte, existed bool, added []byte) err
 	if !existed && len(now) == len(added) {
 		return root.Remove(name)
 	}
-	return replaceFile(root, name, now, true, append(bytes.Clone(old), now[len(added):]...), mode)
+	restored, rest := bytes.Clone(old), now[len(added):]
+	if len(rest) > 0 && len(restored) > 0 && restored[len(restored)-1] != '\n' {
+		restored = append(restored, '\n') // the rule after must not join the line before
+	}
+	return replaceFile(root, name, now, true, append(restored, rest...), mode)
 }

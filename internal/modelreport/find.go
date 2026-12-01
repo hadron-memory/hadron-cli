@@ -25,9 +25,10 @@ var nativeIDRE = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{
 // regular file matches: it never picks among several, or by age.
 //
 // The search is confined to the tool's transcript root (projects or sessions,
-// as DefaultRoots names it). The root itself may be a symlink; no symlink below
-// it is followed, even one swapped in while the search runs, so nothing outside
-// it can match.
+// as DefaultRoots names it). The root itself may be a symlink; the walk opens
+// only plain directories below it and the path it returns is checked part by
+// part. A swap in the moments between those checks, or after the path is
+// returned, is not caught here: sync-model checks the recorded path again.
 func OwnTranscript(tool string) (string, bool) {
 	var idVar, rootVar, rootDir, sub string
 	var depth int
