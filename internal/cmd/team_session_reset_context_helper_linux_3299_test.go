@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/hadron-memory/hadron-cli/internal/testagentpid"
 )
 
 // cli#3299: the pid path wins. An agent that exported its own pid is ended by the signal as before, and the
@@ -38,7 +40,7 @@ func TestResetContextTheSignalPathNeverRunsTheHelper3299(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := filepath.Join(t.TempDir(), "result.json")
-	cmd := exec.Command("bash", "-c", `export HADRON_AGENT_PID=$$; "$0" -test.run='^TestResetContextPidChild3299$' >/dev/null 2>&1; sleep 30`, bin)
+	cmd := exec.Command("bash", "-c", testagentpid.StandInExport+`; "$0" -test.run='^TestResetContextPidChild3299$' >/dev/null 2>&1; sleep 30`, bin)
 	cmd.Env = append(os.Environ(), "HADRON_TEST_RESET_RESULT_3299="+result)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

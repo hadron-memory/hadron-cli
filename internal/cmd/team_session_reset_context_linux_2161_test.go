@@ -15,6 +15,8 @@ import (
 
 	"github.com/hadron-memory/hadron-cli/internal/cmd/team"
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
+
+	"github.com/hadron-memory/hadron-cli/internal/testagentpid"
 )
 
 // Wolfgang #109891 / Jibril's delta P2 on #2167, at the command level: an
@@ -60,7 +62,7 @@ func TestResetContextReceiptReachesTheAgentBeforeItEnds2161(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "receipt.json")
 	// The agent's reader is the pipe itself: what the command wrote before
 	// the signal is there when the TERM trap drains it.
-	script := `export HADRON_AGENT_PID=$$
+	script := testagentpid.StandInExport + `
 exec 3< <("$0" -test.run='^TestResetContextStdoutHelper2161$' 2>/dev/null)
 trap 'buf=""; while IFS= read -r -t 0.2 l <&3; do buf+="$l"$'"'"'\n'"'"'; done; printf "%s" "$buf" > "$1"; trap - TERM; kill -TERM $$' TERM
 sleep 30 & wait`
@@ -117,7 +119,7 @@ func TestResetContextEndsAnAgentThatDiesAtOnceAfterItsReceipt2161(t *testing.T) 
 		t.Fatal(err)
 	}
 	result := filepath.Join(t.TempDir(), "result.json")
-	cmd := exec.Command("bash", "-c", `export HADRON_AGENT_PID=$$; "$0" -test.run='^TestResetContextHelper2161$' >/dev/null 2>&1; sleep 30`, bin)
+	cmd := exec.Command("bash", "-c", testagentpid.StandInExport+`; "$0" -test.run='^TestResetContextHelper2161$' >/dev/null 2>&1; sleep 30`, bin)
 	cmd.Env = append(os.Environ(), "HADRON_TEST_RESET_RESULT_2161="+result)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

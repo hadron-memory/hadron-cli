@@ -193,3 +193,44 @@ func TestMemoryDetachWordingIsTheAttachVocabulary3277(t *testing.T) {
 		t.Error("attach help must point at memory detach")
 	}
 }
+
+// hadron-cli#3500, cor:dmo:060:22 (D-2026-12-01-R2): the fourth holder is an
+// ADMIN or OWNER of the memory's organization, for shared memories only. The
+// holder and its classes are pinned as one phrase, so neither can be dropped.
+const orgAdminHolder3500 = "an administrator or owner of the memory's organization, " +
+	"for knowledge, group and app memories only, never a personal or private memory"
+
+func TestMemoryDetachHelpNamesTheOrganizationAdministrator3500(t *testing.T) {
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetOut(f.IOStreams.Out)
+	root.SetArgs([]string{"memory", "detach", "--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if h := strings.Join(strings.Fields(out.String()), " "); !strings.Contains(h, orgAdminHolder3500) {
+		t.Errorf("detach help missing %q:\n%s", orgAdminHolder3500, h)
+	}
+}
+
+func TestMemoryDetachUsageNamesTheOrganizationAdministrator3500(t *testing.T) {
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetOut(f.IOStreams.Out)
+	root.SetArgs([]string{"agentic-usage"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	usage := strings.Join(strings.Fields(out.String()), " ")
+	i := strings.Index(usage, "`memory detach <memory>")
+	if i < 0 {
+		t.Fatal("agentic-usage has no `memory detach` entry")
+	}
+	entry := usage[i:]
+	if j := strings.Index(entry, " - "); j > 0 {
+		entry = entry[:j]
+	}
+	if !strings.Contains(entry, orgAdminHolder3500) {
+		t.Errorf("detach usage missing %q:\n%s", orgAdminHolder3500, entry)
+	}
+}

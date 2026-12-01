@@ -128,8 +128,8 @@ func TestSessionStartWithoutAGrantSendsAFullIDEvenWhenNotApplied3523(t *testing.
 	}
 }
 
-// A refused command prints no model note: the note is judged after every
-// refusal, just before the bind.
+// A locally refused command prints no model note: the note is judged after
+// local refusals, just before the bind.
 func TestSessionStartRefusalPrintsNoModelNote3523(t *testing.T) {
 	teamGitDir(t)
 	t.Setenv("HADRON_LAUNCH_GRANT", "hlg_abc")
@@ -140,8 +140,8 @@ func TestSessionStartRefusalPrintsNoModelNote3523(t *testing.T) {
 	f.IOStreams.ErrOut = &errOut
 	root := NewRootCmd(f)
 	root.SetArgs([]string{"team", "session", "start", "--tool", "claude-code", "--force", "--model", "sonnet", "--server", gql.URL})
-	if err := root.Execute(); err == nil {
-		t.Fatal("--force with a launch grant must be refused")
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "--force does not apply to a launch grant") {
+		t.Fatalf("expected the --force launch-grant refusal, got %v", err)
 	}
 	if strings.Contains(errOut.String(), "--model not reported") {
 		t.Errorf("a refused command must not print the model note, got %q", errOut.String())

@@ -21,10 +21,10 @@ query ChatAiConfigChoices($appRef: ID!) {
   }
 }
 
-# Set (configId) or clear (null) the pin. configId is NOT omitempty: a nil
+# Set (configRef) or clear (null) the pin. configRef is NOT omitempty: a nil
 # pointer is sent as an explicit null, which is how `clear` asks.
-mutation SetAppChatbotAiConfig($appRef: ID!, $configId: ID) {
-  setAppChatbotAiConfig(appRef: $appRef, configId: $configId) {
+mutation SetAppChatbotAiConfig($appRef: ID!, $configRef: ID) {
+  setAppChatbotAiConfig(appRef: $appRef, configRef: $configRef) {
     id
     urn
     chatbotAiConfigId

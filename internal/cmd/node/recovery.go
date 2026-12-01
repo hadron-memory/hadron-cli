@@ -256,7 +256,7 @@ or deleted while --all runs can move between pages.`,
 	return cmd
 }
 
-// maxRecoveryEdgeIDs is the server's bound on recoveryEdges(edgeIds:).
+// maxRecoveryEdgeIDs is the server's bound on recoveryEdges(edgeRefs:).
 const maxRecoveryEdgeIDs = 200
 
 func newCmdRecoveryGraph(f *cmdutil.Factory) *cobra.Command {

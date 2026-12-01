@@ -66,6 +66,7 @@ func newCmdTeamAvailabilityGet(f *cmdutil.Factory) *cobra.Command {
 		Use:   "get",
 		Short: "Show every worker's and family's availability",
 		Long:  `Render the App's availability records — every worker and every model family, with state, reason, until and whether each is in effect now. A worker record whose until passed reads "AVAILABLE (lapsed at <time>)" once the server records the lapse (setBy LAPSE in --json).`,
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			b, err := readBindingOrNilWithApp(ctx, f)
@@ -202,6 +203,7 @@ the instruction text. The ref is sent as written. The server checks the
 reference and admission, not whether an instruction really happened.`,
 		Example: `  hadron team availability set --family codex --state available --app acme.com:eng
   hadron team availability set --worker Iris --state unavailable --reason OTHER --app acme.com:eng --instruction live-chat:client:7`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if workerRef == "" && family == "" {

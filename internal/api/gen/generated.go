@@ -37237,6 +37237,8 @@ func (v *ClearAgentTasksIndexSetAgentIndexRefsAgent) __premarshalJSON() (*__prem
 // ClearAiServiceConfigApiStyleResponse is returned by ClearAiServiceConfigApiStyle on success.
 type ClearAiServiceConfigApiStyleResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -37745,7 +37747,7 @@ type CloneAgentResponse struct {
 	// (CLONE_BASE_UNUSABLE, CLONE_IMPORT_UNUSABLE). A refusal's blocker subjects carry a name only when you can read the
 	// subject; otherwise only a position. The clone's origin is Agent.clonedFromAgentRef.
 	// #5203: an empty or omitted name keeps the source's name. With no slug, the slug is derived from the name and never
-	// refuses the clone: it skips a reserved word and any taken slug, a deleted holder's included, as base, base-2, base-3.
+	// refuses the clone: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609), as base, base-2, base-3.
 	CloneAgent *CloneAgentCloneAgent `json:"cloneAgent"`
 }
 
@@ -44054,7 +44056,8 @@ type CreateAppMemoryResponse struct {
 	// be attached through this operation. Name determines the slug (a name that
 	// yields no slug uses "untitled"). A slug another memory holds, live or
 	// deleted, is aliased to a free URN: a name-derived slug never takes over a
-	// deleted holder, which stays restorable (the #5203 gate's choice), and a
+	// deleted holder, which stays restorable (the #5203 gate's choice), nor an
+	// address a URN alias still forwards (#5609), and a
 	// create that loses a concurrent race for its URN takes the next alias rather
 	// than failing. Refusals: FORBIDDEN, AGENT_NOT_INSTALLED,
 	// BAD_USER_INPUT (empty name). Installation and tenant ownership/membership are checked in the
@@ -45974,7 +45977,8 @@ type CreateMemoryInAppResponse struct {
 	// The install is rechecked as live and licensed in the deciding transaction.
 	// A name collision of an app or knowledge memory, with a live or a deleted
 	// memory, is aliased to a free URN: a name-derived slug never takes over a
-	// deleted holder, which stays restorable (the #5203 gate's choice), and a
+	// deleted holder, which stays restorable (the #5203 gate's choice), nor an
+	// address a URN alias still forwards (#5609), and a
 	// create that loses a concurrent race for its URN takes the next alias rather
 	// than failing. Personal and private memories follow the rule below instead.
 	//
@@ -50094,7 +50098,8 @@ type DeleteAiServiceConfigResponse struct {
 	// 036-ai-service-config: delete a named AI config (hard delete; the
 	// resolution walk simply no longer finds it).
 	//
-	// Auth: admin rights on the owning entity (as aiServiceConfigs).
+	// Auth: admin rights on the owning entity (as aiServiceConfigs). ref (#5280): the config's
+	// id or its hrn:aiconf: URN.
 	DeleteAiServiceConfig bool `json:"deleteAiServiceConfig"`
 }
 
@@ -51169,7 +51174,9 @@ var AllDesiredStateReason = []DesiredStateReason{
 type DetachMemoryFromAppResponse struct {
 	// #5185 — remove the link of a memory to an App; the memory is never changed. The person who attached it removes their own
 	// link (even after losing read); the memory's owner and the person who manages the App remove every link of that memory in
-	// that App. No link to remove is success. The memory is judged first. A caller with authority over a link in a live App
+	// that App. So does an administrator of the memory's organization (an ADMIN or OWNER member), for that organization's
+	// shared memories only (knowledge, group and app), never a personal or private memory, even one anchored in the
+	// organization (hrn:node:hadronmemory.com:specs:cor:dmo:060:22, Decided, D-2026-12-01-R2). No link to remove is success. The memory is judged first. A caller with authority over a link in a live App
 	// needs no read. A caller with no authority gets FORBIDDEN if they can read the memory, and MEMORY_NOT_FOUND (the same
 	// answer as an unknown memory) if they cannot. An unknown or deleted App is answered by read alone, for every caller:
 	// FORBIDDEN or that MEMORY_NOT_FOUND, so the App side tells a caller who cannot read the memory nothing. The links of a
@@ -68753,6 +68760,13 @@ type LinkMemoryToUserResponse struct {
 	// PROMOTE_ANONYMOUS_MEMORY, progressCommitted false and the same extensions
 	// as encryptMemory, and nothing is committed.
 	//
+	// The linked memory gets a new URN and the one it had stays an alias. An
+	// encrypted promotion roots it under the user's handle; where the stored
+	// handle cannot be a URN root, or the user does not hold that name, the
+	// organization root is kept and the promotion still succeeds. A plaintext
+	// promotion keeps the organization root
+	// (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
+	//
 	// Accepts the entity's ID or URN.
 	LinkMemoryToUser *LinkMemoryToUserLinkMemoryToUserMemory `json:"linkMemoryToUser"`
 }
@@ -77519,6 +77533,19 @@ type NodeFilter struct {
 	// #2999 — runnability is tri-state. true returns only runnable rows; false returns only rows explicitly marked not runnable. A row never marked (NULL) matches neither, and only an omitted filter returns it. (hrn:node:hadronmemory.com:specs:cor:api:060:04)
 	IsRunnable *bool   `json:"isRunnable,omitempty"`
 	LocPrefix  *string `json:"locPrefix,omitempty"`
+	// #5556 — an explicit, bounded list of locs, a union of exact loc equality: only nodes whose loc is one of them,
+	// never a prefix or a child (hrn:node:hadronmemory.com:specs:cor:api:090:02). Built to read the node data behind one
+	// memoryLocSegments page (hrn:node:hadronmemory.com:specs:cor:api:090:05) and join on (memoryId, loc), instead of
+	// lining up a second, windowed read. It ANDs every other filter (locPrefix and childrenOf included), applies in
+	// every mode (keyword, regex, vector, hybrid and filter-only) and adds no count (total stays null). Access,
+	// inheritance and the defaults are the rest of findNodes' unchanged: soft-deleted, system, chat-message and comment
+	// nodes are left out, as the segment read leaves them out, so a hasNode segment comes back with its node and an
+	// overridden base node never does; adding nodeTypes steps outside that agreement. One loc can match one node per
+	// memory in scope, so with several memories the caller pages or reads one memory at a time. The result keeps the
+	// existing browse order. null is the same as omitted. Refused with BAD_USER_INPUT, naming the field and never
+	// echoing a value: an empty list, more than 200 entries (the segment page's cap, counted before duplicates are
+	// dropped), and an entry that is not a well-formed loc. Not supported by appNodes.
+	Locs gqltypes.LocList `json:"locs,omitempty"`
 	// Restrict by memory class. SYSTEM is excluded by default; passing this (or naming a system memory in memoryRefs) overrides that.
 	MemoryClasses []MemoryClass `json:"memoryClasses,omitempty"`
 	// Memory scope — a mix of memory IDs and fully-qualified URNs; intersected with the caller's access.
@@ -77571,6 +77598,9 @@ func (v *NodeFilter) GetIsRunnable() *bool { return v.IsRunnable }
 
 // GetLocPrefix returns NodeFilter.LocPrefix, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetLocPrefix() *string { return v.LocPrefix }
+
+// GetLocs returns NodeFilter.Locs, and is useful for accessing the field via an interface.
+func (v *NodeFilter) GetLocs() gqltypes.LocList { return v.Locs }
 
 // GetMemoryClasses returns NodeFilter.MemoryClasses, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetMemoryClasses() []MemoryClass { return v.MemoryClasses }
@@ -89038,7 +89068,7 @@ func (v *RecoveryEdgesRecoveryEdgesRecoveryEdgesPageItemsRecoveryGraphEdgeTarget
 
 // RecoveryEdgesResponse is returned by RecoveryEdges on success.
 type RecoveryEdgesResponse struct {
-	// Inspect live edges and accessible deleted endpoints in one memory you can read and write. Default 20, maximum 200. edgeIds (1 to 200 ids) restricts the result, total included, to those edges; an id that is not a visible edge of this memory is absent. hrn:node:hadronmemory.com:specs:cor:api:110:02
+	// Inspect live edges and accessible deleted endpoints in one memory you can read and write. Default 20, maximum 200. edgeRefs (1 to 200 edge ids or fully qualified edge URNs, #5280) restricts the result, total included, to those edges; a ref that is not a visible edge of this memory is absent. hrn:node:hadronmemory.com:specs:cor:api:110:02
 	RecoveryEdges *RecoveryEdgesRecoveryEdgesRecoveryEdgesPage `json:"recoveryEdges"`
 }
 
@@ -90771,6 +90801,8 @@ type RenderRunNodeResponse struct {
 	// NOTE this is NOT the legacy MCP hadron_run_action bundle, which does a
 	// literal placeholder replace and inlines every outgoing edge. Where the two
 	// differ, this one matches execution.
+	//
+	// args render as runTask renders them: see runTask.
 	//
 	// nodeRef is a node PK or a fully-qualified URN (cor:api:140). Denied and
 	// missing both raise NODE_NOT_FOUND - no existence oracle.
@@ -93150,7 +93182,7 @@ type ResolveUrnResponse struct {
 	// Access is checked by kind: memory records use the memory-record read gate; nodes use the
 	// readable-memory set; organizations require membership (or platform administration);
 	// agents admit public visibility or owner/org access; Apps admit owner/org access;
-	// workers use the shared worker-read gate. Users resolve for themselves, a platform
+	// workers use the shared worker-read gate; App events (hrn:appevent) use the gate of agentTeamEvents. Users resolve for themselves, a platform
 	// administrator, or a caller who shares an organization with them. App runs require org
 	// access, and node revisions use their captured memory (falling back to the current
 	// node's memory); a retracted comment's revision history resolves only for memory
@@ -96236,6 +96268,12 @@ type RunTaskResponse struct {
 	// resolves to a concrete nodeRef before calling this.
 	// By default RENDERS the task: returns the assembled instructions (node content
 	// with {{arg}} substitution and referenced nodes) for an LLM agent to execute.
+	// args is a JSON object. {{a.b}} resolves a nested value; a whole object or
+	// array renders as compact JSON ({{a}} HTML-escaped, {{{a}}} raw); a string,
+	// number or boolean renders as its text; a null or absent value renders empty.
+	// A section over an object or array renders once and does not iterate. Every
+	// render surface applies the same rule
+	// (hrn:node:hadronmemory.com:specs:cor:api:060:05).
 	// Pass appRef (App PK or URN) to EXECUTE instead (#529): the server mints a
 	// MANUAL app run for the resolved task under that App and returns the run id
 	// (poll appRun(ref:) for status + output). runAsSelf attributes the run to
@@ -96268,6 +96306,12 @@ type RunTaskWithAgentResponse struct {
 	// resolves to a concrete nodeRef before calling this.
 	// By default RENDERS the task: returns the assembled instructions (node content
 	// with {{arg}} substitution and referenced nodes) for an LLM agent to execute.
+	// args is a JSON object. {{a.b}} resolves a nested value; a whole object or
+	// array renders as compact JSON ({{a}} HTML-escaped, {{{a}}} raw); a string,
+	// number or boolean renders as its text; a null or absent value renders empty.
+	// A section over an object or array renders once and does not iterate. Every
+	// render surface applies the same rule
+	// (hrn:node:hadronmemory.com:specs:cor:api:060:05).
 	// Pass appRef (App PK or URN) to EXECUTE instead (#529): the server mints a
 	// MANUAL app run for the resolved task under that App and returns the run id
 	// (poll appRun(ref:) for status + output). runAsSelf attributes the run to
@@ -101545,10 +101589,10 @@ func (v *SetAppAgentBootPromptSetAppAgentBootPromptAppAgentApp) GetName() string
 
 // SetAppChatbotAiConfigResponse is returned by SetAppChatbotAiConfig on success.
 type SetAppChatbotAiConfigResponse struct {
-	// #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): set (configId) or clear (null) the App's chatbot
+	// #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): set (configRef) or clear (null) the App's chatbot
 	// AI config. Whoever manages the App, a platform admin included even on a user-owned App: choosing a config reads,
-	// sets and tests no key. A person acting as themselves. configId must be one of THIS App's own configs; another
-	// App's, a deleted one and an unknown id all get the same AiServiceConfigNotFoundError. A disabled own config is
+	// sets and tests no key. A person acting as themselves. configRef (#5280: an id or an hrn:aiconf: URN) must be one of THIS App's own configs; another
+	// App's, a deleted one and an unknown ref all get the same AiServiceConfigNotFoundError. A disabled own config is
 	// accepted and skipped at turn time until it is enabled again.
 	SetAppChatbotAiConfig *SetAppChatbotAiConfigSetAppChatbotAiConfigApp `json:"setAppChatbotAiConfig"`
 }
@@ -122862,7 +122906,7 @@ func (v *TelegramConnectionsTelegramConnectionsTelegramConnectionsPageItemsTeleg
 
 // TestAiServiceConfigResponse is returned by TestAiServiceConfig on success.
 type TestAiServiceConfigResponse struct {
-	// #1378: test a SAVED config by id with one small real call, through the same
+	// #1378: test a SAVED config by ref (#5280: id or hrn:aiconf: URN) with one small real call, through the same
 	// client, endpoint and egress guard a run uses; the stored key never leaves
 	// the server. The override argument tests edited values without saving them. Auth: as
 	// updateAiServiceConfig; refused under impersonation. Every test that
@@ -123051,7 +123095,7 @@ func (v *TestAiServiceConfigTestAiServiceConfigAiServiceConfigTestResultUsedAiSe
 
 // TestAiServiceConfigWithChatProbeResponse is returned by TestAiServiceConfigWithChatProbe on success.
 type TestAiServiceConfigWithChatProbeResponse struct {
-	// #1378: test a SAVED config by id with one small real call, through the same
+	// #1378: test a SAVED config by ref (#5280: id or hrn:aiconf: URN) with one small real call, through the same
 	// client, endpoint and egress guard a run uses; the stored key never leaves
 	// the server. The override argument tests edited values without saving them. Auth: as
 	// updateAiServiceConfig; refused under impersonation. Every test that
@@ -126935,6 +126979,8 @@ func (v *UpdateAgentWithLifecycleUpdateAgent) __premarshalJSON() (*__premarshalU
 // UpdateAiServiceConfigResponse is returned by UpdateAiServiceConfig on success.
 type UpdateAiServiceConfigResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -127106,6 +127152,8 @@ func (v *UpdateAiServiceConfigUpdateAiServiceConfig) __premarshalJSON() (*__prem
 // UpdateAiServiceConfigWithApiStyleResponse is returned by UpdateAiServiceConfigWithApiStyle on success.
 type UpdateAiServiceConfigWithApiStyleResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -127309,6 +127357,8 @@ func (v *UpdateAiServiceConfigWithApiStyleUpdateAiServiceConfig) __premarshalJSO
 // UpdateAiServiceConfigWithEndpointResponse is returned by UpdateAiServiceConfigWithEndpoint on success.
 type UpdateAiServiceConfigWithEndpointResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
+	// ref (#5280): the config's id or its hrn:aiconf: URN. By URN, a config the caller may not manage answers as a missing one;
+	// by id, the owner gate answers as before (FORBIDDEN for a config the caller may not manage).
 	//
 	// apiKey semantics: omitted = keep the stored key; empty string =
 	// clear it (explicit null also clears); non-empty = replace (encrypted,
@@ -128923,9 +128973,10 @@ type UpdateMemoryResponse struct {
 	// the full four-point disclosure on `error.disclosure` (single source of
 	// truth in `FR_026_DISCLOSURE` — see `src/lib/entityRef/errors.ts`). The
 	// disclosure states that the vectors are stored unencrypted, that the passage
-	// text is not stored for an encrypted memory (#5094), and that revoking
-	// removes the stored vectors. On a
-	// non-encrypted memory the flag is a no-op.
+	// text is not stored for an encrypted memory (#5094). Its remaining points are:
+	// (c) Anyone with database access is therefore a potential viewer of the stored vectors and of whatever inversion recovers from them, even though the content column itself is encrypted.
+	// (d) The opt-in is revocable; revoking stops further indexing AND removes the memory's already-stored vectors.
+	// On a non-encrypted memory the flag is a no-op.
 	UpdateMemory *UpdateMemoryUpdateMemory `json:"updateMemory"`
 }
 
@@ -147316,23 +147367,23 @@ func (v *__QuestionLogsInput) GetMemoryRef() *string { return v.MemoryRef }
 
 // __QuestionsInput is used internally by genqlient
 type __QuestionsInput struct {
-	AppRef          *string            `json:"appRef,omitempty"`
-	LogRef          *string            `json:"logRef,omitempty"`
-	AwaitingMe      *bool              `json:"awaitingMe,omitempty"`
-	Authorizes      *bool              `json:"authorizes,omitempty"`
-	Answered        *bool              `json:"answered,omitempty"`
-	AnsweredSince   *string            `json:"answeredSince,omitempty"`
-	AskedByMe       *bool              `json:"askedByMe,omitempty"`
-	AskedByWorkerId *string            `json:"askedByWorkerId,omitempty"`
-	AskedByAppId    *string            `json:"askedByAppId,omitempty"`
-	AssigneeId      *string            `json:"assigneeId,omitempty"`
-	Unassigned      *bool              `json:"unassigned,omitempty"`
-	State           []QuestionState    `json:"state,omitempty"`
-	Tier            *QuestionTier      `json:"tier,omitempty"`
-	Priority        []QuestionPriority `json:"priority,omitempty"`
-	Sort            *QuestionSort      `json:"sort,omitempty"`
-	Limit           *int               `json:"limit,omitempty"`
-	Offset          *int               `json:"offset,omitempty"`
+	AppRef           *string            `json:"appRef,omitempty"`
+	LogRef           *string            `json:"logRef,omitempty"`
+	AwaitingMe       *bool              `json:"awaitingMe,omitempty"`
+	Authorizes       *bool              `json:"authorizes,omitempty"`
+	Answered         *bool              `json:"answered,omitempty"`
+	AnsweredSince    *string            `json:"answeredSince,omitempty"`
+	AskedByMe        *bool              `json:"askedByMe,omitempty"`
+	AskedByWorkerRef *string            `json:"askedByWorkerRef,omitempty"`
+	AskedByAppRef    *string            `json:"askedByAppRef,omitempty"`
+	AssigneeRef      *string            `json:"assigneeRef,omitempty"`
+	Unassigned       *bool              `json:"unassigned,omitempty"`
+	State            []QuestionState    `json:"state,omitempty"`
+	Tier             *QuestionTier      `json:"tier,omitempty"`
+	Priority         []QuestionPriority `json:"priority,omitempty"`
+	Sort             *QuestionSort      `json:"sort,omitempty"`
+	Limit            *int               `json:"limit,omitempty"`
+	Offset           *int               `json:"offset,omitempty"`
 }
 
 // GetAppRef returns __QuestionsInput.AppRef, and is useful for accessing the field via an interface.
@@ -147356,14 +147407,14 @@ func (v *__QuestionsInput) GetAnsweredSince() *string { return v.AnsweredSince }
 // GetAskedByMe returns __QuestionsInput.AskedByMe, and is useful for accessing the field via an interface.
 func (v *__QuestionsInput) GetAskedByMe() *bool { return v.AskedByMe }
 
-// GetAskedByWorkerId returns __QuestionsInput.AskedByWorkerId, and is useful for accessing the field via an interface.
-func (v *__QuestionsInput) GetAskedByWorkerId() *string { return v.AskedByWorkerId }
+// GetAskedByWorkerRef returns __QuestionsInput.AskedByWorkerRef, and is useful for accessing the field via an interface.
+func (v *__QuestionsInput) GetAskedByWorkerRef() *string { return v.AskedByWorkerRef }
 
-// GetAskedByAppId returns __QuestionsInput.AskedByAppId, and is useful for accessing the field via an interface.
-func (v *__QuestionsInput) GetAskedByAppId() *string { return v.AskedByAppId }
+// GetAskedByAppRef returns __QuestionsInput.AskedByAppRef, and is useful for accessing the field via an interface.
+func (v *__QuestionsInput) GetAskedByAppRef() *string { return v.AskedByAppRef }
 
-// GetAssigneeId returns __QuestionsInput.AssigneeId, and is useful for accessing the field via an interface.
-func (v *__QuestionsInput) GetAssigneeId() *string { return v.AssigneeId }
+// GetAssigneeRef returns __QuestionsInput.AssigneeRef, and is useful for accessing the field via an interface.
+func (v *__QuestionsInput) GetAssigneeRef() *string { return v.AssigneeRef }
 
 // GetUnassigned returns __QuestionsInput.Unassigned, and is useful for accessing the field via an interface.
 func (v *__QuestionsInput) GetUnassigned() *bool { return v.Unassigned }
@@ -147593,7 +147644,7 @@ type __RecoveryEdgesInput struct {
 	MemoryRef string   `json:"memoryRef"`
 	Limit     int      `json:"limit"`
 	Offset    *int     `json:"offset,omitempty"`
-	EdgeIds   []string `json:"edgeIds,omitempty"`
+	EdgeRefs  []string `json:"edgeRefs,omitempty"`
 }
 
 // GetMemoryRef returns __RecoveryEdgesInput.MemoryRef, and is useful for accessing the field via an interface.
@@ -147605,8 +147656,8 @@ func (v *__RecoveryEdgesInput) GetLimit() int { return v.Limit }
 // GetOffset returns __RecoveryEdgesInput.Offset, and is useful for accessing the field via an interface.
 func (v *__RecoveryEdgesInput) GetOffset() *int { return v.Offset }
 
-// GetEdgeIds returns __RecoveryEdgesInput.EdgeIds, and is useful for accessing the field via an interface.
-func (v *__RecoveryEdgesInput) GetEdgeIds() []string { return v.EdgeIds }
+// GetEdgeRefs returns __RecoveryEdgesInput.EdgeRefs, and is useful for accessing the field via an interface.
+func (v *__RecoveryEdgesInput) GetEdgeRefs() []string { return v.EdgeRefs }
 
 // __RecoveryNodeContentInput is used internally by genqlient
 type __RecoveryNodeContentInput struct {
@@ -148770,15 +148821,15 @@ func (v *__SetAppAgentBootPromptInput) GetNodeRef() *string { return v.NodeRef }
 
 // __SetAppChatbotAiConfigInput is used internally by genqlient
 type __SetAppChatbotAiConfigInput struct {
-	AppRef   string  `json:"appRef"`
-	ConfigId *string `json:"configId"`
+	AppRef    string  `json:"appRef"`
+	ConfigRef *string `json:"configRef"`
 }
 
 // GetAppRef returns __SetAppChatbotAiConfigInput.AppRef, and is useful for accessing the field via an interface.
 func (v *__SetAppChatbotAiConfigInput) GetAppRef() string { return v.AppRef }
 
-// GetConfigId returns __SetAppChatbotAiConfigInput.ConfigId, and is useful for accessing the field via an interface.
-func (v *__SetAppChatbotAiConfigInput) GetConfigId() *string { return v.ConfigId }
+// GetConfigRef returns __SetAppChatbotAiConfigInput.ConfigRef, and is useful for accessing the field via an interface.
+func (v *__SetAppChatbotAiConfigInput) GetConfigRef() *string { return v.ConfigRef }
 
 // __SetAppModelGroupInput is used internally by genqlient
 type __SetAppModelGroupInput struct {
@@ -167030,7 +167081,7 @@ func ClearAgentTasksIndex(
 // The mutation executed by ClearAiServiceConfigApiStyle.
 const ClearAiServiceConfigApiStyle_Operation = `
 mutation ClearAiServiceConfigApiStyle ($id: ID!, $name: String, $provider: String, $model: String, $apiKey: String, $enabled: Boolean, $params: JSON, $endpoint: String) {
-	updateAiServiceConfig(id: $id, apiStyle: null, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
+	updateAiServiceConfig(ref: $id, apiStyle: null, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
 		... AiServiceConfigStyleFields
 	}
 }
@@ -171976,7 +172027,7 @@ func DeleteAgentWebhook(
 // The mutation executed by DeleteAiServiceConfig.
 const DeleteAiServiceConfig_Operation = `
 mutation DeleteAiServiceConfig ($id: ID!) {
-	deleteAiServiceConfig(id: $id)
+	deleteAiServiceConfig(ref: $id)
 }
 `
 
@@ -186437,8 +186488,8 @@ func QuestionLogs(
 
 // The query executed by Questions.
 const Questions_Operation = `
-query Questions ($appRef: ID, $logRef: ID, $awaitingMe: Boolean, $authorizes: Boolean, $answered: Boolean, $answeredSince: DateTime, $askedByMe: Boolean, $askedByWorkerId: ID, $askedByAppId: ID, $assigneeId: ID, $unassigned: Boolean, $state: [QuestionState!], $tier: QuestionTier, $priority: [QuestionPriority!], $sort: QuestionSort, $limit: Int, $offset: Int) {
-	questions(appRef: $appRef, logRef: $logRef, awaitingMe: $awaitingMe, authorizes: $authorizes, answered: $answered, answeredSince: $answeredSince, askedByMe: $askedByMe, askedByWorkerId: $askedByWorkerId, askedByAppId: $askedByAppId, assigneeId: $assigneeId, unassigned: $unassigned, state: $state, tier: $tier, priority: $priority, sort: $sort, limit: $limit, offset: $offset) {
+query Questions ($appRef: ID, $logRef: ID, $awaitingMe: Boolean, $authorizes: Boolean, $answered: Boolean, $answeredSince: DateTime, $askedByMe: Boolean, $askedByWorkerRef: ID, $askedByAppRef: ID, $assigneeRef: ID, $unassigned: Boolean, $state: [QuestionState!], $tier: QuestionTier, $priority: [QuestionPriority!], $sort: QuestionSort, $limit: Int, $offset: Int) {
+	questions(appRef: $appRef, logRef: $logRef, awaitingMe: $awaitingMe, authorizes: $authorizes, answered: $answered, answeredSince: $answeredSince, askedByMe: $askedByMe, askedByWorkerRef: $askedByWorkerRef, askedByAppRef: $askedByAppRef, assigneeRef: $assigneeRef, unassigned: $unassigned, state: $state, tier: $tier, priority: $priority, sort: $sort, limit: $limit, offset: $offset) {
 		total
 		items {
 			... QuestionFields
@@ -186602,9 +186653,9 @@ func Questions(
 	answered *bool,
 	answeredSince *string,
 	askedByMe *bool,
-	askedByWorkerId *string,
-	askedByAppId *string,
-	assigneeId *string,
+	askedByWorkerRef *string,
+	askedByAppRef *string,
+	assigneeRef *string,
 	unassigned *bool,
 	state []QuestionState,
 	tier *QuestionTier,
@@ -186617,23 +186668,23 @@ func Questions(
 		OpName: "Questions",
 		Query:  Questions_Operation,
 		Variables: &__QuestionsInput{
-			AppRef:          appRef,
-			LogRef:          logRef,
-			AwaitingMe:      awaitingMe,
-			Authorizes:      authorizes,
-			Answered:        answered,
-			AnsweredSince:   answeredSince,
-			AskedByMe:       askedByMe,
-			AskedByWorkerId: askedByWorkerId,
-			AskedByAppId:    askedByAppId,
-			AssigneeId:      assigneeId,
-			Unassigned:      unassigned,
-			State:           state,
-			Tier:            tier,
-			Priority:        priority,
-			Sort:            sort,
-			Limit:           limit,
-			Offset:          offset,
+			AppRef:           appRef,
+			LogRef:           logRef,
+			AwaitingMe:       awaitingMe,
+			Authorizes:       authorizes,
+			Answered:         answered,
+			AnsweredSince:    answeredSince,
+			AskedByMe:        askedByMe,
+			AskedByWorkerRef: askedByWorkerRef,
+			AskedByAppRef:    askedByAppRef,
+			AssigneeRef:      assigneeRef,
+			Unassigned:       unassigned,
+			State:            state,
+			Tier:             tier,
+			Priority:         priority,
+			Sort:             sort,
+			Limit:            limit,
+			Offset:           offset,
 		},
 	}
 
@@ -187163,8 +187214,8 @@ func RecoverWorker(
 
 // The query executed by RecoveryEdges.
 const RecoveryEdges_Operation = `
-query RecoveryEdges ($memoryRef: ID!, $limit: Int!, $offset: Int, $edgeIds: [ID!]) {
-	recoveryEdges(memoryRef: $memoryRef, limit: $limit, offset: $offset, edgeIds: $edgeIds) {
+query RecoveryEdges ($memoryRef: ID!, $limit: Int!, $offset: Int, $edgeRefs: [ID!]) {
+	recoveryEdges(memoryRef: $memoryRef, limit: $limit, offset: $offset, edgeRefs: $edgeRefs) {
 		total
 		items {
 			id
@@ -187194,7 +187245,7 @@ func RecoveryEdges(
 	memoryRef string,
 	limit int,
 	offset *int,
-	edgeIds []string,
+	edgeRefs []string,
 ) (data_ *RecoveryEdgesResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "RecoveryEdges",
@@ -187203,7 +187254,7 @@ func RecoveryEdges(
 			MemoryRef: memoryRef,
 			Limit:     limit,
 			Offset:    offset,
-			EdgeIds:   edgeIds,
+			EdgeRefs:  edgeRefs,
 		},
 	}
 
@@ -192272,8 +192323,8 @@ func SetAppAgentBootPrompt(
 
 // The mutation executed by SetAppChatbotAiConfig.
 const SetAppChatbotAiConfig_Operation = `
-mutation SetAppChatbotAiConfig ($appRef: ID!, $configId: ID) {
-	setAppChatbotAiConfig(appRef: $appRef, configId: $configId) {
+mutation SetAppChatbotAiConfig ($appRef: ID!, $configRef: ID) {
+	setAppChatbotAiConfig(appRef: $appRef, configRef: $configRef) {
 		id
 		urn
 		chatbotAiConfigId
@@ -192281,20 +192332,20 @@ mutation SetAppChatbotAiConfig ($appRef: ID!, $configId: ID) {
 }
 `
 
-// Set (configId) or clear (null) the pin. configId is NOT omitempty: a nil
+// Set (configRef) or clear (null) the pin. configRef is NOT omitempty: a nil
 // pointer is sent as an explicit null, which is how `clear` asks.
 func SetAppChatbotAiConfig(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	appRef string,
-	configId *string,
+	configRef *string,
 ) (data_ *SetAppChatbotAiConfigResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "SetAppChatbotAiConfig",
 		Query:  SetAppChatbotAiConfig_Operation,
 		Variables: &__SetAppChatbotAiConfigInput{
-			AppRef:   appRef,
-			ConfigId: configId,
+			AppRef:    appRef,
+			ConfigRef: configRef,
 		},
 	}
 
@@ -199995,7 +200046,7 @@ func TelegramConnections(
 // The mutation executed by TestAiServiceConfig.
 const TestAiServiceConfig_Operation = `
 mutation TestAiServiceConfig ($id: ID!, $override: AiServiceConfigTestOverride) {
-	testAiServiceConfig(id: $id, override: $override) {
+	testAiServiceConfig(ref: $id, override: $override) {
 		ok
 		provider
 		model
@@ -200055,7 +200106,7 @@ func TestAiServiceConfig(
 // The mutation executed by TestAiServiceConfigWithChatProbe.
 const TestAiServiceConfigWithChatProbe_Operation = `
 mutation TestAiServiceConfigWithChatProbe ($id: ID!, $chatProbe: Boolean!, $override: AiServiceConfigTestOverride) {
-	testAiServiceConfig(id: $id, override: $override, chatProbe: $chatProbe) {
+	testAiServiceConfig(ref: $id, override: $override, chatProbe: $chatProbe) {
 		ok
 		provider
 		model
@@ -201272,7 +201323,7 @@ func UpdateAgentWithLifecycle(
 // The mutation executed by UpdateAiServiceConfig.
 const UpdateAiServiceConfig_Operation = `
 mutation UpdateAiServiceConfig ($id: ID!, $name: String, $provider: String, $model: String, $apiKey: String, $enabled: Boolean, $params: JSON) {
-	updateAiServiceConfig(id: $id, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params) {
+	updateAiServiceConfig(ref: $id, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params) {
 		... AiServiceConfigFields
 	}
 }
@@ -201336,7 +201387,7 @@ func UpdateAiServiceConfig(
 // The mutation executed by UpdateAiServiceConfigWithApiStyle.
 const UpdateAiServiceConfigWithApiStyle_Operation = `
 mutation UpdateAiServiceConfigWithApiStyle ($id: ID!, $apiStyle: AiApiStyle!, $name: String, $provider: String, $model: String, $apiKey: String, $enabled: Boolean, $params: JSON, $endpoint: String) {
-	updateAiServiceConfig(id: $id, apiStyle: $apiStyle, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
+	updateAiServiceConfig(ref: $id, apiStyle: $apiStyle, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
 		... AiServiceConfigStyleFields
 	}
 }
@@ -201407,7 +201458,7 @@ func UpdateAiServiceConfigWithApiStyle(
 // The mutation executed by UpdateAiServiceConfigWithEndpoint.
 const UpdateAiServiceConfigWithEndpoint_Operation = `
 mutation UpdateAiServiceConfigWithEndpoint ($id: ID!, $name: String, $provider: String, $model: String, $apiKey: String, $enabled: Boolean, $params: JSON, $endpoint: String) {
-	updateAiServiceConfig(id: $id, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
+	updateAiServiceConfig(ref: $id, name: $name, provider: $provider, model: $model, apiKey: $apiKey, enabled: $enabled, params: $params, endpoint: $endpoint) {
 		... AiServiceConfigEndpointFields
 	}
 }
