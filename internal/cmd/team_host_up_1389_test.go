@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gofrs/flock"
 	"github.com/hadron-memory/hadron-cli/internal/cmd/agentic"
@@ -43,8 +45,14 @@ type hostUpFixture1389 struct {
 	stored    []map[string]any
 	refuse    string // IssueHostOperation answers this error code (FORBIDDEN, UNAUTHENTICATED)
 	repairRaw string // optional terminal-repair response
-	regErr    string // HostRegistrations answers this error code
-	async     bool   // an issued operation is ISSUED; it completes on the next queue read
+	// cli#3509: repairHold, when set, makes each repair read wait this long
+	// (or until the client gives up) before it answers repairRaw.
+	repairHold time.Duration
+	// cli#3509: runCtx, when set, is the context the command executes under
+	// (a test gives it a worker session to prove the command strips it).
+	runCtx context.Context
+	regErr string // HostRegistrations answers this error code
+	async  bool   // an issued operation is ISSUED; it completes on the next queue read
 	// cli#2069: per-operation queue scripts. On each queue read an ISSUED or
 	// COLLECTED operation takes its next scripted status (SUCCEEDED runs the
 	// host's half); a stalled one never moves.
@@ -151,7 +159,13 @@ func newHostUpFixture1389(t *testing.T) *hostUpFixture1389 {
 		fx.mu.Lock()
 		defer fx.mu.Unlock()
 		if q.Op != "GetBoundSessionEnd" {
-			fx.calls = append(fx.calls, attnCall{Op: q.Op, Session: req.Header.Get("X-Hadron-Session"), Query: q.Query})
+			vars := map[string]any{}
+			for k, v := range q.Vars {
+				var x any
+				_ = json.Unmarshal(v, &x)
+				vars[k] = x
+			}
+			fx.calls = append(fx.calls, attnCall{Op: q.Op, Vars: vars, Session: req.Header.Get("X-Hadron-Session"), Query: q.Query})
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch q.Op {
@@ -212,8 +226,18 @@ func newHostUpFixture1389(t *testing.T) *hostUpFixture1389 {
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"app": map[string]any{"sweepMode": fx.sweepMode}}})
 		case "HostUpWorkerRepair":
+			if fx.repairHold > 0 {
+				select {
+				case <-time.After(fx.repairHold):
+				case <-req.Context().Done():
+					return
+				}
+			}
 			if fx.repairRaw != "" {
-				_, _ = w.Write([]byte(fx.repairRaw))
+				// cli#3509: {ID} stands for the worker the read asked about.
+				var ref string
+				_ = json.Unmarshal(q.Vars["ref"], &ref)
+				_, _ = w.Write([]byte(strings.ReplaceAll(fx.repairRaw, "{ID}", ref)))
 			} else {
 				_, _ = w.Write([]byte(`{"data":{"worker":null}}`))
 			}
@@ -342,6 +366,11 @@ type hostUpItem1389 struct {
 	Args        map[string]string `json:"args"`
 	OperationID *string           `json:"operationId"`
 	Detail      *string           `json:"detail"`
+	Repair      *struct {
+		Repair  string `json:"repair"`
+		Reason  string `json:"repairReason"`
+		Attempt int    `json:"repairAttempt"`
+	} `json:"repair"`
 }
 
 type hostUpOut1389 struct {
@@ -372,7 +401,11 @@ func (fx *hostUpFixture1389) run(extra ...string) (hostUpOut1389, string, error)
 		args = append(args, "--desired-state-file", fx.desired)
 	}
 	root.SetArgs(append(args, extra...))
-	err := root.Execute()
+	ctx := fx.runCtx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	err := root.ExecuteContext(ctx)
 	var dto hostUpOut1389
 	if out.Len() > 0 {
 		if jerr := json.Unmarshal([]byte(out.String()), &dto); jerr != nil {
