@@ -120,7 +120,7 @@ func (p *Poller) wakeStep(ctx context.Context) string {
 	for i, w := range page.Wakes {
 		r, ok := p.recipient(w.WorkerID)
 		if !ok {
-			p.log("delivery-skipped", "", "", "", "a wake for a worker not registered on this host ("+w.Span()+")")
+			p.log("delivery-skipped", "", "", "", "a wake for a worker not registered on this host or whose account tool is unavailable ("+w.Span()+")")
 			continue
 		}
 		if ctx.Err() != nil {
@@ -272,7 +272,7 @@ func (p *Poller) batchStep(ctx context.Context) string {
 	for _, b := range batches {
 		r, ok := p.recipient(b.WorkerID)
 		if !ok {
-			p.log("delivery-skipped", "", "", "", "a batch for a worker not registered on this host ("+b.Span()+")")
+			p.log("delivery-skipped", "", "", "", "a batch for a worker not registered on this host or whose account tool is unavailable ("+b.Span()+")")
 			continue
 		}
 		if ctx.Err() != nil {
@@ -305,11 +305,16 @@ func (p *Poller) recipient(workerID string) (delivery.Recipient, bool) {
 		return delivery.Recipient{}, false
 	}
 	c := p.config() // one snapshot: the lookup and the recipient see the same worker
-	if _, ok := c.Worker(ref); !ok {
+	w, ok := c.Worker(ref)
+	if !ok {
+		return delivery.Recipient{}, false
+	}
+	tool := p.state.agentTool(workerID)
+	if w.accountUnavailable && tool == "" {
 		return delivery.Recipient{}, false
 	}
 	recipient := c.Recipient(p.state, ref, workerID)
-	if tool := p.state.agentTool(workerID); tool != "" {
+	if tool != "" {
 		recipient.TUI = tool
 	}
 	return recipient, true

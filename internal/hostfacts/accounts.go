@@ -20,7 +20,7 @@ import (
 //
 //	accounts:
 //	  work:
-//	    family: claude          # claude, codex, glm or kimi (required)
+//	    family: claude          # model family token (required)
 //	    program: /abs/path      # optional; the family's default program otherwise
 //	    configDir: /abs/path    # optional; the tool's default account otherwise
 //

@@ -105,6 +105,8 @@ func BuildPlatformConfig(app string, set PlatformSettings, assignments []Assignm
 			if e.Tool() == "claude" {
 				w.ClaudeConfigDir = e.ConfigDir
 			}
+		} else if a.Account != "" {
+			w.accountUnavailable = true
 		}
 		path, cands, res := hostfacts.ResolveWorkdir(a.Workdir, f.Repos, f.Worktrees)
 		switch {

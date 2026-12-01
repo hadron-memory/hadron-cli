@@ -621,10 +621,11 @@ func failureClassPlatform(code int) string {
 // outage never empties the worktree paths of agents that are still running (BLIND P2-4 on #3301). down marks
 // the episode, so facts-unavailable is said once per outage, not every poll.
 type lastFacts struct {
-	ok    bool
-	down  bool
-	repos []hostfacts.Repo
-	trees []hostfacts.Worktree
+	ok            bool
+	down          bool
+	accountsError string
+	repos         []hostfacts.Repo
+	trees         []hostfacts.Worktree
 }
 
 // platformConfig builds one poll's Config from the platform's answer and this machine's facts. Orca not
@@ -659,10 +660,18 @@ func platformConfig(ctx context.Context, r *gen.HostRunPlatformResponse, e hostc
 		as = append(as, x)
 	}
 	pf := hostpoller.PlatformFacts{OrcaBin: orcaBin, HostDir: dir}
-	if path, err := hostfacts.AccountsPath(); err == nil {
-		if accounts, err := hostfacts.LoadAccounts(path); err == nil {
-			pf.Accounts = accounts
+	path, accountErr := hostfacts.AccountsPath()
+	if accountErr == nil {
+		pf.Accounts, accountErr = hostfacts.LoadAccounts(path)
+	}
+	if accountErr != nil {
+		pf.Accounts = hostfacts.Accounts{}
+		if accountErr.Error() != last.accountsError {
+			emit(hostpoller.Event{Kind: "accounts-unavailable", Detail: "The accounts file could not be read; delivery without a known running tool is held until the account is available."})
+			last.accountsError = accountErr.Error()
 		}
+	} else {
+		last.accountsError = ""
 	}
 	if len(as) > 0 {
 		repos, miss := facts.Repos(ctx)
@@ -675,7 +684,7 @@ func platformConfig(ctx context.Context, r *gen.HostRunPlatformResponse, e hostc
 			if last.down {
 				emit(hostpoller.Event{Kind: "facts-available", Detail: "Orca answers again; the worktrees are resolved from its answer"})
 			}
-			*last = lastFacts{ok: true, repos: repos, trees: trees}
+			last.ok, last.down, last.repos, last.trees = true, false, repos, trees
 		case !last.down:
 			last.down = true
 			detail := miss.Error() + "; the assigned workers register with no worktree until Orca answers"

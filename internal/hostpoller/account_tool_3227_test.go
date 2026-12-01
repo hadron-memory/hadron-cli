@@ -140,3 +140,54 @@ func toolTempRoot3227() string {
 	}
 	return "/tmp"
 }
+
+func TestDeliveryHoldsWhenAssignedAccountUnavailable3227(t *testing.T) {
+	a := iris3237()
+	fx := newPlatform3237(t, a)
+	fx.tree("r1", "/orca/hadron-cli/iris")
+	step(t, fx.p)
+	if _, ok := fx.p.recipient("id-w-iris"); ok {
+		t.Fatal("an unresolved named account must not guess the running agent's interface")
+	}
+	if err := fx.p.state.recordAgent("id-w-iris", "hadron-cli/iris", 7, "", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := fx.p.recipient("id-w-iris"); !ok || r.TUI != "codex" {
+		t.Fatalf("recorded running tool should remain usable: %+v, %v", r, ok)
+	}
+	if err := fx.p.state.dropAgent("id-w-iris"); err != nil {
+		t.Fatal(err)
+	}
+	fx.account("work", hostfacts.Entry{Family: "claude", AgentTool: "codex"})
+	step(t, fx.p)
+	if r, ok := fx.p.recipient("id-w-iris"); !ok || r.TUI != "codex" {
+		t.Fatalf("delivery did not recover with a resolved account: %+v, %v", r, ok)
+	}
+}
+
+func TestAgentToolStateRoundTripAndLegacy3227(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, []byte(`{"agents":{"old":{"worktree":"r/w","pid":7}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.agentTool("old"); got != "" {
+		t.Fatalf("legacy tool = %q", got)
+	}
+	if err := s.recordAgent("new", "r/new", 8, "", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.agentTool("new"); got != "codex" {
+		t.Fatalf("reloaded tool = %q", got)
+	}
+	if got := reloaded.agentTool("old"); got != "" {
+		t.Fatalf("legacy tool after save = %q", got)
+	}
+}
