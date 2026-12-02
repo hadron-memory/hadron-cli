@@ -888,7 +888,7 @@ Every filter is sent only when its flag was given:
   --unassigned         no effective assignee; with --assignee either match is kept
                        (--unassigned=false alone keeps the ones that have one)
   --asked-by-me        you asked it
-  --asked-by-worker, --asked-by-app   asked by that worker or App (by ID)
+  --asked-by-worker, --asked-by-app   asked by that worker or App (by id or URN)
   --answered-since     answered at or after this time (RFC 3339)
   --authorizes         keeps grant questions; --authorizes=false keeps the others
   --sort               PORTAL_DEFAULT (the server default), CODE, ASKED_AT_DESC,
@@ -1010,11 +1010,11 @@ asked (so it can be inferred, not named by the asker), else a dash.`,
 	fl.StringSliceVar(&states, "state", nil, "keep these states: OPEN, ANSWERED_UNCONFIRMED, DECIDED, STALE, WITHDRAWN, TAMPERED, UNVERIFIABLE")
 	fl.StringVar(&tier, "tier", "", "keep this tier: ANSWERED, APPROVED or SIGNED")
 	fl.StringSliceVar(&priorities, "priority", nil, "keep these priorities: LOW, NORMAL, HIGH, URGENT")
-	fl.StringVar(&assignee, "assignee", "", "keep questions whose effective assignee is this user id")
+	fl.StringVar(&assignee, "assignee", "", "keep questions whose effective assignee is this user, by id or URN")
 	fl.BoolVar(&unassigned, "unassigned", false, "keep questions with no effective assignee")
 	fl.BoolVar(&askedByMe, "asked-by-me", false, "keep the questions you asked")
-	fl.StringVar(&askedByWorker, "asked-by-worker", "", "keep the questions this worker asked, by ID")
-	fl.StringVar(&askedByApp, "asked-by-app", "", "keep the questions this App asked, by ID")
+	fl.StringVar(&askedByWorker, "asked-by-worker", "", "keep the questions this worker asked, by id or URN")
+	fl.StringVar(&askedByApp, "asked-by-app", "", "keep the questions this App asked, by id or URN")
 	fl.StringVar(&answeredSince, "answered-since", "", "keep questions answered at or after this time (RFC 3339)")
 	fl.BoolVar(&authorizes, "authorizes", false, "keep grant questions (=false keeps the others)")
 	fl.StringVar(&sort, "sort", "", "PORTAL_DEFAULT, CODE, ASKED_AT_DESC, ASKED_AT_ASC, PRIORITY_DESC or ANSWERED_AT_DESC")

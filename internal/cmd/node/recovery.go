@@ -332,7 +332,7 @@ for node recovery list.`,
 		},
 	}
 	cmd.Flags().StringVarP(&memory, "memory", "m", "", "Memory to read (hrn:mem:<root>:<slug>)")
-	cmd.Flags().StringArrayVar(&edgeRefs, "edge", nil, "only this edge id (repeatable, at most 200)")
+	cmd.Flags().StringArrayVar(&edgeRefs, "edge", nil, "only this edge, by id or URN (repeatable, at most 200)")
 	pf.bind(cmd)
 	return cmd
 }
