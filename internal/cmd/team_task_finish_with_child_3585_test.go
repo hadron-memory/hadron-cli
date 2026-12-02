@@ -24,7 +24,11 @@ func TestFinishWithChild3585Wire(t *testing.T) {
 			t.Run(verb.name+"/"+c.name, func(t *testing.T) {
 				args := append([]string{"team", "task"}, verb.args...)
 				args = append(args, c.flags...)
-				calls, _, err := runTeamTask(t, taskResponses(), args...)
+				responses := taskResponses()
+				responses["AgentTaskFinishWithChildProbe"] = `{"data":{}}`
+				responses["AgentTaskUpdate"] = `{"data":{"updateAgentTask":` + taskFieldsJSON + `}}`
+				responses["AgentTaskClone"] = `{"data":{"cloneAgentTask":` + taskFieldsJSON + `}}`
+				calls, _, err := runTeamTask(t, responses, args...)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -64,5 +68,37 @@ func TestFinishWithChild3585Get(t *testing.T) {
 	}
 	if !strings.Contains(out, `"finishWithChild": true`) {
 		t.Fatalf("missing JSON choice: %s", out)
+	}
+}
+
+func TestFinishWithChild3585OldServerRefusesBeforeWrite(t *testing.T) {
+	for _, verb := range []string{"create", "update", "clone"} {
+		t.Run(verb, func(t *testing.T) {
+			r := taskResponses()
+			r["AgentTaskFinishWithChildProbe"] = `{"errors":[{"message":"Cannot query field \"finishWithChild\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+			calls, _, err := runTeamTask(t, r, "team", "task", verb, "task1", "--finish-with-child=false")
+			if err == nil || !strings.Contains(err.Error(), "newer server") {
+				t.Fatalf("error = %v", err)
+			}
+			for _, call := range *calls {
+				if call.Op == "AgentTaskCreate" || call.Op == "AgentTaskUpdate" || call.Op == "AgentTaskClone" {
+					t.Fatalf("write sent: %s", call.Op)
+				}
+			}
+		})
+	}
+}
+
+func TestFinishWithChild3585OldServerGet(t *testing.T) {
+	r := taskResponses()
+	r["AgentTaskGet"] = `{"errors":[{"message":"Cannot query field \"finishWithChild\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	r["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + taskFieldsJSON + `}}`
+	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
+	if err != nil || !strings.Contains(out, "finish with child: unknown") {
+		t.Fatalf("output %q error %v", out, err)
+	}
+	_, out, err = runTeamTask(t, r, "team", "task", "get", "task1", "--json")
+	if err != nil || !strings.Contains(out, `"finishWithChild": null`) {
+		t.Fatalf("output %q error %v", out, err)
 	}
 }

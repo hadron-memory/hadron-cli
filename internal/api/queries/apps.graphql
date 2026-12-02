@@ -519,6 +519,7 @@ mutation RevokeAppKeyInstructed($id: ID!, $instruction: ActInstructionInput!) {
 # cli#1626: one deliberate page over the App's authoritative node scope.
 # Repeat FindNodes' per-field omission directives on every shared-input operation;
 # otherwise code generation can serialize unset selectors as null.
+# @genqlient(for: "NodeFilter.allNodeTypes", omitempty: true)
 # @genqlient(for: "NodeFilter.memoryRefs", omitempty: true)
 # @genqlient(for: "NodeFilter.approvalState", omitempty: true)
 # @genqlient(for: "NodeFilter.minted", omitempty: true)

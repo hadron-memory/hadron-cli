@@ -246,7 +246,7 @@ func newCmdTeamTaskCreate(f *cmdutil.Factory) *cobra.Command {
 	var requireRoles []string
 	var match bool
 	var excludeWorkers []string
-	var closeSession, noCloseSession, project, isProject bool
+	var closeSession, noCloseSession, project, isProject, finishWithChild bool
 	var batchFile, rawInstruction, schedule string
 	var distinctAssignees bool
 	cmd := &cobra.Command{
@@ -619,6 +619,9 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 				}
 				input.Properties = &p
 			}
+			if cmd.Flags().Changed("finish-with-child") {
+				input.FinishWithChild = boolPtr(finishWithChild)
+			}
 			if closeSession && noCloseSession {
 				return exitcode.Newf(exitcode.Usage, "--close-session and --no-close-session contradict each other")
 			}
@@ -686,6 +689,11 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
+			}
+			if cmd.Flags().Changed("finish-with-child") {
+				if err := requireFinishWithChild(ctx, client); err != nil {
+					return err
+				}
 			}
 			mctx, sink := api.WithWarningSink(ctx)
 			var fields gen.AgentTaskFields
@@ -857,6 +865,7 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 	cmd.Flags().BoolVar(&isProject, "is-project", false, "mark the task itself a project (the project marker; any task can carry it, nested or not); set at creation, never edited; --is-project=false is sent as given")
 	cmd.Flags().StringVar(&status, "status", "", "create-time status: backlog (parked) or pending (the default)")
 	addTaskInstructionFlag(cmd, &rawInstruction)
+	cmd.Flags().BoolVar(&finishWithChild, "finish-with-child", false, finishWithChildHelp)
 	cmd.Flags().BoolVar(&closeSession, "close-session", false, "finishing or cancelling asks the assignee to end its worker session")
 	cmd.Flags().BoolVar(&noCloseSession, "no-close-session", false, "finishing or cancelling does not ask the assignee to end its worker session (the default)")
 	cmd.Flags().StringVar(&properties, "properties", "", "the task's own JSON object, or @file")

@@ -9218,6 +9218,42 @@ func (v *AgentTaskFinishResponse) GetFinishAgentTask() *AgentTaskFinishFinishAge
 	return v.FinishAgentTask
 }
 
+// AgentTaskFinishWithChildProbeAgentTask includes the requested fields of the GraphQL type AgentTask.
+// The GraphQL type's documentation follows.
+//
+// One piece of work a team App has assigned, or wants assigned
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:01). The platform records who holds it, since when and how it
+// ended; it never reads what the work is. Readable by the App's participants,
+// workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type AgentTaskFinishWithChildProbeAgentTask struct {
+	// #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:08, an exception to who finishes a task): when true, the platform
+	// finishes this task, if it is started, in the same transaction as the finish of its last direct child, once every
+	// direct child is finished (a cancelled, pending, started or backlog child blocks it). It takes that child's outcome,
+	// summary and evidence, with the note "Finished by its children" first in its summary (the child's summary is copied
+	// whole, so the result may exceed the summary input limit by the note), and its task.finished event has no actor. Per
+	// level: its own parent is finished in turn only if that parent is marked too. A parent finished this way asks no
+	// session end. Not finished, and left started for its owner to finish by hand (who is woken as today), when the
+	// copied outcome is outside the team's outcome set or the task is a review seat with no verdict at its head. A
+	// cancelled child blocks it for good; clearing the flag returns the task to a finish by hand. False unless set.
+	FinishWithChild bool `json:"finishWithChild"`
+}
+
+// GetFinishWithChild returns AgentTaskFinishWithChildProbeAgentTask.FinishWithChild, and is useful for accessing the field via an interface.
+func (v *AgentTaskFinishWithChildProbeAgentTask) GetFinishWithChild() bool { return v.FinishWithChild }
+
+// AgentTaskFinishWithChildProbeResponse is returned by AgentTaskFinishWithChildProbe on success.
+type AgentTaskFinishWithChildProbeResponse struct {
+	// #1705 — one agent task, or null when it does not exist or the caller may
+	// not read it (no existence oracle). Readers: the App's participants, workers
+	// acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+	AgentTask *AgentTaskFinishWithChildProbeAgentTask `json:"agentTask"`
+}
+
+// GetAgentTask returns AgentTaskFinishWithChildProbeResponse.AgentTask, and is useful for accessing the field via an interface.
+func (v *AgentTaskFinishWithChildProbeResponse) GetAgentTask() *AgentTaskFinishWithChildProbeAgentTask {
+	return v.AgentTask
+}
+
 // AgentTaskFinishWithFindingsFinishAgentTask includes the requested fields of the GraphQL type AgentTask.
 // The GraphQL type's documentation follows.
 //
@@ -9704,6 +9740,16 @@ func (v *AgentTaskFinishWithFindingsResponse) GetFinishAgentTask() *AgentTaskFin
 // workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
 type AgentTaskGetAgentTask struct {
 	AgentTaskFields `json:"-"`
+	// #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:08, an exception to who finishes a task): when true, the platform
+	// finishes this task, if it is started, in the same transaction as the finish of its last direct child, once every
+	// direct child is finished (a cancelled, pending, started or backlog child blocks it). It takes that child's outcome,
+	// summary and evidence, with the note "Finished by its children" first in its summary (the child's summary is copied
+	// whole, so the result may exceed the summary input limit by the note), and its task.finished event has no actor. Per
+	// level: its own parent is finished in turn only if that parent is marked too. A parent finished this way asks no
+	// session end. Not finished, and left started for its owner to finish by hand (who is woken as today), when the
+	// copied outcome is outside the team's outcome set or the task is a review seat with no verdict at its head. A
+	// cancelled child blocks it for good; clearing the flag returns the task to a finish by hand. False unless set.
+	FinishWithChild bool `json:"finishWithChild"`
 	// #2646 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the task this one was cloned from, or null when it was not
 	// made by a clone or the source is not readable to you. Read it as "replaces" when the source's status is FINISHED or
 	// CANCELLED, and "cloned from" otherwise.
@@ -9711,6 +9757,9 @@ type AgentTaskGetAgentTask struct {
 	// #2646: the clones made from this task, in its own App, paged (hrn:node:hadronmemory.com:specs:cor:agt:050:02); a clone you cannot read is left out.
 	Clones *AgentTaskGetAgentTaskClonesAgentTaskDependencyPage `json:"clones"`
 }
+
+// GetFinishWithChild returns AgentTaskGetAgentTask.FinishWithChild, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetAgentTask) GetFinishWithChild() bool { return v.FinishWithChild }
 
 // GetClonedFrom returns AgentTaskGetAgentTask.ClonedFrom, and is useful for accessing the field via an interface.
 func (v *AgentTaskGetAgentTask) GetClonedFrom() *AgentTaskGetAgentTaskClonedFromAgentTask {
@@ -9892,6 +9941,8 @@ func (v *AgentTaskGetAgentTask) UnmarshalJSON(b []byte) error {
 }
 
 type __premarshalAgentTaskGetAgentTask struct {
+	FinishWithChild bool `json:"finishWithChild"`
+
 	ClonedFrom *AgentTaskGetAgentTaskClonedFromAgentTask `json:"clonedFrom"`
 
 	Clones *AgentTaskGetAgentTaskClonesAgentTaskDependencyPage `json:"clones"`
@@ -9984,6 +10035,7 @@ func (v *AgentTaskGetAgentTask) MarshalJSON() ([]byte, error) {
 func (v *AgentTaskGetAgentTask) __premarshalJSON() (*__premarshalAgentTaskGetAgentTask, error) {
 	var retval __premarshalAgentTaskGetAgentTask
 
+	retval.FinishWithChild = v.FinishWithChild
 	retval.ClonedFrom = v.ClonedFrom
 	retval.Clones = v.Clones
 	retval.Priority = v.AgentTaskFields.Priority
@@ -10212,6 +10264,541 @@ func (v *AgentTaskGetAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) __pre
 	retval.Status = v.AgentTaskDependencyFields.Status
 	return &retval, nil
 }
+
+// AgentTaskGetLegacyAgentTask includes the requested fields of the GraphQL type AgentTask.
+// The GraphQL type's documentation follows.
+//
+// One piece of work a team App has assigned, or wants assigned
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:01). The platform records who holds it, since when and how it
+// ended; it never reads what the work is. Readable by the App's participants,
+// workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type AgentTaskGetLegacyAgentTask struct {
+	AgentTaskFields `json:"-"`
+	// #2646 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the task this one was cloned from, or null when it was not
+	// made by a clone or the source is not readable to you. Read it as "replaces" when the source's status is FINISHED or
+	// CANCELLED, and "cloned from" otherwise.
+	ClonedFrom *AgentTaskGetLegacyAgentTaskClonedFromAgentTask `json:"clonedFrom"`
+	// #2646: the clones made from this task, in its own App, paged (hrn:node:hadronmemory.com:specs:cor:agt:050:02); a clone you cannot read is left out.
+	Clones *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage `json:"clones"`
+}
+
+// GetClonedFrom returns AgentTaskGetLegacyAgentTask.ClonedFrom, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetClonedFrom() *AgentTaskGetLegacyAgentTaskClonedFromAgentTask {
+	return v.ClonedFrom
+}
+
+// GetClones returns AgentTaskGetLegacyAgentTask.Clones, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetClones() *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage {
+	return v.Clones
+}
+
+// GetPriority returns AgentTaskGetLegacyAgentTask.Priority, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetPriority() int { return v.AgentTaskFields.Priority }
+
+// GetBlocked returns AgentTaskGetLegacyAgentTask.Blocked, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetBlocked() bool { return v.AgentTaskFields.Blocked }
+
+// GetBlockedBy returns AgentTaskGetLegacyAgentTask.BlockedBy, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetBlockedBy() *AgentTaskFieldsBlockedByAgentTaskDependencyPage {
+	return v.AgentTaskFields.BlockedBy
+}
+
+// GetBlocks returns AgentTaskGetLegacyAgentTask.Blocks, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetBlocks() *AgentTaskFieldsBlocksAgentTaskDependencyPage {
+	return v.AgentTaskFields.Blocks
+}
+
+// GetId returns AgentTaskGetLegacyAgentTask.Id, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetId() string { return v.AgentTaskFields.Id }
+
+// GetHandle returns AgentTaskGetLegacyAgentTask.Handle, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetHandle() string { return v.AgentTaskFields.Handle }
+
+// GetTaskNumber returns AgentTaskGetLegacyAgentTask.TaskNumber, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetTaskNumber() string { return v.AgentTaskFields.TaskNumber }
+
+// GetAppId returns AgentTaskGetLegacyAgentTask.AppId, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetAppId() string { return v.AgentTaskFields.AppId }
+
+// GetTitle returns AgentTaskGetLegacyAgentTask.Title, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetTitle() string { return v.AgentTaskFields.Title }
+
+// GetDescription returns AgentTaskGetLegacyAgentTask.Description, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetDescription() *string { return v.AgentTaskFields.Description }
+
+// GetStatus returns AgentTaskGetLegacyAgentTask.Status, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetStatus() AgentTaskStatus { return v.AgentTaskFields.Status }
+
+// GetQueued returns AgentTaskGetLegacyAgentTask.Queued, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetQueued() bool { return v.AgentTaskFields.Queued }
+
+// GetWaitingOnChildren returns AgentTaskGetLegacyAgentTask.WaitingOnChildren, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetWaitingOnChildren() bool {
+	return v.AgentTaskFields.WaitingOnChildren
+}
+
+// GetOwner returns AgentTaskGetLegacyAgentTask.Owner, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetOwner() *AgentTaskFieldsOwnerAgentTaskParty {
+	return v.AgentTaskFields.Owner
+}
+
+// GetAssignee returns AgentTaskGetLegacyAgentTask.Assignee, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetAssignee() *AgentTaskFieldsAssigneeAgentTaskParty {
+	return v.AgentTaskFields.Assignee
+}
+
+// GetAssignedBy returns AgentTaskGetLegacyAgentTask.AssignedBy, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetAssignedBy() *AgentTaskFieldsAssignedByAgentTaskParty {
+	return v.AgentTaskFields.AssignedBy
+}
+
+// GetCreatedBy returns AgentTaskGetLegacyAgentTask.CreatedBy, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetCreatedBy() *AgentTaskFieldsCreatedByAgentTaskParty {
+	return v.AgentTaskFields.CreatedBy
+}
+
+// GetIsProject returns AgentTaskGetLegacyAgentTask.IsProject, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetIsProject() bool { return v.AgentTaskFields.IsProject }
+
+// GetParentTaskId returns AgentTaskGetLegacyAgentTask.ParentTaskId, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetParentTaskId() *string {
+	return v.AgentTaskFields.ParentTaskId
+}
+
+// GetTags returns AgentTaskGetLegacyAgentTask.Tags, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetTags() []string { return v.AgentTaskFields.Tags }
+
+// GetSource returns AgentTaskGetLegacyAgentTask.Source, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetSource() *string { return v.AgentTaskFields.Source }
+
+// GetExternalId returns AgentTaskGetLegacyAgentTask.ExternalId, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetExternalId() *string { return v.AgentTaskFields.ExternalId }
+
+// GetReferences returns AgentTaskGetLegacyAgentTask.References, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetReferences() []*AgentTaskFieldsReferencesAgentTaskReference {
+	return v.AgentTaskFields.References
+}
+
+// GetHandBack returns AgentTaskGetLegacyAgentTask.HandBack, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetHandBack() *AgentTaskFieldsHandBackAgentTaskHandBack {
+	return v.AgentTaskFields.HandBack
+}
+
+// GetMatchFailure returns AgentTaskGetLegacyAgentTask.MatchFailure, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetMatchFailure() *AgentTaskFieldsMatchFailureAgentTaskMatchFailure {
+	return v.AgentTaskFields.MatchFailure
+}
+
+// GetStartBy returns AgentTaskGetLegacyAgentTask.StartBy, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetStartBy() *string { return v.AgentTaskFields.StartBy }
+
+// GetFinishBy returns AgentTaskGetLegacyAgentTask.FinishBy, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetFinishBy() *string { return v.AgentTaskFields.FinishBy }
+
+// GetCreatedAt returns AgentTaskGetLegacyAgentTask.CreatedAt, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetCreatedAt() string { return v.AgentTaskFields.CreatedAt }
+
+// GetUpdatedAt returns AgentTaskGetLegacyAgentTask.UpdatedAt, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetUpdatedAt() *string { return v.AgentTaskFields.UpdatedAt }
+
+// GetStartedAt returns AgentTaskGetLegacyAgentTask.StartedAt, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetStartedAt() *string { return v.AgentTaskFields.StartedAt }
+
+// GetFinishedAt returns AgentTaskGetLegacyAgentTask.FinishedAt, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetFinishedAt() *string { return v.AgentTaskFields.FinishedAt }
+
+// GetCancelledAt returns AgentTaskGetLegacyAgentTask.CancelledAt, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetCancelledAt() *string { return v.AgentTaskFields.CancelledAt }
+
+// GetCloseSessionWhenDone returns AgentTaskGetLegacyAgentTask.CloseSessionWhenDone, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetCloseSessionWhenDone() bool {
+	return v.AgentTaskFields.CloseSessionWhenDone
+}
+
+// GetRunSettings returns AgentTaskGetLegacyAgentTask.RunSettings, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetRunSettings() *AgentTaskFieldsRunSettingsAgentTaskRunSettings {
+	return v.AgentTaskFields.RunSettings
+}
+
+// GetAppliedRunSettings returns AgentTaskGetLegacyAgentTask.AppliedRunSettings, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetAppliedRunSettings() *AgentTaskFieldsAppliedRunSettingsAgentTaskAppliedRunSettings {
+	return v.AgentTaskFields.AppliedRunSettings
+}
+
+// GetRequirements returns AgentTaskGetLegacyAgentTask.Requirements, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetRequirements() *AgentTaskFieldsRequirementsAgentTaskRequirements {
+	return v.AgentTaskFields.Requirements
+}
+
+// GetResult returns AgentTaskGetLegacyAgentTask.Result, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetResult() *AgentTaskFieldsResultAgentTaskResult {
+	return v.AgentTaskFields.Result
+}
+
+// GetProperties returns AgentTaskGetLegacyAgentTask.Properties, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTask) GetProperties() *json.RawMessage {
+	return v.AgentTaskFields.Properties
+}
+
+func (v *AgentTaskGetLegacyAgentTask) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*AgentTaskGetLegacyAgentTask
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.AgentTaskGetLegacyAgentTask = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentTaskFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalAgentTaskGetLegacyAgentTask struct {
+	ClonedFrom *AgentTaskGetLegacyAgentTaskClonedFromAgentTask `json:"clonedFrom"`
+
+	Clones *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage `json:"clones"`
+
+	Priority int `json:"priority"`
+
+	Blocked bool `json:"blocked"`
+
+	BlockedBy *AgentTaskFieldsBlockedByAgentTaskDependencyPage `json:"blockedBy"`
+
+	Blocks *AgentTaskFieldsBlocksAgentTaskDependencyPage `json:"blocks"`
+
+	Id string `json:"id"`
+
+	Handle string `json:"handle"`
+
+	TaskNumber string `json:"taskNumber"`
+
+	AppId string `json:"appId"`
+
+	Title string `json:"title"`
+
+	Description *string `json:"description"`
+
+	Status AgentTaskStatus `json:"status"`
+
+	Queued bool `json:"queued"`
+
+	WaitingOnChildren bool `json:"waitingOnChildren"`
+
+	Owner *AgentTaskFieldsOwnerAgentTaskParty `json:"owner"`
+
+	Assignee *AgentTaskFieldsAssigneeAgentTaskParty `json:"assignee"`
+
+	AssignedBy *AgentTaskFieldsAssignedByAgentTaskParty `json:"assignedBy"`
+
+	CreatedBy *AgentTaskFieldsCreatedByAgentTaskParty `json:"createdBy"`
+
+	IsProject bool `json:"isProject"`
+
+	ParentTaskId *string `json:"parentTaskId"`
+
+	Tags []string `json:"tags"`
+
+	Source *string `json:"source"`
+
+	ExternalId *string `json:"externalId"`
+
+	References []*AgentTaskFieldsReferencesAgentTaskReference `json:"references"`
+
+	HandBack *AgentTaskFieldsHandBackAgentTaskHandBack `json:"handBack"`
+
+	MatchFailure *AgentTaskFieldsMatchFailureAgentTaskMatchFailure `json:"matchFailure"`
+
+	StartBy *string `json:"startBy"`
+
+	FinishBy *string `json:"finishBy"`
+
+	CreatedAt string `json:"createdAt"`
+
+	UpdatedAt *string `json:"updatedAt"`
+
+	StartedAt *string `json:"startedAt"`
+
+	FinishedAt *string `json:"finishedAt"`
+
+	CancelledAt *string `json:"cancelledAt"`
+
+	CloseSessionWhenDone bool `json:"closeSessionWhenDone"`
+
+	RunSettings *AgentTaskFieldsRunSettingsAgentTaskRunSettings `json:"runSettings"`
+
+	AppliedRunSettings *AgentTaskFieldsAppliedRunSettingsAgentTaskAppliedRunSettings `json:"appliedRunSettings"`
+
+	Requirements *AgentTaskFieldsRequirementsAgentTaskRequirements `json:"requirements"`
+
+	Result *AgentTaskFieldsResultAgentTaskResult `json:"result"`
+
+	Properties *json.RawMessage `json:"properties"`
+}
+
+func (v *AgentTaskGetLegacyAgentTask) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *AgentTaskGetLegacyAgentTask) __premarshalJSON() (*__premarshalAgentTaskGetLegacyAgentTask, error) {
+	var retval __premarshalAgentTaskGetLegacyAgentTask
+
+	retval.ClonedFrom = v.ClonedFrom
+	retval.Clones = v.Clones
+	retval.Priority = v.AgentTaskFields.Priority
+	retval.Blocked = v.AgentTaskFields.Blocked
+	retval.BlockedBy = v.AgentTaskFields.BlockedBy
+	retval.Blocks = v.AgentTaskFields.Blocks
+	retval.Id = v.AgentTaskFields.Id
+	retval.Handle = v.AgentTaskFields.Handle
+	retval.TaskNumber = v.AgentTaskFields.TaskNumber
+	retval.AppId = v.AgentTaskFields.AppId
+	retval.Title = v.AgentTaskFields.Title
+	retval.Description = v.AgentTaskFields.Description
+	retval.Status = v.AgentTaskFields.Status
+	retval.Queued = v.AgentTaskFields.Queued
+	retval.WaitingOnChildren = v.AgentTaskFields.WaitingOnChildren
+	retval.Owner = v.AgentTaskFields.Owner
+	retval.Assignee = v.AgentTaskFields.Assignee
+	retval.AssignedBy = v.AgentTaskFields.AssignedBy
+	retval.CreatedBy = v.AgentTaskFields.CreatedBy
+	retval.IsProject = v.AgentTaskFields.IsProject
+	retval.ParentTaskId = v.AgentTaskFields.ParentTaskId
+	retval.Tags = v.AgentTaskFields.Tags
+	retval.Source = v.AgentTaskFields.Source
+	retval.ExternalId = v.AgentTaskFields.ExternalId
+	retval.References = v.AgentTaskFields.References
+	retval.HandBack = v.AgentTaskFields.HandBack
+	retval.MatchFailure = v.AgentTaskFields.MatchFailure
+	retval.StartBy = v.AgentTaskFields.StartBy
+	retval.FinishBy = v.AgentTaskFields.FinishBy
+	retval.CreatedAt = v.AgentTaskFields.CreatedAt
+	retval.UpdatedAt = v.AgentTaskFields.UpdatedAt
+	retval.StartedAt = v.AgentTaskFields.StartedAt
+	retval.FinishedAt = v.AgentTaskFields.FinishedAt
+	retval.CancelledAt = v.AgentTaskFields.CancelledAt
+	retval.CloseSessionWhenDone = v.AgentTaskFields.CloseSessionWhenDone
+	retval.RunSettings = v.AgentTaskFields.RunSettings
+	retval.AppliedRunSettings = v.AgentTaskFields.AppliedRunSettings
+	retval.Requirements = v.AgentTaskFields.Requirements
+	retval.Result = v.AgentTaskFields.Result
+	retval.Properties = v.AgentTaskFields.Properties
+	return &retval, nil
+}
+
+// AgentTaskGetLegacyAgentTaskClonedFromAgentTask includes the requested fields of the GraphQL type AgentTask.
+// The GraphQL type's documentation follows.
+//
+// One piece of work a team App has assigned, or wants assigned
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:01). The platform records who holds it, since when and how it
+// ended; it never reads what the work is. Readable by the App's participants,
+// workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type AgentTaskGetLegacyAgentTaskClonedFromAgentTask struct {
+	AgentTaskDependencyFields `json:"-"`
+}
+
+// GetId returns AgentTaskGetLegacyAgentTaskClonedFromAgentTask.Id, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) GetId() string {
+	return v.AgentTaskDependencyFields.Id
+}
+
+// GetHandle returns AgentTaskGetLegacyAgentTaskClonedFromAgentTask.Handle, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) GetHandle() string {
+	return v.AgentTaskDependencyFields.Handle
+}
+
+// GetTitle returns AgentTaskGetLegacyAgentTaskClonedFromAgentTask.Title, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) GetTitle() string {
+	return v.AgentTaskDependencyFields.Title
+}
+
+// GetStatus returns AgentTaskGetLegacyAgentTaskClonedFromAgentTask.Status, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) GetStatus() AgentTaskStatus {
+	return v.AgentTaskDependencyFields.Status
+}
+
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*AgentTaskGetLegacyAgentTaskClonedFromAgentTask
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.AgentTaskGetLegacyAgentTaskClonedFromAgentTask = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentTaskDependencyFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalAgentTaskGetLegacyAgentTaskClonedFromAgentTask struct {
+	Id string `json:"id"`
+
+	Handle string `json:"handle"`
+
+	Title string `json:"title"`
+
+	Status AgentTaskStatus `json:"status"`
+}
+
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *AgentTaskGetLegacyAgentTaskClonedFromAgentTask) __premarshalJSON() (*__premarshalAgentTaskGetLegacyAgentTaskClonedFromAgentTask, error) {
+	var retval __premarshalAgentTaskGetLegacyAgentTaskClonedFromAgentTask
+
+	retval.Id = v.AgentTaskDependencyFields.Id
+	retval.Handle = v.AgentTaskDependencyFields.Handle
+	retval.Title = v.AgentTaskDependencyFields.Title
+	retval.Status = v.AgentTaskDependencyFields.Status
+	return &retval, nil
+}
+
+// AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage includes the requested fields of the GraphQL type AgentTaskDependencyPage.
+type AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage struct {
+	Total   int                                                                       `json:"total"`
+	HasMore bool                                                                      `json:"hasMore"`
+	Items   []*AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask `json:"items"`
+}
+
+// GetTotal returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage.Total, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage) GetTotal() int { return v.Total }
+
+// GetHasMore returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage.HasMore, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage) GetHasMore() bool {
+	return v.HasMore
+}
+
+// GetItems returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage.Items, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPage) GetItems() []*AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask {
+	return v.Items
+}
+
+// AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask includes the requested fields of the GraphQL type AgentTask.
+// The GraphQL type's documentation follows.
+//
+// One piece of work a team App has assigned, or wants assigned
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:01). The platform records who holds it, since when and how it
+// ended; it never reads what the work is. Readable by the App's participants,
+// workers acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask struct {
+	AgentTaskDependencyFields `json:"-"`
+}
+
+// GetId returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask.Id, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) GetId() string {
+	return v.AgentTaskDependencyFields.Id
+}
+
+// GetHandle returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask.Handle, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) GetHandle() string {
+	return v.AgentTaskDependencyFields.Handle
+}
+
+// GetTitle returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask.Title, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) GetTitle() string {
+	return v.AgentTaskDependencyFields.Title
+}
+
+// GetStatus returns AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask.Status, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) GetStatus() AgentTaskStatus {
+	return v.AgentTaskDependencyFields.Status
+}
+
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentTaskDependencyFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalAgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask struct {
+	Id string `json:"id"`
+
+	Handle string `json:"handle"`
+
+	Title string `json:"title"`
+
+	Status AgentTaskStatus `json:"status"`
+}
+
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *AgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask) __premarshalJSON() (*__premarshalAgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask, error) {
+	var retval __premarshalAgentTaskGetLegacyAgentTaskClonesAgentTaskDependencyPageItemsAgentTask
+
+	retval.Id = v.AgentTaskDependencyFields.Id
+	retval.Handle = v.AgentTaskDependencyFields.Handle
+	retval.Title = v.AgentTaskDependencyFields.Title
+	retval.Status = v.AgentTaskDependencyFields.Status
+	return &retval, nil
+}
+
+// AgentTaskGetLegacyResponse is returned by AgentTaskGetLegacy on success.
+type AgentTaskGetLegacyResponse struct {
+	// #1705 — one agent task, or null when it does not exist or the caller may
+	// not read it (no existence oracle). Readers: the App's participants, workers
+	// acting through their sessions included (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+	AgentTask *AgentTaskGetLegacyAgentTask `json:"agentTask"`
+}
+
+// GetAgentTask returns AgentTaskGetLegacyResponse.AgentTask, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetLegacyResponse) GetAgentTask() *AgentTaskGetLegacyAgentTask { return v.AgentTask }
 
 // AgentTaskGetResponse is returned by AgentTaskGet on success.
 type AgentTaskGetResponse struct {
@@ -20467,13 +21054,18 @@ func (v *AgentTickerTemplateFieldsAgent) GetId() string { return v.Id }
 func (v *AgentTickerTemplateFieldsAgent) GetName() string { return v.Name }
 
 type AgentTickerTemplateInput struct {
+	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+	AlarmReasons   []string         `json:"alarmReasons,omitempty"`
 	CadenceSeconds int              `json:"cadenceSeconds"`
 	Name           string           `json:"name"`
 	QuietHours     *json.RawMessage `json:"quietHours,omitempty"`
-	// Absent = [READ_TEAM_CHANNEL]; an empty list is refused.
+	// Absent = [READ_TEAM_CHANNEL] unless alarmReasons names something. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
+
+// GetAlarmReasons returns AgentTickerTemplateInput.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *AgentTickerTemplateInput) GetAlarmReasons() []string { return v.AlarmReasons }
 
 // GetCadenceSeconds returns AgentTickerTemplateInput.CadenceSeconds, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplateInput) GetCadenceSeconds() int { return v.CadenceSeconds }
@@ -20492,14 +21084,19 @@ func (v *AgentTickerTemplateInput) GetRelevance() *TickerRelevance { return v.Re
 
 // Absent fields are unchanged. Use clearQuietHours to remove the quiet hours.
 type AgentTickerTemplatePatch struct {
+	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+	AlarmReasons    []string         `json:"alarmReasons,omitempty"`
 	CadenceSeconds  *int             `json:"cadenceSeconds,omitempty"`
 	ClearQuietHours *bool            `json:"clearQuietHours,omitempty"`
 	Name            *string          `json:"name,omitempty"`
 	QuietHours      *json.RawMessage `json:"quietHours,omitempty"`
-	// An empty list is refused.
+	// Absent = unchanged. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
+
+// GetAlarmReasons returns AgentTickerTemplatePatch.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *AgentTickerTemplatePatch) GetAlarmReasons() []string { return v.AlarmReasons }
 
 // GetCadenceSeconds returns AgentTickerTemplatePatch.CadenceSeconds, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplatePatch) GetCadenceSeconds() *int { return v.CadenceSeconds }
@@ -37766,6 +38363,8 @@ type CloneAgentTaskInput struct {
 	CloseSessionWhenDone *bool                `json:"closeSessionWhenDone,omitempty"`
 	Description          *string              `json:"description,omitempty"`
 	FinishBy             *string              `json:"finishBy,omitempty"`
+	// #5910: left out or null, the clone keeps the source's flag; true or false sets it. See AgentTask.finishWithChild.
+	FinishWithChild *bool `json:"finishWithChild,omitempty"`
 	// #4997 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the clone's project marker; left out, the clone keeps the source's. false with project: true is refused.
 	IsProject *bool                `json:"isProject,omitempty"`
 	Owner     *AgentTaskPartyInput `json:"owner,omitempty"`
@@ -37796,6 +38395,9 @@ func (v *CloneAgentTaskInput) GetDescription() *string { return v.Description }
 
 // GetFinishBy returns CloneAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *CloneAgentTaskInput) GetFinishBy() *string { return v.FinishBy }
+
+// GetFinishWithChild returns CloneAgentTaskInput.FinishWithChild, and is useful for accessing the field via an interface.
+func (v *CloneAgentTaskInput) GetFinishWithChild() *bool { return v.FinishWithChild }
 
 // GetIsProject returns CloneAgentTaskInput.IsProject, and is useful for accessing the field via an interface.
 func (v *CloneAgentTaskInput) GetIsProject() *bool { return v.IsProject }
@@ -41803,6 +42405,8 @@ type CreateAgentTaskInput struct {
 	ExternalId *string `json:"externalId,omitempty"`
 	// #2648 (hrn:node:hadronmemory.com:specs:cor:agt:050:14): an optional finish-by deadline; refused BAD_USER_INPUT if in the past or earlier than startBy. While set, the task raises no stall-window alarm, only stall.finish-by once it passes unfinished.
 	FinishBy *string `json:"finishBy,omitempty"`
+	// #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:08): defaults to false. Whoever creates the task may set it. See AgentTask.finishWithChild.
+	FinishWithChild *bool `json:"finishWithChild,omitempty"`
 	// #4997 (hrn:node:hadronmemory.com:specs:cor:agt:050:01 Project marker): mark this task as a project for the team metrics, wherever it sits
 	// (under a parent or with no project). Set only here, never changed afterwards. false together with project: true is
 	// refused, and nothing is created.
@@ -41860,6 +42464,9 @@ func (v *CreateAgentTaskInput) GetExternalId() *string { return v.ExternalId }
 
 // GetFinishBy returns CreateAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *CreateAgentTaskInput) GetFinishBy() *string { return v.FinishBy }
+
+// GetFinishWithChild returns CreateAgentTaskInput.FinishWithChild, and is useful for accessing the field via an interface.
+func (v *CreateAgentTaskInput) GetFinishWithChild() *bool { return v.FinishWithChild }
 
 // GetIsProject returns CreateAgentTaskInput.IsProject, and is useful for accessing the field via an interface.
 func (v *CreateAgentTaskInput) GetIsProject() *bool { return v.IsProject }
@@ -72952,6 +73559,13 @@ type MemoryLocSegmentsResponse struct {
 	// it, all give the identical empty page. Rows are grouped by memory id; inside a memory, node-backed
 	// segments with a position come first by position, then every other segment by name (ruling 0217).
 	// Default page 20, cap 200 (larger is served as 200); after is the previous page's endCursor.
+	//
+	// #5639: browsing shows every node type by default, system and chat-message included, unlike search
+	// (findNodes leaves those two out unless asked). nodeTypes narrows the read to those types: a branch
+	// appears only when at least one of its nodes has a listed type. It validates like NodeFilter.nodeTypes
+	// (hrn:node:hadronmemory.com:specs:cor:api:090:02): exact values, an empty list or more than 20 entries is
+	// BAD_USER_INPUT, the comment type is refused, null is omitted. Soft-deleted and comment nodes and the
+	// SYSTEM memory class stay left out as before.
 	MemoryLocSegments *MemoryLocSegmentsMemoryLocSegmentsLocSegmentsPage `json:"memoryLocSegments"`
 }
 
@@ -77528,6 +78142,15 @@ var AllNodeField = []NodeField{
 
 // Structured, unscored, AND-combined filter context for findNodes (cor:api:090:02).
 type NodeFilter struct {
+	// #5637 — every node type (hrn:node:hadronmemory.com:specs:cor:api:090:02). true lifts ONLY the node-type default,
+	// the one that leaves out system and chat-message nodes, so a search returns nodes of every type. It lifts nothing else:
+	// the memory-class default, access (a memory you cannot read answers the same empty result with or without it),
+	// deleted rows, the comment default (contentScope is its own filter, so comments stay out unless asked for) and every
+	// other filter behave as without it, in every search mode. false and null are the same as omitted. Refused with
+	// BAD_USER_INPUT, naming the fields and echoing no value: true together with nodeType (an empty string counts as set)
+	// or nodeTypes (an empty list counts as set). On appNodes, which applies no node-type default, it is accepted and
+	// changes nothing, and the refusal applies there too.
+	AllNodeTypes *bool `json:"allNodeTypes,omitempty"`
 	// #1591 — only nodes in this approval state (read from the stored revision; a node changed outside a revisioned writer is reconciled on its next read).
 	ApprovalState *NodeApprovalState `json:"approvalState,omitempty"`
 	// #2832 — direct children only (hrn:node:hadronmemory.com:specs:cor:api:090:02). Matches the nodes whose loc is
@@ -77600,6 +78223,9 @@ type NodeFilter struct {
 	// Structured predicate over the node's properties/data JSONB (#719). Not supported by appNodes (refused with BAD_USER_INPUT); use findNodes (#3427).
 	Where *gqltypes.NodeWhereInput `json:"where,omitempty"`
 }
+
+// GetAllNodeTypes returns NodeFilter.AllNodeTypes, and is useful for accessing the field via an interface.
+func (v *NodeFilter) GetAllNodeTypes() *bool { return v.AllNodeTypes }
 
 // GetApprovalState returns NodeFilter.ApprovalState, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetApprovalState() *NodeApprovalState { return v.ApprovalState }
@@ -124020,6 +124646,8 @@ func (v *TickerFieldsOwnerActorRef) GetName() string { return v.Name }
 func (v *TickerFieldsOwnerActorRef) GetUrn() *string { return v.Urn }
 
 type TickerInput struct {
+	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+	AlarmReasons []string `json:"alarmReasons,omitempty"`
 	// Tick counting starts here. Defaults to now.
 	AnchorAt       *string          `json:"anchorAt,omitempty"`
 	CadenceSeconds int              `json:"cadenceSeconds"`
@@ -124027,10 +124655,13 @@ type TickerInput struct {
 	Enabled        *bool            `json:"enabled,omitempty"`
 	Name           string           `json:"name"`
 	QuietHours     *json.RawMessage `json:"quietHours,omitempty"`
-	// Absent on create = [READ_TEAM_CHANNEL]; an empty list is refused. On update, absent = unchanged.
+	// Absent on create = [READ_TEAM_CHANNEL] unless alarmReasons names something; on update, absent = unchanged. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
+
+// GetAlarmReasons returns TickerInput.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *TickerInput) GetAlarmReasons() []string { return v.AlarmReasons }
 
 // GetAnchorAt returns TickerInput.AnchorAt, and is useful for accessing the field via an interface.
 func (v *TickerInput) GetAnchorAt() *string { return v.AnchorAt }
@@ -124058,6 +124689,8 @@ func (v *TickerInput) GetRelevance() *TickerRelevance { return v.Relevance }
 
 // Absent fields are unchanged. Use clearQuietHours / clearChannels to remove those.
 type TickerPatch struct {
+	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+	AlarmReasons    []string         `json:"alarmReasons,omitempty"`
 	AnchorAt        *string          `json:"anchorAt,omitempty"`
 	CadenceSeconds  *int             `json:"cadenceSeconds,omitempty"`
 	ChannelRefs     []string         `json:"channelRefs,omitempty"`
@@ -124066,10 +124699,13 @@ type TickerPatch struct {
 	Enabled         *bool            `json:"enabled,omitempty"`
 	Name            *string          `json:"name,omitempty"`
 	QuietHours      *json.RawMessage `json:"quietHours,omitempty"`
-	// Absent on create = [READ_TEAM_CHANNEL]; an empty list is refused. On update, absent = unchanged.
+	// Absent on create = [READ_TEAM_CHANNEL] unless alarmReasons names something; on update, absent = unchanged. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
+
+// GetAlarmReasons returns TickerPatch.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *TickerPatch) GetAlarmReasons() []string { return v.AlarmReasons }
 
 // GetAnchorAt returns TickerPatch.AnchorAt, and is useful for accessing the field via an interface.
 func (v *TickerPatch) GetAnchorAt() *string { return v.AnchorAt }
@@ -126327,6 +126963,8 @@ type UpdateAgentTaskInput struct {
 	Description          json.RawMessage `json:"description,omitempty"`
 	// #2648 (hrn:node:hadronmemory.com:specs:cor:agt:050:14): set or change the finish-by deadline (refused BAD_USER_INPUT if in the past or earlier than startBy), or null to clear it, which brings the ordinary stall windows back from this edit. Either change ends the current finish-by episode. Setting only startBy is refused if it is later than the finish-by time.
 	FinishBy json.RawMessage `json:"finishBy,omitempty"`
+	// #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:09): set by whoever may edit the task, never by an assignee's properties-only write (TASK_NOT_OWNER). Null clears to false; omission preserves it. See AgentTask.finishWithChild.
+	FinishWithChild *bool `json:"finishWithChild,omitempty"`
 	// #2420 (hrn:node:hadronmemory.com:specs:cor:agt:050:28): omitted leaves the value, a JSON object replaces the whole of
 	// it (no merge), null clears it. Writable by the task's owner, a worker the owner reports to, whoever manages the App,
 	// and the task's assignee; an assignee's update may name this field and no other. Refused on a finished or cancelled
@@ -126350,6 +126988,9 @@ func (v *UpdateAgentTaskInput) GetDescription() json.RawMessage { return v.Descr
 
 // GetFinishBy returns UpdateAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *UpdateAgentTaskInput) GetFinishBy() json.RawMessage { return v.FinishBy }
+
+// GetFinishWithChild returns UpdateAgentTaskInput.FinishWithChild, and is useful for accessing the field via an interface.
+func (v *UpdateAgentTaskInput) GetFinishWithChild() *bool { return v.FinishWithChild }
 
 // GetProperties returns UpdateAgentTaskInput.Properties, and is useful for accessing the field via an interface.
 func (v *UpdateAgentTaskInput) GetProperties() json.RawMessage { return v.Properties }
@@ -140016,6 +140657,22 @@ func (v *__AgentTaskGetInput) GetClonesLimit() int { return v.ClonesLimit }
 
 // GetClonesOffset returns __AgentTaskGetInput.ClonesOffset, and is useful for accessing the field via an interface.
 func (v *__AgentTaskGetInput) GetClonesOffset() int { return v.ClonesOffset }
+
+// __AgentTaskGetLegacyInput is used internally by genqlient
+type __AgentTaskGetLegacyInput struct {
+	Id           string `json:"id"`
+	ClonesLimit  int    `json:"clonesLimit"`
+	ClonesOffset int    `json:"clonesOffset"`
+}
+
+// GetId returns __AgentTaskGetLegacyInput.Id, and is useful for accessing the field via an interface.
+func (v *__AgentTaskGetLegacyInput) GetId() string { return v.Id }
+
+// GetClonesLimit returns __AgentTaskGetLegacyInput.ClonesLimit, and is useful for accessing the field via an interface.
+func (v *__AgentTaskGetLegacyInput) GetClonesLimit() int { return v.ClonesLimit }
+
+// GetClonesOffset returns __AgentTaskGetLegacyInput.ClonesOffset, and is useful for accessing the field via an interface.
+func (v *__AgentTaskGetLegacyInput) GetClonesOffset() int { return v.ClonesOffset }
 
 // __AgentTaskHandBackInput is used internally by genqlient
 type __AgentTaskHandBackInput struct {
@@ -157178,6 +157835,36 @@ func AgentTaskFinish(
 	return data_, err_
 }
 
+// The query executed by AgentTaskFinishWithChildProbe.
+const AgentTaskFinishWithChildProbe_Operation = `
+query AgentTaskFinishWithChildProbe {
+	agentTask(ref: "unused") @skip(if: true) {
+		finishWithChild
+	}
+}
+`
+
+func AgentTaskFinishWithChildProbe(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *AgentTaskFinishWithChildProbeResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTaskFinishWithChildProbe",
+		Query:  AgentTaskFinishWithChildProbe_Operation,
+	}
+
+	data_ = &AgentTaskFinishWithChildProbeResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by AgentTaskFinishWithFindings.
 const AgentTaskFinishWithFindings_Operation = `
 mutation AgentTaskFinishWithFindings ($taskId: ID!, $outcome: String!, $summary: String, $evidence: String, $workedFrom: [ID!], $findings: [AgentTaskFindingInput!]!) {
@@ -157354,6 +158041,7 @@ const AgentTaskGet_Operation = `
 query AgentTaskGet ($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
 	agentTask(ref: $id) {
 		... AgentTaskFields
+		finishWithChild
 		clonedFrom {
 			... AgentTaskDependencyFields
 		}
@@ -157479,10 +158167,6 @@ fragment AgentTaskPartyFields on AgentTaskParty {
 }
 `
 
-// cli#1565: `task get` also reads the clone links (server#2646, cor:agt:050:02):
-// clonedFrom and one page of clones (limit/offset). They sit in THIS document,
-// not the shared AgentTaskFields projection, so only `get` needs a provider that
-// has them.
 func AgentTaskGet(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -157501,6 +158185,165 @@ func AgentTaskGet(
 	}
 
 	data_ = &AgentTaskGetResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by AgentTaskGetLegacy.
+const AgentTaskGetLegacy_Operation = `
+query AgentTaskGetLegacy ($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
+	agentTask(ref: $id) {
+		... AgentTaskFields
+		clonedFrom {
+			... AgentTaskDependencyFields
+		}
+		clones(limit: $clonesLimit, offset: $clonesOffset) {
+			total
+			hasMore
+			items {
+				... AgentTaskDependencyFields
+			}
+		}
+	}
+}
+fragment AgentTaskFields on AgentTask {
+	priority
+	blocked
+	blockedBy(limit: 20, offset: 0) {
+		total
+		hasMore
+		items {
+			... AgentTaskDependencyFields
+		}
+	}
+	blocks(limit: 20, offset: 0) {
+		total
+		hasMore
+		items {
+			... AgentTaskDependencyFields
+		}
+	}
+	id
+	handle
+	taskNumber
+	appId
+	title
+	description
+	status
+	queued
+	waitingOnChildren
+	owner {
+		... AgentTaskPartyFields
+	}
+	assignee {
+		... AgentTaskPartyFields
+	}
+	assignedBy {
+		... AgentTaskPartyFields
+	}
+	createdBy {
+		... AgentTaskPartyFields
+	}
+	isProject
+	parentTaskId
+	tags
+	source
+	externalId
+	references {
+		kind
+		target
+		label
+	}
+	handBack {
+		code
+		text
+		handedBackAt
+	}
+	matchFailure {
+		reason
+		failedAt
+	}
+	startBy
+	finishBy
+	createdAt
+	updatedAt
+	startedAt
+	finishedAt
+	cancelledAt
+	closeSessionWhenDone
+	runSettings {
+		family
+		model
+		tier
+		effort
+	}
+	appliedRunSettings {
+		family
+		model
+		effort
+	}
+	requirements {
+		minTier
+		role
+		roles
+		teamWorkerId
+		familyIn
+		familyNotIn
+		modelGroupIn
+		modelGroupNotIn
+		excludeWorkerIds
+	}
+	result {
+		outcome
+		summary
+		evidence
+		workedFromRoleTaskRefs {
+			nodeId
+			urn
+			revision
+		}
+	}
+	properties
+}
+fragment AgentTaskDependencyFields on AgentTask {
+	id
+	handle
+	title
+	status
+}
+fragment AgentTaskPartyFields on AgentTaskParty {
+	id
+	kind
+	name
+	urn
+}
+`
+
+func AgentTaskGetLegacy(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	id string,
+	clonesLimit int,
+	clonesOffset int,
+) (data_ *AgentTaskGetLegacyResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTaskGetLegacy",
+		Query:  AgentTaskGetLegacy_Operation,
+		Variables: &__AgentTaskGetLegacyInput{
+			Id:           id,
+			ClonesLimit:  clonesLimit,
+			ClonesOffset: clonesOffset,
+		},
+	}
+
+	data_ = &AgentTaskGetLegacyResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

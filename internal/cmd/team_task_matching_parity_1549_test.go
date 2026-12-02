@@ -18,6 +18,7 @@ import (
 // additive isProject key (the project marker rides the shared task-record
 // read). Human hashes and the create variables are unchanged — an ordinary
 // create still omits the key.
+// cli#3585 adds finishWithChild to get only; other hashes remain unchanged.
 func TestTaskMatching1549LegacyParity(t *testing.T) {
 	cases := []struct {
 		name string
@@ -26,8 +27,8 @@ func TestTaskMatching1549LegacyParity(t *testing.T) {
 	}{
 		{"create json", []string{"create", "example", "--json"}, "905a1c8268d19ba104c20fa87c13864d18653dad23147b771f59a112d29179e4"},
 		{"create human", []string{"create", "example"}, "9f592f1fcb6e727886a55f1d0e9ca674b2d1c76a675e36c89429f2a7b661e6e0"},
-		{"get json", []string{"get", "task1", "--json"}, "b7140eca223ad9dc1090f1b3f8eb2c305529443ac728d3c7afd5408ee538a00a"},
-		{"get human", []string{"get", "task1"}, "7b142eb9d2927fb33cb0cf711e9200bf4477eceacc34900721f0b9a4993a7d15"},
+		{"get json", []string{"get", "task1", "--json"}, "301942aba77a029666f742dbebf7ca2e63190310fa5ee6b827c96bc261b52a19"},
+		{"get human", []string{"get", "task1"}, "a0f0ce0ccac97046245d8a24e6dd1b79e066b3e42095445f2c84a322497dfce4"},
 		{"list json", []string{"list", "--json"}, "e4e6c740a2ea7625fbf4455e4f4e06648104703b88c9fbcf7c76c5420a19ddea"},
 		{"list human", []string{"list"}, "71ace79388fbcf77328ea206f6955986da515ac3cba40f6eb95511fdebc59e66"},
 	}

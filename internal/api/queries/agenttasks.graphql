@@ -106,6 +106,7 @@ fragment AgentTaskFields on AgentTask {
 # project as the reserved no-project AT0 (cor:agt:050:01), so a nil pointer
 # must not be sent as null. Per-field omitempty on this one input field.
 # Schema-only optional fields must stay absent for older providers.
+# @genqlient(for: "CreateAgentTaskInput.finishWithChild", omitempty: true)
 # @genqlient(for: "CreateAgentTaskInput.project", omitempty: true)
 # @genqlient(for: "CreateAgentTaskInput.isProject", omitempty: true)
 # cli#1514: finishBy omitted unless --finish-by is given; never send null by default.
@@ -244,7 +245,17 @@ mutation AgentTaskReady($taskId: ID!) {
 # clonedFrom and one page of clones (limit/offset). They sit in THIS document,
 # not the shared AgentTaskFields projection, so only `get` needs a provider that
 # has them.
+
 query AgentTaskGet($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
+  agentTask(ref: $id) {
+    ...AgentTaskFields
+    finishWithChild
+    clonedFrom { ...AgentTaskDependencyFields }
+    clones(limit: $clonesLimit, offset: $clonesOffset) { total hasMore items { ...AgentTaskDependencyFields } }
+  }
+}
+
+query AgentTaskGetLegacy($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
   agentTask(ref: $id) {
     ...AgentTaskFields
     clonedFrom { ...AgentTaskDependencyFields }
@@ -261,6 +272,7 @@ query AgentTaskGet($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
 # cli#1579: tags, references, properties and requirements are RawMessage too:
 # a clear is an explicit empty list ([]) or null, which a typed omitempty field
 # would drop; nil still omits the key.
+# @genqlient(for: "CloneAgentTaskInput.finishWithChild", omitempty: true)
 # @genqlient(for: "CloneAgentTaskInput.assignee", omitempty: true)
 # @genqlient(for: "CloneAgentTaskInput.closeSessionWhenDone", omitempty: true)
 # @genqlient(for: "CloneAgentTaskInput.description", omitempty: true)
@@ -794,6 +806,7 @@ query AgentTaskListFiltered(
 # value (the UpdateApp description idiom). title and closeSessionWhenDone have
 # no null-clear (an empty title is refused; null would mean false), so they stay
 # pointers, where a pointer to false is still sent.
+# @genqlient(for: "UpdateAgentTaskInput.finishWithChild", omitempty: true)
 # @genqlient(for: "UpdateAgentTaskInput.title", omitempty: true)
 # @genqlient(for: "UpdateAgentTaskInput.closeSessionWhenDone", omitempty: true)
 # @genqlient(for: "UpdateAgentTaskInput.description", omitempty: true, bind: "encoding/json.RawMessage")
@@ -1220,3 +1233,5 @@ mutation TeamStallScheduleSetRelaunch($appRef: ID!, $input: AgentTaskStallSchedu
     relaunchAlarmMinutes
   }
 }
+
+query AgentTaskFinishWithChildProbe { agentTask(ref: "unused") @skip(if: true) { finishWithChild } }

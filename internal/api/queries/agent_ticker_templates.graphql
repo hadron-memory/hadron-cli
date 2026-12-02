@@ -6,6 +6,7 @@ fragment AgentTickerTemplateFields on AgentTickerTemplate {
 query AgentTickerTemplates($agentRef: String!) {
  agentTickerTemplates(agentRef: $agentRef) { ...AgentTickerTemplateFields }
 }
+# @genqlient(for: "AgentTickerTemplateInput.alarmReasons", omitempty: true)
 # @genqlient(for: "AgentTickerTemplateInput.relevance", omitempty: true)
 # @genqlient(for: "AgentTickerTemplateInput.reasons", omitempty: true)
 # @genqlient(for: "AgentTickerTemplateInput.quietHours", omitempty: true)
@@ -15,6 +16,7 @@ mutation CreateAgentTickerTemplate(
 ) {
  createAgentTickerTemplate(agentRef: $agentRef, input: $input) { ...AgentTickerTemplateFields }
 }
+# @genqlient(for: "AgentTickerTemplatePatch.alarmReasons", omitempty: true)
 # @genqlient(for: "AgentTickerTemplatePatch.name", omitempty: true)
 # @genqlient(for: "AgentTickerTemplatePatch.cadenceSeconds", omitempty: true)
 # @genqlient(for: "AgentTickerTemplatePatch.relevance", omitempty: true)

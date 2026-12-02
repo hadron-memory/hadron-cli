@@ -1098,6 +1098,19 @@ type AgentTask {
   The finish-by deadline (#2648, hrn:node:hadronmemory.com:specs:cor:agt:050:14). While set, no stall window applies to the task; one stall.finish-by alarm is raised once it passes with the task neither finished nor cancelled.
   """
   finishBy: DateTime
+
+  """
+  #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:08, an exception to who finishes a task): when true, the platform
+  finishes this task, if it is started, in the same transaction as the finish of its last direct child, once every
+  direct child is finished (a cancelled, pending, started or backlog child blocks it). It takes that child's outcome,
+  summary and evidence, with the note "Finished by its children" first in its summary (the child's summary is copied
+  whole, so the result may exceed the summary input limit by the note), and its task.finished event has no actor. Per
+  level: its own parent is finished in turn only if that parent is marked too. A parent finished this way asks no
+  session end. Not finished, and left started for its owner to finish by hand (who is woken as today), when the
+  copied outcome is outside the team's outcome set or the task is a review seat with no verdict at its head. A
+  cancelled child blocks it for good; clearing the flag returns the task to a finish by hand. False unless set.
+  """
+  finishWithChild: Boolean!
   finishedAt: DateTime
 
   """
@@ -1978,6 +1991,11 @@ one; the cast raises it to the App's floor. Reasons are never empty.
 """
 type AgentTickerTemplate {
   agent: Agent!
+
+  """
+  #5794: the alarm kinds that fire the ticker, canonical alarm:<event-type> strings; empty when none. A kind retired since it was stored still reads back and never matches (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10).
+  """
+  alarmReasons: [String!]!
   cadenceSeconds: Int!
   createdAt: DateTime!
   id: ID!
@@ -2004,11 +2022,17 @@ type AgentTickerTemplate {
 }
 
 input AgentTickerTemplateInput {
+  """
+  #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+  """
+  alarmReasons: [String!]
   cadenceSeconds: Int!
   name: String!
   quietHours: JSON
 
-  """Absent = [READ_TEAM_CHANNEL]; an empty list is refused."""
+  """
+  Absent = [READ_TEAM_CHANNEL] unless alarmReasons names something. The combined set with alarmReasons is never empty.
+  """
   reasons: [TickerReason!]
   relevance: TickerRelevance
 }
@@ -2017,12 +2041,16 @@ input AgentTickerTemplateInput {
 Absent fields are unchanged. Use clearQuietHours to remove the quiet hours.
 """
 input AgentTickerTemplatePatch {
+  """
+  #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+  """
+  alarmReasons: [String!]
   cadenceSeconds: Int
   clearQuietHours: Boolean
   name: String
   quietHours: JSON
 
-  """An empty list is refused."""
+  """Absent = unchanged. The combined set with alarmReasons is never empty."""
   reasons: [TickerReason!]
   relevance: TickerRelevance
 }
@@ -4359,6 +4387,11 @@ type CancelWebPollPayload {
 """#2024 — one ticker a cast would create from an Agent ticker template."""
 type CastPreviewTicker {
   """
+  #5794: the alarm kinds that fire the ticker, canonical alarm:<event-type> strings; empty when none. A kind retired since it was stored still reads back and never matches (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10).
+  """
+  alarmReasons: [String!]!
+
+  """
   What the ticker gets: the larger of the requested cadence and the App's floor.
   """
   effectiveCadenceSeconds: Int!
@@ -4790,6 +4823,11 @@ input CloneAgentTaskInput {
   closeSessionWhenDone: Boolean
   description: String
   finishBy: DateTime
+
+  """
+  #5910: left out or null, the clone keeps the source's flag; true or false sets it. See AgentTask.finishWithChild.
+  """
+  finishWithChild: Boolean
 
   """
   #4997 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the clone's project marker; left out, the clone keeps the source's. false with project: true is refused.
@@ -5419,6 +5457,11 @@ input CreateAgentTaskInput {
   #2648 (hrn:node:hadronmemory.com:specs:cor:agt:050:14): an optional finish-by deadline; refused BAD_USER_INPUT if in the past or earlier than startBy. While set, the task raises no stall-window alarm, only stall.finish-by once it passes unfinished.
   """
   finishBy: DateTime
+
+  """
+  #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:08): defaults to false. Whoever creates the task may set it. See AgentTask.finishWithChild.
+  """
+  finishWithChild: Boolean
 
   """
   #4997 (hrn:node:hadronmemory.com:specs:cor:agt:050:01 Project marker): mark this task as a project for the team metrics, wherever it sits
@@ -14796,6 +14839,18 @@ Structured, unscored, AND-combined filter context for findNodes (cor:api:090:02)
 """
 input NodeFilter {
   """
+  #5637 — every node type (hrn:node:hadronmemory.com:specs:cor:api:090:02). true lifts ONLY the node-type default,
+  the one that leaves out system and chat-message nodes, so a search returns nodes of every type. It lifts nothing else:
+  the memory-class default, access (a memory you cannot read answers the same empty result with or without it),
+  deleted rows, the comment default (contentScope is its own filter, so comments stay out unless asked for) and every
+  other filter behave as without it, in every search mode. false and null are the same as omitted. Refused with
+  BAD_USER_INPUT, naming the fields and echoing no value: true together with nodeType (an empty string counts as set)
+  or nodeTypes (an empty list counts as set). On appNodes, which applies no node-type default, it is accepted and
+  changes nothing, and the refusal applies there too.
+  """
+  allNodeTypes: Boolean
+
+  """
   #1591 — only nodes in this approval state (read from the stored revision; a node changed outside a revisioned writer is reconciled on its next read).
   """
   approvalState: NodeApprovalState
@@ -15174,7 +15229,7 @@ type NodeRevision {
   approvalHash: String
 
   """
-  #1591 — when this revision was approved; null unless it was approved before it was edited away, and null when the revision was captured in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10).
+  #1591, #5481 — when the approval this revision carries was recorded; null when it carries none, and null when the revision was captured in an encrypted memory, where the approval record is not returned (hrn:node:hadronmemory.com:specs:cor:dmo:120:00, hrn:node:hadronmemory.com:specs:cor:dmo:120:10). A revision carries the approval recorded at it, and so does each later revision that left the title, abstract and content unchanged (revisionApproval.recordedAtRevision names the revision it was recorded at).
   """
   approvedAt: DateTime
 
@@ -15267,7 +15322,7 @@ type NodeRevision {
   revNo: Int
 
   """
-  #1838 — was THIS revision approved (for pinning)? Not whether the node is approved now (that is Node.approvalStatus). A revision counts as approved when some recorded approval covers exactly its hashed content, whichever revision the approval was recorded on (Holger's R7, hrn:node:hadronmemory.com:specs:cor:dmo:060:04).
+  #1838, #5481 — is THIS revision approved (for pinning and for serving)? Not whether the node is approved now (that is Node.approvalStatus). A revision is approved only when an approval is recorded at it: the revision the approval was made at, and each later revision that left the title, abstract and content unchanged, which keeps the approval in force (hrn:node:hadronmemory.com:specs:cor:dmo:120:04). A revision whose text only equals a text approved at another revision is not approved (Holger, 2026-11-28; this reverses the earlier rule in hrn:node:hadronmemory.com:specs:cor:dmo:060:04).
   """
   revisionApproval: RevisionApproval!
 
@@ -17852,8 +17907,15 @@ type Query {
   it, all give the identical empty page. Rows are grouped by memory id; inside a memory, node-backed
   segments with a position come first by position, then every other segment by name (ruling 0217).
   Default page 20, cap 200 (larger is served as 200); after is the previous page's endCursor.
+  
+  #5639: browsing shows every node type by default, system and chat-message included, unlike search
+  (findNodes leaves those two out unless asked). nodeTypes narrows the read to those types: a branch
+  appears only when at least one of its nodes has a listed type. It validates like NodeFilter.nodeTypes
+  (hrn:node:hadronmemory.com:specs:cor:api:090:02): exact values, an empty list or more than 20 entries is
+  BAD_USER_INPUT, the comment type is refused, null is omitted. Soft-deleted and comment nodes and the
+  SYSTEM memory class stay left out as before.
   """
-  memoryLocSegments(after: String, limit: Int, memoryRefs: [ID!]!, parentLoc: String!): LocSegmentsPage!
+  memoryLocSegments(after: String, limit: Int, memoryRefs: [ID!]!, nodeTypes: [String!], parentLoc: String!): LocSegmentsPage!
 
   """
   Slim, paginated node list for rendering a memory's graph view (issue #466).
@@ -20543,7 +20605,7 @@ enum ReviewVerdict {
 }
 
 """
-#1838 — whether one revision was approved, and by which recorded approval.
+#1838, #5481 — whether one revision is approved, and by which recorded approval.
 """
 type RevisionApproval {
   approved: Boolean!
@@ -20564,7 +20626,7 @@ type RevisionApproval {
   approvedByInfo: String
 
   """
-  The revision the covering approval was recorded at; it can differ from this revision when only metadata changed, or the text recurs.
+  The revision the approval was recorded at. Lower than this revision when the revisions in between changed only metadata (tags, role, location and the like), never the title, abstract or content.
   """
   recordedAtRevision: Int
 
@@ -23666,6 +23728,10 @@ enum TickActionState {
 computed from the App and the permanent slug. Ticks are computed, not stored; nothing reads a ticker until due wakes ship.
 """
 type Ticker {
+  """
+  #5794: the alarm kinds that fire the ticker, canonical alarm:<event-type> strings; empty when none. A kind retired since it was stored still reads back and never matches (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10).
+  """
+  alarmReasons: [String!]!
   anchorAt: DateTime!
   app: App!
   cadenceSeconds: Int!
@@ -23723,6 +23789,11 @@ type Ticker {
 }
 
 input TickerInput {
+  """
+  #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+  """
+  alarmReasons: [String!]
+
   """Tick counting starts here. Defaults to now."""
   anchorAt: DateTime
   cadenceSeconds: Int!
@@ -23732,7 +23803,7 @@ input TickerInput {
   quietHours: JSON
 
   """
-  Absent on create = [READ_TEAM_CHANNEL]; an empty list is refused. On update, absent = unchanged.
+  Absent on create = [READ_TEAM_CHANNEL] unless alarmReasons names something; on update, absent = unchanged. The combined set with alarmReasons is never empty.
   """
   reasons: [TickerReason!]
   relevance: TickerRelevance
@@ -23749,6 +23820,10 @@ type TickerPage {
 Absent fields are unchanged. Use clearQuietHours / clearChannels to remove those.
 """
 input TickerPatch {
+  """
+  #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
+  """
+  alarmReasons: [String!]
   anchorAt: DateTime
   cadenceSeconds: Int
   channelRefs: [ID!]
@@ -23759,7 +23834,7 @@ input TickerPatch {
   quietHours: JSON
 
   """
-  Absent on create = [READ_TEAM_CHANNEL]; an empty list is refused. On update, absent = unchanged.
+  Absent on create = [READ_TEAM_CHANNEL] unless alarmReasons names something; on update, absent = unchanged. The combined set with alarmReasons is never empty.
   """
   reasons: [TickerReason!]
   relevance: TickerRelevance
@@ -23922,6 +23997,11 @@ input UpdateAgentTaskInput {
   #2648 (hrn:node:hadronmemory.com:specs:cor:agt:050:14): set or change the finish-by deadline (refused BAD_USER_INPUT if in the past or earlier than startBy), or null to clear it, which brings the ordinary stall windows back from this edit. Either change ends the current finish-by episode. Setting only startBy is refused if it is later than the finish-by time.
   """
   finishBy: DateTime
+
+  """
+  #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:09): set by whoever may edit the task, never by an assignee's properties-only write (TASK_NOT_OWNER). Null clears to false; omission preserves it. See AgentTask.finishWithChild.
+  """
+  finishWithChild: Boolean
 
   """
   #2420 (hrn:node:hadronmemory.com:specs:cor:agt:050:28): omitted leaves the value, a JSON object replaces the whole of

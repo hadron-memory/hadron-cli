@@ -30,6 +30,7 @@ query TickerSubscribers($ref: String!, $first: Int!,
  $after: String
 ) { ticker(ref: $ref) { subscribers(first: $first, after: $after) { items { ...TickerSubscriptionFields } hasNextPage endCursor } }
 }
+# @genqlient(for: "TickerInput.alarmReasons", omitempty: true)
 # @genqlient(for: "TickerInput.anchorAt", omitempty: true)
 # @genqlient(for: "TickerInput.quietHours", omitempty: true)
 # @genqlient(for: "TickerInput.channelRefs", omitempty: true)
@@ -42,6 +43,7 @@ mutation CreateTicker(
 ) {
  createTicker(appRef: $appRef, input: $input) { ...TickerFields }
 }
+# @genqlient(for: "TickerPatch.alarmReasons", omitempty: true)
 # @genqlient(for: "TickerPatch.name", omitempty: true)
 # @genqlient(for: "TickerPatch.cadenceSeconds", omitempty: true)
 # @genqlient(for: "TickerPatch.anchorAt", omitempty: true)
