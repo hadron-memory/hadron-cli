@@ -411,6 +411,12 @@ the server refuses a value outside that.
   live-check         the worker has not checked its team chat within the
                      cadence, whatever is unread
 --relevance is all or mentions and only affects read-team-channel.
+--alarm-reasons names alarm kinds that also wake a subscribed worker, each
+alarm:<event-type> (for example alarm:stall.no-progress): the worker is woken
+once per alarm raised of that kind, at a tick. It is separate from --reasons and
+left out means none. The shape is only a hint here (a value that does not match
+prints a warning and is still sent): the server decides which event types exist
+and refuses the rest. This contract is still proposed.
 --channel-ids limits which channels count; left out, the channels each
 subscribed worker watches (its WATCH or BOTH register) count. Naming a channel
 gives no one access to read it.
@@ -422,6 +428,7 @@ ticker get" before trying again; this command never retries.`
 	c := &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs, Long: long}
 	if update {
 		c.Args = cobra.ExactArgs(1)
+		c.Long += "\n\nUpdate keeps the alarm reasons when --alarm-reasons is left out; --clear-alarm-reasons removes them all, and an empty --alarm-reasons value is refused."
 		c.Example = `  # ask for a check every 15 minutes, keeping everything else
   hadron ticker update hrn:ticker:acme.com:ops:check-in --cadence-seconds 900`
 	} else {
@@ -429,7 +436,10 @@ ticker get" before trying again; this command never retries.`
   hadron ticker create --name check-in --cadence-seconds 1800
 
   # wake them every hour whether or not anything is unread
-  hadron ticker create --name hourly --cadence-seconds 3600 --reasons every-tick`
+  hadron ticker create --name hourly --cadence-seconds 3600 --reasons every-tick
+
+  # also wake them when a worker has made no progress on a task
+  hadron ticker create --name stalls --cadence-seconds 600 --alarm-reasons alarm:stall.no-progress`
 	}
 	flags := c.Flags()
 	nameUsage, cadenceUsage := "Ticker name (required)", "Cadence in whole seconds (required; server validates limits)"

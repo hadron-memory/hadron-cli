@@ -198,7 +198,9 @@ func newTemplateWrite(f *cmdutil.Factory, update bool) *cobra.Command {
 	cmd := &cobra.Command{Use: "create <agent-ref>", Short: "Create a ticker template for future casts", Long: `Create one ticker template for future casts; existing workers and tickers stay
 untouched. Requires managing the Agent, not merely an App.
 Name and requested cadence in whole seconds are required. Omitted relevance is
-all, reasons read-team-channel, quiet hours none. The cast applies the App floor.
+all, reasons read-team-channel, no alarm reasons, quiet hours none. The cast applies
+the App floor. --alarm-reasons takes alarm:<event-type> values (a hint only: the
+server decides).
 Returns the template, including id, tickCode and revision (one object with --json).
 Quiet hours use an IANA timezone and windows with ISO days (1 Monday to 7 Sunday),
 from/to in HH:MM. The server validates the schedule.
@@ -213,6 +215,8 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`,
 Pass at least one field flag: omitted fields are preserved, and
 --expected-revision alone changes nothing. Use --clear-quiet-hours to remove
 quiet hours, or --quiet-hours to set them; the flags exclude each other.
+Alarm reasons are kept when --alarm-reasons is left out; --clear-alarm-reasons
+removes them all, and an empty --alarm-reasons value is refused.
 A stale revision exits 5 without fetching or retrying. Returns the template
 (one object with --json). Edits reach future casts only; existing workers and
 tickers stay untouched. Cadence is requested; casting applies the App floor.

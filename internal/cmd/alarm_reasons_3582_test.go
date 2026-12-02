@@ -29,7 +29,8 @@ func runTicker3582(t *testing.T, responses map[string]string, op string, args ..
 	return v.Input, out.String(), f.IOStreams.ErrOut.(*strings.Builder).String(), err
 }
 
-func wire3582(t *testing.T, in map[string]any, key string) string {
+func wire3582(t *testing.T, in map[string]any) string {
+	const key = "alarmReasons"
 	t.Helper()
 	v, ok := in[key]
 	if !ok {
@@ -45,14 +46,14 @@ func TestTickerAlarmReasonsCreateWire3582(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := wire3582(t, in, "alarmReasons"); got != `["alarm:stall.no-progress","alarm:alarm.lead-cadence"]` {
+	if got := wire3582(t, in); got != `["alarm:stall.no-progress","alarm:alarm.lead-cadence"]` {
 		t.Fatalf("flag dropped or reshaped on create: %s", got)
 	}
 	in, _, _, err = runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := wire3582(t, in, "alarmReasons"); got != "<absent>" {
+	if got := wire3582(t, in); got != "<absent>" {
 		t.Fatalf("a default was sent on omit: %s", got)
 	}
 }
@@ -63,7 +64,7 @@ func TestTickerAlarmReasonsUpdateWire3582(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := wire3582(t, in, "alarmReasons"); got != `["alarm:stall.no-progress"]` {
+	if got := wire3582(t, in); got != `["alarm:stall.no-progress"]` {
 		t.Fatalf("flag dropped on update: %s", got)
 	}
 	// Omitted on update: no variable at all (omitted preserves; null or [] would clear).
@@ -71,7 +72,7 @@ func TestTickerAlarmReasonsUpdateWire3582(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := wire3582(t, in, "alarmReasons"); got != "<absent>" {
+	if got := wire3582(t, in); got != "<absent>" {
 		t.Fatalf("default sent on omit: %s", got)
 	}
 	// --clear-alarm-reasons is the only way to the empty list, and it must reach the wire as [].
@@ -79,7 +80,7 @@ func TestTickerAlarmReasonsUpdateWire3582(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := wire3582(t, in, "alarmReasons"); got != `[]` {
+	if got := wire3582(t, in); got != `[]` {
 		t.Fatalf("clear must send an empty list, not omit or null: %s", got)
 	}
 }
@@ -148,7 +149,7 @@ func TestTickerAlarmReasonsGrammarIsAHint3582(t *testing.T) {
 			if err != nil {
 				t.Fatalf("a hint must not refuse: %v", err)
 			}
-			if got := wire3582(t, in, "alarmReasons"); got != `["`+bad+`"]` {
+			if got := wire3582(t, in); got != `["`+bad+`"]` {
 				t.Fatalf("the value must still be sent verbatim: %s", got)
 			}
 			if bad == "alarm:team.dark" {
@@ -198,7 +199,7 @@ func templateWire3582(t *testing.T, op string, args ...string) (string, error) {
 	if len(got) != 1 {
 		t.Fatalf("calls %v", got)
 	}
-	return wire3582(t, got[0].Vars["input"].(map[string]any), "alarmReasons"), nil
+	return wire3582(t, got[0].Vars["input"].(map[string]any)), nil
 }
 
 func TestTemplateAlarmReasonsWire3582(t *testing.T) {
@@ -259,7 +260,7 @@ func TestTemplateAlarmReasonsHintAndRefusal3582(t *testing.T) {
 	if err != nil || !strings.Contains(errOut, "warning") {
 		t.Fatalf("grammar hint expected: %v %q", err, errOut)
 	}
-	if got := wire3582(t, stopCalls(calls, "CreateAgentTickerTemplate")[0].Vars["input"].(map[string]any), "alarmReasons"); got != `["stall.no-progress"]` {
+	if got := wire3582(t, stopCalls(calls, "CreateAgentTickerTemplate")[0].Vars["input"].(map[string]any)); got != `["stall.no-progress"]` {
 		t.Fatalf("hinted value must still be sent: %s", got)
 	}
 	const msg = "alarm reason alarm:team.dark is not a ticker kind"
@@ -292,7 +293,7 @@ func TestTickerAlarmReasonsInstructedUpdateWire3582(t *testing.T) {
 		if err := json.Unmarshal(captured["UpdateTickerInstructed"], &v); err != nil {
 			t.Fatalf("%v: %s", tc.args, captured["UpdateTickerInstructed"])
 		}
-		if got := wire3582(t, v.Input, "alarmReasons"); got != tc.want {
+		if got := wire3582(t, v.Input); got != tc.want {
 			t.Fatalf("%v: want %s got %s", tc.args, tc.want, got)
 		}
 	}
