@@ -533,6 +533,15 @@ type Agent {
   offerReadiness: AgentOfferReadiness
 
   """
+  How many pending or started tasks the platform's matcher lets one worker of this Agent hold (free for work,
+  hrn:node:hadronmemory.com:specs:cor:agt:060:05). 1 (the default): a worker that holds any open task is given no
+  other. A higher value lets the matcher assign while the worker holds fewer open tasks than this. It bounds the
+  matcher only: an assigner may still assign a task directly to a worker that holds others. A whole number from 1
+  to 100. Set by whoever manages the Agent, like usesTasks.
+  """
+  openTaskLimit: Int!
+
+  """
   Org grants for this Agent (which orgs were granted it). #551: the agent's
   customer list — visible to members of the Agent's owning org only (empty
   otherwise), regardless of the agent's PUBLIC visibility.
@@ -1772,6 +1781,11 @@ type AgentTaskStallSchedule {
   ownerReactionMinutes: Int!
 
   """
+  #5704 — how many minutes a host may go on reporting that it cannot bring a worker back (a refused or failed relaunch, its cap reached, no launch snapshot) before the platform raises alarm.relaunch-stuck, and that alarm's climb step (hrn:node:hadronmemory.com:specs:cor:agt:070:01): 1 to 10080, default 60. A change applies from the next pass to episodes not yet raised; a raised alarm keeps the step it was raised with.
+  """
+  relaunchAlarmMinutes: Int!
+
+  """
   #1709 — how many minutes a worker asked to end its session on its task's finish or cancellation has before the platform ends it through its host (hrn:node:hadronmemory.com:specs:cor:agt:050:10): 1 to 1440, default 10.
   """
   sessionEndGraceMinutes: Int!
@@ -1783,7 +1797,7 @@ type AgentTaskStallSchedule {
 }
 
 """
-An omitted field keeps its value; null returns it to the platform default. Each window is 1 to 10080 minutes; hostLapseCheckIns is 2 to 10; sessionEndGraceMinutes is 1 to 1440; hostReportTimeoutMinutes is 5 to 1440.
+An omitted field keeps its value; null returns it to the platform default. Each window is 1 to 10080 minutes; hostLapseCheckIns is 2 to 10; sessionEndGraceMinutes is 1 to 1440; hostReportTimeoutMinutes is 5 to 1440; relaunchAlarmMinutes is 1 to 10080.
 """
 input AgentTaskStallScheduleInput {
   assignmentMinutes: Int
@@ -1792,6 +1806,7 @@ input AgentTaskStallScheduleInput {
   noProgressMinutes: Int
   notStartedMinutes: Int
   ownerReactionMinutes: Int
+  relaunchAlarmMinutes: Int
   sessionEndGraceMinutes: Int
 }
 
@@ -1898,7 +1913,7 @@ type AgentTeamEvent {
   taskId: ID
 
   """
-  e.g. task.created, task.assigned, task.reassigned, task.started, task.progress, task.finished, task.cancelled, task.handed-back (#2651: its payload is the reason code only, never the reason text); the alarms stall.not-started, stall.no-progress, stall.owner-unreactive, assignment.unassignable, stall.finish-by (#2648), alarm.dark-worker (#2755: task-less, subjectWorker is the worker gone dark), alarm.lead-cadence (#2763, #4375: task-less, subjectWorker is the lead that stopped assigning: a worker that at least one worker reports to; events raised before #4375 carry the type alarm.coordinator-cadence, the same alarm under its old name); alarm.stale-sweep (#4233: task-less and workerless: a host of an App in sweep mode OBSERVE or APPLY whose last run the server recorded more than five minutes ago (the server's clock, not the host's; a switch-on of the mode restarts the clock); payload.hostId names the host, the alarm goes to the App's managers and ends when the host records its next run); alarm.saturation (#3819: task-less and workerless: a family/tier/role combination the platform could not give work to, hrn:node:hadronmemory.com:specs:cor:agt:060:14; #4777: its chain names the App's workers whose roles its saturation-alarm list named when it was raised, each offered one wake while its episode is open, and is empty (waking nobody) when the list was, hrn:node:hadronmemory.com:specs:cor:agt:060:16; payload is reason (no-worker or none-eligible), family, tier and role, null for a dimension the task left open; only whoever manages the App acknowledges it, and acknowledging does not end its episode); team.dark (#4531: App-owned, task-less and workerless, with an empty chain, hrn:node:hadronmemory.com:specs:cor:agt:050:34: the team as a whole went silent past the dark window, one per episode; payload is reason (wake-unacked, no-turn or work-waiting), windowMinutes, workerCount, darkWorkerCount, oldestWakeAgeSeconds and waitingSeconds, counts and ages only; it wakes nobody and is not acknowledgeable) and team.recovered (an ordinary event, one per episode, when the condition clears); availability.changed; assignment.queued, assignment.matched (the platform's assignment, hrn:node:hadronmemory.com:specs:cor:agt:060:06); host.registered, host.lost; host.joined, host.updated, host.removed (#5259: payload is hostId, and for host.joined whether it replaced a live key; never the label or a key); host.operation.succeeded, host.operation.failed (hrn:node:hadronmemory.com:specs:cor:agt:070:02); question.answered, question.answer-retracted (#4431: a question that blocks the task was answered, or its answer taken back; payload is questionId, code, revision and state only, never the answer; only question.answered wakes the task's assignee).
+  e.g. task.created, task.assigned, task.reassigned, task.started, task.progress, task.finished, task.cancelled, task.handed-back (#2651: its payload is the reason code only, never the reason text); the alarms stall.not-started, stall.no-progress, stall.owner-unreactive, assignment.unassignable, stall.finish-by (#2648), alarm.dark-worker (#2755: task-less, subjectWorker is the worker gone dark), alarm.lead-cadence (#2763, #4375: task-less, subjectWorker is the lead that stopped assigning: a worker that at least one worker reports to; events raised before #4375 carry the type alarm.coordinator-cadence, the same alarm under its old name); alarm.relaunch-stuck (#5704: task-less, subjectWorker is the worker its host has reported, for longer than the App stall schedule relaunchAlarmMinutes, that it cannot bring back; payload is repair and repairReason, the closed codes of the latest such report and shown only to a reader of the worker internals, and limitMinutes; it climbs the worker reporting line until acknowledged and ends with its episode: a relaunch, an agent seen again, activity of its session, or the worker retired, paused, stopped or without an open session); alarm.stale-sweep (#4233: task-less and workerless: a host of an App in sweep mode OBSERVE or APPLY whose last run the server recorded more than five minutes ago (the server's clock, not the host's; a switch-on of the mode restarts the clock); payload.hostId names the host, the alarm goes to the App's managers and ends when the host records its next run); alarm.saturation (#3819: task-less and workerless: a family/tier/role combination the platform could not give work to, hrn:node:hadronmemory.com:specs:cor:agt:060:14; #4777: its chain names the App's workers whose roles its saturation-alarm list named when it was raised, each offered one wake while its episode is open, and is empty (waking nobody) when the list was, hrn:node:hadronmemory.com:specs:cor:agt:060:16; payload is reason (no-worker or none-eligible), family, tier and role, null for a dimension the task left open; only whoever manages the App acknowledges it, and acknowledging does not end its episode); team.dark (#4531: App-owned, task-less and workerless, with an empty chain, hrn:node:hadronmemory.com:specs:cor:agt:050:34: the team as a whole went silent past the dark window, one per episode; payload is reason (wake-unacked, no-turn or work-waiting), windowMinutes, workerCount, darkWorkerCount, oldestWakeAgeSeconds and waitingSeconds, counts and ages only; it wakes nobody and is not acknowledgeable) and team.recovered (an ordinary event, one per episode, when the condition clears); availability.changed; assignment.queued, assignment.matched (the platform's assignment, hrn:node:hadronmemory.com:specs:cor:agt:060:06); host.registered, host.lost; host.joined, host.updated, host.removed (#5259: payload is hostId, and for host.joined whether it replaced a live key; never the label or a key); host.operation.succeeded, host.operation.failed (hrn:node:hadronmemory.com:specs:cor:agt:070:02); question.answered, question.answer-retracted (#4431: a question that blocks the task was answered, or its answer taken back; payload is questionId, code, revision and state only, never the answer; only question.answered wakes the task's assignee).
   """
   type: String!
 
@@ -4627,7 +4642,7 @@ type ChatProbeOutcome {
 """
 #4005: PASS = exactly ONE respond call with a string message and every required field, whichever tool choice was sent.
 FAIL_TEXT_ONLY = no tool call. FAIL_OTHER_TOOL = a call to a tool that was not offered. FAIL_MULTIPLE_CALLS = more than one call.
-FAIL_MALFORMED = one respond call whose arguments do not fit its schema. FAIL_PROVIDER_UNAVAILABLE = the call failed or timed out, or
+FAIL_MALFORMED = one respond call whose arguments do not fit its schema. FAIL_TRUNCATED = the response ended at the probe's output cap and the respond call is unparseable or an object that only lacks a required field, so the cap can explain it (#5668); a parsed non-object or any present field of the wrong type stays FAIL_MALFORMED. FAIL_PROVIDER_UNAVAILABLE = the call failed or timed out, or
 none could be made (no key, an unbuildable config, a quota refusal). UNSUPPORTED_PROVIDER = the provider is not offered tools.
 """
 enum ChatProbeStatus {
@@ -4636,6 +4651,7 @@ enum ChatProbeStatus {
   FAIL_OTHER_TOOL
   FAIL_PROVIDER_UNAVAILABLE
   FAIL_TEXT_ONLY
+  FAIL_TRUNCATED
   PASS
   UNSUPPORTED_PROVIDER
 }
@@ -9565,9 +9581,10 @@ type Mutation {
   succeeds even when the link does not stand. One memory may be linked into several Apps. A link
   you already hold is success and writes nothing. 'agentRef' is accepted and ignored (deployed clients keep working).
   
-  Person only: a signed-in user acting as themselves, and a member of the App. Typed errors, judged in this order before any
-  write: UNAUTHENTICATED (no signed-in user); FORBIDDEN (an App key, run, worker session or impersonation; also an unknown or
-  deleted App, or a caller who is not a member, one identical answer); MEMORY_NOT_FOUND (unknown, deleted or not readable by
+  Person only: a signed-in user acting as themselves, and a member of the App or the owner of a user-owned App (no
+  membership row needed, as for createMemoryInApp). Typed errors, judged in this order before any write: UNAUTHENTICATED (no
+  signed-in user); FORBIDDEN (an App key, run, worker session or impersonation; also an unknown or deleted App, or a caller
+  who is neither a member nor the owner of a user-owned App, one identical answer); MEMORY_NOT_FOUND (unknown, deleted or not readable by
   you in your own right, one identical answer); UNSUPPORTED_MEMORY_CLASS ('memoryClass: system'); APP_UNINSTALLED.
   No longer answered: MEMORY_ALREADY_APP_SCOPED, ORGANIZATION_MISMATCH, AGENT_NOT_INSTALLED.
   """
@@ -9984,6 +10001,11 @@ type Mutation {
     """
     memberRoles: [String!]
     name: String!
+
+    """
+    The open-task limit (Agent.openTaskLimit), a whole number from 1 to 100; omitted or null is 1.
+    """
+    openTaskLimit: Int
     orgRef: ID
     personaRole: String
     resetContextAfterTask: Boolean
@@ -13385,6 +13407,11 @@ type Mutation {
     """
     memberRoles: [String!]
     name: String
+
+    """
+    The open-task limit (Agent.openTaskLimit), a whole number from 1 to 100; omitted or null leaves it unchanged. Lowering it takes no task from a worker: it only stops further matches.
+    """
+    openTaskLimit: Int
     personaRole: String
     ref: ID!
     registerDefaults: RegisterDefaultsInput
@@ -16752,8 +16779,8 @@ type Query {
   
   Who may call: the callers attachMemoryToApp admits, refused the same way. No signed-in user:
   UNAUTHENTICATED. An App key, worker session, impersonation or run: FORBIDDEN. An unknown or
-  deleted App, or a caller who is not a member of it: the same FORBIDDEN. A member of an
-  uninstalled App: APP_UNINSTALLED. A call past the caller checks takes one
+  deleted App, or a caller who is neither a member of it nor the owner of a user-owned App: the
+  same FORBIDDEN. A member or that owner of an uninstalled App: APP_UNINSTALLED. A call past the caller checks takes one
   FAN_OUT_READS rate admission before it reads anything.
   
   Candidates: the memories the caller reads in their own right (the same judgment attach applies,
@@ -18422,17 +18449,18 @@ type Query {
   readable-memory set; organizations require membership (or platform administration);
   agents admit public visibility or owner/org access; Apps admit owner/org access;
   workers use the shared worker-read gate; App events (hrn:appevent) use the gate of
-  agentTeamEvents; App keys (#4528, kind appkey) resolve only for
-  whoever manages the App, as themselves, never through a worker session, the key list's
-  gate; event code register entries (kind eventcode, #3669) use the Agent gate, then the
-  entry's memory; the retired hrn:action spelling names nothing. Users resolve for themselves, a platform
+  agentTeamEvents; App keys (#4528, kind appkey) resolve only for whoever manages the
+  App, as themselves, never through a worker session, the key list's gate; event code
+  register entries (kind eventcode, #3669) use the Agent gate, then the entry's memory;
+  the retired hrn:action spelling names nothing. Users resolve for themselves, a platform
   administrator, or a caller who shares an organization with them. App runs require org
   access, and node revisions use their captured memory (falling back to the current
   node's memory); a retracted comment's revision history resolves only for memory
   managers. Under impersonation only the support session's shared organization admits
   organizations, Apps, non-public Agents, workers and App runs, and a user-owned App or
-  non-public Agent is not visible; a PUBLIC Agent still resolves. A retired worker still resolves. The kinds above are checked by kind,
-  not an exhaustive promise. Dedicated queries can have different refusal shapes.
+  non-public Agent is not visible; a PUBLIC Agent still resolves. A retired worker still
+  resolves. The kinds above are checked by kind, not an exhaustive promise. Dedicated
+  queries can have different refusal shapes.
   
   The type prefix is the dispatch key; an untyped root:slug is ambiguous across kinds
   and returns null. The optional #data fragment is supported only for nodes and App runs.
@@ -18625,14 +18653,18 @@ type Query {
   slackConnections(limit: Int, offset: Int, orgRef: ID): SlackConnectionsPage!
 
   """
-  #1449 / #3222 (hrn:node:hadronmemory.com:specs:cor:api:120:04): what refers to the spec at loc
-  in a spec corpus (any memory since #1591): node URNs in the corpus text (inside URLs too) plus
-  real edges from corpus nodes. Exact citation, not descendants. One page at a time, in a stable
-  order: text references by node id, then field, then position, followed by edges by id. total
-  counts the whole list and hasMore says whether rows remain past this page. Default page 20,
-  limit: 0 is count-only, a negative limit is 0, a limit over 200 is served as 200, a negative
-  offset is 0. Paging bounds the response, not the work: each page still scans the whole corpus.
-  memoryRef accepts the memory's ID or URN.
+  #1449 / #3222 (hrn:node:hadronmemory.com:specs:cor:api:120:04, hrn:node:hadronmemory.com:specs:cor:spc:020:04):
+  what refers to the spec at loc in a spec corpus (any memory since #1591): node URNs in the corpus
+  text (inside URLs too) plus real edges from corpus nodes. Exact citation, not descendants. One page
+  at a time, in a stable order: text references by node id, then field (name, description, abstract,
+  content), then position, followed by edges by id. total counts the whole list and hasMore says
+  whether rows remain past this page. Default page 20, limit: 0 is count-only, a negative limit is 0,
+  a limit over 200 is served as 200, a negative offset is 0. Paging bounds the response, not the
+  work: each page still scans the whole corpus. memoryRef accepts the memory's ID or URN. Read gate
+  (#5767, hrn:node:hadronmemory.com:specs:cor:api:140:03): an unreadable and a missing memory answer
+  alike (MEMORY_NOT_FOUND), and an encrypted memory the caller can read refuses with
+  SPEC_CORPUS_ENCRYPTED_UNSUPPORTED (extensions.memoryId); readability is judged first, so an
+  unreadable encrypted memory answers as missing.
   """
   specBacklinksPage(limit: Int, loc: String!, memoryRef: ID!, offset: Int): SpecReferencePage!
 
@@ -18651,11 +18683,16 @@ type Query {
   specDocument(loc: String!, memoryRef: ID!): SpecDocument!
 
   """
-  #1449 / #3222 (hrn:node:hadronmemory.com:specs:cor:api:120:04): references in a spec corpus (any
-  memory since #1591) that do not reach a written spec: URNs citing a missing loc or a placeholder,
-  edges to a placeholder or to a deleted spec of the corpus, and pending edges (field pendingEdge)
-  whose target is not a written node yet. Minting refuses while any remain. One page at a time, in
-  a stable order. Same read gate and refusals as specBacklinksPage. total counts the whole list and
+  #1449 / #3222 (hrn:node:hadronmemory.com:specs:cor:api:120:04, hrn:node:hadronmemory.com:specs:cor:spc:020:04):
+  references in a spec corpus (any memory since #1591) that do not reach a written spec: URNs citing
+  a missing loc or a placeholder; edges to a placeholder or to a deleted spec of the corpus; edges
+  into another memory whose target is a placeholder or deleted there, and every edge into a memory
+  the caller cannot read (named only by the target id, whatever its state); and pending edges (field
+  pendingEdge) whose target is not a written node yet. Minting refuses while any remain. One page at
+  a time, in a stable order: text references by node id, then field (name, description, abstract,
+  content), then position; then edges in four groups, each by id: edges to a placeholder spec of
+  this memory, edges into another memory, edges to a deleted spec of this memory, and pending edges.
+  Same read gate and refusals as specBacklinksPage (#5767). total counts the whole list and
   hasMore says whether rows remain past this page. Default page 20, limit: 0 is count-only, a
   negative limit is 0, a limit over 200 is served as 200, a negative offset is 0. Paging bounds the
   response, not the work: each page still scans the whole corpus. memoryRef accepts the memory's ID
