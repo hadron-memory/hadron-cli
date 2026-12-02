@@ -1,8 +1,15 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
@@ -22,27 +29,130 @@ const (
 	ref3393Config = "hrn:aiconf:acme.com:app:support-bot"
 )
 
+// refObserver3393 fronts a fake GraphQL server and records every request by operation, so a
+// request sent twice, or with variables that do not decode, is seen rather than overwritten
+// (captureGraphQL keeps the last request per operation, cli#3571 item 3b).
+type refObserver3393 struct {
+	mu     sync.Mutex
+	counts map[string]int
+	bad    []string
+}
+
+// wrap returns a handler that records the request and then hands it to next unchanged.
+func (o *refObserver3393) wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			next.ServeHTTP(w, r)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		var body struct {
+			OperationName string          `json:"operationName"`
+			Variables     json.RawMessage `json:"variables"`
+		}
+		o.mu.Lock()
+		if err := json.Unmarshal(raw, &body); err != nil {
+			o.bad = append(o.bad, fmt.Sprintf("request body does not decode: %v", err))
+		} else {
+			o.counts[body.OperationName]++
+			if v := bytes.TrimSpace(body.Variables); len(v) > 0 && string(v) != "null" {
+				if err := json.Unmarshal(v, &map[string]any{}); err != nil {
+					o.bad = append(o.bad, fmt.Sprintf("%s variables do not decode: %v", body.OperationName, err))
+				}
+			}
+		}
+		o.mu.Unlock()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// problems lists what the observer saw that a test must not let pass: decode failures and any
+// operation sent more than once.
+func (o *refObserver3393) problems() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	out := append([]string{}, o.bad...)
+	for op, n := range o.counts {
+		if n > 1 {
+			out = append(out, fmt.Sprintf("%s was sent %d times", op, n))
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func newRefObserver3393() *refObserver3393 {
+	return &refObserver3393{counts: map[string]int{}}
+}
+
 // refRun3393 runs args against a fake server answering each operation with responses[op] and
-// returns the variables of every captured operation, stdout, stderr and the exit code.
+// returns the variables of every captured operation, stdout, stderr and the exit code. A request
+// sent twice, or one whose variables do not decode, fails the test.
 func refRun3393(t *testing.T, responses map[string]string, args ...string) (map[string]map[string]any, string, string, int) {
 	t.Helper()
 	gql, captured := captureGraphQL(t, responses)
+	obs := newRefObserver3393()
+	front := httptest.NewServer(obs.wrap(gql.Config.Handler))
+	t.Cleanup(front.Close)
 	f, out := testFactory(t)
 	var errOut strings.Builder
 	f.IOStreams.ErrOut = &errOut
 	root := NewRootCmd(f)
-	root.SetArgs(append(args, "--server", gql.URL))
+	root.SetArgs(append(args, "--server", front.URL))
 	code := 0
 	if err := root.Execute(); err != nil {
 		code = renderError(f, err)
 	}
+	for _, p := range obs.problems() {
+		t.Errorf("fake server: %s", p)
+	}
 	vars := map[string]map[string]any{}
 	for op, raw := range captured {
 		v := map[string]any{}
-		_ = json.Unmarshal(raw, &v)
+		if len(raw) > 0 && string(raw) != "null" {
+			if err := json.Unmarshal(raw, &v); err != nil {
+				t.Fatalf("%s variables do not decode: %v", op, err)
+			}
+		}
 		vars[op] = v
 	}
 	return vars, out.String(), errOut.String(), code
+}
+
+// Controls for refRun3393 (cli#3571 item 3b): the observer must go red on a duplicated request
+// and on variables that do not decode, and stay quiet on a clean exchange.
+func TestRefObserverFlagsDuplicatesAndDecodeFailures3571(t *testing.T) {
+	post := func(h http.Handler, body string) {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(body)))
+	}
+	ok := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	const q = `{"operationName":"Questions","variables":{"assigneeRef":"x"}}`
+	for name, tc := range map[string]struct {
+		bodies []string
+		want   string // "" = clean
+	}{
+		"one clean request":    {[]string{q}, ""},
+		"no variables":         {[]string{`{"operationName":"Whoami"}`}, ""},
+		"operation sent twice": {[]string{q, q}, "Questions was sent 2 times"},
+		"malformed variables":  {[]string{`{"operationName":"Questions","variables":[1,2]}`}, "Questions variables do not decode"},
+		"malformed body":       {[]string{`{"operationName":`}, "request body does not decode"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			obs := newRefObserver3393()
+			h := obs.wrap(ok)
+			for _, b := range tc.bodies {
+				post(h, b)
+			}
+			got := strings.Join(obs.problems(), "; ")
+			if tc.want == "" && got != "" {
+				t.Fatalf("a clean exchange reported %q", got)
+			}
+			if tc.want != "" && !strings.Contains(got, tc.want) {
+				t.Fatalf("problems = %q, want one containing %q", got, tc.want)
+			}
+		})
+	}
 }
 
 // A URN reaches each renamed argument unchanged, and the command succeeds on the server's answer.
@@ -88,14 +198,38 @@ func TestRenamedRefArgumentsPassAURNThrough3393(t *testing.T) {
 // `node recovery graph --edge` takes ids and URNs alike, mixed, in the order given.
 func TestRecoveryGraphEdgeFlagPassesURNsThrough3393(t *testing.T) {
 	srv, calls := recoveryServer(t, func(c recCall) string { return c1238Empty })
-	if _, stderr, code, err := recRun(t, srv, "node", "recovery", "graph", "-m", recMemory, "--json",
-		"--edge", ref3393Edge, "--edge", "01a1cae02ac9797eadf8f0a55273da70"); err != nil {
-		t.Fatalf("exit %d: %v\n%s", code, err, stderr)
+	_, stderr, code, err := recRun(t, srv, "node", "recovery", "graph", "-m", recMemory, "--json",
+		"--edge", ref3393Edge, "--edge", "01a1cae02ac9797eadf8f0a55273da70")
+	if err != nil || code != 0 {
+		t.Fatalf("exit %d, want 0: %v\n%s", code, err, stderr)
 	}
-	got := recOnly(t, calls(), "RecoveryEdges")[0].vars["edgeRefs"]
+	sent := recOnly(t, calls(), "RecoveryEdges")
+	if len(sent) != 1 {
+		t.Fatalf("want exactly one RecoveryEdges request, got %d", len(sent))
+	}
+	got := sent[0].vars["edgeRefs"]
 	want := []any{ref3393Edge, "01a1cae02ac9797eadf8f0a55273da70"}
 	if g, _ := json.Marshal(got); string(g) != mustJSON3393(t, want) {
 		t.Fatalf("edgeRefs = %v, want %v", got, want)
+	}
+}
+
+// The cap is 200 refs inclusive: exactly 200 reach the wire (cli#3571 item 3a).
+func TestRecoveryGraphEdgeFlagAcceptsExactly200Refs3393(t *testing.T) {
+	srv, calls := recoveryServer(t, func(c recCall) string { return c1238Empty })
+	args := []string{"node", "recovery", "graph", "-m", recMemory, "--json"}
+	for i := 0; i < 200; i++ {
+		args = append(args, "--edge", fmt.Sprintf("hrn:edge:acme.com:kb:e%03d", i))
+	}
+	if _, stderr, code, err := recRun(t, srv, args...); err != nil || code != 0 {
+		t.Fatalf("exit %d, want 0 for exactly 200 refs: %v\n%s", code, err, stderr)
+	}
+	sent := recOnly(t, calls(), "RecoveryEdges")
+	if len(sent) != 1 {
+		t.Fatalf("want exactly one RecoveryEdges request, got %d", len(sent))
+	}
+	if refs, _ := sent[0].vars["edgeRefs"].([]any); len(refs) != 200 {
+		t.Fatalf("sent %d edgeRefs, want 200", len(refs))
 	}
 }
 
@@ -190,6 +324,7 @@ func TestRecoveryGraphEdgeRefusalsNameRefs3393(t *testing.T) {
 	}{
 		"too many": {append(append([]string{}, base...), many...), "--edge takes at most 200 edge refs, got 201"},
 		"blank":    {append(append([]string{}, base...), "--edge", " "), "--edge needs an edge ref (an id or a URN)"},
+		"empty":    {append(append([]string{}, base...), "--edge", ""), "--edge needs an edge ref (an id or a URN)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stdout, stderr, code, _ := recRun(t, srv, tc.args...)
