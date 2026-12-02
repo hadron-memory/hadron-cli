@@ -15,7 +15,7 @@ import (
 // selected field as a pointer, and `get` read it without checking.
 func TestTeamStallScheduleGetNullResultIsCommandError2537(t *testing.T) {
 	r := stallResponses()
-	r["TeamStallSchedule"] = `{"data":{"agentTaskStallSchedule":null}}`
+	r["TeamStallScheduleRelaunch"] = `{"data":{"agentTaskStallSchedule":null}}`
 	_, out, err := runTeamTask(t, r, "team", "stall-schedule", "get")
 	if err == nil {
 		t.Fatalf("a null schedule must fail, not succeed; stdout=%q", out)

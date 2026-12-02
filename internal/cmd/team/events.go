@@ -57,12 +57,13 @@ func newCmdTeamEvents(f *cmdutil.Factory) *cobra.Command {
 task.assigned, task.started, task.progress, task.finished, task.cancelled,
 task-stall alarms (stall.not-started, stall.no-progress,
 stall.owner-unreactive, assignment.unassignable and stall.finish-by),
-dark-worker and cadence (alarm.lead-cadence; events raised before the rename
-say alarm.coordinator-cadence) alarms, availability.changed, the
-assignment/host events and app.properties-changed (whose payload names the
-changed top-level keys, never values). Platform payloads carry ids, counts and
-outcome words; App-defined action payloads are participant-readable objects
-and may carry their own values.
+dark-worker, relaunch-stuck (alarm.relaunch-stuck) and cadence
+(alarm.lead-cadence; events raised before the rename say
+alarm.coordinator-cadence) alarms, availability.changed, the assignment/host
+events and app.properties-changed (whose payload names the changed top-level
+keys, never values). Platform payloads carry ids, counts and outcome words;
+App-defined action payloads are participant-readable objects and may carry
+their own values.
 
 ORDER, so nobody is surprised by page one: the stream reads OLDEST-FIRST
 from the beginning of the App (the server's order, (createdAt, id)). Narrow
@@ -97,7 +98,12 @@ as in effect until it is written, so the column is not a real-time value. Task-l
 cadence alarms (either string) show coordinator <name> in the TASK cell; no payload
 reason or evidence is added. An alarm.start-failing (wake handle START: the
 platform's starts of a long-lived worker with no task keep failing) is task-less
-too and shows worker <name>; its failure count and window stay in --json. A missing subject stays —.
+too and shows worker <name>; its failure count and window stay in --json. An alarm.relaunch-stuck
+(a host keeps reporting that it cannot bring a should-run worker back, for longer than the App's
+relaunch alarm limit, see "team stall-schedule") is task-less as well: worker <name> (<repair>:
+<repairReason>), or worker <name> (<repair>) with no reason, or worker <name> alone when the server
+withholds the codes or one is not a code this build knows; the payload (repair, repairReason,
+limitMinutes) is in --json unchanged. A missing subject stays —.
 A task event's TASK cell is the task's handle, then the first 12 hex of its id
 (AT0.7234 01a1d71218bb); when the server names no handle (the task is gone) the
 cell stays the bare id. --json adds taskHandle beside taskId, exactly as the
@@ -269,7 +275,7 @@ func eventTaskCell(e teamEventDTO) string {
 // a case in tasklessAlarmCell (TestEveryTasklessAlarmTypeRenders enforces it); a
 // type missing here renders "—" in the list and is dropped from the ack receipt.
 var tasklessSubjectAlarmTypes = []string{
-	"alarm.dark-worker", "alarm.lead-cadence", "alarm.coordinator-cadence", "alarm.start-failing",
+	"alarm.dark-worker", "alarm.lead-cadence", "alarm.coordinator-cadence", "alarm.start-failing", "alarm.relaunch-stuck",
 }
 
 // isTasklessSubjectAlarm reports whether t is one of tasklessSubjectAlarmTypes.
@@ -293,6 +299,8 @@ func tasklessAlarmCell(e teamEventDTO) string {
 		// #4231: platform starts of the worker keep failing. Its payload
 		// (failure count, window) stays in --json only.
 		return "worker " + partyCell(e.SubjectWorker)
+	case "alarm.relaunch-stuck":
+		return relaunchStuckCell(e)
 	case "alarm.dark-worker":
 		// Only this alarm uses the fixed reason vocabulary below.
 	default:
@@ -321,7 +329,9 @@ func newCmdTeamAlarm(f *cmdutil.Factory) *cobra.Command {
 started (stall.not-started), shows no progress (stall.no-progress), whose owner
 has not reacted (stall.owner-unreactive), that cannot be assigned
 (assignment.unassignable) or has passed its finish-by time (stall.finish-by);
-or a dark-worker alarm (a worker that has gone dark), or a cadence alarm
+or a dark-worker alarm (a worker that has gone dark), or a relaunch-stuck alarm
+(alarm.relaunch-stuck: a host keeps reporting that it cannot bring a worker
+back), or a cadence alarm
 (alarm.lead-cadence: a coordinator that has missed its cadence; events raised
 before the rename say alarm.coordinator-cadence, and both are handled alike).
 An alarm wakes its nearest owner first, and the owners above only while it stays
@@ -482,4 +492,31 @@ text mode prints server warnings on stderr on either path, while a plain
 	}
 	cmd.Flags().StringVar(&rawInstruction, "instruction", "", taskInstructionFlagUsage)
 	return cmd
+}
+
+// relaunchStuckCell is the TASK cell of alarm.relaunch-stuck (#3480, server
+// #5704): the worker its host cannot bring back, with the host's closed repair
+// and repairReason codes when the payload carries them. A code outside the sets
+// this build knows (gen.AllWorkerTerminalRepair / ...Reason) and every other
+// payload string stay in --json only, so the cell is the bare worker then — as
+// it is when the server withheld the codes from this reader.
+func relaunchStuckCell(e teamEventDTO) string {
+	cell := "worker " + partyCell(e.SubjectWorker)
+	var p struct {
+		Repair string `json:"repair"`
+		Reason string `json:"repairReason"`
+	}
+	if json.Unmarshal(e.Payload, &p) != nil || p.Repair == "" {
+		return cell
+	}
+	if !slices.Contains(gen.AllWorkerTerminalRepair, gen.WorkerTerminalRepair(p.Repair)) {
+		return cell
+	}
+	if p.Reason == "" {
+		return cell + " (" + p.Repair + ")"
+	}
+	if !slices.Contains(gen.AllWorkerTerminalRepairReason, gen.WorkerTerminalRepairReason(p.Reason)) {
+		return cell
+	}
+	return cell + " (" + p.Repair + ": " + p.Reason + ")"
 }

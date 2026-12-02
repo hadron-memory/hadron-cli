@@ -499,9 +499,9 @@ section between the markers.
 | `conversation history` |  |  | y | #1054 | 4d3106ca064a |  | unread |  |
 | `conversation list` | ls |  | y | #1054 | b8756089f217 |  | unread |  |
 | `team` |  |  | n | #1054 | cc4c82e20209 |  | unread |  |
-| `team alarm` |  |  | y | #1054 | 2baf6938f908 |  | unread |  |
+| `team alarm` |  |  | y | #1054 | 6a3faf0039a1 |  | unread |  |
 | `team alarm ack` |  |  | y | #1054 | 95a04dc98dac |  | unread |  |
-| `team alarms` |  |  | y | #1054 | 03a80d11ee74 |  | unread |  |
+| `team alarms` |  |  | y | #1054 | a8a9d8d2b7ed |  | unread |  |
 | `team app` |  |  | n | #1054 | bbbe1a367274 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
 | `team app sweep-mode` |  |  | y | #1054 | 82d170675b99 |  | unread |  |
 | `team attention` |  |  | n | #1054 | 3e629b7c00ed |  | unread |  |
@@ -523,7 +523,7 @@ section between the markers.
 | `team delivery-settings` |  |  | n | #1054 | b93ae59855e1 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team delivery-settings get` |  |  | n | #1054 | 6960f5393bbf | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team delivery-settings set` |  |  | y | #1054 | 3c1f5a386a3f | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
-| `team events` |  |  | n | #1054 | de8a2c0fa357 |  | unread |  |
+| `team events` |  |  | n | #1054 | 67dc94725738 |  | unread |  |
 | `team external-tasks` |  |  | n | #1054 | 524804e05036 |  | unread |  |
 | `team external-tasks report` |  |  | y | #1054 | 93c4ed08f746 |  | unread |  |
 | `team grant` |  |  | n | #1054 | 242d865776b5 |  | unread |  |
@@ -631,7 +631,7 @@ section between the markers.
 | `team session work-items` |  |  | y | #1054 | aa707c9c9f95 |  | unread |  |
 | `team stall-schedule` |  |  | n | #1054 | aa1c65ef79dc |  | unread |  |
 | `team stall-schedule get` |  |  | n | #1054 | 5675e42ad09e | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7007106334) |
-| `team stall-schedule set` |  |  | n | #1054 | 0663774fc0a2 |  | unread |  |
+| `team stall-schedule set` |  |  | n | #1054 | 995968966200 |  | unread |  |
 | `team stop` |  |  | y | #1054 | 3e8cceb36967 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team stop lift` |  |  | n | #1054 | 97ff7478a8a7 |  | unread |  |
 | `team stop list` | ls |  | n | #1054 | a70c0fb0eaac | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |

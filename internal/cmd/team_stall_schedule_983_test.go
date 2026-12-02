@@ -24,7 +24,7 @@ func runStallSet(t *testing.T, argv ...string) (*[]attnCall, string, error) {
 func assertNoSetCall(t *testing.T, calls *[]attnCall) {
 	t.Helper()
 	for _, c := range *calls {
-		if c.Op == "TeamStallScheduleSet" {
+		if c.Op == "TeamStallScheduleSetRelaunch" {
 			t.Fatalf("a local refusal must not reach the server: %v", c.Vars)
 		}
 	}
@@ -180,8 +180,8 @@ func TestC983GetJSONCarriesBothFields(t *testing.T) {
 				t.Fatalf("%v: existing key %q missing", argv, k)
 			}
 		}
-		if len(dto) != 9 {
-			t.Fatalf("%v: want exactly the 7 existing keys plus 2, got %v", argv, dto)
+		if len(dto) != 10 {
+			t.Fatalf("%v: want exactly the 7 existing keys plus 3 (#3480 adds relaunchAlarmMinutes), got %v", argv, dto)
 		}
 	}
 }
@@ -207,7 +207,7 @@ func TestC983RendersNonDefaultServerValues(t *testing.T) {
 	r := stallResponses()
 	nondefault := strings.NewReplacer(`"sessionEndGraceMinutes":10`, `"sessionEndGraceMinutes":37`,
 		`"hostReportTimeoutMinutes":60`, `"hostReportTimeoutMinutes":77`)
-	for _, op := range []string{"TeamStallSchedule", "TeamStallScheduleSet"} {
+	for _, op := range []string{"TeamStallScheduleRelaunch", "TeamStallScheduleSetRelaunch"} {
 		r[op] = nondefault.Replace(r[op])
 	}
 	_, out, err := runTeamTask(t, r, "team", "stall-schedule", "get")

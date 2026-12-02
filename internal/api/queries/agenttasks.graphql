@@ -1203,3 +1203,20 @@ fragment TeamMetricsProjectFields on TeamMetricsProject {
   taskId
   title
 }
+
+# cli#3480: the same read and write plus relaunchAlarmMinutes (hadron-server
+# #5704). Separate documents so a server without the field is still reachable
+# through the three operations above (older-server skew, acceptance 5).
+query TeamStallScheduleRelaunch($appRef: ID!) {
+  agentTaskStallSchedule(appRef: $appRef) {
+    ...AgentTaskStallScheduleFields
+    relaunchAlarmMinutes
+  }
+}
+
+mutation TeamStallScheduleSetRelaunch($appRef: ID!, $input: AgentTaskStallScheduleInput!) {
+  setAgentTaskStallSchedule(appRef: $appRef, input: $input) {
+    ...AgentTaskStallScheduleFields
+    relaunchAlarmMinutes
+  }
+}

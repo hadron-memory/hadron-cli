@@ -16,19 +16,19 @@ import (
 const stallScheduleJSON = `{"appId":"capp100000000000000000000",
 	"assignmentMinutes":30,"notStartedMinutes":60,"noProgressMinutes":120,
 	"ownerReactionMinutes":240,"hostLapseCheckIns":5,
-	"sessionEndGraceMinutes":10,"hostReportTimeoutMinutes":60,"updatedAt":"2026-10-13T20:00:00Z"}`
+	"sessionEndGraceMinutes":10,"hostReportTimeoutMinutes":60,"relaunchAlarmMinutes":60,"updatedAt":"2026-10-13T20:00:00Z"}`
 
 func stallResponses() map[string]string {
 	r := taskResponses()
-	r["TeamStallSchedule"] = `{"data":{"agentTaskStallSchedule":` + stallScheduleJSON + `}}`
-	r["TeamStallScheduleSet"] = `{"data":{"setAgentTaskStallSchedule":` + stallScheduleJSON + `}}`
+	r["TeamStallScheduleRelaunch"] = `{"data":{"agentTaskStallSchedule":` + stallScheduleJSON + `}}`
+	r["TeamStallScheduleSetRelaunch"] = `{"data":{"setAgentTaskStallSchedule":` + stallScheduleJSON + `}}`
 	return r
 }
 
 func stallSetInput(t *testing.T, calls *[]attnCall) map[string]any {
 	t.Helper()
 	for _, c := range *calls {
-		if c.Op == "TeamStallScheduleSet" {
+		if c.Op == "TeamStallScheduleSetRelaunch" {
 			if c.Vars["appRef"] != "capp100000000000000000000" {
 				t.Fatalf("appRef %v", c.Vars["appRef"])
 			}
@@ -49,7 +49,7 @@ func TestTeamStallScheduleGetRenders(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range *calls {
-		if c.Op == "TeamStallSchedule" {
+		if c.Op == "TeamStallScheduleRelaunch" {
 			if c.Vars["appRef"] != "capp100000000000000000000" {
 				t.Fatalf("appRef %v", c.Vars["appRef"])
 			}
@@ -77,7 +77,7 @@ func TestTeamStallScheduleGetJSON(t *testing.T) {
 	}
 	want := map[string]any{"appId": "capp100000000000000000000", "assignmentMinutes": 30.0,
 		"notStartedMinutes": 60.0, "noProgressMinutes": 120.0, "ownerReactionMinutes": 240.0,
-		"hostLapseCheckIns": 5.0, "sessionEndGraceMinutes": 10.0, "hostReportTimeoutMinutes": 60.0,
+		"hostLapseCheckIns": 5.0, "sessionEndGraceMinutes": 10.0, "hostReportTimeoutMinutes": 60.0, "relaunchAlarmMinutes": 60.0,
 		"updatedAt": "2026-10-13T20:00:00Z"}
 	if len(got) != len(want) {
 		t.Fatalf("keys %v, want %v", got, want)
@@ -156,7 +156,7 @@ func TestTeamStallScheduleSetWireShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range *calls {
-		if c.Op != "TeamStallScheduleSet" {
+		if c.Op != "TeamStallScheduleSetRelaunch" {
 			continue
 		}
 		var vars map[string]json.RawMessage
@@ -183,7 +183,7 @@ func TestTeamStallScheduleSetJSON(t *testing.T) {
 	}
 	want := map[string]any{"appId": "capp100000000000000000000", "assignmentMinutes": 30.0,
 		"notStartedMinutes": 60.0, "noProgressMinutes": 120.0, "ownerReactionMinutes": 240.0,
-		"hostLapseCheckIns": 5.0, "sessionEndGraceMinutes": 10.0, "hostReportTimeoutMinutes": 60.0,
+		"hostLapseCheckIns": 5.0, "sessionEndGraceMinutes": 10.0, "hostReportTimeoutMinutes": 60.0, "relaunchAlarmMinutes": 60.0,
 		"updatedAt": "2026-10-13T20:00:00Z"}
 	if len(got) != len(want) {
 		t.Fatalf("keys %v, want %v", got, want)
@@ -218,7 +218,7 @@ func TestTeamStallScheduleSetLocalRefusals(t *testing.T) {
 				t.Fatalf("want a usage refusal naming %q, got %v (exit %d)", tc.want, err, exitCodeFor(err))
 			}
 			for _, c := range *calls {
-				if c.Op == "TeamStallScheduleSet" {
+				if c.Op == "TeamStallScheduleSetRelaunch" {
 					t.Fatal("a local refusal must not reach the server")
 				}
 			}
@@ -237,14 +237,14 @@ func TestTeamStallScheduleSetServerRefusals(t *testing.T) {
 		want  int
 		msgIn string
 	}{
-		{"lapse out of range", []string{"set", "--host-lapse-check-ins", "11"}, "TeamStallScheduleSet", "BAD_USER_INPUT", exitcode.Usage,
+		{"lapse out of range", []string{"set", "--host-lapse-check-ins", "11"}, "TeamStallScheduleSetRelaunch", "BAD_USER_INPUT", exitcode.Usage,
 			"hostLapseCheckIns is a whole number of check-ins from 2 to 10, or null for the default (3)"},
-		{"window out of range", []string{"set", "--assignment-minutes", "0"}, "TeamStallScheduleSet", "BAD_USER_INPUT", exitcode.Usage,
+		{"window out of range", []string{"set", "--assignment-minutes", "0"}, "TeamStallScheduleSetRelaunch", "BAD_USER_INPUT", exitcode.Usage,
 			"assignmentMinutes is a whole number of minutes from 1 to 10080 (a week), or null for the default"},
-		{"not the manager", []string{"set", "--host-lapse-check-ins", "4"}, "TeamStallScheduleSet", "APP_MANAGER_REQUIRED", exitcode.Forbidden,
+		{"not the manager", []string{"set", "--host-lapse-check-ins", "4"}, "TeamStallScheduleSetRelaunch", "APP_MANAGER_REQUIRED", exitcode.Forbidden,
 			"Only whoever manages the App sets its stall windows"},
-		{"set unknown app", []string{"set", "--host-lapse-check-ins", "4"}, "TeamStallScheduleSet", "APP_NOT_FOUND", exitcode.NotFound, "App not found"},
-		{"get unknown app", []string{"get"}, "TeamStallSchedule", "APP_NOT_FOUND", exitcode.NotFound, "App not found"},
+		{"set unknown app", []string{"set", "--host-lapse-check-ins", "4"}, "TeamStallScheduleSetRelaunch", "APP_NOT_FOUND", exitcode.NotFound, "App not found"},
+		{"get unknown app", []string{"get"}, "TeamStallScheduleRelaunch", "APP_NOT_FOUND", exitcode.NotFound, "App not found"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -280,7 +280,7 @@ func TestTeamStallScheduleSetNotAttributedToWorker(t *testing.T) {
 	// pass as "no session was sent".
 	seen := false
 	for _, c := range *calls {
-		if c.Op != "TeamStallScheduleSet" {
+		if c.Op != "TeamStallScheduleSetRelaunch" {
 			continue
 		}
 		seen = true
