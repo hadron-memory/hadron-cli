@@ -173,8 +173,7 @@ const pinIf3393 = "github.event_name == 'pull_request' && github.event.pull_requ
 
 // pinIfOK3393 reports whether a step condition is exactly pinIf3393, whitespace aside.
 func pinIfOK3393(cond string) bool {
-	norm := strings.Join(strings.Fields(cond), " ")
-	return strings.Contains(norm, "github.event_name == 'pull_request'") && strings.Contains(norm, "github.event.pull_request.draft == false")
+	return strings.Join(strings.Fields(cond), " ") == pinIf3393
 }
 
 // cli#3571 item 2 (blind #3570 F6): a condition that merely contains both clauses can still run
