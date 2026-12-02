@@ -25,7 +25,7 @@ type objectFindRun3548 struct {
 	err            error
 }
 
-func (r objectFindRun3548) exit() int { return exitcode.FromError(r.err) }
+func (r objectFindRun3548) exit() int { return exitCodeFor(r.err) }
 
 // runObjectFind3548 runs the real Cobra command against a stub that answers each request in turn
 // (the last answer repeats, so a surplus request is counted, not hidden).
