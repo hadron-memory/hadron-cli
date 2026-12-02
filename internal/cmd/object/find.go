@@ -24,10 +24,10 @@ type findDTO struct {
 	EncryptedLeftOut []string          `json:"encryptedLeftOut,omitempty"`
 }
 
-// errInvalidEmptyFind is the answer to a successful response with no findObjects result, which breaks the
+// errMissingFindObjects is the answer to a successful response whose findObjects payload is missing (not a valid search with zero matches), which breaks the
 // schema's ObjectList! contract (cli#3548). It is fixed text, so nothing the server sent is echoed, and it is
 // never shown as an empty collection.
-var errInvalidEmptyFind = exitcode.Newf(exitcode.Error, "object find: server returned an invalid empty result")
+var errMissingFindObjects = exitcode.Newf(exitcode.Error, "object find: server returned an invalid empty result")
 
 func newCmdFind(f *cmdutil.Factory) *cobra.Command {
 	var (
@@ -105,7 +105,7 @@ fields. Older servers without these fields return the prior output.`,
 					return api.MapError(legacyErr)
 				}
 				if legacy == nil || legacy.FindObjects == nil {
-					return errInvalidEmptyFind
+					return errMissingFindObjects
 				}
 				dto.Objects = append(dto.Objects, legacy.FindObjects.Objects...)
 				dto.Total = legacy.FindObjects.Total
@@ -113,7 +113,7 @@ fields. Older servers without these fields return the prior output.`,
 				return api.MapError(err)
 			} else {
 				if resp == nil || resp.FindObjects == nil {
-					return errInvalidEmptyFind
+					return errMissingFindObjects
 				}
 				dto.Objects = append(dto.Objects, resp.FindObjects.Objects...)
 				dto.Total = resp.FindObjects.Total
