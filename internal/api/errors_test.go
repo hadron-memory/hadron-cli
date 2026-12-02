@@ -120,6 +120,7 @@ func TestMapError(t *testing.T) {
 		{"GRANT_ACTION_UNKNOWN", gqlErr("GRANT_ACTION_UNKNOWN"), exitcode.Usage},
 		{"GRANT_VALUES_INVALID", gqlErr("GRANT_VALUES_INVALID"), exitcode.Usage},
 		{"GRANT_TERMS_INVALID", gqlErr("GRANT_TERMS_INVALID"), exitcode.Usage},
+		{"TASK_ROLE_NOT_RUNNABLE", gqlErr("TASK_ROLE_NOT_RUNNABLE"), exitcode.Usage},
 		{"GRANT_NOT_PENDING", gqlErr("GRANT_NOT_PENDING"), exitcode.Conflict},
 		{"GRANT_EXPIRED", gqlErr("GRANT_EXPIRED"), exitcode.Conflict},
 		{"GRANT_TERMS_UNREPRESENTABLE", gqlErr("GRANT_TERMS_UNREPRESENTABLE"), exitcode.Conflict},
