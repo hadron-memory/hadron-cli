@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
@@ -45,7 +47,12 @@ func (o *refObserver3393) wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		raw, _ := io.ReadAll(r.Body)
+		raw, readErr := io.ReadAll(r.Body)
+		if readErr != nil {
+			o.mu.Lock()
+			o.bad = append(o.bad, fmt.Sprintf("request body does not read: %v", readErr))
+			o.mu.Unlock()
+		}
 		r.Body = io.NopCloser(bytes.NewReader(raw))
 		var body struct {
 			OperationName string          `json:"operationName"`
@@ -120,8 +127,9 @@ func refRun3393(t *testing.T, responses map[string]string, args ...string) (map[
 	return vars, out.String(), errOut.String(), code
 }
 
-// Controls for refRun3393 (cli#3571 item 3b): the observer must go red on a duplicated request
-// and on variables that do not decode, and stay quiet on a clean exchange.
+// Controls for refRun3393 (cli#3571 item 3b): the observer must go red on a duplicated request,
+// on variables that do not decode and on a body that cannot be read, and stay quiet on a clean
+// exchange.
 func TestRefObserverFlagsDuplicatesAndDecodeFailures3571(t *testing.T) {
 	post := func(h http.Handler, body string) {
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/graphql", strings.NewReader(body)))
@@ -132,11 +140,11 @@ func TestRefObserverFlagsDuplicatesAndDecodeFailures3571(t *testing.T) {
 		bodies []string
 		want   string // "" = clean
 	}{
-		"one clean request":    {[]string{q}, ""},
-		"no variables":         {[]string{`{"operationName":"Whoami"}`}, ""},
-		"operation sent twice": {[]string{q, q}, "Questions was sent 2 times"},
-		"malformed variables":  {[]string{`{"operationName":"Questions","variables":[1,2]}`}, "Questions variables do not decode"},
-		"malformed body":       {[]string{`{"operationName":`}, "request body does not decode"},
+		"one clean request":      {[]string{q}, ""},
+		"no variables":           {[]string{`{"operationName":"Whoami"}`}, ""},
+		"operation sent twice":   {[]string{q, q}, "Questions was sent 2 times"},
+		"variables are an array": {[]string{`{"operationName":"Questions","variables":[1,2]}`}, "Questions variables do not decode"},
+		"malformed body":         {[]string{`{"operationName":`}, "request body does not decode"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			obs := newRefObserver3393()
@@ -152,6 +160,17 @@ func TestRefObserverFlagsDuplicatesAndDecodeFailures3571(t *testing.T) {
 				t.Fatalf("problems = %q, want one containing %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// A request body that fails mid-read is recorded, not swallowed (cli#3574 item 1).
+func TestRefObserverFlagsAnUnreadableBody3574(t *testing.T) {
+	obs := newRefObserver3393()
+	h := obs.wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	req := httptest.NewRequest(http.MethodPost, "/graphql", iotest.ErrReader(errors.New("connection reset")))
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if got := strings.Join(obs.problems(), "; "); !strings.Contains(got, "request body does not read: connection reset") {
+		t.Fatalf("problems = %q, want the read failure recorded", got)
 	}
 }
 
@@ -228,8 +247,17 @@ func TestRecoveryGraphEdgeFlagAcceptsExactly200Refs3393(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("want exactly one RecoveryEdges request, got %d", len(sent))
 	}
-	if refs, _ := sent[0].vars["edgeRefs"].([]any); len(refs) != 200 {
+	refs, ok := sent[0].vars["edgeRefs"].([]any)
+	if !ok {
+		t.Fatalf("edgeRefs has wire type %T, want a JSON array", sent[0].vars["edgeRefs"])
+	}
+	if len(refs) != 200 {
 		t.Fatalf("sent %d edgeRefs, want 200", len(refs))
+	}
+	for i, got := range refs {
+		if want := fmt.Sprintf("hrn:edge:acme.com:kb:e%03d", i); got != want {
+			t.Fatalf("edgeRefs[%d] = %v, want %q (order as given)", i, got, want)
+		}
 	}
 }
 

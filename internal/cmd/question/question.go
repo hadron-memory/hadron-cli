@@ -866,7 +866,7 @@ func newCmdList(f *cmdutil.Factory) *cobra.Command {
 	var awaitingMe, authorizes, answered, unassigned, askedByMe bool
 	var limit, offset int
 	cmd := &cobra.Command{
-		Use:     "list (--app <app> | --log <log> | --awaiting-me) [--answered[=false]] [--state <s>...] [--priority <p>...] [--tier <t>] [--assignee <user>] [--unassigned] [--asked-by-me] [--asked-by-worker <id>] [--asked-by-app <id>] [--answered-since <time>] [--authorizes[=false]] [--sort <s>] [--limit <n>] [--offset <n>]",
+		Use:     "list (--app <app> | --log <log> | --awaiting-me) [--answered[=false]] [--state <s>...] [--priority <p>...] [--tier <t>] [--assignee <user>] [--unassigned] [--asked-by-me] [--asked-by-worker <worker-ref>] [--asked-by-app <app-ref>] [--answered-since <time>] [--authorizes[=false]] [--sort <s>] [--limit <n>] [--offset <n>]",
 		Aliases: []string{"ls"},
 		Short:   "List the questions of an App or a log, or those awaiting you",
 		Long: `List the questions of one App (--app: every question in the Memories of that App
