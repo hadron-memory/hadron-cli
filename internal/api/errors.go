@@ -2067,6 +2067,13 @@ func codeForExtension(code string) int {
 		return exitcode.Forbidden
 	case code == "GRANT_ACTION_UNKNOWN" || code == "GRANT_VALUES_INVALID" || code == "GRANT_TERMS_INVALID":
 		return exitcode.Usage
+	// cli#3586 (hadron-server#5489, server 0.87.0): a task-family role (task,
+	// task.*) set on a node that is not runnable. The caller's own input, which
+	// it fixes (--runnable, or another --role): 2. The server's message is fixed
+	// and names neither node type nor role; it is printed as is. A server without
+	// the rule never sends the code.
+	case code == "TASK_ROLE_NOT_RUNNABLE":
+		return exitcode.Usage
 	case code == "GRANT_NOT_PENDING" || code == "GRANT_EXPIRED" || code == "GRANT_TERMS_UNREPRESENTABLE":
 		return exitcode.Conflict
 	// A selection of grants (requestGrantSelectionSignature, cor:acl:140:07;
