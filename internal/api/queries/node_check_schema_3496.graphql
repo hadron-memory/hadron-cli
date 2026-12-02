@@ -1,0 +1,13 @@
+# cli#3496 — one node's conformance to its memory's declared schema
+# (hadron-server#5736, cor:api:280:01). A read: nothing is written. `status`
+# is the verdict; NOT_APPLICABLE is a check that did not run, never conformance.
+query NodeCheckSchema($nodeRef: ID!) {
+  checkNodeSchema(nodeRef: $nodeRef) {
+    nodeId
+    nodeLoc
+    nodeUrn
+    status
+    violation
+    notApplicableReason
+  }
+}

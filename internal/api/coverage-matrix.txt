@@ -27,7 +27,7 @@
 # reached list query's filter input. A gap here is not a claim of full parity: while any line
 # says gap, the CLI does not cover the platform.
 
-[Query] 253: 224 command, 5 gap, 24 excluded
+[Query] 254: 225 command, 5 gap, 24 excluded
 accountUsageAccounts  command team usage accounts
 accountUsageProjection  command team usage project
 action  command team grant action
@@ -105,6 +105,7 @@ chatEffectiveToolChoice  command chat tool-choice
 chatHistory  command conversation history
 chatServedPrompts  command chat served-prompts
 chatToolChoiceFor  command ai-config tool-choice
+checkNodeSchema  command node check-schema
 comment  command comment get
 commentThreads  command comment list
 compiledPromptProvenance  command node provenance
@@ -662,7 +663,7 @@ withdrawReviewVerdict  command team pr withdraw
 withdrawSecretChangeRequest  command secret change withdraw
 withdrawSigningRequest  command node signing-request withdraw
 
-[Arguments] 18: 4 gap, 14 excluded
+[Arguments] 19: 5 gap, 14 excluded
 Mutation.createAgent(openTaskLimit)  gap #3564
 Mutation.createApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createApp(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
@@ -672,6 +673,7 @@ Mutation.createAppUser(email)  excluded not-a-capability: accepts only empty val
 Mutation.createMemory(draftCorpus)  excluded deprecated: @deprecated: Accepted and ignored since #1591: a memory's draft or minted state is derived from its nodes.
 Mutation.mergeUsers(input.consentProof)  gap #1304
 Mutation.reportExternalTasks(instruction)  gap #3039: no --instruction flag; the gate scopes the command to a thin client with no holder claim
+Mutation.setAppDeliverySettings(input.hostAlarmWindowSeconds)  gap #3580
 Mutation.updateAgent(openTaskLimit)  gap #3564
 Mutation.updateApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.updateApp(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)

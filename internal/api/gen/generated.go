@@ -19441,7 +19441,7 @@ type AgentTeamEventFields struct {
 	TaskId *string `json:"taskId"`
 	// The task's stored handle (hrn:node:hadronmemory.com:specs:cor:agt:050:01, Proposed). Null when taskId is null or the task no longer exists; never invented.
 	TaskHandle *string `json:"taskHandle"`
-	// e.g. task.created, task.assigned, task.reassigned, task.started, task.progress, task.finished, task.cancelled, task.handed-back (#2651: its payload is the reason code only, never the reason text); the alarms stall.not-started, stall.no-progress, stall.owner-unreactive, assignment.unassignable, stall.finish-by (#2648), alarm.dark-worker (#2755: task-less, subjectWorker is the worker gone dark), alarm.lead-cadence (#2763, #4375: task-less, subjectWorker is the lead that stopped assigning: a worker that at least one worker reports to; events raised before #4375 carry the type alarm.coordinator-cadence, the same alarm under its old name); alarm.relaunch-stuck (#5704: task-less, subjectWorker is the worker its host has reported, for longer than the App stall schedule relaunchAlarmMinutes, that it cannot bring back; payload is repair and repairReason, the closed codes of the latest such report and shown only to a reader of the worker internals, and limitMinutes; it climbs the worker reporting line until acknowledged and ends with its episode: a relaunch, an agent seen again, activity of its session, or the worker retired, paused, stopped or without an open session); alarm.stale-sweep (#4233: task-less and workerless: a host of an App in sweep mode OBSERVE or APPLY whose last run the server recorded more than five minutes ago (the server's clock, not the host's; a switch-on of the mode restarts the clock); payload.hostId names the host, the alarm goes to the App's managers and ends when the host records its next run); alarm.saturation (#3819: task-less and workerless: a family/tier/role combination the platform could not give work to, hrn:node:hadronmemory.com:specs:cor:agt:060:14; #4777: its chain names the App's workers whose roles its saturation-alarm list named when it was raised, each offered one wake while its episode is open, and is empty (waking nobody) when the list was, hrn:node:hadronmemory.com:specs:cor:agt:060:16; payload is reason (no-worker or none-eligible), family, tier and role, null for a dimension the task left open; only whoever manages the App acknowledges it, and acknowledging does not end its episode); team.dark (#4531: App-owned, task-less and workerless, with an empty chain, hrn:node:hadronmemory.com:specs:cor:agt:050:34: the team as a whole went silent past the dark window, one per episode; payload is reason (wake-unacked, no-turn or work-waiting), windowMinutes, workerCount, darkWorkerCount, oldestWakeAgeSeconds and waitingSeconds, counts and ages only; it wakes nobody and is not acknowledgeable) and team.recovered (an ordinary event, one per episode, when the condition clears); availability.changed; assignment.queued, assignment.matched (the platform's assignment, hrn:node:hadronmemory.com:specs:cor:agt:060:06); host.registered, host.lost; host.joined, host.updated, host.removed (#5259: payload is hostId, and for host.joined whether it replaced a live key; never the label or a key); host.operation.succeeded, host.operation.failed (hrn:node:hadronmemory.com:specs:cor:agt:070:02); question.answered, question.answer-retracted (#4431: a question that blocks the task was answered, or its answer taken back; payload is questionId, code, revision and state only, never the answer; only question.answered wakes the task's assignee).
+	// e.g. task.created, task.assigned, task.reassigned, task.started, task.progress, task.finished, task.cancelled, task.handed-back (#2651: its payload is the reason code only, never the reason text); the alarms stall.not-started, stall.no-progress, stall.owner-unreactive, assignment.unassignable, stall.finish-by (#2648), alarm.dark-worker (#2755: task-less, subjectWorker is the worker gone dark), alarm.lead-cadence (#2763, #4375: task-less, subjectWorker is the lead that stopped assigning: a worker that at least one worker reports to; events raised before #4375 carry the type alarm.coordinator-cadence, the same alarm under its old name); alarm.relaunch-stuck (#5704: task-less, subjectWorker is the worker its host has reported, for longer than the App stall schedule relaunchAlarmMinutes, that it cannot bring back; payload is repair and repairReason, the closed codes of the latest such report and shown only to a reader of the worker internals, and limitMinutes; it climbs the worker reporting line until acknowledged and ends with its episode: a relaunch, an agent seen again, activity of its session, or the worker retired, paused, stopped or without an open session); alarm.stale-sweep (#4233: task-less and workerless: a host of an App in sweep mode OBSERVE or APPLY whose last run the server recorded more than five minutes ago (the server's clock, not the host's; a switch-on of the mode restarts the clock); payload.hostId names the host, the alarm goes to the App's managers and ends when the host records its next run); alarm.host-delivery (#5735: task-less and workerless: a host that has had a due wake of a worker it lists waiting longer than the App's hostAlarmWindowSeconds and acknowledged no delivery in that time; payload is hostId, windowSeconds, windowMinutes and, for a reader of worker internals only, episodeStart, lastAcknowledgedAt, overdueWorkerCount and oldestWakeAgeSeconds; one per (App, host) episode, to the App's managers; while it is open the dark-worker notices of a worker whose every host has one are held, with no post and no wake) and host.delivery-recovered (an ordinary event, payload hostId: that host's next accepted acknowledgement, one per episode); alarm.saturation (#3819: task-less and workerless: a family/tier/role combination the platform could not give work to, hrn:node:hadronmemory.com:specs:cor:agt:060:14; #4777: its chain names the App's workers whose roles its saturation-alarm list named when it was raised, each offered one wake while its episode is open, and is empty (waking nobody) when the list was, hrn:node:hadronmemory.com:specs:cor:agt:060:16; payload is reason (no-worker or none-eligible), family, tier and role, null for a dimension the task left open; only whoever manages the App acknowledges it, and acknowledging does not end its episode); team.dark (#4531: App-owned, task-less and workerless, with an empty chain, hrn:node:hadronmemory.com:specs:cor:agt:050:34: the team as a whole went silent past the dark window, one per episode; payload is reason (wake-unacked, no-turn or work-waiting), windowMinutes, workerCount, darkWorkerCount, oldestWakeAgeSeconds and waitingSeconds, counts and ages only; it wakes nobody and is not acknowledgeable) and team.recovered (an ordinary event, one per episode, when the condition clears); availability.changed; assignment.queued, assignment.matched (the platform's assignment, hrn:node:hadronmemory.com:specs:cor:agt:060:06); host.registered, host.lost; host.joined, host.updated, host.removed (#5259: payload is hostId, and for host.joined whether it replaced a live key; never the label or a key); host.operation.succeeded, host.operation.failed (hrn:node:hadronmemory.com:specs:cor:agt:070:02); question.answered, question.answer-retracted (#4431: a question that blocks the task was answered, or its answer taken back; payload is questionId, code, revision and state only, never the answer; only question.answered wakes the task's assignee).
 	Type string `json:"type"`
 	// ALARM for an alarm; null for an ordinary event.
 	Severity  *AgentTeamEventSeverity `json:"severity"`
@@ -76537,6 +76537,59 @@ type NodeBatchResponse struct {
 // GetNodeBatch returns NodeBatchResponse.NodeBatch, and is useful for accessing the field via an interface.
 func (v *NodeBatchResponse) GetNodeBatch() *NodeBatchNodeBatchNodeBatchResult { return v.NodeBatch }
 
+// NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck includes the requested fields of the GraphQL type NodeSchemaCheck.
+// The GraphQL type's documentation follows.
+//
+// One node checked against its memory's declared schema (#5736). Gate on status.
+type NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck struct {
+	NodeId  string `json:"nodeId"`
+	NodeLoc string `json:"nodeLoc"`
+	// Null where validateMemory's finding would carry a null nodeUrn.
+	NodeUrn *string               `json:"nodeUrn"`
+	Status  NodeSchemaCheckStatus `json:"status"`
+	// Set exactly when status is VIOLATES: the same sentence as validateMemory's SCHEMA finding detail.
+	Violation *string `json:"violation"`
+	// Set exactly when status is NOT_APPLICABLE: the check did not run, which is not conformance.
+	NotApplicableReason *NodeSchemaNotApplicableReason `json:"notApplicableReason"`
+}
+
+// GetNodeId returns NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck.NodeId, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck) GetNodeId() string { return v.NodeId }
+
+// GetNodeLoc returns NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck.NodeLoc, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck) GetNodeLoc() string { return v.NodeLoc }
+
+// GetNodeUrn returns NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck.NodeUrn, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck) GetNodeUrn() *string { return v.NodeUrn }
+
+// GetStatus returns NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck.Status, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck) GetStatus() NodeSchemaCheckStatus {
+	return v.Status
+}
+
+// GetViolation returns NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck.Violation, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck) GetViolation() *string { return v.Violation }
+
+// GetNotApplicableReason returns NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck.NotApplicableReason, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck) GetNotApplicableReason() *NodeSchemaNotApplicableReason {
+	return v.NotApplicableReason
+}
+
+// NodeCheckSchemaResponse is returned by NodeCheckSchema on success.
+type NodeCheckSchemaResponse struct {
+	// #5736 (hrn:node:hadronmemory.com:specs:cor:api:280:01): whether ONE node conforms to its memory's declared schema,
+	// without scanning the memory: validateMemory's findings are capped at 1000, so a node's own violation can be cut off
+	// there. The verdict is the one validateMemory records as its SCHEMA finding. nodeRef is a node id or a fully-qualified
+	// URN. Missing, deleted and unreadable all raise NODE_NOT_FOUND (the node-content read gate validateMemory uses; a
+	// reader admitted only through a branch grant is refused, as validateMemory refuses them the memory).
+	CheckNodeSchema *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck `json:"checkNodeSchema"`
+}
+
+// GetCheckNodeSchema returns NodeCheckSchemaResponse.CheckNodeSchema, and is useful for accessing the field via an interface.
+func (v *NodeCheckSchemaResponse) GetCheckNodeSchema() *NodeCheckSchemaCheckNodeSchemaNodeSchemaCheck {
+	return v.CheckNodeSchema
+}
+
 // NodeCommentSummariesNodeBatchNodeBatchResult includes the requested fields of the GraphQL type NodeBatchResult.
 // The GraphQL type's documentation follows.
 //
@@ -80619,6 +80672,36 @@ var AllNodeRoleWriters = []NodeRoleWriters{
 	NodeRoleWritersAdmin,
 	NodeRoleWritersAll,
 	NodeRoleWritersOwner,
+}
+
+// #5736: how one node stands against its memory's declared schema. NOT_APPLICABLE is a check that did not run (see
+// NodeSchemaNotApplicableReason); it is not conformance, so a client gates on status and never reads it as CONFORMS
+// (hrn:node:hadronmemory.com:specs:cor:api:280:01).
+type NodeSchemaCheckStatus string
+
+const (
+	NodeSchemaCheckStatusConforms      NodeSchemaCheckStatus = "CONFORMS"
+	NodeSchemaCheckStatusNotApplicable NodeSchemaCheckStatus = "NOT_APPLICABLE"
+	NodeSchemaCheckStatusViolates      NodeSchemaCheckStatus = "VIOLATES"
+)
+
+var AllNodeSchemaCheckStatus = []NodeSchemaCheckStatus{
+	NodeSchemaCheckStatusConforms,
+	NodeSchemaCheckStatusNotApplicable,
+	NodeSchemaCheckStatusViolates,
+}
+
+// #5736: why a node's schema check did not run. NO_MEMORY_SCHEMA wins when both hold.
+type NodeSchemaNotApplicableReason string
+
+const (
+	NodeSchemaNotApplicableReasonNoMemorySchema NodeSchemaNotApplicableReason = "NO_MEMORY_SCHEMA"
+	NodeSchemaNotApplicableReasonNoObjectType   NodeSchemaNotApplicableReason = "NO_OBJECT_TYPE"
+)
+
+var AllNodeSchemaNotApplicableReason = []NodeSchemaNotApplicableReason{
+	NodeSchemaNotApplicableReasonNoMemorySchema,
+	NodeSchemaNotApplicableReasonNoObjectType,
 }
 
 // NodeSignatureFields includes the GraphQL fields of NodeSignature requested by the fragment NodeSignatureFields.
@@ -147152,6 +147235,14 @@ func (v *__NodeBatchInput) GetMemory() *string { return v.Memory }
 // GetLocPrefix returns __NodeBatchInput.LocPrefix, and is useful for accessing the field via an interface.
 func (v *__NodeBatchInput) GetLocPrefix() *string { return v.LocPrefix }
 
+// __NodeCheckSchemaInput is used internally by genqlient
+type __NodeCheckSchemaInput struct {
+	NodeRef string `json:"nodeRef"`
+}
+
+// GetNodeRef returns __NodeCheckSchemaInput.NodeRef, and is useful for accessing the field via an interface.
+func (v *__NodeCheckSchemaInput) GetNodeRef() string { return v.NodeRef }
+
 // __NodeCommentSummariesInput is used internally by genqlient
 type __NodeCommentSummariesInput struct {
 	Refs []string `json:"refs"`
@@ -183977,6 +184068,48 @@ func NodeBatchContent(
 	}
 
 	data_ = &NodeBatchContentResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by NodeCheckSchema.
+const NodeCheckSchema_Operation = `
+query NodeCheckSchema ($nodeRef: ID!) {
+	checkNodeSchema(nodeRef: $nodeRef) {
+		nodeId
+		nodeLoc
+		nodeUrn
+		status
+		violation
+		notApplicableReason
+	}
+}
+`
+
+// cli#3496 — one node's conformance to its memory's declared schema
+// (hadron-server#5736, cor:api:280:01). A read: nothing is written. `status`
+// is the verdict; NOT_APPLICABLE is a check that did not run, never conformance.
+func NodeCheckSchema(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	nodeRef string,
+) (data_ *NodeCheckSchemaResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "NodeCheckSchema",
+		Query:  NodeCheckSchema_Operation,
+		Variables: &__NodeCheckSchemaInput{
+			NodeRef: nodeRef,
+		},
+	}
+
+	data_ = &NodeCheckSchemaResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
