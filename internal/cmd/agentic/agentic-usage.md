@@ -6322,7 +6322,7 @@ that field (server bounds 300–86400, default 1800). Omitted preserves.
 team events --alarms names a task-less dark-worker alarm's worker and known
 reason (overdue or wake-unacked). A task-less alarm.lead-cadence (alarm.coordinator-cadence on events raised before the rename) shows
 coordinator <name>, with no reason suffix or payload evidence; a missing
-subject and other task-less types keep —; a task-less alarm.start-failing (wake handle START: the platform's starts of a long-lived worker keep failing) shows worker <name> the same way, its failure count and window only in --json. The same subject appears on alarm
+subject and other task-less types keep —; a task-less alarm.start-failing (wake handle START: the platform's starts of a long-lived worker keep failing) shows worker <name> the same way, its failure count and window only in --json. A task-less alarm.relaunch-stuck (a host keeps reporting that it cannot bring a should-run worker back, past the App's relaunch alarm limit) shows worker <name> (<repair>: <repairReason>), worker <name> (<repair>) with no reason, or worker <name> alone when the server withholds the codes or one is not a known code; the payload (repair, repairReason, limitMinutes) is in --json unchanged. `team stall-schedule get|set` carries relaunchAlarmMinutes (1-10080, `default` sends null; JSON null / "not available" on an older server; `set --relaunch-alarm-minutes` against one fails as unavailable and writes nothing). The same subject appears on alarm
 ack receipts. Metadata stays in --json exactly as returned and may be withheld.
 team alarm ack <eventId> acknowledges escalation; it does not end the episode.
 A dark episode ends when checks recover and no wake is unacknowledged past

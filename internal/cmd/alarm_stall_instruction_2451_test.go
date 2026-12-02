@@ -15,7 +15,7 @@ import (
 func alarmStallCases2451() []taskInstructionCase2422 {
 	return []taskInstructionCase2422{
 		{"ack", []string{"team", "alarm", "ack", "alarm1"}, "AlarmAcknowledge", "AlarmAcknowledgeInstructed", `{"data":{"acknowledgeAlarm":` + ackedAlarmEventFieldsJSON + `}}`},
-		{"set", []string{"team", "stall-schedule", "set", "--assignment-minutes", "30"}, "TeamStallScheduleSet", "TeamStallScheduleSetInstructed", `{"data":{"setAgentTaskStallSchedule":` + stallScheduleJSON + `}}`},
+		{"set", []string{"team", "stall-schedule", "set", "--assignment-minutes", "30"}, "TeamStallScheduleSetRelaunch", "TeamStallScheduleSetInstructedRelaunch", `{"data":{"setAgentTaskStallSchedule":` + stallScheduleJSON + `}}`},
 	}
 }
 
@@ -249,7 +249,7 @@ func TestAlarmStallUsagePrecedence2451(t *testing.T) {
 func TestStallInstructionChangedBinding2451(t *testing.T) {
 	writeTeamBinding(t)
 	r := stallResponses()
-	r["TeamStallScheduleSetInstructed"] = alarmStallCase2451(t, "set").response
+	r["TeamStallScheduleSetInstructedRelaunch"] = alarmStallCase2451(t, "set").response
 	r["TeamAppIdentity"] = `{"data":{"app":{"id":"capp100000000000000000000"}}}`
 	changed := false
 	srv, calls := attnServerHook(t, r, func(op string) {
@@ -273,7 +273,7 @@ func TestStallInstructionChangedBinding2451(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	got := oneCall2422(t, calls, "TeamStallScheduleSetInstructed")
+	got := oneCall2422(t, calls, "TeamStallScheduleSetInstructedRelaunch")
 	if !changed || got.Session != "" || got.Vars["instruction"] == nil {
 		t.Fatalf("changed=%v call=%+v", changed, got)
 	}

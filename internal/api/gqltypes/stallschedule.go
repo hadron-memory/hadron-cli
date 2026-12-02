@@ -17,5 +17,6 @@ type AgentTaskStallScheduleInput struct {
 	NoProgressMinutes        json.RawMessage `json:"noProgressMinutes,omitempty"`
 	NotStartedMinutes        json.RawMessage `json:"notStartedMinutes,omitempty"`
 	OwnerReactionMinutes     json.RawMessage `json:"ownerReactionMinutes,omitempty"`
+	RelaunchAlarmMinutes     json.RawMessage `json:"relaunchAlarmMinutes,omitempty"`
 	SessionEndGraceMinutes   json.RawMessage `json:"sessionEndGraceMinutes,omitempty"`
 }

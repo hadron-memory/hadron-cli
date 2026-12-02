@@ -9,3 +9,9 @@ mutation TeamStallScheduleSetInstructed($appRef: ID!, $input: AgentTaskStallSche
     ...AgentTaskStallScheduleFields
   }
 }
+mutation TeamStallScheduleSetInstructedRelaunch($appRef: ID!, $input: AgentTaskStallScheduleInput!, $instruction: ActInstructionInput!) {
+  setAgentTaskStallSchedule(appRef: $appRef, input: $input, instruction: $instruction) {
+    ...AgentTaskStallScheduleFields
+    relaunchAlarmMinutes
+  }
+}
