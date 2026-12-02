@@ -184,3 +184,43 @@ func stallSetInputOp3480(t *testing.T, calls *[]attnCall, op string) map[string]
 	t.Fatalf("no %s call", op)
 	return nil
 }
+
+// Blind F1 (#3575): the --instruction branches of set take the same skew rules.
+func TestStallScheduleRelaunchInstructedOlderServer3480(t *testing.T) {
+	const claim = "live-chat:opaque"
+	// the new flag: unavailable, and neither instructed variant writes.
+	calls, _, err := runTeamTask(t, oldStallResponses3480(), "team", "stall-schedule", "set", "--relaunch-alarm-minutes", "90", "--instruction", claim)
+	if err == nil || exitCodeFor(err) != exitcode.Unavailable {
+		t.Fatalf("want unavailable, got %v", err)
+	}
+	for _, c := range *calls {
+		if c.Op == "TeamStallScheduleSetInstructed" {
+			t.Fatalf("nothing may be written: %v", c.Vars)
+		}
+	}
+	// another flag: falls back to the old instructed mutation.
+	r := oldStallResponses3480()
+	r["TeamStallScheduleSetInstructed"] = `{"data":{"setAgentTaskStallSchedule":` + strings.Replace(stallScheduleJSON, `"relaunchAlarmMinutes":60,`, "", 1) + `}}`
+	calls, _, err = runTeamTask(t, r, "team", "stall-schedule", "set", "--assignment-minutes", "30", "--instruction", claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in := stallSetInputOp3480(t, calls, "TeamStallScheduleSetInstructed"); in["assignmentMinutes"] != float64(30) {
+		t.Fatalf("input %v", in)
+	}
+}
+
+// A non-skew refusal from the new document is passed through, not retried.
+func TestStallScheduleRelaunchServerRefusalNotRetried3480(t *testing.T) {
+	r := stallResponses()
+	r["TeamStallScheduleSetRelaunch"] = `{"errors":[{"message":"relaunchAlarmMinutes must be between 1 and 10080","extensions":{"code":"BAD_USER_INPUT"}}]}`
+	calls, _, err := runTeamTask(t, r, "team", "stall-schedule", "set", "--relaunch-alarm-minutes", "99999")
+	if err == nil || exitCodeFor(err) != exitcode.Usage {
+		t.Fatalf("want usage, got %v", err)
+	}
+	for _, c := range *calls {
+		if c.Op == "TeamStallScheduleSet" {
+			t.Fatalf("a refusal must not be retried on the old document: %v", c.Vars)
+		}
+	}
+}
