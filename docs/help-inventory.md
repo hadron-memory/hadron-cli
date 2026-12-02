@@ -143,7 +143,7 @@ section between the markers.
 | `node provenance` |  |  | y | #1051 | 3572395288e7 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node recovery` |  |  | y | #1051 | 99dd8b1f86cf | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node recovery get` |  |  | y | #1051 | 595e36e651c4 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
-| `node recovery graph` |  |  | y | #1051 | c1a1084c1fb9 |  | unread |  |
+| `node recovery graph` |  |  | y | #1051 | c1a1084c1fb9 | Dorian | pass | [Dorian LOCAL #3573](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-3:reviews:hadron-cli-3573:dorian-local-471095c8) |
 | `node recovery list` | ls |  | y | #1051 | 38848840f3fb | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node restore` |  |  | y | #1051 | a2ef78f753d7 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node revision` | revisions, rev |  | y | #1051 | 2eb502f0429f | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
@@ -175,7 +175,7 @@ section between the markers.
 | `question answer` |  |  | y | #1051 | 8ba973eec8bf |  | unread |  |
 | `question ask` |  |  | y | #1051 | dd2c5e5a9a2e |  | unread |  |
 | `question get` |  |  | y | #1051 | d2cc5b6b5cc8 |  | unread |  |
-| `question list` | ls |  | y | #1051 | 1171827378d5 |  | unread |  |
+| `question list` | ls |  | y | #1051 | 1171827378d5 | Dorian | pass | [Dorian LOCAL #3573](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:hadron-dev-team-shared:sprints:sprint-3:reviews:hadron-cli-3573:dorian-local-471095c8) |
 | `question log` |  |  | n | #1051 | c71966a00115 |  | unread |  |
 | `question log create` |  |  | y | #1051 | 5e8e2792eb41 |  | unread |  |
 | `question log get` |  |  | y | #1051 | ea1ba800ff9d |  | unread |  |
