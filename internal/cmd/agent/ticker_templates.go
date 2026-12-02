@@ -29,6 +29,7 @@ type tickerTemplateDTO struct {
 	QuietHours     *json.RawMessage `json:"quietHours"`
 	Relevance      string           `json:"relevance"`
 	Reasons        []string         `json:"reasons"`
+	AlarmReasons   []string         `json:"alarmReasons"`
 	CreatedAt      string           `json:"createdAt"`
 	UpdatedAt      *string          `json:"updatedAt"`
 	Agent          templateAgentDTO `json:"agent"`
@@ -42,7 +43,7 @@ func templateDTO(row gen.AgentTickerTemplateFields) (tickerTemplateDTO, error) {
 	for _, r := range row.Reasons {
 		reasons = append(reasons, strings.ReplaceAll(strings.ToLower(string(r)), "_", "-"))
 	}
-	return tickerTemplateDTO{row.Id, row.Revision, row.ShapeVersion, row.Name, row.TickCode, row.CadenceSeconds, row.QuietHours, strings.ToLower(string(row.Relevance)), reasons, row.CreatedAt, row.UpdatedAt, templateAgentDTO{row.Agent.Id, row.Agent.Name}}, nil
+	return tickerTemplateDTO{row.Id, row.Revision, row.ShapeVersion, row.Name, row.TickCode, row.CadenceSeconds, row.QuietHours, strings.ToLower(string(row.Relevance)), reasons, ticker.AlarmReasonsRead(row.AlarmReasons), row.CreatedAt, row.UpdatedAt, templateAgentDTO{row.Agent.Id, row.Agent.Name}}, nil
 }
 
 const templateHelp = `An Agent's ticker template declares a periodic wake created when a worker is
@@ -72,9 +73,9 @@ func newCmdAgentTickerTemplates(f *cmdutil.Factory) *cobra.Command {
 	return group
 }
 func templateTable(w io.Writer, rows []tickerTemplateDTO) error {
-	table := output.NewTable(w, "ID", "REVISION", "NAME", "TICK CODE", "REQUESTED CADENCE (s)", "RELEVANCE", "REASONS", "QUIET HOURS", "AGENT")
+	table := output.NewTable(w, "ID", "REVISION", "NAME", "TICK CODE", "REQUESTED CADENCE (s)", "RELEVANCE", "REASONS", "ALARM REASONS", "QUIET HOURS", "AGENT")
 	for _, r := range rows {
-		table.Row(output.SafeCell(r.ID), fmt.Sprint(r.Revision), output.SafeCell(r.Name), output.SafeCell(r.TickCode), fmt.Sprint(r.CadenceSeconds), output.SafeCell(r.Relevance), output.SafeCell(strings.Join(r.Reasons, ",")), output.SafeCell(templateQuietSummary(r.QuietHours)), output.SafeCell(r.Agent.Name))
+		table.Row(output.SafeCell(r.ID), fmt.Sprint(r.Revision), output.SafeCell(r.Name), output.SafeCell(r.TickCode), fmt.Sprint(r.CadenceSeconds), output.SafeCell(r.Relevance), output.SafeCell(strings.Join(r.Reasons, ",")), output.SafeCell(ticker.AlarmReasonsCell(r.AlarmReasons, ",")), output.SafeCell(templateQuietSummary(r.QuietHours)), output.SafeCell(r.Agent.Name))
 	}
 	return table.Flush()
 }
@@ -145,11 +146,12 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`,
 
 type templateFlags struct {
 	name, quiet, relevance, reasons string
+	alarmReasons                    string
 	cadence, revision               int
-	clearQuiet                      bool
+	clearQuiet, clearAlarm          bool
 }
 
-func (v *templateFlags) patch(cmd *cobra.Command) (*gen.AgentTickerTemplatePatch, error) {
+func (v *templateFlags) patch(cmd *cobra.Command, warn io.Writer) (*gen.AgentTickerTemplatePatch, error) {
 	p := &gen.AgentTickerTemplatePatch{}
 	changed := cmd.Flags().Changed
 	if changed("name") {
@@ -184,6 +186,10 @@ func (v *templateFlags) patch(cmd *cobra.Command) (*gen.AgentTickerTemplatePatch
 			return nil, err
 		}
 		p.Reasons = r
+	}
+	var err error
+	if p.AlarmReasons, err = ticker.AlarmReasonsFlag(changed("alarm-reasons"), v.alarmReasons, changed("clear-alarm-reasons"), v.clearAlarm, warn); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
@@ -223,12 +229,15 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`
 	cmd.Flags().IntVar(&v.cadence, "cadence-seconds", 0, "Requested cadence in whole seconds; server validates bounds"+required+keep)
 	cmd.Flags().StringVar(&v.relevance, "relevance", "", "all or mentions"+keep)
 	cmd.Flags().StringVar(&v.reasons, "reasons", "", "Nonempty reasons: read-team-channel,every-tick,live-check"+keep)
+	cmd.Flags().StringVar(&v.alarmReasons, "alarm-reasons", "", "Comma-separated alarm kinds, each alarm:<event-type> (for example alarm:stall.no-progress); the server validates them"+keep)
 	cmd.Flags().StringVar(&v.quiet, "quiet-hours", "", "Quiet-hours JSON object with timezone and weekly windows"+keep)
 	if update {
 		cmd.Flags().IntVar(&v.revision, "expected-revision", 0, "Revision read from the template (required)")
 		_ = cmd.MarkFlagRequired("expected-revision")
 		cmd.Flags().BoolVar(&v.clearQuiet, "clear-quiet-hours", false, "Remove quiet hours")
 		cmd.MarkFlagsMutuallyExclusive("quiet-hours", "clear-quiet-hours")
+		cmd.Flags().BoolVar(&v.clearAlarm, "clear-alarm-reasons", false, "Remove all alarm reasons (sends an empty list)")
+		cmd.MarkFlagsMutuallyExclusive("alarm-reasons", "clear-alarm-reasons")
 	} else {
 		_ = cmd.MarkFlagRequired("name")
 		_ = cmd.MarkFlagRequired("cadence-seconds")
@@ -236,14 +245,14 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if update {
 			anyField := v.clearQuiet
-			for _, flag := range []string{"name", "cadence-seconds", "relevance", "reasons", "quiet-hours"} {
+			for _, flag := range []string{"name", "cadence-seconds", "relevance", "reasons", "quiet-hours", "alarm-reasons", "clear-alarm-reasons"} {
 				anyField = anyField || cmd.Flags().Changed(flag)
 			}
 			if !anyField {
 				return exitcode.Newf(exitcode.Usage, "nothing to update; pass at least one field flag")
 			}
 		}
-		patch, err := v.patch(cmd)
+		patch, err := v.patch(cmd, f.IOStreams.ErrOut)
 		if err != nil {
 			return err
 		}
@@ -261,7 +270,7 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`
 			}
 			return writeTemplate(f, resp.UpdateAgentTickerTemplate.AgentTickerTemplateFields)
 		}
-		input := &gen.AgentTickerTemplateInput{Name: v.name, CadenceSeconds: v.cadence, QuietHours: patch.QuietHours, Reasons: patch.Reasons, Relevance: patch.Relevance}
+		input := &gen.AgentTickerTemplateInput{Name: v.name, CadenceSeconds: v.cadence, QuietHours: patch.QuietHours, Reasons: patch.Reasons, AlarmReasons: patch.AlarmReasons, Relevance: patch.Relevance}
 		resp, err := gen.CreateAgentTickerTemplate(cmd.Context(), client, args[0], input)
 		if err != nil {
 			return api.MapError(err)

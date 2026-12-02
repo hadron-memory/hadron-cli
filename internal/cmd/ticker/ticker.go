@@ -50,6 +50,7 @@ type tickerDTO struct {
 	ReadableChannels []channelDTO     `json:"readableChannels"`
 	Relevance        string           `json:"relevance"`
 	Reasons          []string         `json:"reasons"`
+	AlarmReasons     []string         `json:"alarmReasons"`
 	Enabled          bool             `json:"enabled"`
 	Owner            *identityDTO     `json:"owner"`
 	NextTickAt       *string          `json:"nextTickAt"`
@@ -68,7 +69,7 @@ type readDTO struct {
 }
 
 func tickerFrom(x gen.TickerFields) tickerDTO {
-	d := tickerDTO{ID: x.Id, URN: x.Urn, Name: x.Name, Slug: x.Slug, CadenceSeconds: x.CadenceSeconds, AnchorAt: x.AnchorAt, QuietHours: x.QuietHours, ReadableChannels: []channelDTO{}, Relevance: strings.ToLower(string(x.Relevance)), Reasons: []string{}, Enabled: x.Enabled, NextTickAt: x.NextTickAt, LastTickAt: x.LastTickAt, CreatedAt: x.CreatedAt, UpdatedAt: x.UpdatedAt, TickCode: x.TickCode, RegisterTaskLoc: x.RegisterTaskLoc}
+	d := tickerDTO{ID: x.Id, URN: x.Urn, Name: x.Name, Slug: x.Slug, CadenceSeconds: x.CadenceSeconds, AnchorAt: x.AnchorAt, QuietHours: x.QuietHours, ReadableChannels: []channelDTO{}, Relevance: strings.ToLower(string(x.Relevance)), Reasons: []string{}, AlarmReasons: AlarmReasonsRead(x.AlarmReasons), Enabled: x.Enabled, NextTickAt: x.NextTickAt, LastTickAt: x.LastTickAt, CreatedAt: x.CreatedAt, UpdatedAt: x.UpdatedAt, TickCode: x.TickCode, RegisterTaskLoc: x.RegisterTaskLoc}
 	if x.App != nil {
 		d.AppID = x.App.Id
 	}
@@ -119,7 +120,7 @@ func writeTicker(w io.Writer, d tickerDTO) error {
 	if len(d.ReadableChannels) > 0 {
 		channels = fmt.Sprint(len(d.ReadableChannels))
 	}
-	_, err := fmt.Fprintf(w, "%s · %s · every %s · %s · relevance %s · reasons %s\n  owner %s · anchor %s\n  readable channels (reader's view): %s\n", d.Name, ref, cadenceCell(d.CadenceSeconds), state, d.Relevance, strings.Join(d.Reasons, "+"), owner, d.AnchorAt, channels)
+	_, err := fmt.Fprintf(w, "%s · %s · every %s · %s · relevance %s · reasons %s · alarm reasons %s\n  owner %s · anchor %s\n  readable channels (reader's view): %s\n", d.Name, ref, cadenceCell(d.CadenceSeconds), state, d.Relevance, strings.Join(d.Reasons, "+"), AlarmReasonsCell(d.AlarmReasons, "+"), owner, d.AnchorAt, channels)
 	if err != nil {
 		return err
 	}
@@ -368,8 +369,10 @@ type writeFlags struct {
 	name                               string
 	cadence                            int
 	anchor, quiet, relevance, reasons  string
+	alarmReasons                       string
 	channels                           []string
 	enabled, clearQuiet, clearChannels bool
+	clearAlarm                         bool
 }
 
 func newWrite(f *cmdutil.Factory, update bool) *cobra.Command {
@@ -450,11 +453,14 @@ ticker get" before trying again; this command never retries.`
 	flags.StringSliceVar(&v.channels, "channel-ids", nil, channelUsage)
 	flags.StringVar(&v.relevance, "relevance", "", relevanceUsage+keep)
 	flags.StringVar(&v.reasons, "reasons", "", "Nonempty comma-separated reasons: read-team-channel,every-tick,live-check"+keep)
+	flags.StringVar(&v.alarmReasons, "alarm-reasons", "", "Comma-separated alarm kinds that wake subscribed workers, each alarm:<event-type> (for example alarm:stall.no-progress); the server validates them"+keep)
 	// The bound bool's default is not a server default. Changed controls omission.
 	flags.BoolVar(&v.enabled, "enabled", false, "Enable ticker; --enabled=false disables"+keep)
 	if update {
 		flags.BoolVar(&v.clearQuiet, "clear-quiet-hours", false, "Remove quiet hours")
 		flags.BoolVar(&v.clearChannels, "clear-channels", false, "Remove channel selection; count watched channels")
+		flags.BoolVar(&v.clearAlarm, "clear-alarm-reasons", false, "Remove all alarm reasons (sends an empty list)")
+		c.MarkFlagsMutuallyExclusive("alarm-reasons", "clear-alarm-reasons")
 		c.MarkFlagsMutuallyExclusive("quiet-hours", "clear-quiet-hours")
 		c.MarkFlagsMutuallyExclusive("channel-ids", "clear-channels")
 	} else {
@@ -472,14 +478,14 @@ ticker get" before trying again; this command never retries.`
 				return ierr
 			}
 			changed := false
-			for _, name := range []string{"name", "cadence-seconds", "anchor-at", "quiet-hours", "channel-ids", "relevance", "reasons", "enabled", "clear-quiet-hours", "clear-channels"} {
+			for _, name := range []string{"name", "cadence-seconds", "anchor-at", "quiet-hours", "channel-ids", "relevance", "reasons", "enabled", "clear-quiet-hours", "clear-channels", "alarm-reasons", "clear-alarm-reasons"} {
 				changed = changed || cmd.Flags().Changed(name)
 			}
 			if !changed {
 				return exitcode.Newf(exitcode.Usage, "nothing to update — pass at least one field flag")
 			}
 		}
-		p, err := v.patch(cmd)
+		p, err := v.patch(cmd, f.IOStreams.ErrOut)
 		if err != nil {
 			return err
 		}
@@ -510,7 +516,7 @@ ticker get" before trying again; this command never retries.`
 			}
 			return writeOne(cmd.Context(), client, f, *tf, "")
 		}
-		in := &gen.TickerInput{Name: v.name, CadenceSeconds: v.cadence, AnchorAt: p.AnchorAt, QuietHours: p.QuietHours, ChannelRefs: p.ChannelRefs, Relevance: p.Relevance, Reasons: p.Reasons, Enabled: p.Enabled}
+		in := &gen.TickerInput{Name: v.name, CadenceSeconds: v.cadence, AnchorAt: p.AnchorAt, QuietHours: p.QuietHours, ChannelRefs: p.ChannelRefs, Relevance: p.Relevance, Reasons: p.Reasons, AlarmReasons: p.AlarmReasons, Enabled: p.Enabled}
 		mctx, sink := api.WithWarningSinkForFields(cmd.Context(), "createTicker")
 		r, e := gen.CreateTicker(mctx, client, app, in)
 		if e != nil {
@@ -523,7 +529,7 @@ ticker get" before trying again; this command never retries.`
 	}
 	return c
 }
-func (v *writeFlags) patch(c *cobra.Command) (*gen.TickerPatch, error) {
+func (v *writeFlags) patch(c *cobra.Command, warn io.Writer) (*gen.TickerPatch, error) {
 	p := &gen.TickerPatch{}
 	changed := c.Flags().Changed
 	if changed("name") {
@@ -581,6 +587,10 @@ func (v *writeFlags) patch(c *cobra.Command) (*gen.TickerPatch, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+	var err error
+	if p.AlarmReasons, err = AlarmReasonsFlag(changed("alarm-reasons"), v.alarmReasons, changed("clear-alarm-reasons"), v.clearAlarm, warn); err != nil {
+		return nil, err
 	}
 	return p, nil
 }

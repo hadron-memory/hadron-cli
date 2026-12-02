@@ -41,14 +41,14 @@ func wire3582(t *testing.T, in map[string]any, key string) string {
 
 func TestTickerAlarmReasonsCreateWire3582(t *testing.T) {
 	resp := map[string]string{"CreateTicker": `{"data":{"createTicker":` + tickerWithAlarms3582 + `}}`}
-	in, _, _, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", "alarm:stall.no-progress, alarm:alarm.lead-cadence")
+	in, _, _, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", "alarm:stall.no-progress, alarm:alarm.lead-cadence", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := wire3582(t, in, "alarmReasons"); got != `["alarm:stall.no-progress","alarm:alarm.lead-cadence"]` {
 		t.Fatalf("flag dropped or reshaped on create: %s", got)
 	}
-	in, _, _, err = runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600")
+	in, _, _, err = runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestTickerAlarmReasonsGrammarIsAHint3582(t *testing.T) {
 	resp := map[string]string{"CreateTicker": `{"data":{"createTicker":` + tickerWithAlarms3582 + `}}`}
 	for _, bad := range []string{"stall.no-progress", "alarm:", "ALARM:x", "alarm:team.dark"} {
 		t.Run(bad, func(t *testing.T) {
-			in, _, errOut, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", bad)
+			in, _, errOut, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", bad, "--json")
 			if err != nil {
 				t.Fatalf("a hint must not refuse: %v", err)
 			}
@@ -160,7 +160,7 @@ func TestTickerAlarmReasonsGrammarIsAHint3582(t *testing.T) {
 			}
 		})
 	}
-	_, _, errOut, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", "alarm:stall.no-progress")
+	_, _, errOut, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", "alarm:stall.no-progress", "--json")
 	if err != nil || strings.Contains(errOut, "warning") {
 		t.Fatalf("a well-formed value must not warn: %v %q", err, errOut)
 	}
@@ -170,7 +170,7 @@ func TestTickerAlarmReasonsGrammarIsAHint3582(t *testing.T) {
 func TestTickerAlarmReasonsServerRefusalVerbatim3582(t *testing.T) {
 	const msg = "alarm reason alarm:team.dark is not a ticker kind: it wakes nobody"
 	resp := map[string]string{"CreateTicker": `{"errors":[{"message":"` + msg + `","extensions":{"code":"BAD_USER_INPUT"}}]}`}
-	_, _, _, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", "alarm:team.dark")
+	_, _, _, err := runTicker3582(t, resp, "CreateTicker", "create", "--name", "daily", "--cadence-seconds", "600", "--alarm-reasons", "alarm:team.dark", "--json")
 	if err == nil || !strings.Contains(err.Error(), msg) || exitCodeFor(err) != 2 {
 		t.Fatalf("refusal must carry the server text and exit 2: %v", err)
 	}
