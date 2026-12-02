@@ -12,8 +12,8 @@ import "encoding/json"
 type AlarmReasons []string
 
 func (a AlarmReasons) MarshalJSON() ([]byte, error) {
-	if len(a) == 0 {
-		return []byte("null"), nil
+	if a == nil {
+		return []byte("[]"), nil
 	}
 	return json.Marshal([]string(a))
 }
