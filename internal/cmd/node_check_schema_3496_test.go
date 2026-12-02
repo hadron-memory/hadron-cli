@@ -147,9 +147,8 @@ func TestNodeCheckSchemaUnknownStatusIsNotConforming3496(t *testing.T) {
 	}
 }
 
-// A bare loc needs -m (refused before any request); a node URN is resolved to
-// its id first, and -m composes a bare loc.
-func TestNodeCheckSchemaRefs3496(t *testing.T) {
+// A bare loc needs -m (refused before any request).
+func TestNodeCheckSchemaBareLocNeedsMemory3496(t *testing.T) {
 	captured, _, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": checkSchemaAnswers3496["CONFORMS"]}, "specs:x")
 	if err == nil || exitCodeFor(err) != 2 {
 		t.Fatalf("bare loc without -m: err=%v exit=%d, want usage (2)", err, exitCodeFor(err))
@@ -174,5 +173,46 @@ func TestNodeCheckSchemaResolvesURNAndMemoryLoc3496(t *testing.T) {
 		if vars.NodeRef != "n1" {
 			t.Errorf("%v: nodeRef = %q, want the resolved id n1", args, vars.NodeRef)
 		}
+	}
+}
+
+// A null verdict with no error is a broken answer: a loud exit 1, never a panic,
+// a pass or a not-found.
+func TestNodeCheckSchemaNullPayloadIsLoud3496(t *testing.T) {
+	_, text, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": `{"data":{"checkNodeSchema":null}}`}, checkSchemaNodeID3496)
+	if err == nil || exitCodeFor(err) != 1 || strings.Contains(text, "CONFORMS") {
+		t.Fatalf("err=%v exit=%d out=%q, want exit 1 and no verdict", err, exitCodeFor(err), text)
+	}
+}
+
+// Under --fail-on-violation an unknown status fails closed (exit 1, never 0 or 5);
+// without the flag it is still an answer that exits 0, and with --json the
+// status is passed through verbatim.
+func TestNodeCheckSchemaUnknownStatusFailsClosed3496(t *testing.T) {
+	resp := checkSchemaResponse3496("SOMETHING_NEW", "", "")
+	_, _, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": resp}, checkSchemaNodeID3496, "--fail-on-violation")
+	if err == nil || exitCodeFor(err) != 1 {
+		t.Fatalf("err=%v exit=%d, want exit 1", err, exitCodeFor(err))
+	}
+	_, js, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": resp}, checkSchemaNodeID3496, "--json", "--fail-on-violation")
+	if err == nil || !strings.Contains(js, `"SOMETHING_NEW"`) {
+		t.Fatalf("--json: err=%v out=%q", err, js)
+	}
+	if _, _, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": resp}, checkSchemaNodeID3496); err != nil {
+		t.Fatalf("without the flag an unknown status is still an answer: %v", err)
+	}
+}
+
+// --json with --fail-on-violation still prints the DTO, then exits 5 on VIOLATES;
+// terminal escapes in the server's sentence are neutralised in the text form.
+func TestNodeCheckSchemaJSONWithFlagAndControlChars3496(t *testing.T) {
+	_, js, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": checkSchemaAnswers3496["VIOLATES"]}, checkSchemaNodeID3496, "--json", "--fail-on-violation")
+	if exitCodeFor(err) != 5 || !strings.Contains(js, `"status": "VIOLATES"`) && !strings.Contains(js, `"status":"VIOLATES"`) {
+		t.Fatalf("err=%v exit=%d out=%q", err, exitCodeFor(err), js)
+	}
+	esc := checkSchemaResponse3496("VIOLATES", `bad\u001b[31mred`, "")
+	_, text, err := runCheckSchema3496(t, map[string]string{"NodeCheckSchema": esc}, checkSchemaNodeID3496)
+	if err != nil || strings.ContainsRune(text, 0x1b) {
+		t.Fatalf("err=%v: an escape reached the terminal: %q", err, text)
 	}
 }

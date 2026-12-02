@@ -46,7 +46,8 @@ The answer is one of three statuses:
                   NO_OBJECT_TYPE (the node has no object type)
 
 Exit codes: 0 for any status; with --fail-on-violation, 5 on VIOLATES only
-(NOT_APPLICABLE stays 0: nothing was found wrong, and nothing was checked);
+(NOT_APPLICABLE stays 0: nothing was found wrong, and nothing was checked); with
+the flag, a status this CLI does not know exits 1 rather than passing;
 4 when the node is missing or you cannot read it (the server does not say
 which); 2 when the server does not know this check (the CLI and server are out
 of sync). There is no fallback to a whole-memory scan.
@@ -72,6 +73,11 @@ printed as the server sent it and never as conforming.`,
 				return api.MapError(err)
 			}
 			c := resp.CheckNodeSchema
+			if c == nil {
+				// The field is non-null, so no verdict and no error is a broken
+				// answer, not a pass and not a missing node.
+				return exitcode.Newf(exitcode.Error, "the server answered with no schema-check verdict for this node; nothing was checked")
+			}
 			dto := checkSchemaDTO{NodeID: c.NodeId, NodeLoc: c.NodeLoc, NodeURN: c.NodeUrn, Status: string(c.Status), Violation: c.Violation}
 			if c.NotApplicableReason != nil {
 				r := string(*c.NotApplicableReason)
@@ -80,8 +86,15 @@ printed as the server sent it and never as conforming.`,
 			if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error { return renderCheckSchema(w, dto) }); err != nil {
 				return err
 			}
-			if failOnViolation && c.Status == gen.NodeSchemaCheckStatusViolates {
-				return exitcode.Silent(exitcode.Conflict)
+			if failOnViolation {
+				switch c.Status {
+				case gen.NodeSchemaCheckStatusViolates:
+					return exitcode.Silent(exitcode.Conflict)
+				case gen.NodeSchemaCheckStatusConforms, gen.NodeSchemaCheckStatusNotApplicable:
+				default:
+					// Fail closed: a gate must not pass on a status it cannot read.
+					return exitcode.Newf(exitcode.Error, "--fail-on-violation cannot judge the status %q (not one this CLI knows); update the CLI", output.SafeLine(string(c.Status), 64))
+				}
 			}
 			return nil
 		},

@@ -5631,7 +5631,8 @@ means the check did not run: it is never conformance, and the text form says so.
 status this CLI does not know is printed as sent, never as conforming.
 
 Exit 0 for every status. `--fail-on-violation` exits 5 on `VIOLATES` only
-(NOT_APPLICABLE and CONFORMS stay 0). A missing or unreadable node is exit 4 with
+(NOT_APPLICABLE and CONFORMS stay 0); with the flag a status this CLI does not know
+exits 1 (fail closed), and a null verdict from the server is always exit 1. A missing or unreadable node is exit 4 with
 the server's sentence (the server does not say which). A server without the query
 is reported as CLI/server schema skew (exit 2); there is no fallback to
 `validateMemory`.
