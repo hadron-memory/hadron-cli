@@ -16,6 +16,7 @@ hadron_agent_tasks
 hadron_amend_question
 hadron_answer_question
 hadron_ask_question
+hadron_check_node_schema
 hadron_child_runs
 hadron_create_app_memory
 hadron_create_comment

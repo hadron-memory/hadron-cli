@@ -232,6 +232,7 @@ Maintainers
 	cmd.AddCommand(newCmdOpen(f))
 	cmd.AddCommand(newCmdNext(f))
 	cmd.AddCommand(newCmdAuthoringCheck(f))
+	cmd.AddCommand(newCmdCheckSchema(f))
 	cmd.AddCommand(newCmdAdd(f))
 	cmd.AddCommand(newCmdUpdate(f))
 	cmd.AddCommand(newCmdSetProperties(f))
