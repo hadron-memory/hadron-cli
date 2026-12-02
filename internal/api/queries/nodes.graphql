@@ -10,6 +10,7 @@
 # The server treats an omitted NodeFilter field as "no constraint"; nil
 # pointers must therefore be omitted, not sent as null — hence the per-field
 # omitempty annotations mirroring nodes.graphql's NodeInput contract.
+# @genqlient(for: "NodeFilter.allNodeTypes", omitempty: true)
 # @genqlient(for: "NodeFilter.memoryRefs", omitempty: true)
 # @genqlient(for: "NodeFilter.approvalState", omitempty: true)
 # @genqlient(for: "NodeFilter.minted", omitempty: true)
@@ -93,6 +94,7 @@ query FindNodes(
 }
 
 # Opt-in document: omitted listings never name this provider-new field.
+# @genqlient(for: "NodeFilter.allNodeTypes", omitempty: true)
 # @genqlient(for: "NodeFilter.hasOpenThreads", omitempty: true)
 query FindNodesWithCommentSummary(
   # @genqlient(omitempty: true)

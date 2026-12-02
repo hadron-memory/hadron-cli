@@ -26,6 +26,7 @@ func newCmdTeamTaskClone(f *cmdutil.Factory) *cobra.Command {
 	var owner, properties, requireRole, familyIn, familyNotIn, modelGroupIn, modelGroupNotIn, minTier string
 	var tags, refs, excludeWorkers []string
 	var priority int
+	var finishWithChild bool
 	var noParent, closeSession, noCloseSession, project, isProject, clearTags, clearRefs, clearProperties, clearRequirements bool
 	cmd := &cobra.Command{
 		Use:   "clone <task>",
@@ -292,6 +293,9 @@ status; --json returns the task with its warnings list, as
 			} else if flags.Changed("no-close-session") {
 				input.CloseSessionWhenDone = boolPtr(!noCloseSession)
 			}
+			if flags.Changed("finish-with-child") {
+				input.FinishWithChild = boolPtr(finishWithChild)
+			}
 			// parentTaskRef is three-state: omitted keeps the source's parent, an
 			// id names another, an explicit null means none.
 			switch {
@@ -304,6 +308,11 @@ status; --json returns the task with its warnings list, as
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
+			}
+			if flags.Changed("finish-with-child") {
+				if err := requireFinishWithChild(cmd.Context(), client); err != nil {
+					return err
+				}
 			}
 			mctx, sink := api.WithWarningSink(cmd.Context())
 			resp, err := gen.AgentTaskClone(mctx, client, ref, &input)
@@ -341,6 +350,7 @@ status; --json returns the task with its warnings list, as
 	cmd.Flags().StringVar(&finishBy, "finish-by", "", "RFC 3339 deadline to finish by")
 	cmd.Flags().StringVar(&parent, "parent", "", "another parent task (same App) instead of the source's")
 	cmd.Flags().BoolVar(&noParent, "no-parent", false, "no parent: a root under AT0 (sends parentTaskRef null)")
+	cmd.Flags().BoolVar(&finishWithChild, "finish-with-child", false, finishWithChildHelp)
 	cmd.Flags().BoolVar(&closeSession, "close-session", false, "finishing or cancelling asks the assignee to end its worker session")
 	cmd.Flags().BoolVar(&noCloseSession, "no-close-session", false, "finishing or cancelling does not ask the assignee to end its worker session")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "a tag, repeatable; --tag replaces the whole copied list")

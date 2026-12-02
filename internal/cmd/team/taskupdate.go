@@ -39,7 +39,7 @@ func newCmdTeamTaskUpdate(f *cmdutil.Factory) *cobra.Command {
 	var tags, excludeWorkers, refs []string
 	var clearRefs bool
 	var clearDescription, clearTags, clearRequirements, clearStartBy, clearFinishBy, clearProperties bool
-	var closeSession, noCloseSession bool
+	var closeSession, noCloseSession, finishWithChild bool
 	var rawInstruction string
 	cmd := &cobra.Command{
 		Use:   "update <task> [flags]",
@@ -112,7 +112,7 @@ even beside those, the whole edit is refused (TASK_NOT_OWNER) and nothing
 changes. The assignee's reference edit needs a server released
 on or after 2026-11-08; an older server refuses it with TASK_NOT_OWNER.
 A finished or cancelled task refuses (TASK_ENDED). An edit is not progress and does not clear
-a stall alarm. Success prints the task as task get does; --json returns it.
+a stall alarm. Success prints the task; --json returns it. The finish-with-child choice is shown by task get.
 
 ` + taskInstructionHelpShort(taskInstructionFloor),
 		Example: `  # fix a title and clear the description
@@ -139,7 +139,7 @@ a stall alarm. Success prints the task as task get does; --json returns it.
 			anyField := fl.Changed("title") || fl.Changed("description") || clearDescription ||
 				fl.Changed("tag") || clearTags || fl.Changed("ref") || clearRefs || reqNamed || clearRequirements ||
 				fl.Changed("start-by") || clearStartBy || fl.Changed("finish-by") || clearFinishBy || fl.Changed("close-session") || fl.Changed("no-close-session") ||
-				fl.Changed("properties") || clearProperties
+				fl.Changed("properties") || clearProperties || fl.Changed("finish-with-child")
 			if !anyField {
 				return usage("pass at least one field flag to change (--title, --description, --tag, --ref, --require-role, --start-by, --finish-by, --close-session, or a --clear-…); nothing was sent")
 			}
@@ -255,6 +255,9 @@ a stall alarm. Success prints the task as task get does; --json returns it.
 				}
 				input.FinishBy = mustJSON(finishBy)
 			}
+			if fl.Changed("finish-with-child") {
+				input.FinishWithChild = boolPtr(finishWithChild)
+			}
 			if closeSession {
 				input.CloseSessionWhenDone = boolPtr(true)
 			} else if noCloseSession {
@@ -274,6 +277,11 @@ a stall alarm. Success prints the task as task get does; --json returns it.
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
+			}
+			if fl.Changed("finish-with-child") {
+				if err := requireFinishWithChild(cmd.Context(), client); err != nil {
+					return err
+				}
 			}
 			var fields gen.AgentTaskFields
 			if claim != nil {
@@ -323,6 +331,7 @@ a stall alarm. Success prints the task as task get does; --json returns it.
 	cmd.Flags().BoolVar(&clearStartBy, "clear-start-by", false, "remove the explicit start-by")
 	cmd.Flags().StringVar(&finishBy, "finish-by", "", "RFC 3339 deadline to finish by; server validates it against now and start-by")
 	cmd.Flags().BoolVar(&clearFinishBy, "clear-finish-by", false, "clear the finish deadline and restore ordinary stall windows")
+	cmd.Flags().BoolVar(&finishWithChild, "finish-with-child", false, finishWithChildHelp)
 	cmd.Flags().BoolVar(&closeSession, "close-session", false, "ask the assignee's session to end when the task finishes or is cancelled")
 	cmd.Flags().BoolVar(&noCloseSession, "no-close-session", false, "state that the session should not end with the task")
 	cmd.Flags().StringVar(&properties, "properties", "", "the task's own JSON object, or @file; replaces the whole value")

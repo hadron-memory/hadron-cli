@@ -6,6 +6,7 @@ package team
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"github.com/Khan/genqlient/graphql"
 	"github.com/spf13/cobra"
 
+	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
@@ -106,7 +108,7 @@ func newCmdTeamTaskGet(f *cmdutil.Factory) *cobra.Command {
 		Use:   "get <taskId>",
 		Short: "Show one task",
 		Long: `Show one task: its status, owner, assignee, priority, blocked state, the
-project marker, the close-session choice, its result once finished, the
+project marker, the close-session and finish-with-child choices, its result once finished, the
 first 20 dependencies in each direction (total/hasMore included;
 ` + "`task dependencies`" + ` pages the rest) and its clone links. Check it before a
 lifecycle command to see what the task allows (the table in
@@ -130,6 +132,8 @@ Apps): then use an id, --app, or a qualified handle such as
 hrn:agenttask:acme.com:eng-team:AT1.2. A task you may not read answers "not
 found", exit 4, exactly like a missing one (no existence oracle).
 
+On a server without finish-with-child, the choice is unknown (null in JSON).
+
 Text output neutralises terminal controls and bounds displayed values. Multiline
 values keep line breaks with indented continuations; --json carries complete,
 original values.`,
@@ -148,7 +152,25 @@ original values.`,
 				return err
 			}
 			resp, err := gen.AgentTaskGet(cmd.Context(), client, taskId, clonesLimit, clonesOffset)
-			if err != nil {
+			knownFinishWithChild := true
+			if api.IsFrameworkValidationOnlyFor(err, "finishWithChild") {
+				legacy, legacyErr := gen.AgentTaskGetLegacy(cmd.Context(), client, taskId, clonesLimit, clonesOffset)
+				if legacyErr != nil {
+					return mapTaskError(legacyErr)
+				}
+				knownFinishWithChild = false
+				resp = &gen.AgentTaskGetResponse{}
+				if legacy.AgentTask != nil {
+					b, marshalErr := json.Marshal(legacy.AgentTask)
+					if marshalErr != nil {
+						return marshalErr
+					}
+					resp.AgentTask = &gen.AgentTaskGetAgentTask{}
+					if err := json.Unmarshal(b, resp.AgentTask); err != nil {
+						return err
+					}
+				}
+			} else if err != nil {
 				return mapTaskError(err)
 			}
 			if resp.AgentTask == nil {
@@ -159,6 +181,9 @@ original values.`,
 				return err
 			}
 			detail := taskDetailDTO{taskDTO: base}
+			if knownFinishWithChild {
+				detail.FinishWithChild = boolPtr(resp.AgentTask.FinishWithChild)
+			}
 			if src := resp.AgentTask.ClonedFrom; src != nil {
 				detail.ClonedFrom = &taskDependencyDTO{ID: src.Id, Handle: src.Handle, Title: src.Title, Status: string(src.Status)}
 			}
@@ -170,6 +195,16 @@ original values.`,
 			}
 			return output.Write(f.IOStreams, f.JSON, detail, func(w io.Writer) error {
 				if err := renderTaskDetail(w, detail.taskDTO); err != nil {
+					return err
+				}
+				choice := "unknown (older server)"
+				if detail.FinishWithChild != nil {
+					choice = "no"
+				}
+				if detail.FinishWithChild != nil && *detail.FinishWithChild {
+					choice = "yes"
+				}
+				if _, err := fmt.Fprintf(w, "  finish with child: %s\n", choice); err != nil {
 					return err
 				}
 				return renderCloneLinks(w, detail)
@@ -185,8 +220,9 @@ original values.`,
 // (cli#1565). Other task commands keep taskDTO, so their shape does not move.
 type taskDetailDTO struct {
 	taskDTO
-	ClonedFrom *taskDependencyDTO     `json:"clonedFrom"`
-	Clones     *taskDependencyPageDTO `json:"clones"`
+	FinishWithChild *bool                  `json:"finishWithChild"`
+	ClonedFrom      *taskDependencyDTO     `json:"clonedFrom"`
+	Clones          *taskDependencyPageDTO `json:"clones"`
 }
 
 // renderCloneLinks prints the clone links after the task detail. "replaces"

@@ -8,6 +8,7 @@
 # The server treats an omitted NodeFilter field as "no constraint"; nil
 # pointers must therefore be omitted, not sent as null — same contract as
 # nodes.graphql.
+# @genqlient(for: "NodeFilter.allNodeTypes", omitempty: true)
 # @genqlient(for: "NodeFilter.memoryRefs", omitempty: true)
 # @genqlient(for: "NodeFilter.approvalState", omitempty: true)
 # @genqlient(for: "NodeFilter.minted", omitempty: true)
