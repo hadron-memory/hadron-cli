@@ -270,3 +270,30 @@ func TestTemplateAlarmReasonsHintAndRefusal3582(t *testing.T) {
 		t.Fatalf("server refusal must reach the user verbatim: %v", err)
 	}
 }
+
+// TickerPatch is one generated type shared by UpdateTicker and UpdateTickerInstructed
+// (--instruction): the instructed operation must keep the same tri-state, or a
+// clear is dropped (an empty list omitted) or an omission is sent as null.
+func TestTickerAlarmReasonsInstructedUpdateWire3582(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--clear-alarm-reasons"}, `[]`},
+		{[]string{"--alarm-reasons", "alarm:stall.no-progress"}, `["alarm:stall.no-progress"]`},
+		{[]string{"--name", "renamed"}, "<absent>"},
+	} {
+		c := tk2773Case{"update", "UpdateTicker", "UpdateTickerInstructed", "updateTicker", tickerWithAlarms3582, append([]string{"ticker", "update", tickerRef}, tc.args...)}
+		captured, err := tk2773Run(t, c, "--instruction", tk2773Claim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var v struct{ Input map[string]any }
+		if err := json.Unmarshal(captured["UpdateTickerInstructed"], &v); err != nil {
+			t.Fatalf("%v: %s", tc.args, captured["UpdateTickerInstructed"])
+		}
+		if got := wire3582(t, v.Input, "alarmReasons"); got != tc.want {
+			t.Fatalf("%v: want %s got %s", tc.args, tc.want, got)
+		}
+	}
+}
