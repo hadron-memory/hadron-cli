@@ -334,6 +334,8 @@ query RecoverWorker($ref: ID!) {
     appId
     # The worker's working memory (null until provisioned, or withheld).
     memoryId
+    # cli#3584: the platform's one derivation of the worker's last activity (null: never bound, or masked).
+    lastActiveAt
   }
 }
 

@@ -3374,8 +3374,15 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   (cli#3346, cli#3366).
   It sends NO `X-Hadron-Session` header, so it records no heartbeat, never
   acknowledges, never advances the watermark (`team chat mark-read` does) and
-  never makes a session live. `--json` shape (keys always present):
-  `{bootPrompt, worker:{id,urn,name,role,appId}, session:{id,startedAt,server,open,endedAt},
+  never makes a session live. **The text read is shorter than `--json` (cli#3584):**
+  the state note prints whole, so the `## Standing directions` section appears once, byte for byte
+  (`--json` still carries `standingDirections`); one `note:` line says when the state note is older than
+  the worker's `lastActiveAt` (work in between may be on no task or node; nothing is printed when the
+  note is as new, or a time is unknown); and mentions print as a count and `#first to #last` seq range
+  (`N or more` on a full page) plus `hadron team chat read --mentions-me --since <watermark> --all` (a bare `chat read` is the newest page, not the unread one), never a body, with
+  `read mark is N behind the channel head` past 500. `--json` still lists the mention items.
+  `--json` shape (keys always present):
+  `{bootPrompt, worker:{id,urn,name,role,appId,lastActiveAt}, session:{id,startedAt,server,open,endedAt},
   tasks:[{id,handle,status,priority,title,blocked,waitingOnChildren,parentTaskId}],
   tasksMore, stateNote:{urn,updatedAt,content}|null, standingDirections:string|null,
   mentions:{watermark,head,items:[chat message DTO, oldest first],more},
@@ -5482,7 +5489,10 @@ needs a host that carries it out; no host this CLI runs does (the handler was
 removed, cli#3017).
 
 `agent create|update --open-task-limit <N>` (cli#3564, hadron-server#5769,
-cor:agt:060:05) sets how many open tasks a worker of the Agent may hold at once:
+cor:agt:060:05) sets how many open tasks the platform's matcher lets one worker of the Agent hold at once.
+It bounds the matcher only: an assigner may still assign a task directly to a worker that holds others.
+It is not a cap on assignment (that rule is Proposed in cor:agt:060:05, for the
+product owner to confirm; the server schema already states it). The value is
 a whole number from 1 to 100, the server default 1 on create. Omitted sends no
 variable (preserves on update, 1 on create); an explicit value, `0` included, is
 sent as given and the CLI adds no range check, so an out-of-range value reaches
