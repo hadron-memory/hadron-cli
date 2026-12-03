@@ -315,7 +315,8 @@ func TestTemplateWritesSessionStatusReadIsNotATargetLookup3623(t *testing.T) {
 		"open":   `{"data":{"session":{"id":"s-new","endedAt":null,"endReason":null}}}`,
 		"failed": `{"errors":[{"message":"unavailable","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`,
 	}
-	for status, answer := range answers {
+	for _, status := range []string{"open", "failed"} {
+		answer := answers[status]
 		for _, w := range templateWrites3623() {
 			t.Run(status+"/"+w.name, func(t *testing.T) {
 				dir := teamGitDir(t)

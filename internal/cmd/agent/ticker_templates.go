@@ -89,7 +89,10 @@ const (
 // person's delete going out of what is now a worker's worktree (Joost, LOCAL P2
 // at 9e9522c8). A binding that cannot be read, is incomplete or names another
 // server is an error (exit 2, nothing sent), now or at the guard. It never
-// falls back to the person once a binding exists.
+// falls back to the person once a binding exists. The re-check narrows the
+// bind-after-check window to the instant between it and the send; it cannot
+// close it (a binding written in that instant is not seen), as for the bound
+// guard's re-verification.
 func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.WorkerWriteContext, error) {
 	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, templateWriteSubject, templateWriteRemedy)
 	if err != nil || wctx != nil {
