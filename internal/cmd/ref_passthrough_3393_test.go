@@ -48,12 +48,16 @@ func (o *refObserver3393) wrap(next http.Handler) http.Handler {
 			return
 		}
 		raw, readErr := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(raw))
 		if readErr != nil {
+			// One fault, one problem: the bytes read so far are truncated, so decoding them would
+			// record a second problem for the same fault (cli#3592 item 2).
 			o.mu.Lock()
 			o.bad = append(o.bad, fmt.Sprintf("request body does not read: %v", readErr))
 			o.mu.Unlock()
+			next.ServeHTTP(w, r)
+			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(raw))
 		var body struct {
 			OperationName string          `json:"operationName"`
 			Variables     json.RawMessage `json:"variables"`
