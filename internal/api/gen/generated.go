@@ -25703,6 +25703,8 @@ func (v *AppAgentRosterResponse) GetApp() *AppAgentRosterApp { return v.App }
 type AppDeliverySettingsFields struct {
 	// #2755: a worker's due wake left unacknowledged this long raises the dark-worker alarm. Whole seconds, 300..86400; default 1800. Independent of stuckWindowSeconds.
 	DarkAlarmWindowSeconds int `json:"darkAlarmWindowSeconds"`
+	// #5735: a host with a worker's due wake waiting this long, that acknowledged no delivery in that time, raises the host-delivery alarm (alarm.host-delivery). Whole seconds, 300..86400; default 600. Independent of darkAlarmWindowSeconds.
+	HostAlarmWindowSeconds int `json:"hostAlarmWindowSeconds"`
 	// The existing ticker cadence floor and wake-rate ceiling, also the batching window. Changing it affects ticker cadence. DEPRECATED (#2138): push batching is superseded by channel checks; kept readable, no new consumer.
 	BatchWindowSeconds int `json:"batchWindowSeconds"`
 	// Whole seconds, 1..86400; default 600. DEPRECATED (#2138): superseded by channel checks.
@@ -25717,6 +25719,9 @@ type AppDeliverySettingsFields struct {
 
 // GetDarkAlarmWindowSeconds returns AppDeliverySettingsFields.DarkAlarmWindowSeconds, and is useful for accessing the field via an interface.
 func (v *AppDeliverySettingsFields) GetDarkAlarmWindowSeconds() int { return v.DarkAlarmWindowSeconds }
+
+// GetHostAlarmWindowSeconds returns AppDeliverySettingsFields.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *AppDeliverySettingsFields) GetHostAlarmWindowSeconds() int { return v.HostAlarmWindowSeconds }
 
 // GetBatchWindowSeconds returns AppDeliverySettingsFields.BatchWindowSeconds, and is useful for accessing the field via an interface.
 func (v *AppDeliverySettingsFields) GetBatchWindowSeconds() int { return v.BatchWindowSeconds }
@@ -113028,6 +113033,11 @@ func (v *TeamDeliverySettingsAppDeliverySettings) GetDarkAlarmWindowSeconds() in
 	return v.AppDeliverySettingsFields.DarkAlarmWindowSeconds
 }
 
+// GetHostAlarmWindowSeconds returns TeamDeliverySettingsAppDeliverySettings.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *TeamDeliverySettingsAppDeliverySettings) GetHostAlarmWindowSeconds() int {
+	return v.AppDeliverySettingsFields.HostAlarmWindowSeconds
+}
+
 // GetBatchWindowSeconds returns TeamDeliverySettingsAppDeliverySettings.BatchWindowSeconds, and is useful for accessing the field via an interface.
 func (v *TeamDeliverySettingsAppDeliverySettings) GetBatchWindowSeconds() int {
 	return v.AppDeliverySettingsFields.BatchWindowSeconds
@@ -113081,6 +113091,8 @@ func (v *TeamDeliverySettingsAppDeliverySettings) UnmarshalJSON(b []byte) error 
 type __premarshalTeamDeliverySettingsAppDeliverySettings struct {
 	DarkAlarmWindowSeconds int `json:"darkAlarmWindowSeconds"`
 
+	HostAlarmWindowSeconds int `json:"hostAlarmWindowSeconds"`
+
 	BatchWindowSeconds int `json:"batchWindowSeconds"`
 
 	BusyDelaySeconds int `json:"busyDelaySeconds"`
@@ -113104,6 +113116,7 @@ func (v *TeamDeliverySettingsAppDeliverySettings) __premarshalJSON() (*__premars
 	var retval __premarshalTeamDeliverySettingsAppDeliverySettings
 
 	retval.DarkAlarmWindowSeconds = v.AppDeliverySettingsFields.DarkAlarmWindowSeconds
+	retval.HostAlarmWindowSeconds = v.AppDeliverySettingsFields.HostAlarmWindowSeconds
 	retval.BatchWindowSeconds = v.AppDeliverySettingsFields.BatchWindowSeconds
 	retval.BusyDelaySeconds = v.AppDeliverySettingsFields.BusyDelaySeconds
 	retval.StuckWindowSeconds = v.AppDeliverySettingsFields.StuckWindowSeconds
@@ -113145,6 +113158,11 @@ type TeamDeliverySettingsSetInstructedSetAppDeliverySettings struct {
 // GetDarkAlarmWindowSeconds returns TeamDeliverySettingsSetInstructedSetAppDeliverySettings.DarkAlarmWindowSeconds, and is useful for accessing the field via an interface.
 func (v *TeamDeliverySettingsSetInstructedSetAppDeliverySettings) GetDarkAlarmWindowSeconds() int {
 	return v.AppDeliverySettingsFields.DarkAlarmWindowSeconds
+}
+
+// GetHostAlarmWindowSeconds returns TeamDeliverySettingsSetInstructedSetAppDeliverySettings.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *TeamDeliverySettingsSetInstructedSetAppDeliverySettings) GetHostAlarmWindowSeconds() int {
+	return v.AppDeliverySettingsFields.HostAlarmWindowSeconds
 }
 
 // GetBatchWindowSeconds returns TeamDeliverySettingsSetInstructedSetAppDeliverySettings.BatchWindowSeconds, and is useful for accessing the field via an interface.
@@ -113200,6 +113218,8 @@ func (v *TeamDeliverySettingsSetInstructedSetAppDeliverySettings) UnmarshalJSON(
 type __premarshalTeamDeliverySettingsSetInstructedSetAppDeliverySettings struct {
 	DarkAlarmWindowSeconds int `json:"darkAlarmWindowSeconds"`
 
+	HostAlarmWindowSeconds int `json:"hostAlarmWindowSeconds"`
+
 	BatchWindowSeconds int `json:"batchWindowSeconds"`
 
 	BusyDelaySeconds int `json:"busyDelaySeconds"`
@@ -113223,6 +113243,7 @@ func (v *TeamDeliverySettingsSetInstructedSetAppDeliverySettings) __premarshalJS
 	var retval __premarshalTeamDeliverySettingsSetInstructedSetAppDeliverySettings
 
 	retval.DarkAlarmWindowSeconds = v.AppDeliverySettingsFields.DarkAlarmWindowSeconds
+	retval.HostAlarmWindowSeconds = v.AppDeliverySettingsFields.HostAlarmWindowSeconds
 	retval.BatchWindowSeconds = v.AppDeliverySettingsFields.BatchWindowSeconds
 	retval.BusyDelaySeconds = v.AppDeliverySettingsFields.BusyDelaySeconds
 	retval.StuckWindowSeconds = v.AppDeliverySettingsFields.StuckWindowSeconds
@@ -113253,6 +113274,11 @@ type TeamDeliverySettingsSetSetAppDeliverySettings struct {
 // GetDarkAlarmWindowSeconds returns TeamDeliverySettingsSetSetAppDeliverySettings.DarkAlarmWindowSeconds, and is useful for accessing the field via an interface.
 func (v *TeamDeliverySettingsSetSetAppDeliverySettings) GetDarkAlarmWindowSeconds() int {
 	return v.AppDeliverySettingsFields.DarkAlarmWindowSeconds
+}
+
+// GetHostAlarmWindowSeconds returns TeamDeliverySettingsSetSetAppDeliverySettings.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *TeamDeliverySettingsSetSetAppDeliverySettings) GetHostAlarmWindowSeconds() int {
+	return v.AppDeliverySettingsFields.HostAlarmWindowSeconds
 }
 
 // GetBatchWindowSeconds returns TeamDeliverySettingsSetSetAppDeliverySettings.BatchWindowSeconds, and is useful for accessing the field via an interface.
@@ -113308,6 +113334,8 @@ func (v *TeamDeliverySettingsSetSetAppDeliverySettings) UnmarshalJSON(b []byte) 
 type __premarshalTeamDeliverySettingsSetSetAppDeliverySettings struct {
 	DarkAlarmWindowSeconds int `json:"darkAlarmWindowSeconds"`
 
+	HostAlarmWindowSeconds int `json:"hostAlarmWindowSeconds"`
+
 	BatchWindowSeconds int `json:"batchWindowSeconds"`
 
 	BusyDelaySeconds int `json:"busyDelaySeconds"`
@@ -113331,6 +113359,7 @@ func (v *TeamDeliverySettingsSetSetAppDeliverySettings) __premarshalJSON() (*__p
 	var retval __premarshalTeamDeliverySettingsSetSetAppDeliverySettings
 
 	retval.DarkAlarmWindowSeconds = v.AppDeliverySettingsFields.DarkAlarmWindowSeconds
+	retval.HostAlarmWindowSeconds = v.AppDeliverySettingsFields.HostAlarmWindowSeconds
 	retval.BatchWindowSeconds = v.AppDeliverySettingsFields.BatchWindowSeconds
 	retval.BusyDelaySeconds = v.AppDeliverySettingsFields.BusyDelaySeconds
 	retval.StuckWindowSeconds = v.AppDeliverySettingsFields.StuckWindowSeconds
@@ -151168,6 +151197,7 @@ type __TeamDeliverySettingsSetInput struct {
 	StuckWindowSeconds     *int   `json:"stuckWindowSeconds,omitempty"`
 	CheckPeriodSeconds     *int   `json:"checkPeriodSeconds,omitempty"`
 	DarkAlarmWindowSeconds *int   `json:"darkAlarmWindowSeconds,omitempty"`
+	HostAlarmWindowSeconds *int   `json:"hostAlarmWindowSeconds,omitempty"`
 	FailedChecksToOverdue  *int   `json:"failedChecksToOverdue,omitempty"`
 }
 
@@ -151191,6 +151221,11 @@ func (v *__TeamDeliverySettingsSetInput) GetDarkAlarmWindowSeconds() *int {
 	return v.DarkAlarmWindowSeconds
 }
 
+// GetHostAlarmWindowSeconds returns __TeamDeliverySettingsSetInput.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *__TeamDeliverySettingsSetInput) GetHostAlarmWindowSeconds() *int {
+	return v.HostAlarmWindowSeconds
+}
+
 // GetFailedChecksToOverdue returns __TeamDeliverySettingsSetInput.FailedChecksToOverdue, and is useful for accessing the field via an interface.
 func (v *__TeamDeliverySettingsSetInput) GetFailedChecksToOverdue() *int {
 	return v.FailedChecksToOverdue
@@ -151204,6 +151239,7 @@ type __TeamDeliverySettingsSetInstructedInput struct {
 	StuckWindowSeconds     *int                 `json:"stuckWindowSeconds,omitempty"`
 	CheckPeriodSeconds     *int                 `json:"checkPeriodSeconds,omitempty"`
 	DarkAlarmWindowSeconds *int                 `json:"darkAlarmWindowSeconds,omitempty"`
+	HostAlarmWindowSeconds *int                 `json:"hostAlarmWindowSeconds,omitempty"`
 	FailedChecksToOverdue  *int                 `json:"failedChecksToOverdue,omitempty"`
 	Instruction            *ActInstructionInput `json:"instruction,omitempty"`
 }
@@ -151234,6 +151270,11 @@ func (v *__TeamDeliverySettingsSetInstructedInput) GetCheckPeriodSeconds() *int 
 // GetDarkAlarmWindowSeconds returns __TeamDeliverySettingsSetInstructedInput.DarkAlarmWindowSeconds, and is useful for accessing the field via an interface.
 func (v *__TeamDeliverySettingsSetInstructedInput) GetDarkAlarmWindowSeconds() *int {
 	return v.DarkAlarmWindowSeconds
+}
+
+// GetHostAlarmWindowSeconds returns __TeamDeliverySettingsSetInstructedInput.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *__TeamDeliverySettingsSetInstructedInput) GetHostAlarmWindowSeconds() *int {
+	return v.HostAlarmWindowSeconds
 }
 
 // GetFailedChecksToOverdue returns __TeamDeliverySettingsSetInstructedInput.FailedChecksToOverdue, and is useful for accessing the field via an interface.
@@ -197802,6 +197843,7 @@ query TeamDeliverySettings ($appRef: String!) {
 }
 fragment AppDeliverySettingsFields on AppDeliverySettings {
 	darkAlarmWindowSeconds
+	hostAlarmWindowSeconds
 	batchWindowSeconds
 	busyDelaySeconds
 	stuckWindowSeconds
@@ -197837,13 +197879,14 @@ func TeamDeliverySettings(
 
 // The mutation executed by TeamDeliverySettingsSet.
 const TeamDeliverySettingsSet_Operation = `
-mutation TeamDeliverySettingsSet ($appRef: String!, $batchWindowSeconds: Int, $busyDelaySeconds: Int, $stuckWindowSeconds: Int, $checkPeriodSeconds: Int, $darkAlarmWindowSeconds: Int, $failedChecksToOverdue: Int) {
-	setAppDeliverySettings(appRef: $appRef, input: {batchWindowSeconds:$batchWindowSeconds,busyDelaySeconds:$busyDelaySeconds,stuckWindowSeconds:$stuckWindowSeconds,checkPeriodSeconds:$checkPeriodSeconds,darkAlarmWindowSeconds:$darkAlarmWindowSeconds,failedChecksToOverdue:$failedChecksToOverdue}) {
+mutation TeamDeliverySettingsSet ($appRef: String!, $batchWindowSeconds: Int, $busyDelaySeconds: Int, $stuckWindowSeconds: Int, $checkPeriodSeconds: Int, $darkAlarmWindowSeconds: Int, $hostAlarmWindowSeconds: Int, $failedChecksToOverdue: Int) {
+	setAppDeliverySettings(appRef: $appRef, input: {batchWindowSeconds:$batchWindowSeconds,busyDelaySeconds:$busyDelaySeconds,stuckWindowSeconds:$stuckWindowSeconds,checkPeriodSeconds:$checkPeriodSeconds,darkAlarmWindowSeconds:$darkAlarmWindowSeconds,hostAlarmWindowSeconds:$hostAlarmWindowSeconds,failedChecksToOverdue:$failedChecksToOverdue}) {
 		... AppDeliverySettingsFields
 	}
 }
 fragment AppDeliverySettingsFields on AppDeliverySettings {
 	darkAlarmWindowSeconds
+	hostAlarmWindowSeconds
 	batchWindowSeconds
 	busyDelaySeconds
 	stuckWindowSeconds
@@ -197862,6 +197905,7 @@ func TeamDeliverySettingsSet(
 	stuckWindowSeconds *int,
 	checkPeriodSeconds *int,
 	darkAlarmWindowSeconds *int,
+	hostAlarmWindowSeconds *int,
 	failedChecksToOverdue *int,
 ) (data_ *TeamDeliverySettingsSetResponse, err_ error) {
 	req_ := &graphql.Request{
@@ -197874,6 +197918,7 @@ func TeamDeliverySettingsSet(
 			StuckWindowSeconds:     stuckWindowSeconds,
 			CheckPeriodSeconds:     checkPeriodSeconds,
 			DarkAlarmWindowSeconds: darkAlarmWindowSeconds,
+			HostAlarmWindowSeconds: hostAlarmWindowSeconds,
 			FailedChecksToOverdue:  failedChecksToOverdue,
 		},
 	}
@@ -197892,13 +197937,14 @@ func TeamDeliverySettingsSet(
 
 // The mutation executed by TeamDeliverySettingsSetInstructed.
 const TeamDeliverySettingsSetInstructed_Operation = `
-mutation TeamDeliverySettingsSetInstructed ($appRef: String!, $batchWindowSeconds: Int, $busyDelaySeconds: Int, $stuckWindowSeconds: Int, $checkPeriodSeconds: Int, $darkAlarmWindowSeconds: Int, $failedChecksToOverdue: Int, $instruction: ActInstructionInput!) {
-	setAppDeliverySettings(appRef: $appRef, input: {batchWindowSeconds:$batchWindowSeconds,busyDelaySeconds:$busyDelaySeconds,stuckWindowSeconds:$stuckWindowSeconds,checkPeriodSeconds:$checkPeriodSeconds,darkAlarmWindowSeconds:$darkAlarmWindowSeconds,failedChecksToOverdue:$failedChecksToOverdue}, instruction: $instruction) {
+mutation TeamDeliverySettingsSetInstructed ($appRef: String!, $batchWindowSeconds: Int, $busyDelaySeconds: Int, $stuckWindowSeconds: Int, $checkPeriodSeconds: Int, $darkAlarmWindowSeconds: Int, $hostAlarmWindowSeconds: Int, $failedChecksToOverdue: Int, $instruction: ActInstructionInput!) {
+	setAppDeliverySettings(appRef: $appRef, input: {batchWindowSeconds:$batchWindowSeconds,busyDelaySeconds:$busyDelaySeconds,stuckWindowSeconds:$stuckWindowSeconds,checkPeriodSeconds:$checkPeriodSeconds,darkAlarmWindowSeconds:$darkAlarmWindowSeconds,hostAlarmWindowSeconds:$hostAlarmWindowSeconds,failedChecksToOverdue:$failedChecksToOverdue}, instruction: $instruction) {
 		... AppDeliverySettingsFields
 	}
 }
 fragment AppDeliverySettingsFields on AppDeliverySettings {
 	darkAlarmWindowSeconds
+	hostAlarmWindowSeconds
 	batchWindowSeconds
 	busyDelaySeconds
 	stuckWindowSeconds
@@ -197916,6 +197962,7 @@ func TeamDeliverySettingsSetInstructed(
 	stuckWindowSeconds *int,
 	checkPeriodSeconds *int,
 	darkAlarmWindowSeconds *int,
+	hostAlarmWindowSeconds *int,
 	failedChecksToOverdue *int,
 	instruction *ActInstructionInput,
 ) (data_ *TeamDeliverySettingsSetInstructedResponse, err_ error) {
@@ -197929,6 +197976,7 @@ func TeamDeliverySettingsSetInstructed(
 			StuckWindowSeconds:     stuckWindowSeconds,
 			CheckPeriodSeconds:     checkPeriodSeconds,
 			DarkAlarmWindowSeconds: darkAlarmWindowSeconds,
+			HostAlarmWindowSeconds: hostAlarmWindowSeconds,
 			FailedChecksToOverdue:  failedChecksToOverdue,
 			Instruction:            instruction,
 		},

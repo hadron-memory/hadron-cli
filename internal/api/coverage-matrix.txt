@@ -663,7 +663,7 @@ withdrawReviewVerdict  command team pr withdraw
 withdrawSecretChangeRequest  command secret change withdraw
 withdrawSigningRequest  command node signing-request withdraw
 
-[Arguments] 24: 10 gap, 14 excluded
+[Arguments] 23: 9 gap, 14 excluded
 Mutation.createAgent(openTaskLimit)  gap #3564
 Mutation.createAgentTickerTemplate(input.alarmReasons)  gap #3582: ticker alarm subscriptions
 Mutation.createApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
@@ -675,7 +675,6 @@ Mutation.createMemory(draftCorpus)  excluded deprecated: @deprecated: Accepted a
 Mutation.createTicker(input.alarmReasons)  gap #3582: ticker alarm subscriptions
 Mutation.mergeUsers(input.consentProof)  gap #1304
 Mutation.reportExternalTasks(instruction)  gap #3039: no --instruction flag; the gate scopes the command to a thin client with no holder claim
-Mutation.setAppDeliverySettings(input.hostAlarmWindowSeconds)  gap #3580
 Mutation.updateAgent(openTaskLimit)  gap #3564
 Mutation.updateAgentTickerTemplate(input.alarmReasons)  gap #3582: ticker alarm subscriptions
 Mutation.updateApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)

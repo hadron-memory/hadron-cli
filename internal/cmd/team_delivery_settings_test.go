@@ -9,7 +9,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-const deliverySettingsJSON = `{"darkAlarmWindowSeconds":1800,"batchWindowSeconds":120,"busyDelaySeconds":600,"stuckWindowSeconds":900,"checkPeriodSeconds":600,"failedChecksToOverdue":2}`
+const deliverySettingsJSON = `{"darkAlarmWindowSeconds":1800,"hostAlarmWindowSeconds":600,"batchWindowSeconds":120,"busyDelaySeconds":600,"stuckWindowSeconds":900,"checkPeriodSeconds":600,"failedChecksToOverdue":2}`
 
 func deliveryResponses() map[string]string {
 	r := taskResponses()

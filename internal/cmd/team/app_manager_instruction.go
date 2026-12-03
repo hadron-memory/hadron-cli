@@ -44,11 +44,11 @@ func managerWriteContext(cmd *cobra.Command, ref string, claim *gen.ActInstructi
 	ctx, _, err := instructed(cmd.Context(), "", ref)
 	return ctx, err
 }
-func setManagerDeliverySettings(ctx context.Context, client graphql.Client, ref string, batch, busy, stuck, check, dark, failed *int, claim *gen.ActInstructionInput) (*gen.TeamDeliverySettingsSetResponse, error) {
+func setManagerDeliverySettings(ctx context.Context, client graphql.Client, ref string, batch, busy, stuck, check, dark, host, failed *int, claim *gen.ActInstructionInput) (*gen.TeamDeliverySettingsSetResponse, error) {
 	if claim == nil {
-		return gen.TeamDeliverySettingsSet(ctx, client, ref, batch, busy, stuck, check, dark, failed)
+		return gen.TeamDeliverySettingsSet(ctx, client, ref, batch, busy, stuck, check, dark, host, failed)
 	}
-	r, err := gen.TeamDeliverySettingsSetInstructed(ctx, client, ref, batch, busy, stuck, check, dark, failed, claim)
+	r, err := gen.TeamDeliverySettingsSetInstructed(ctx, client, ref, batch, busy, stuck, check, dark, host, failed, claim)
 	if r == nil {
 		return nil, err
 	}

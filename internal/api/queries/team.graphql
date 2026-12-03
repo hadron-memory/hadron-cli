@@ -1503,6 +1503,7 @@ query WorkerReporting($ref: ID!) {
 # operations use the ordinary authenticated caller, not a worker attribution.
 fragment AppDeliverySettingsFields on AppDeliverySettings {
   darkAlarmWindowSeconds
+  hostAlarmWindowSeconds
   batchWindowSeconds
   busyDelaySeconds
   stuckWindowSeconds
@@ -1526,6 +1527,8 @@ mutation TeamDeliverySettingsSet(
   # @genqlient(omitempty: true)
   $darkAlarmWindowSeconds: Int
   # @genqlient(omitempty: true)
+  $hostAlarmWindowSeconds: Int
+  # @genqlient(omitempty: true)
   $failedChecksToOverdue: Int
 ) {
   setAppDeliverySettings(appRef: $appRef, input: {
@@ -1534,6 +1537,7 @@ mutation TeamDeliverySettingsSet(
     stuckWindowSeconds: $stuckWindowSeconds
     checkPeriodSeconds: $checkPeriodSeconds
     darkAlarmWindowSeconds: $darkAlarmWindowSeconds
+    hostAlarmWindowSeconds: $hostAlarmWindowSeconds
     failedChecksToOverdue: $failedChecksToOverdue
   }) { ...AppDeliverySettingsFields }
 }
