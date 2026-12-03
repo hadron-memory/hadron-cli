@@ -1,11 +1,13 @@
 package cmdutil
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 
 	urn "github.com/hadron-memory/urn-lib-go"
 
+	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
@@ -111,6 +113,16 @@ func CanonicalAppRef(what, ref string) (string, error) {
 			return u, nil
 		}
 	}
+	// A complete App URN followed by @<instance> names an App on another Hadron
+	// server (cor:urn:010:02). urn-lib-go judges it (urn-lib-go#36: the suffix
+	// must be a dotted hostname and the text before it a URN the parser accepts),
+	// and the refusal is cli#3615's one sentence, the words the server's
+	// FEDERATION_NOT_SUPPORTED gets, so a caller meets the same text whichever
+	// side refused (cli#3636). Only an App URN: a short form is no URN, and a
+	// federated ref of another type is still not an App.
+	if isFederatedAppURN(ref) {
+		return "", exitcode.Newf(exitcode.Usage, "%s: %s", what, api.FederatedRefsNotSupported)
+	}
 	// The refusals below never echo the value (cli#2876). At flag validation no
 	// secret is known to redact, so a token pasted into --app (an easy slip beside
 	// --bot-token-file) would print to the terminal, the --json envelope and any CI
@@ -125,4 +137,29 @@ func CanonicalAppRef(what, ref string) (string, error) {
 	}
 	return "", exitcode.Newf(exitcode.Usage,
 		"%s does not name an App (the value given is not shown) — expected %s", what, appRefForms)
+}
+
+// isFederatedAppURN reports whether ref is an App URN (hrn:app:/urn:app:, either
+// separator) that urn-lib-go refuses as federation-not-supported AND whose text
+// before the suffix CanonicalAppRef itself accepts as an App. The second test is
+// ours: the library's v1 grammar parses a one-atom hrn:app:<root>, which names
+// no App here, so "@<instance>" on it is not a federated App ref but the same
+// malformed ref it was without the suffix.
+func isFederatedAppURN(ref string) bool {
+	normalized := urn.NormalizeScheme(ref)
+	if !strings.HasPrefix(normalized, appPrefix) {
+		return false
+	}
+	_, err := urn.ParseUrn(normalized)
+	var pe *urn.ParseError
+	if !errors.As(err, &pe) || pe.Reason != urn.ReasonFederationNotSupported {
+		return false
+	}
+	core := strings.TrimSuffix(normalized, pe.OffendingSegment)
+	root, slug, ok := AppParts(core)
+	if !ok {
+		return false
+	}
+	_, err = urn.ComposeUrnV2("app", root, slug)
+	return err == nil
 }
