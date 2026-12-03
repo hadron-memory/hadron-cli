@@ -77,6 +77,9 @@ func requireAppSweepApply(ctx context.Context, client graphql.Client, appRef str
 		mode := "withheld"
 		if r.App.SweepMode != nil {
 			mode = string(*r.App.SweepMode)
+			if mode == "" {
+				mode = "not reported"
+			}
 		}
 		return exitcode.Newf(exitcode.Conflict, "the App's sweep mode is %s, so --apply is refused and nothing issued: a desired-state file does not override it; set it with `hadron team app sweep-mode APPLY`, or run without --apply", mode)
 	}
