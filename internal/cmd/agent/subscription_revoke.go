@@ -43,6 +43,7 @@ type subscriptionRevokeDTO struct {
 var definitiveSubscriptionRevokeRefusals = []string{
 	"UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "AGENT_NOT_FOUND", "BAD_USER_INPUT",
 	"URN_NOT_QUALIFIED", "GRAPHQL_VALIDATION_FAILED", "GRAPHQL_PARSE_FAILED",
+	"FEDERATION_NOT_SUPPORTED", // a ref to another Hadron server is refused before the write (cli#3615)
 }
 
 // subscriptionRevokeNotConfirmed is the unknown-outcome error: the revoke, or the
