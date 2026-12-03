@@ -81,17 +81,37 @@ const (
 )
 
 // templateWriteSession resolves this worktree's worker session for a template
-// write, BEFORE any request or prompt: nil when the worktree is not bound (a
-// person writes, with no session), a guard that re-verifies the binding right
-// before the mutation when it is, and an error (exit 2, nothing sent) for a
-// binding that cannot be read, is incomplete or names another server. It never
+// write, BEFORE any request or prompt, and returns the guard the write calls
+// right before its mutation (after any prompt). Bound: the guard re-verifies
+// the binding and attaches its session. Unbound (a person writes, with no
+// session): the guard re-checks that the worktree is still unbound, so a
+// binding that appeared during the prompt stops the write instead of the
+// person's delete going out of what is now a worker's worktree (Joost, LOCAL P2
+// at 9e9522c8). A binding that cannot be read, is incomplete or names another
+// server is an error (exit 2, nothing sent), now or at the guard. It never
 // falls back to the person once a binding exists.
 func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.WorkerWriteContext, error) {
-	return f.ResolveWorkerSessionIfBoundFor(ctx, templateWriteSubject, templateWriteRemedy)
+	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, templateWriteSubject, templateWriteRemedy)
+	if err != nil || wctx != nil {
+		return wctx, err
+	}
+	return func(ctx context.Context, _ ...string) (context.Context, error) {
+		now, err := f.ResolveWorkerSessionIfBoundFor(ctx, templateWriteSubject, templateWriteRemedy)
+		if err != nil {
+			return nil, err
+		}
+		if now != nil {
+			return nil, exitcode.Newf(exitcode.Usage,
+				"this worktree became bound to a worker session after %s began as yours; nothing was sent. Run it again to send it as the worker, or %s",
+				templateWriteSubject, templateWriteRemedy)
+		}
+		return ctx, nil
+	}, nil
 }
 
-// templateWriteContext is the mutation's context: the bound session when there
-// is one (re-verified now, after any prompt), else the person's plain context.
+// templateWriteContext is the mutation's context from templateWriteSession's
+// guard, run now (after any prompt): the bound session, or the person's plain
+// context once the worktree is confirmed still unbound.
 func templateWriteContext(ctx context.Context, wctx cmdutil.WorkerWriteContext) (context.Context, error) {
 	if wctx == nil {
 		return ctx, nil
