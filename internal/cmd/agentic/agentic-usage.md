@@ -6908,6 +6908,27 @@ Groups resolve live.
   lowercasing, grammar or limit checks); the server normalises, validates and
   authorizes, and the output prints what it stored. App set/clear with
   --instruction may resolve the App first; no write is retried.
+- **Worker session on `agent model-group set|delete` (cli#3624, cor:agt:080:35).**
+  They manage an Agent, so from a bound worktree each sends the bound worker
+  session on its one mutation (per call, never a default) and the server
+  refuses a worker managing an Agent: `AGENT_MANAGEMENT_WORKER_SESSION_REFUSED`,
+  exit 8, one mutation, no retry as the person. The same refusal answers a
+  missing or unreadable Agent, so the CLI looks nothing up. Outside any bound
+  worktree they run as the person (the Agent's manager) with no session. A
+  binding that cannot be trusted (unreadable, incomplete or for another server)
+  stops with exit 2 and no mutation sent (the resolver's one read of the bound
+  session's end, #914, may precede it); it never falls back to the person.
+  `delete` confirms BEFORE any request, the resolver's read included, and
+  resolves the binding afterwards. Three request-free checks guard the gap: a
+  snapshot of the binding (session, worker, App, server) before the prompt is
+  compared with one after it and again after the resolver; and the session the
+  resolver actually chose must be the approved snapshot's (or none, for an
+  unbound one), so a removed, created or replaced binding refuses (exit 2, no
+  mutation sent). They compare what each read sees; a binding that changes and
+  changes back between reads is not visible, and the actor is then the binding
+  at the resolver's read. `SESSION_NOT_LIVE` exits 5. The resolver is the
+  ticker-template writes' (cli#3623). `list` and every `app model-group`
+  command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`
   on both Agent and App set: a group that matches no one.

@@ -94,12 +94,22 @@ const (
 // close it (a binding written in that instant is not seen), as for the bound
 // guard's re-verification.
 func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.WorkerWriteContext, error) {
-	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, templateWriteSubject, templateWriteRemedy)
+	return agentWriteSession(ctx, f, templateWriteSubject, templateWriteRemedy,
+		"Run it again to send it as the worker, or "+templateWriteRemedy)
+}
+
+// agentWriteSession is templateWriteSession for any Agent-management write: subject and remedy
+// are the wording of its refusals; boundRecovery is the whole advice after "no write was sent."
+// when the worktree became bound during a prompt, because whether to rerun as the worker depends
+// on the write: the server refuses a worker for model-group set|delete (cli#3624) but the template
+// writes are the worker's own to rerun.
+func agentWriteSession(ctx context.Context, f *cmdutil.Factory, subject, remedy, boundRecovery string) (cmdutil.WorkerWriteContext, error) {
+	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
 	if err != nil || wctx != nil {
 		return wctx, err
 	}
 	return func(ctx context.Context, _ ...string) (context.Context, error) {
-		now, err := f.ResolveWorkerSessionIfBoundFor(ctx, templateWriteSubject, templateWriteRemedy)
+		now, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
 		if err != nil {
 			return nil, err
 		}
@@ -108,8 +118,8 @@ func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.Work
 		// this refusal says no WRITE was sent, not that nothing was.
 		if now != nil {
 			return nil, exitcode.Newf(exitcode.Usage,
-				"this worktree became bound to a worker session after %s began as yours; no write was sent. Run it again to send it as the worker, or %s",
-				templateWriteSubject, templateWriteRemedy)
+				"this worktree became bound to a worker session after %s began as yours; no write was sent. %s",
+				subject, boundRecovery)
 		}
 		return ctx, nil
 	}, nil
