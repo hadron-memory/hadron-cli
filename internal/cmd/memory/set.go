@@ -105,7 +105,7 @@ Apps:
   user-owned App (one with no organization) too, for its owner and each member,
   and each member creates their own. You must be a member of the App, with one
   exception: the owner of a user-owned App needs no membership row to create
-  their own memory there, but does need one to attach a memory (memory attach).
+  their own memory there or to attach a memory (memory attach).
   The memory is yours: the App's owner cannot read a member's private memory,
   and reads a personal one only if you share it with them (memory share). An
   older server refuses the create in a user-owned App: a member gets
