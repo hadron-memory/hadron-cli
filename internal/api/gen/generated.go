@@ -20991,12 +20991,14 @@ type AgentTickerTemplateFields struct {
 	TickCode       string `json:"tickCode"`
 	CadenceSeconds int    `json:"cadenceSeconds"`
 	// A timezone and weekly windows; null when none.
-	QuietHours *json.RawMessage                `json:"quietHours"`
-	Relevance  TickerRelevance                 `json:"relevance"`
-	Reasons    []TickerReason                  `json:"reasons"`
-	CreatedAt  string                          `json:"createdAt"`
-	UpdatedAt  *string                         `json:"updatedAt"`
-	Agent      *AgentTickerTemplateFieldsAgent `json:"agent"`
+	QuietHours *json.RawMessage `json:"quietHours"`
+	Relevance  TickerRelevance  `json:"relevance"`
+	Reasons    []TickerReason   `json:"reasons"`
+	// #5794: the alarm kinds that fire the ticker, canonical alarm:<event-type> strings; empty when none. A kind retired since it was stored still reads back and never matches (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10).
+	AlarmReasons []string                        `json:"alarmReasons"`
+	CreatedAt    string                          `json:"createdAt"`
+	UpdatedAt    *string                         `json:"updatedAt"`
+	Agent        *AgentTickerTemplateFieldsAgent `json:"agent"`
 }
 
 // GetId returns AgentTickerTemplateFields.Id, and is useful for accessing the field via an interface.
@@ -21025,6 +21027,9 @@ func (v *AgentTickerTemplateFields) GetRelevance() TickerRelevance { return v.Re
 
 // GetReasons returns AgentTickerTemplateFields.Reasons, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplateFields) GetReasons() []TickerReason { return v.Reasons }
+
+// GetAlarmReasons returns AgentTickerTemplateFields.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *AgentTickerTemplateFields) GetAlarmReasons() []string { return v.AlarmReasons }
 
 // GetCreatedAt returns AgentTickerTemplateFields.CreatedAt, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplateFields) GetCreatedAt() string { return v.CreatedAt }
@@ -21055,17 +21060,17 @@ func (v *AgentTickerTemplateFieldsAgent) GetName() string { return v.Name }
 
 type AgentTickerTemplateInput struct {
 	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
-	AlarmReasons   []string         `json:"alarmReasons,omitempty"`
-	CadenceSeconds int              `json:"cadenceSeconds"`
-	Name           string           `json:"name"`
-	QuietHours     *json.RawMessage `json:"quietHours,omitempty"`
+	AlarmReasons   *gqltypes.AlarmReasons `json:"alarmReasons,omitempty"`
+	CadenceSeconds int                    `json:"cadenceSeconds"`
+	Name           string                 `json:"name"`
+	QuietHours     *json.RawMessage       `json:"quietHours,omitempty"`
 	// Absent = [READ_TEAM_CHANNEL] unless alarmReasons names something. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
 
 // GetAlarmReasons returns AgentTickerTemplateInput.AlarmReasons, and is useful for accessing the field via an interface.
-func (v *AgentTickerTemplateInput) GetAlarmReasons() []string { return v.AlarmReasons }
+func (v *AgentTickerTemplateInput) GetAlarmReasons() *gqltypes.AlarmReasons { return v.AlarmReasons }
 
 // GetCadenceSeconds returns AgentTickerTemplateInput.CadenceSeconds, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplateInput) GetCadenceSeconds() int { return v.CadenceSeconds }
@@ -21085,18 +21090,18 @@ func (v *AgentTickerTemplateInput) GetRelevance() *TickerRelevance { return v.Re
 // Absent fields are unchanged. Use clearQuietHours to remove the quiet hours.
 type AgentTickerTemplatePatch struct {
 	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
-	AlarmReasons    []string         `json:"alarmReasons,omitempty"`
-	CadenceSeconds  *int             `json:"cadenceSeconds,omitempty"`
-	ClearQuietHours *bool            `json:"clearQuietHours,omitempty"`
-	Name            *string          `json:"name,omitempty"`
-	QuietHours      *json.RawMessage `json:"quietHours,omitempty"`
+	AlarmReasons    *gqltypes.AlarmReasons `json:"alarmReasons,omitempty"`
+	CadenceSeconds  *int                   `json:"cadenceSeconds,omitempty"`
+	ClearQuietHours *bool                  `json:"clearQuietHours,omitempty"`
+	Name            *string                `json:"name,omitempty"`
+	QuietHours      *json.RawMessage       `json:"quietHours,omitempty"`
 	// Absent = unchanged. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
 
 // GetAlarmReasons returns AgentTickerTemplatePatch.AlarmReasons, and is useful for accessing the field via an interface.
-func (v *AgentTickerTemplatePatch) GetAlarmReasons() []string { return v.AlarmReasons }
+func (v *AgentTickerTemplatePatch) GetAlarmReasons() *gqltypes.AlarmReasons { return v.AlarmReasons }
 
 // GetCadenceSeconds returns AgentTickerTemplatePatch.CadenceSeconds, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplatePatch) GetCadenceSeconds() *int { return v.CadenceSeconds }
@@ -21172,6 +21177,11 @@ func (v *AgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate) GetReasons
 	return v.AgentTickerTemplateFields.Reasons
 }
 
+// GetAlarmReasons returns AgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *AgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate) GetAlarmReasons() []string {
+	return v.AgentTickerTemplateFields.AlarmReasons
+}
+
 // GetCreatedAt returns AgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate.CreatedAt, and is useful for accessing the field via an interface.
 func (v *AgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate) GetCreatedAt() string {
 	return v.AgentTickerTemplateFields.CreatedAt
@@ -21231,6 +21241,8 @@ type __premarshalAgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate str
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	CreatedAt string `json:"createdAt"`
 
 	UpdatedAt *string `json:"updatedAt"`
@@ -21258,6 +21270,7 @@ func (v *AgentTickerTemplatesAgentTickerTemplatesAgentTickerTemplate) __premarsh
 	retval.QuietHours = v.AgentTickerTemplateFields.QuietHours
 	retval.Relevance = v.AgentTickerTemplateFields.Relevance
 	retval.Reasons = v.AgentTickerTemplateFields.Reasons
+	retval.AlarmReasons = v.AgentTickerTemplateFields.AlarmReasons
 	retval.CreatedAt = v.AgentTickerTemplateFields.CreatedAt
 	retval.UpdatedAt = v.AgentTickerTemplateFields.UpdatedAt
 	retval.Agent = v.AgentTickerTemplateFields.Agent
@@ -27753,6 +27766,11 @@ func (v *ApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTickerTempl
 	return v.TickerFields.Reasons
 }
 
+// GetAlarmReasons returns ApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *ApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker) GetAlarmReasons() []string {
+	return v.TickerFields.AlarmReasons
+}
+
 // GetEnabled returns ApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *ApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker) GetEnabled() bool {
 	return v.TickerFields.Enabled
@@ -27841,6 +27859,8 @@ type __premarshalApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTic
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -27880,6 +27900,7 @@ func (v *ApplyAgentTickerTemplatesApplyAgentTickerTemplatesApplyAgentTickerTempl
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -28041,6 +28062,11 @@ func (v *ApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApplyAgentT
 	return v.TickerFields.Reasons
 }
 
+// GetAlarmReasons returns ApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *ApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker) GetAlarmReasons() []string {
+	return v.TickerFields.AlarmReasons
+}
+
 // GetEnabled returns ApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *ApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApplyAgentTickerTemplatesResultCreatedAppliedTickerTemplateTickerTicker) GetEnabled() bool {
 	return v.TickerFields.Enabled
@@ -28129,6 +28155,8 @@ type __premarshalApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApp
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -28168,6 +28196,7 @@ func (v *ApplyAgentTickerTemplatesInstructedApplyAgentTickerTemplatesApplyAgentT
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -42569,6 +42598,11 @@ func (v *CreateAgentTickerTemplateCreateAgentTickerTemplate) GetReasons() []Tick
 	return v.AgentTickerTemplateFields.Reasons
 }
 
+// GetAlarmReasons returns CreateAgentTickerTemplateCreateAgentTickerTemplate.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *CreateAgentTickerTemplateCreateAgentTickerTemplate) GetAlarmReasons() []string {
+	return v.AgentTickerTemplateFields.AlarmReasons
+}
+
 // GetCreatedAt returns CreateAgentTickerTemplateCreateAgentTickerTemplate.CreatedAt, and is useful for accessing the field via an interface.
 func (v *CreateAgentTickerTemplateCreateAgentTickerTemplate) GetCreatedAt() string {
 	return v.AgentTickerTemplateFields.CreatedAt
@@ -42628,6 +42662,8 @@ type __premarshalCreateAgentTickerTemplateCreateAgentTickerTemplate struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	CreatedAt string `json:"createdAt"`
 
 	UpdatedAt *string `json:"updatedAt"`
@@ -42655,6 +42691,7 @@ func (v *CreateAgentTickerTemplateCreateAgentTickerTemplate) __premarshalJSON() 
 	retval.QuietHours = v.AgentTickerTemplateFields.QuietHours
 	retval.Relevance = v.AgentTickerTemplateFields.Relevance
 	retval.Reasons = v.AgentTickerTemplateFields.Reasons
+	retval.AlarmReasons = v.AgentTickerTemplateFields.AlarmReasons
 	retval.CreatedAt = v.AgentTickerTemplateFields.CreatedAt
 	retval.UpdatedAt = v.AgentTickerTemplateFields.UpdatedAt
 	retval.Agent = v.AgentTickerTemplateFields.Agent
@@ -49848,6 +49885,9 @@ func (v *CreateTickerCreateTicker) GetRelevance() TickerRelevance { return v.Tic
 // GetReasons returns CreateTickerCreateTicker.Reasons, and is useful for accessing the field via an interface.
 func (v *CreateTickerCreateTicker) GetReasons() []TickerReason { return v.TickerFields.Reasons }
 
+// GetAlarmReasons returns CreateTickerCreateTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *CreateTickerCreateTicker) GetAlarmReasons() []string { return v.TickerFields.AlarmReasons }
+
 // GetEnabled returns CreateTickerCreateTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *CreateTickerCreateTicker) GetEnabled() bool { return v.TickerFields.Enabled }
 
@@ -49922,6 +49962,8 @@ type __premarshalCreateTickerCreateTicker struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -49961,6 +50003,7 @@ func (v *CreateTickerCreateTicker) __premarshalJSON() (*__premarshalCreateTicker
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -59993,6 +60036,9 @@ func (v *GetTickerTicker) GetRelevance() TickerRelevance { return v.TickerFields
 // GetReasons returns GetTickerTicker.Reasons, and is useful for accessing the field via an interface.
 func (v *GetTickerTicker) GetReasons() []TickerReason { return v.TickerFields.Reasons }
 
+// GetAlarmReasons returns GetTickerTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *GetTickerTicker) GetAlarmReasons() []string { return v.TickerFields.AlarmReasons }
+
 // GetEnabled returns GetTickerTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *GetTickerTicker) GetEnabled() bool { return v.TickerFields.Enabled }
 
@@ -60065,6 +60111,8 @@ type __premarshalGetTickerTicker struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -60104,6 +60152,7 @@ func (v *GetTickerTicker) __premarshalJSON() (*__premarshalGetTickerTicker, erro
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -70262,6 +70311,11 @@ func (v *ListTickersPageTickersPageTickerPageItemsTicker) GetReasons() []TickerR
 	return v.TickerFields.Reasons
 }
 
+// GetAlarmReasons returns ListTickersPageTickersPageTickerPageItemsTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *ListTickersPageTickersPageTickerPageItemsTicker) GetAlarmReasons() []string {
+	return v.TickerFields.AlarmReasons
+}
+
 // GetEnabled returns ListTickersPageTickersPageTickerPageItemsTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *ListTickersPageTickersPageTickerPageItemsTicker) GetEnabled() bool {
 	return v.TickerFields.Enabled
@@ -70350,6 +70404,8 @@ type __premarshalListTickersPageTickersPageTickerPageItemsTicker struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -70389,6 +70445,7 @@ func (v *ListTickersPageTickersPageTickerPageItemsTicker) __premarshalJSON() (*_
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -70453,6 +70510,9 @@ func (v *ListTickersTickersTicker) GetRelevance() TickerRelevance { return v.Tic
 
 // GetReasons returns ListTickersTickersTicker.Reasons, and is useful for accessing the field via an interface.
 func (v *ListTickersTickersTicker) GetReasons() []TickerReason { return v.TickerFields.Reasons }
+
+// GetAlarmReasons returns ListTickersTickersTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *ListTickersTickersTicker) GetAlarmReasons() []string { return v.TickerFields.AlarmReasons }
 
 // GetEnabled returns ListTickersTickersTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *ListTickersTickersTicker) GetEnabled() bool { return v.TickerFields.Enabled }
@@ -70528,6 +70588,8 @@ type __premarshalListTickersTickersTicker struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -70567,6 +70629,7 @@ func (v *ListTickersTickersTicker) __premarshalJSON() (*__premarshalListTickersT
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -124508,9 +124571,11 @@ type TickerFields struct {
 	Channels  []*TickerFieldsChannelsChannel `json:"channels"`
 	Relevance TickerRelevance                `json:"relevance"`
 	// #2068 — why the ticker fires. Never empty; existing tickers are READ_TEAM_CHANNEL.
-	Reasons []TickerReason             `json:"reasons"`
-	Enabled bool                       `json:"enabled"`
-	Owner   *TickerFieldsOwnerActorRef `json:"owner"`
+	Reasons []TickerReason `json:"reasons"`
+	// #5794: the alarm kinds that fire the ticker, canonical alarm:<event-type> strings; empty when none. A kind retired since it was stored still reads back and never matches (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10).
+	AlarmReasons []string                   `json:"alarmReasons"`
+	Enabled      bool                       `json:"enabled"`
+	Owner        *TickerFieldsOwnerActorRef `json:"owner"`
 	// The next moment this ticker ticks, quiet hours skipped; null when disabled.
 	NextTickAt *string `json:"nextTickAt"`
 	// The moment of the current tick; null when none has fired or it cannot tick.
@@ -124555,6 +124620,9 @@ func (v *TickerFields) GetRelevance() TickerRelevance { return v.Relevance }
 
 // GetReasons returns TickerFields.Reasons, and is useful for accessing the field via an interface.
 func (v *TickerFields) GetReasons() []TickerReason { return v.Reasons }
+
+// GetAlarmReasons returns TickerFields.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *TickerFields) GetAlarmReasons() []string { return v.AlarmReasons }
 
 // GetEnabled returns TickerFields.Enabled, and is useful for accessing the field via an interface.
 func (v *TickerFields) GetEnabled() bool { return v.Enabled }
@@ -124647,7 +124715,7 @@ func (v *TickerFieldsOwnerActorRef) GetUrn() *string { return v.Urn }
 
 type TickerInput struct {
 	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
-	AlarmReasons []string `json:"alarmReasons,omitempty"`
+	AlarmReasons *gqltypes.AlarmReasons `json:"alarmReasons,omitempty"`
 	// Tick counting starts here. Defaults to now.
 	AnchorAt       *string          `json:"anchorAt,omitempty"`
 	CadenceSeconds int              `json:"cadenceSeconds"`
@@ -124661,7 +124729,7 @@ type TickerInput struct {
 }
 
 // GetAlarmReasons returns TickerInput.AlarmReasons, and is useful for accessing the field via an interface.
-func (v *TickerInput) GetAlarmReasons() []string { return v.AlarmReasons }
+func (v *TickerInput) GetAlarmReasons() *gqltypes.AlarmReasons { return v.AlarmReasons }
 
 // GetAnchorAt returns TickerInput.AnchorAt, and is useful for accessing the field via an interface.
 func (v *TickerInput) GetAnchorAt() *string { return v.AnchorAt }
@@ -124690,22 +124758,22 @@ func (v *TickerInput) GetRelevance() *TickerRelevance { return v.Relevance }
 // Absent fields are unchanged. Use clearQuietHours / clearChannels to remove those.
 type TickerPatch struct {
 	// #5794: alarm kinds that fire the ticker, each alarm:<event-type> over every emitted alarm type except team.dark (for example alarm:stall.not-started, alarm:alarm.lead-cadence); the legacy cadence spelling is refused. A subscribed worker is woken once per raised alarm of that kind, at a tick, for a caller who may read the App's events; a subscription gives no right to read or acknowledge the alarm (hrn:node:hadronmemory.com:specs:cor:agt:080:01, :10). Absent on create = none; on update, absent = unchanged and an empty list removes them. With reasons the set is never empty.
-	AlarmReasons    []string         `json:"alarmReasons,omitempty"`
-	AnchorAt        *string          `json:"anchorAt,omitempty"`
-	CadenceSeconds  *int             `json:"cadenceSeconds,omitempty"`
-	ChannelRefs     []string         `json:"channelRefs,omitempty"`
-	ClearChannels   *bool            `json:"clearChannels,omitempty"`
-	ClearQuietHours *bool            `json:"clearQuietHours,omitempty"`
-	Enabled         *bool            `json:"enabled,omitempty"`
-	Name            *string          `json:"name,omitempty"`
-	QuietHours      *json.RawMessage `json:"quietHours,omitempty"`
+	AlarmReasons    *gqltypes.AlarmReasons `json:"alarmReasons,omitempty"`
+	AnchorAt        *string                `json:"anchorAt,omitempty"`
+	CadenceSeconds  *int                   `json:"cadenceSeconds,omitempty"`
+	ChannelRefs     []string               `json:"channelRefs,omitempty"`
+	ClearChannels   *bool                  `json:"clearChannels,omitempty"`
+	ClearQuietHours *bool                  `json:"clearQuietHours,omitempty"`
+	Enabled         *bool                  `json:"enabled,omitempty"`
+	Name            *string                `json:"name,omitempty"`
+	QuietHours      *json.RawMessage       `json:"quietHours,omitempty"`
 	// Absent on create = [READ_TEAM_CHANNEL] unless alarmReasons names something; on update, absent = unchanged. The combined set with alarmReasons is never empty.
 	Reasons   []TickerReason   `json:"reasons,omitempty"`
 	Relevance *TickerRelevance `json:"relevance,omitempty"`
 }
 
 // GetAlarmReasons returns TickerPatch.AlarmReasons, and is useful for accessing the field via an interface.
-func (v *TickerPatch) GetAlarmReasons() []string { return v.AlarmReasons }
+func (v *TickerPatch) GetAlarmReasons() *gqltypes.AlarmReasons { return v.AlarmReasons }
 
 // GetAnchorAt returns TickerPatch.AnchorAt, and is useful for accessing the field via an interface.
 func (v *TickerPatch) GetAnchorAt() *string { return v.AnchorAt }
@@ -127318,6 +127386,11 @@ func (v *UpdateAgentTickerTemplateUpdateAgentTickerTemplate) GetReasons() []Tick
 	return v.AgentTickerTemplateFields.Reasons
 }
 
+// GetAlarmReasons returns UpdateAgentTickerTemplateUpdateAgentTickerTemplate.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *UpdateAgentTickerTemplateUpdateAgentTickerTemplate) GetAlarmReasons() []string {
+	return v.AgentTickerTemplateFields.AlarmReasons
+}
+
 // GetCreatedAt returns UpdateAgentTickerTemplateUpdateAgentTickerTemplate.CreatedAt, and is useful for accessing the field via an interface.
 func (v *UpdateAgentTickerTemplateUpdateAgentTickerTemplate) GetCreatedAt() string {
 	return v.AgentTickerTemplateFields.CreatedAt
@@ -127377,6 +127450,8 @@ type __premarshalUpdateAgentTickerTemplateUpdateAgentTickerTemplate struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	CreatedAt string `json:"createdAt"`
 
 	UpdatedAt *string `json:"updatedAt"`
@@ -127404,6 +127479,7 @@ func (v *UpdateAgentTickerTemplateUpdateAgentTickerTemplate) __premarshalJSON() 
 	retval.QuietHours = v.AgentTickerTemplateFields.QuietHours
 	retval.Relevance = v.AgentTickerTemplateFields.Relevance
 	retval.Reasons = v.AgentTickerTemplateFields.Reasons
+	retval.AlarmReasons = v.AgentTickerTemplateFields.AlarmReasons
 	retval.CreatedAt = v.AgentTickerTemplateFields.CreatedAt
 	retval.UpdatedAt = v.AgentTickerTemplateFields.UpdatedAt
 	retval.Agent = v.AgentTickerTemplateFields.Agent
@@ -134619,6 +134695,11 @@ func (v *UpdateTickerInstructedUpdateTicker) GetReasons() []TickerReason {
 	return v.TickerFields.Reasons
 }
 
+// GetAlarmReasons returns UpdateTickerInstructedUpdateTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *UpdateTickerInstructedUpdateTicker) GetAlarmReasons() []string {
+	return v.TickerFields.AlarmReasons
+}
+
 // GetEnabled returns UpdateTickerInstructedUpdateTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *UpdateTickerInstructedUpdateTicker) GetEnabled() bool { return v.TickerFields.Enabled }
 
@@ -134699,6 +134780,8 @@ type __premarshalUpdateTickerInstructedUpdateTicker struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -134738,6 +134821,7 @@ func (v *UpdateTickerInstructedUpdateTicker) __premarshalJSON() (*__premarshalUp
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -134801,6 +134885,9 @@ func (v *UpdateTickerUpdateTicker) GetRelevance() TickerRelevance { return v.Tic
 
 // GetReasons returns UpdateTickerUpdateTicker.Reasons, and is useful for accessing the field via an interface.
 func (v *UpdateTickerUpdateTicker) GetReasons() []TickerReason { return v.TickerFields.Reasons }
+
+// GetAlarmReasons returns UpdateTickerUpdateTicker.AlarmReasons, and is useful for accessing the field via an interface.
+func (v *UpdateTickerUpdateTicker) GetAlarmReasons() []string { return v.TickerFields.AlarmReasons }
 
 // GetEnabled returns UpdateTickerUpdateTicker.Enabled, and is useful for accessing the field via an interface.
 func (v *UpdateTickerUpdateTicker) GetEnabled() bool { return v.TickerFields.Enabled }
@@ -134876,6 +134963,8 @@ type __premarshalUpdateTickerUpdateTicker struct {
 
 	Reasons []TickerReason `json:"reasons"`
 
+	AlarmReasons []string `json:"alarmReasons"`
+
 	Enabled bool `json:"enabled"`
 
 	Owner *TickerFieldsOwnerActorRef `json:"owner"`
@@ -134915,6 +135004,7 @@ func (v *UpdateTickerUpdateTicker) __premarshalJSON() (*__premarshalUpdateTicker
 	retval.Channels = v.TickerFields.Channels
 	retval.Relevance = v.TickerFields.Relevance
 	retval.Reasons = v.TickerFields.Reasons
+	retval.AlarmReasons = v.TickerFields.AlarmReasons
 	retval.Enabled = v.TickerFields.Enabled
 	retval.Owner = v.TickerFields.Owner
 	retval.NextTickAt = v.TickerFields.NextTickAt
@@ -162369,6 +162459,7 @@ fragment AgentTickerTemplateFields on AgentTickerTemplate {
 	quietHours
 	relevance
 	reasons
+	alarmReasons
 	createdAt
 	updatedAt
 	agent {
@@ -164597,6 +164688,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -164675,6 +164767,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -169805,6 +169898,7 @@ fragment AgentTickerTemplateFields on AgentTickerTemplate {
 	quietHours
 	relevance
 	reasons
+	alarmReasons
 	createdAt
 	updatedAt
 	agent {
@@ -172942,6 +173036,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -178607,6 +178702,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -182521,6 +182617,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -182589,6 +182686,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -202699,6 +202797,7 @@ fragment AgentTickerTemplateFields on AgentTickerTemplate {
 	quietHours
 	relevance
 	reasons
+	alarmReasons
 	createdAt
 	updatedAt
 	agent {
@@ -206196,6 +206295,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id
@@ -206262,6 +206362,7 @@ fragment TickerFields on Ticker {
 	}
 	relevance
 	reasons
+	alarmReasons
 	enabled
 	owner {
 		id

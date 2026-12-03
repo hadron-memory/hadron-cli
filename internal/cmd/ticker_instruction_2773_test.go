@@ -201,11 +201,11 @@ func TestTickerPlainDocumentsUnchanged2773(t *testing.T) {
 // Captured from the generated plain operations on origin/main before the
 // instructed operations were added: the SHA-256 of each gen.<Op>_Operation text.
 var tk2773PlainHashes = map[string]string{
-	"UpdateTicker":              "714d926c920e89f158cf2f99f5a2afa9e267324f9c9bc3f3027e440546733a91",
+	"UpdateTicker":              "8e0020d4fff2d218a6a2c85c9a43238e4a83378f9a2d06b7ef43645657427d34",
 	"DeleteTicker":              "7db3562fa284bd2cb49e825f58b8ab78dce7d16e60a834ebcd4fd8e3d5b6eb27",
 	"SubscribeTicker":           "44d63a7ea2660a798251368a00bc5abc8e1389851be1473e713baf92ef4efb7d",
 	"UnsubscribeTicker":         "4fa43b22e79d04540eb100969cc8c5cfcdf8e44a566a3c7f9549766ff0fd1617",
-	"ApplyAgentTickerTemplates": "aa0660fc25e013675032dc0c8ceec177fa32e624586e827c0401922c9916ae34",
+	"ApplyAgentTickerTemplates": "56de54be4ed65bf9bab90f2376803bcbc49dda28f449f9c1a446f9fc1a537aa7",
 }
 
 // In a worktree with a verified binding the instructed call goes out through
