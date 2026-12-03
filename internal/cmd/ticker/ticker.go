@@ -38,6 +38,18 @@ type subscriptionDTO struct {
 	EndedAt     *string      `json:"endedAt"`
 	EndedReason *string      `json:"endedReason"`
 }
+
+// exclusionDTO is the live opt-out a worker's own self-end records (cli#3613,
+// cor:agt:080:20): the worker no longer receives the ticker's ticks, from
+// either source, until it subscribes again.
+type exclusionDTO struct {
+	ID          string       `json:"id"`
+	TickerID    string       `json:"tickerId"`
+	Worker      *identityDTO `json:"worker"`
+	CreatedAt   string       `json:"createdAt"`
+	EndedAt     *string      `json:"endedAt"`
+	EndedReason *string      `json:"endedReason"`
+}
 type tickerDTO struct {
 	ID               string           `json:"id"`
 	URN              *string          `json:"urn"`
@@ -659,8 +671,12 @@ worker whenever one of the ticker's reasons holds (see "hadron ticker create").
 Get the ticker id from "hadron ticker list". The worker is named by id or by its
 URN (hrn:worker:<root>:<app>:<name>). Who may do this: the worker's holder (the
 person whose terminal runs it), or someone who manages the App; the server
-refuses anyone else, and can refuse a self-subscription to a ticker faster than
-the worker's own cadence limit. A worker that is short-lived (started per task
+refuses anyone else. A worker may also subscribe itself to any ticker of its own
+App, at any cadence. Needs server 2026-12-03 or later: an older one
+rejects the request, which now asks for the answer's opt-out (a validation
+error, exit 2). A worker that ended its own subscription to a
+role Agent's list ticker opted out of it; subscribing again clears that opt-out
+(see "hadron ticker unsubscribe"). A worker that is short-lived (started per task
 and ended when it finishes, rather than kept running) is woken by its tasks,
 not by tickers, so subscribing one is refused with TICKER_ON_SHORT_LIVED
 (exit 5).
@@ -670,13 +686,21 @@ subscription still stands; this command never retries.`,
 		Example: `  hadron ticker subscribe hrn:ticker:acme.com:ops:check-in --worker hrn:worker:acme.com:ops:iris`}
 	if unsubscribe {
 		c.Short = "Unsubscribe a worker from a ticker"
-		c.Long = `Unsubscribe a worker from a ticker: its ticks stop waking the worker. Get the
-ticker id from "hadron ticker list" and name the worker by id or URN
-(hrn:worker:<root>:<app>:<name>). The worker's holder or someone who manages
-the App may do this; a worker may always unsubscribe itself, at any cadence. It
-works on any worker, including a short-lived one. If the server tells the
-worker about the change and that notice fails, the change still stands; this
-command never retries.`
+		c.Long = `Unsubscribe a worker from a ticker: its ticks stop waking the worker, unless its
+role Agent's list still names the ticker (see below). Get the ticker id from
+"hadron ticker list" and name the worker by id or URN
+(hrn:worker:<root>:<app>:<name>). The worker's holder or someone who manages the
+App may do this; a worker may always unsubscribe itself, at any cadence.
+
+A worker ending its own subscription stops being woken by the ticker, including
+one it gets only through its role Agent's list: that opts it out, from both
+sources, until it subscribes again. The command prints "opted out ... since
+<time>" (--json: an "exclusion" object, else null; the "subscription" is null
+when the worker had no row of its own). When a holder, a manager or a grant ends
+the subscription instead, only that individual subscription ends and no opt-out
+is made, so the role Agent's list can still wake the worker. It works on any
+worker, including a short-lived one. Needs server 2026-12-03 or later. If the server tells the worker about the change and
+that notice fails, the change still stands; this command never retries.`
 		c.Example = `  hadron ticker unsubscribe hrn:ticker:acme.com:ops:check-in --worker hrn:worker:acme.com:ops:iris`
 	}
 	c.Flags().StringVar(&worker, "worker", "", "Worker ID or fully-qualified worker URN (required)")
@@ -707,37 +731,65 @@ command never retries.`
 		if e != nil {
 			return api.MapError(e)
 		}
-		if got.fields == nil {
+		// A role-list-only self-end answers a null subscription with the opt-out it
+		// recorded (cli#3613): that is a success. Null on both recorded nothing.
+		if got.fields == nil && got.exclusion == nil {
 			return exitcode.Newf(exitcode.Error, "server returned no subscription")
 		}
-		sub, announcement := *got.fields, got.announcement
+		announcement := got.announcement
 		var a *string
 		if announcement != nil {
 			s := string(*announcement)
 			a = &s
 		}
 		d := struct {
-			Subscription subscriptionDTO `json:"subscription"`
-			Announcement *string         `json:"announcement"`
-		}{subFrom(sub), a}
+			Subscription *subscriptionDTO `json:"subscription"`
+			Exclusion    *exclusionDTO    `json:"exclusion"`
+			Announcement *string          `json:"announcement"`
+		}{nil, nil, a}
+		if got.fields != nil {
+			sub := subFrom(*got.fields)
+			d.Subscription = &sub
+		}
+		if x := got.exclusion; x != nil {
+			// An exclusion without its ticker or worker is an incomplete answer
+			// (the schema makes both non-null): refuse it, never dereference nil.
+			if x.Ticker == nil || x.Worker == nil {
+				return exitcode.Newf(exitcode.Error, "server returned an incomplete opt-out")
+			}
+			d.Exclusion = &exclusionDTO{ID: x.Id, TickerID: x.Ticker.Id, Worker: &identityDTO{x.Worker.Id, x.Worker.Name, x.Worker.Urn}, CreatedAt: x.CreatedAt, EndedAt: x.EndedAt, EndedReason: x.EndedReason}
+		}
 		if a != nil && *a == "FAILED" {
 			if _, e := fmt.Fprintln(f.IOStreams.ErrOut, "Subscription change stands, but the grant announcement failed. Tell the worker's holder; do not rerun to retry the announcement."); e != nil {
 				return e
 			}
 		}
 		return output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
-			label := wref
-			if d.Subscription.Worker != nil {
-				label = d.Subscription.Worker.ID
-				if d.Subscription.Worker.Name != "" {
-					label = d.Subscription.Worker.Name + " (" + d.Subscription.Worker.ID + ")"
+			var e error
+			if d.Subscription != nil {
+				label := wref
+				if d.Subscription.Worker != nil {
+					label = d.Subscription.Worker.ID
+					if d.Subscription.Worker.Name != "" {
+						label = d.Subscription.Worker.Name + " (" + d.Subscription.Worker.ID + ")"
+					}
 				}
+				preposition := "to"
+				if unsubscribe {
+					preposition = "from"
+				}
+				_, e = fmt.Fprintf(w, "%s worker %s %s ticker %s · subscription %s\n", verb, label, preposition, ref, d.Subscription.ID)
 			}
-			preposition := "to"
-			if unsubscribe {
-				preposition = "from"
+			if e == nil && d.Exclusion != nil {
+				label := wref
+				if d.Exclusion.Worker != nil {
+					label = d.Exclusion.Worker.ID
+					if d.Exclusion.Worker.Name != "" {
+						label = d.Exclusion.Worker.Name + " (" + d.Exclusion.Worker.ID + ")"
+					}
+				}
+				_, e = fmt.Fprintf(w, "worker %s opted out of ticker %s since %s\n", output.SafeCell(label), ref, d.Exclusion.CreatedAt)
 			}
-			_, e := fmt.Fprintf(w, "%s worker %s %s ticker %s · subscription %s\n", verb, label, preposition, ref, d.Subscription.ID)
 			if e == nil && a != nil && *a == "POSTED" {
 				_, e = fmt.Fprintln(w, "Grant use announced to the team chat.")
 			}
