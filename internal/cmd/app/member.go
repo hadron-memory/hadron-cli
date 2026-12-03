@@ -133,10 +133,10 @@ func newCmdMemberList(f *cmdutil.Factory) *cobra.Command {
 		Short:   "List the members of an App that you can see",
 		Long: `List the members of the App (--app, else the active App) that you can see.
 
-An empty list means "no members visible to you", never "no members": the server
-returns [] when the App's member list is not readable by you. null (--json
-"members") means the server withheld the list from you, as it does for an outside
-member of an organization's App; text prints "members: withheld".`,
+Two different answers, not one: an empty list means no members visible to you
+(not that the App has none); null (--json "members") means the server withheld the
+list from you, as it does for an outside member of an organization's App; text
+prints "members: withheld".`,
 		Example: `  hadron app member list
   hadron app member list --app hrn:app:acme.com:eng-team --json`,
 		Args: cobra.NoArgs,
