@@ -100,9 +100,12 @@ func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.Work
 		if err != nil {
 			return nil, err
 		}
+		// A valid new binding has been through the resolver, which sends
+		// #914's read of that session's end (allowed, Xylon at 25ceb07f), so
+		// this refusal says no WRITE was sent, not that nothing was.
 		if now != nil {
 			return nil, exitcode.Newf(exitcode.Usage,
-				"this worktree became bound to a worker session after %s began as yours; nothing was sent. Run it again to send it as the worker, or %s",
+				"this worktree became bound to a worker session after %s began as yours; no write was sent. Run it again to send it as the worker, or %s",
 				templateWriteSubject, templateWriteRemedy)
 		}
 		return ctx, nil

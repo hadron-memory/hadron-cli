@@ -299,8 +299,8 @@ func TestTemplateDeleteRefusesABindingThatAppearedDuringThePrompt3623(t *testing
 	if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
 		t.Fatalf("exit %d calls %v: %v", exitCodeFor(err), opsOf2631(calls), err)
 	}
-	if !strings.Contains(err.Error(), "nothing was sent") {
-		t.Fatalf("the refusal must say nothing was sent: %v", err)
+	if !strings.Contains(err.Error(), "no write was sent") {
+		t.Fatalf("the refusal must say no write was sent: %v", err)
 	}
 }
 
@@ -379,5 +379,73 @@ func TestTemplateWritesUnboundSendOnlyTheMutation3623(t *testing.T) {
 				t.Fatalf("unbound: exactly the mutation, no session: %+v", *calls)
 			}
 		})
+	}
+}
+
+// Xylon's clarification at 25ceb07f: in the unbound-to-bound race the only
+// request allowed is #914's read of the NEW binding's own session; no Agent or
+// template lookup and no mutation, exit 2, and output that claims only what is
+// true (no write was sent). Every request is recorded here.
+func TestTemplateDeleteBindingAppearedRecordsOnlyTheStatusRead3623(t *testing.T) {
+	dir := teamGitDir(t)
+	srv, calls := snapshotServer1614(t, func(c snapshotCall1614) string {
+		if c.OperationName == "GetBoundSessionEnd" {
+			return `{"data":{"session":{"id":"s-new","endedAt":null,"endReason":null}}}`
+		}
+		return templateResponses913()[c.OperationName]
+	})
+	f, _, _ := testFactoryTTY(t, "")
+	f.IOStreams.In = &bindOnRead3623{t: t, dir: dir, server: srv.URL}
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", srv.URL, "agent", "ticker-templates", "delete", "tpl1", "--expected-revision", "3"})
+	err := root.Execute()
+	if exitCodeFor(err) != exitcode.Usage {
+		t.Fatalf("exit %d: %v", exitCodeFor(err), err)
+	}
+	for _, c := range *calls {
+		if c.OperationName != "GetBoundSessionEnd" || len(c.Variables) != 1 || c.Variables["id"] != "s-new" {
+			t.Fatalf("only the new session's status read may be sent: %+v", *calls)
+		}
+	}
+	if len(*calls) > 1 {
+		t.Fatalf("at most one status read: %+v", *calls)
+	}
+	if msg := err.Error(); strings.Contains(msg, "nothing was sent") || !strings.Contains(msg, "no write was sent") {
+		t.Fatalf("the refusal must claim only that no write was sent: %v", err)
+	}
+}
+
+// corruptOnRead corrupts the binding file the moment the prompt reads its
+// answer.
+type corruptOnRead3623 struct {
+	t    *testing.T
+	dir  string
+	done bool
+}
+
+func (r *corruptOnRead3623) Read(p []byte) (int, error) {
+	if !r.done {
+		r.done = true
+		if err := os.WriteFile(filepath.Join(r.dir, "hadron-team-session.json"), []byte(`{broken`), 0o600); err != nil {
+			r.t.Error(err)
+		}
+	}
+	return copy(p, "y\n"), nil
+}
+
+// Riana's SEC10 delta P3 at 25ceb07f: a delete that began unbound and whose
+// binding file turned up corrupt during the prompt fails closed: exit 2, and
+// no request at all (an unreadable binding is refused before the resolver
+// asks anything).
+func TestTemplateDeleteCorruptBindingDuringThePromptFailsClosed3623(t *testing.T) {
+	dir := teamGitDir(t)
+	srv, calls := snapshotServer1614(t, func(c snapshotCall1614) string { return templateResponses913()[c.OperationName] })
+	f, _, _ := testFactoryTTY(t, "")
+	f.IOStreams.In = &corruptOnRead3623{t: t, dir: dir}
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", srv.URL, "agent", "ticker-templates", "delete", "tpl1", "--expected-revision", "3"})
+	err := root.Execute()
+	if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+		t.Fatalf("exit %d calls %+v: %v", exitCodeFor(err), *calls, err)
 	}
 }
