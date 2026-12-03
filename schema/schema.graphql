@@ -358,6 +358,11 @@ type ActorRef {
   urn: String
 }
 
+type AddAgentToAppWithGrantReportPayload {
+  app: App!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 type AddMemoryMemberPayload {
   memoryMember: MemoryMember!
 }
@@ -4887,6 +4892,11 @@ input CloneAgentTaskInput {
   title: String
 }
 
+type CloneAgentWithGrantReportPayload {
+  agent: Agent!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 """
 #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 `comment` in its target's memory, readable by exactly who can read that
@@ -5391,6 +5401,11 @@ type CorrectUsageCostsResult {
   remaining: Int!
 }
 
+type CreateAgentOrgGrantWithGrantReportPayload {
+  agentOrgGrant: AgentOrgGrant!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 input CreateAgentScheduleInput {
   """Agent — ref: PK or URN; must be installed in the App."""
   agentRef: String
@@ -5607,6 +5622,11 @@ input CreateAgentWebhookInput {
   Spec 049 (D-2026-09-13-004): the scope this webhook's runs carry — a scope id, or a name resolved in the App's context. Snapshotted onto each run at mint; omitted ⇒ 'app'.
   """
   scopeRef: ID
+}
+
+type CreateAppWithGrantReportPayload {
+  app: App!
+  grantRequests: InstallGrantRequestsReport!
 }
 
 """
@@ -7995,6 +8015,8 @@ enum InstallGrantSkipReason {
 A request that got no grant, and why. The request node stays as it was.
 """
 type InstallGrantSkipped {
+  """The App in which this request was evaluated."""
+  appId: ID!
   reason: InstallGrantSkipReason!
   requestNodeId: ID!
 }
@@ -8003,6 +8025,8 @@ type InstallGrantSkipped {
 A request node and the pending grant it produced (or found already pending).
 """
 type InstallGrantWritten {
+  """The App in which this request was evaluated."""
+  appId: ID!
   grantId: ID!
   requestNodeId: ID!
 }
@@ -9432,6 +9456,9 @@ type Mutation {
   """
   addAgentToApp(agentRef: ID!, appRef: ID!, trainingMode: Boolean): App! @deprecated(reason: "Use installAgentIntoApp (spec 023-app-shape US1). Returns Payload type with the AppAgent row.")
 
+  """Install an Agent and report visible install grant requests (#5525)."""
+  addAgentToAppWithGrantReport(agentRef: ID!, appRef: ID!, trainingMode: Boolean): AddAgentToAppWithGrantReportPayload!
+
   """
   023-app-shape US4 — add a team member to a group-class Memory.
   Idempotent on the (memoryId, userId) PK: re-calling with a
@@ -9974,6 +10001,9 @@ type Mutation {
   """
   cloneAgentTask(input: CloneAgentTaskInput, taskRef: ID!): AgentTask!
 
+  """Clone an Agent and report visible install grant requests (#5525)."""
+  cloneAgentWithGrantReport(name: String, slug: String, source: ID!, target: ID!): CloneAgentWithGrantReportPayload!
+
   """
   Clone a Memory into a new Memory at `targetUrn`.
   
@@ -10127,6 +10157,11 @@ type Mutation {
   Accepts the entity's ID or URN.
   """
   createAgentOrgGrant(agentRef: ID!, orgRef: ID!): AgentOrgGrant!
+
+  """
+  Subscribe an organization and report visible install grant requests (#5525).
+  """
+  createAgentOrgGrantWithGrantReport(agentRef: ID!, orgRef: ID!): CreateAgentOrgGrantWithGrantReportPayload!
   createAgentSchedule(input: CreateAgentScheduleInput!): AgentSchedule!
 
   """
@@ -10371,6 +10406,69 @@ type Mutation {
   are established through verified sign-in.
   """
   createAppUser(email: String, externalId: String!, handle: String, name: String): User!
+
+  """
+  Create an App and return the grant requests visible to its caller (#5525).
+  """
+  createAppWithGrantReport(
+    """
+    The initial Agent installed into this new App. Required as of
+    009-install-agent-flow: every new App starts with an installed Agent.
+    For an org-owned App, the server auto-provisions a grant only for an
+    Agent owned by that org; any cross-org Agent needs an existing active
+    AgentOrgGrant. A personal App accepts only
+    a PUBLIC Agent or one owned by the caller, and licenses a foreign PUBLIC
+    Agent through the owner's AgentSubscription.
+    """
+    agentRef: ID!
+    agentTools: [String!]
+
+    """
+    036 legacy shim over the App's 'default' AI config; held to createAiServiceConfig's key rule (#1389).
+    """
+    aiApiKey: String
+    aiModel: String
+    aiProvider: String
+    anonymousTtlDays: Int
+    appType: AppType
+    createUserPermission: CreateUserPermission
+    description: String
+    expiresAt: String
+    identifyUserMethod: IdentifyUserMethod
+
+    """
+    008-agent-installation: optional dep Agent ids to cascade-install.
+    Required imports of the parent Agent always cascade; optional imports
+    install only when their id appears here. Pass [] (or omit) to skip
+    all optional deps. v1 accepts ID or URN.
+    """
+    installOptional: [ID!]
+    name: String!
+
+    """
+    Provide to create an ORG-owned App (requires org ADMIN). OMIT to create a
+    USER-OWNED App owned by the caller — rooted on the caller's bare handle
+    (hrn:app:<handle>:<slug>, grammar v2 — no @ sigil), owner-only. Accepts the
+    org's ID or URN.
+    """
+    orgRef: ID
+
+    """
+    App-layer action-policy link (hrn:node:hadronmemory.com:specs:cor:acl:040:02, #510). Null or omitted = no restriction.
+    """
+    policy: JSON
+    role: AppMembershipRole @deprecated(reason: "Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.")
+    sessionTimeoutSeconds: Int
+    surfaces: [String!]
+    trainingMode: Boolean
+
+    """
+    #5203: the App's slug, when the caller chose one; a taken one is refused CONFLICT. Omitted: the slug is derived
+    from name and never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609),
+    as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
+    """
+    urn: String
+  ): CreateAppWithGrantReportPayload!
   createAssetReferenceNode(input: CreateAssetReferenceNodeInput!): Node!
 
   """
@@ -12079,6 +12177,9 @@ type Mutation {
   Accepts the entity's ID or URN for both Agent ids.
   """
   publishAgentImport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): AgentImport!
+
+  """Publish an import and report visible install grant requests (#5525)."""
+  publishAgentImportWithGrantReport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): PublishAgentImportWithGrantReportPayload!
 
   """
   Publish a revision and pin the Agent to it.
@@ -16131,6 +16232,11 @@ type PublicResourceRefsPage {
   hasMore: Boolean!
   items: [PublicResourceRef!]!
   total: Int!
+}
+
+type PublishAgentImportWithGrantReportPayload {
+  agentImport: AgentImport!
+  grantRequests: InstallGrantRequestsReport!
 }
 
 """

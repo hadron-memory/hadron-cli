@@ -284,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 380: 352 command, 11 gap, 17 excluded
+[Mutation] 385: 352 command, 16 gap, 17 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -293,6 +293,7 @@ acquireEditorLock  command agent lock acquire
 addAgentTaskBlocker  command team task add-blocker
 addAgentTickerSubscription  gap #3599
 addAgentToApp  excluded deprecated: @deprecated: Use installAgentIntoApp (spec 023-app-shape US1). Returns Payload type with the AppAgent row.
+addAgentToAppWithGrantReport  gap #3645
 addMemoryMember  command memory member add
 addMemoryToAgent  command agent memory add
 addOrgMember  command org member add
@@ -332,6 +333,7 @@ clearNodeHistory  command node revision clear
 clearOwnerLimits  command billing limits clear
 cloneAgent  command agent clone
 cloneAgentTask  command team task clone
+cloneAgentWithGrantReport  gap #3645
 cloneMemory  command memory clone
 cloneNode  command node clone
 collectHostOperations  command team host run
@@ -342,6 +344,7 @@ completeAssetUpload  command asset upload
 correctUsageCosts  command billing correct-costs
 createAgent  command agent create
 createAgentOrgGrant  command agent subscription add
+createAgentOrgGrantWithGrantReport  gap #3645
 createAgentSchedule  command schedule create
 createAgentTask  command team task create
 createAgentTasks  command team task create
@@ -352,6 +355,7 @@ createApp  command app install
 createAppKey  command app key create
 createAppMemory  command memory set
 createAppUser  command app user create
+createAppWithGrantReport  gap #3645
 createAssetReferenceNode  command asset link
 createChannel  command channel create
 createChannelMessage  command channel post
@@ -479,6 +483,7 @@ parkAgentTask  command team task park
 planNodeMove  command node move
 processChatResponse  gap #64
 publishAgentImport  command agent import publish
+publishAgentImportWithGrantReport  gap #3645
 publishRevision  command agent revision publish
 purgeUnansweredQuestion  command question purge
 pushMemoryToGit  command memory sync push
