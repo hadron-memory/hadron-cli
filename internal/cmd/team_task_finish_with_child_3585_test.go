@@ -94,6 +94,7 @@ func TestFinishWithChild3585OldServerRefusesBeforeWrite(t *testing.T) {
 func TestFinishWithChild3585OldServerGet(t *testing.T) {
 	r := taskResponses()
 	r["AgentTaskGet"] = `{"errors":[{"message":"Cannot query field \"finishWithChild\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	r["AgentTaskGetNoEndConditions"] = r["AgentTaskGet"] // cli#3612: the middle rung rejects it too
 	r["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + taskFieldsJSON + `}}`
 	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
 	if err != nil || !strings.Contains(out, "finish with child: unknown") {
@@ -213,6 +214,7 @@ func TestFinishWithChild3588OldServerGetKeepsTheWholeTask(t *testing.T) {
 	newer["AgentTaskGet"] = `{"data":{"agentTask":` + strings.TrimSuffix(task, "}") + `,"finishWithChild":true}}}`
 	older := taskResponses()
 	older["AgentTaskGet"] = finishWithChildSkew3588
+	older["AgentTaskGetNoEndConditions"] = finishWithChildSkew3588 // cli#3612: the middle rung rejects it too
 	older["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + task + `}}`
 
 	want, got := read(newer), read(older)
@@ -220,6 +222,7 @@ func TestFinishWithChild3588OldServerGetKeepsTheWholeTask(t *testing.T) {
 		t.Fatalf("choice: newer %v, older %v", want["finishWithChild"], got["finishWithChild"])
 	}
 	want["finishWithChild"] = nil
+	want["endConditions"] = nil // cli#3612: unknown on a server that lacks the field, [] on the newer one
 	if !reflect.DeepEqual(want, got) {
 		t.Fatalf("legacy get changed the task:\nnewer %v\nolder %v", want, got)
 	}

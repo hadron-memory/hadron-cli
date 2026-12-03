@@ -649,6 +649,11 @@ func renderError(f *cmdutil.Factory, err error) int {
 		if limitDetails := api.OwnerLimitDetails(err); limitDetails != nil {
 			details = limitDetails
 		}
+		// cli#3612: a finish refused for an unmet end condition names those conditions and
+		// nothing else the server sent; absent for every other refusal.
+		if endDetails := api.EndConditionDetails(err); endDetails != nil {
+			details = endDetails
+		}
 		// cli#3197: a refused grant selection names the extensions the server sent
 		// that the command chose to show; absent for every other refusal.
 		var refused interface{ RefusalExtensions() map[string]any }
