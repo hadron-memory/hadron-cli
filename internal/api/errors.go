@@ -272,6 +272,12 @@ func cleaned(err error) error {
 // that reaches `hadron: %s` — and the `--json` error envelope, which renders
 // the same string — is what the server said, with none of genqlient's
 // document-location scaffolding around it.
+// FederatedRefsNotSupported is the CLI's own text for FEDERATION_NOT_SUPPORTED
+// (cor:urn:010:02, cli#3615): a complete URN ending in @<instance> names
+// another Hadron server, which no server serves yet. Fixed here, never the
+// server's wording; the client-side App-ref pre-check (cli#3636) reuses it.
+const FederatedRefsNotSupported = "references to another Hadron server (federated refs, a URN ending in @<instance>) are not supported yet; use a reference to this server"
+
 func MapError(err error) error {
 	mapped := mapError(err)
 	// Conceal only the presentation after the established transport/code
@@ -300,6 +306,14 @@ func mapError(err error) error {
 			msg: "a short-lived worker is woken by its tasks, not by tickers",
 			err: err,
 		})
+	}
+
+	// cli#3615 (cor:urn:010:02, hadron-server#5993): a ref to another Hadron
+	// server. A usage error like URN_NOT_QUALIFIED, shown in the CLI's fixed
+	// words (the code name is Proposed, the server's sentence may change), and
+	// the code kept on the error so every command's --json carries serverCode.
+	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") {
+		return WithCode(exitcode.New(codeForExtension("FEDERATION_NOT_SUPPORTED"), &serverError{msg: FederatedRefsNotSupported, err: err}), "FEDERATION_NOT_SUPPORTED")
 	}
 
 	// cli#2206: a task's run settings the server refused. The reason names
@@ -1581,7 +1595,7 @@ func codeForExtension(code string) int {
 	case code == "DOOR_RETIRED":
 		return exitcode.Usage
 	// Bulk template target cap is caller-correctable input, never truncation (#1701).
-	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" ||
+	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" || code == "FEDERATION_NOT_SUPPORTED" ||
 		code == "AiConfigValidationError" || code == "UnknownAiProviderError" ||
 		code == "UNSUPPORTED_MEMORY_CLASS" || code == "MEMORY_TRANSFER_MEMBER_RESET_INVALID" ||
 		code == "MEMORY_TRANSFER_USER_TARGET_UNSUPPORTED" || code == "MEMORY_TRANSFER_SAME_OWNER":

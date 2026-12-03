@@ -184,6 +184,8 @@ known, `requestId`, additively; `code` stays the exit code. `hadron api` stays v
 
 `JSON_KEY_RESERVED` (a `__proto__` key in JSON a memory, node, edge or task write sends; hadron-server#5760) exits 2 and its message names the key's path.
 
+`FEDERATION_NOT_SUPPORTED` (a complete URN ending in `@<instance>`, which names another Hadron server; cor:urn:010:02, hadron-server#5993, cli#3615) exits 2 on every command, like `URN_NOT_QUALIFIED`. The CLI prints its own fixed sentence, never the server's: `references to another Hadron server (federated refs, a URN ending in @<instance>) are not supported yet; use a reference to this server`. Under `--json` the failure envelope gains `serverCode` (`"FEDERATION_NOT_SUPPORTED"`). A federated App ref is still refused client-side, before any request, with the older wording until cli#3636.
+
 A typed SESSION_SUPERSEDED error gains serverCode:"SESSION_SUPERSEDED".
 Only when the server supplies both a nonempty string sessionId and a valid
 RFC3339 startedAt does the curated JSON error add those two exact values;
@@ -5752,7 +5754,7 @@ inventory. The report covers caller-visible data only.
   `--user` an ID, email, handle or `hrn:user:` URN. Only an Agent admin/owner may; an
   Agent you cannot read answers like an absent one (exit 4). Exit 0: the answer shows the
   subscription ended (`--json` is `{agentId,userId,isActive,createdAt,activatedAt,
-  expiresAt,revokedAt,revokedBy}`); 3 not signed in; 8 not permitted; 2 usage; 7 the
+  expiresAt,revokedAt,revokedBy}`); 3 not signed in; 8 not permitted; 2 usage (a federated ref, FEDERATION_NOT_SUPPORTED, included: refused before the write); 7 the
   outcome is unknown (a lost answer, an error beneath the mutation, or an answer that does
   not show an ended subscription: the revoke and the empty-memory deletion after it may
   or may not have happened; check `hadron agent subscription list --agent <agent>` (shows whether it is revoked) and `hadron memory list`) before running it again.
