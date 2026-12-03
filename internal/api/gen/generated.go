@@ -26397,9 +26397,9 @@ func (v *AppKeysScopesHostUsesRows1595HostUsesPageHostKeyUsePage) GetHasMore() b
 // #1709 — one use of a host key (hrn:node:hadronmemory.com:specs:cor:agt:070:07).
 type AppKeysScopesHostUsesRows1595HostUsesPageHostKeyUsePageItemsHostKeyUse struct {
 	HostId string `json:"hostId"`
-	// register, collect, report, availability, read, (#1969) session: a refused session write (updateSession, endSession), or (#4292) an endAgentlessSession, accepted or refused, or (#1981) issue: a refused issueHostOperation; checkpoint: registerContextResetRecovery with checkpoint input (including replay/refusal).
+	// register, collect, report, availability, read (also, #5810, a read of the App's tasks, events, roster, usage or grants, or a search), (#1969) session: a refused session write (updateSession, endSession), or (#4292) an endAgentlessSession, accepted or refused, or (#1981) issue: a refused issueHostOperation; checkpoint: registerContextResetRecovery with checkpoint input (including replay/refusal); (#5810) task_write: a task write the key was refused (createAgentTask, a task mutation, linkDefectToPullRequest), always with a refusedCode.
 	Action string `json:"action"`
-	// How many operations a collection returned, or workers a registration listed.
+	// How many operations a collection returned, or workers a registration listed; (#5810) for a read, the rows it returned (a list or page its length, a single object 1, an empty or absent answer 0). Null for a refused task_write.
 	Count *int `json:"count"`
 	// The operation a report was about.
 	OperationId *string `json:"operationId"`
@@ -38638,7 +38638,9 @@ type CloneAgentTaskInput struct {
 	Assignee             *AgentTaskPartyInput `json:"assignee,omitempty"`
 	CloseSessionWhenDone *bool                `json:"closeSessionWhenDone,omitempty"`
 	Description          *string              `json:"description,omitempty"`
-	FinishBy             *string              `json:"finishBy,omitempty"`
+	// #4856: left out or null, the clone keeps the source's end conditions; a list (an empty one included) sets them, and only the source's owner, a worker the owner reports to, or whoever manages the App may name one (anyone else is refused TASK_NOT_OWNER). See AgentTask.endConditions.
+	EndConditions []TaskEndCondition `json:"endConditions"`
+	FinishBy      *string            `json:"finishBy,omitempty"`
 	// #5910: left out or null, the clone keeps the source's flag; true or false sets it. See AgentTask.finishWithChild.
 	FinishWithChild *bool `json:"finishWithChild,omitempty"`
 	// #4997 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the clone's project marker; left out, the clone keeps the source's. false with project: true is refused.
@@ -38668,6 +38670,9 @@ func (v *CloneAgentTaskInput) GetCloseSessionWhenDone() *bool { return v.CloseSe
 
 // GetDescription returns CloneAgentTaskInput.Description, and is useful for accessing the field via an interface.
 func (v *CloneAgentTaskInput) GetDescription() *string { return v.Description }
+
+// GetEndConditions returns CloneAgentTaskInput.EndConditions, and is useful for accessing the field via an interface.
+func (v *CloneAgentTaskInput) GetEndConditions() []TaskEndCondition { return v.EndConditions }
 
 // GetFinishBy returns CloneAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *CloneAgentTaskInput) GetFinishBy() *string { return v.FinishBy }
@@ -42668,6 +42673,8 @@ type CreateAgentTaskInput struct {
 	// Defaults to false: the assignee's session ends only when whoever assigns the task asks (hrn:node:hadronmemory.com:specs:cor:agt:050:10).
 	CloseSessionWhenDone *bool   `json:"closeSessionWhenDone"`
 	Description          *string `json:"description"`
+	// #4856 (hrn:node:hadronmemory.com:specs:cor:agt:050:08): defaults to none. Whoever creates the task states them; a repeated condition is refused BAD_USER_INPUT. See AgentTask.endConditions.
+	EndConditions []TaskEndCondition `json:"endConditions"`
 	// #3125 S2 (hrn:node:hadronmemory.com:specs:cor:agt:120:02): the outside item this task claims, for example an issue's
 	// canonical URL. Stored and compared exactly as written; 1 to 512 characters with no whitespace, control or invisible
 	// format character and no user name or password (else BAD_USER_INPUT). Set only here: no edit takes it. At most one
@@ -42734,6 +42741,9 @@ func (v *CreateAgentTaskInput) GetCloseSessionWhenDone() *bool { return v.CloseS
 
 // GetDescription returns CreateAgentTaskInput.Description, and is useful for accessing the field via an interface.
 func (v *CreateAgentTaskInput) GetDescription() *string { return v.Description }
+
+// GetEndConditions returns CreateAgentTaskInput.EndConditions, and is useful for accessing the field via an interface.
+func (v *CreateAgentTaskInput) GetEndConditions() []TaskEndCondition { return v.EndConditions }
 
 // GetExternalId returns CreateAgentTaskInput.ExternalId, and is useful for accessing the field via an interface.
 func (v *CreateAgentTaskInput) GetExternalId() *string { return v.ExternalId }
@@ -74673,6 +74683,10 @@ type MemoryUsageSummaryResponse struct {
 	// Aggregated usage counts per node and type for a memory.
 	//
 	// Accepts the entity's ID or URN.
+	//
+	// #5607 (hrn:node:hadronmemory.com:specs:cor:dmo:080:02): a node's read count includes its reads older than 90
+	// days, which are kept as daily per-node counts after their events are deleted. The totals do not change when
+	// reads are folded.
 	MemoryUsageSummary []*MemoryUsageSummaryMemoryUsageSummaryUsageSummaryEntry `json:"memoryUsageSummary"`
 }
 
@@ -108844,6 +108858,23 @@ func (v *TakeSessionCheckpointResponse) GetTakeSessionCheckpoint() *string {
 	return v.TakeSessionCheckpoint
 }
 
+// #4856 (Holger's ruling (a), 2026-11-30): an end condition a task's owner states, which must hold before the task
+// finishes (AgentTask.endConditions). PR_FROZEN: the task has a frozen PR head (pr.frozen), judged at its latest
+// freeze. SEATS_STARTED: the task has a frozen head and a review schedule, and every scheduled slot has a current, not
+// superseded seat bound at the latest frozen head whose task is STARTED or FINISHED. A closed set; a new condition is a
+// later change.
+type TaskEndCondition string
+
+const (
+	TaskEndConditionPrFrozen     TaskEndCondition = "PR_FROZEN"
+	TaskEndConditionSeatsStarted TaskEndCondition = "SEATS_STARTED"
+)
+
+var AllTaskEndCondition = []TaskEndCondition{
+	TaskEndConditionPrFrozen,
+	TaskEndConditionSeatsStarted,
+}
+
 // TaskFindingDispositionFields includes the GraphQL fields of AgentTaskFindingDisposition requested by the fragment TaskFindingDispositionFields.
 // The GraphQL type's documentation follows.
 //
@@ -127631,6 +127662,8 @@ type UpdateAgentTaskInput struct {
 	// Null clears to false; omission preserves the stored choice.
 	CloseSessionWhenDone *bool           `json:"closeSessionWhenDone,omitempty"`
 	Description          json.RawMessage `json:"description,omitempty"`
+	// #4856 (hrn:node:hadronmemory.com:specs:cor:agt:050:09): set by whoever may edit the task, never by an assignee's properties-only write (TASK_NOT_OWNER). A list replaces the stated conditions; null or an empty list clears them; omission preserves them. A repeated condition is refused BAD_USER_INPUT. See AgentTask.endConditions.
+	EndConditions []TaskEndCondition `json:"endConditions"`
 	// #2648 (hrn:node:hadronmemory.com:specs:cor:agt:050:14): set or change the finish-by deadline (refused BAD_USER_INPUT if in the past or earlier than startBy), or null to clear it, which brings the ordinary stall windows back from this edit. Either change ends the current finish-by episode. Setting only startBy is refused if it is later than the finish-by time.
 	FinishBy json.RawMessage `json:"finishBy,omitempty"`
 	// #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:09): set by whoever may edit the task, never by an assignee's properties-only write (TASK_NOT_OWNER). Null clears to false; omission preserves it. See AgentTask.finishWithChild.
@@ -127655,6 +127688,9 @@ func (v *UpdateAgentTaskInput) GetCloseSessionWhenDone() *bool { return v.CloseS
 
 // GetDescription returns UpdateAgentTaskInput.Description, and is useful for accessing the field via an interface.
 func (v *UpdateAgentTaskInput) GetDescription() json.RawMessage { return v.Description }
+
+// GetEndConditions returns UpdateAgentTaskInput.EndConditions, and is useful for accessing the field via an interface.
+func (v *UpdateAgentTaskInput) GetEndConditions() []TaskEndCondition { return v.EndConditions }
 
 // GetFinishBy returns UpdateAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *UpdateAgentTaskInput) GetFinishBy() json.RawMessage { return v.FinishBy }
@@ -136647,6 +136683,13 @@ type UsageActivityResponse struct {
 	// strings: from is INCLUSIVE, to is EXCLUSIVE, so adjacent windows tile
 	// without double-counting. Defaults to the 7 days ending now; a span longer
 	// than 366 days is clamped by moving from forward.
+	//
+	// #5607 (hrn:node:hadronmemory.com:specs:cor:dmo:080:02): reads older than 90 days are folded and kept as
+	// 15-minute counts with no time inside the cell. Writes, and reads that are still kept, are always counted
+	// exactly. A window edge that falls inside a 15-minute cell lying wholly before the fold boundary counts that
+	// cell's folded reads whole (on from and on to alike, at most 15 minutes each side), so two adjacent windows
+	// split inside such a cell both count its folded reads: for folded reads the tiling above holds only for
+	// windows split on 15-minute edges. A window inside the last 90 days is exact as before.
 	UsageActivity []*UsageActivityUsageActivityUsageActivityBucket `json:"usageActivity"`
 }
 
