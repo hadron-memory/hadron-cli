@@ -52,6 +52,8 @@ func (o *refObserver3393) wrap(next http.Handler) http.Handler {
 			o.mu.Lock()
 			o.bad = append(o.bad, fmt.Sprintf("request body does not read: %v", readErr))
 			o.mu.Unlock()
+			// The bytes are truncated: decoding them would record a second problem for one fault.
+			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(raw))
 		var body struct {
@@ -163,14 +165,26 @@ func TestRefObserverFlagsDuplicatesAndDecodeFailures3571(t *testing.T) {
 	}
 }
 
-// A request body that fails mid-read is recorded, not swallowed (cli#3574 item 1).
+// A request body that fails mid-read is recorded once, not swallowed and not doubled by a
+// second complaint about the truncated bytes (cli#3574 item 1, cli#3592 items 2 and 3).
 func TestRefObserverFlagsAnUnreadableBody3574(t *testing.T) {
-	obs := newRefObserver3393()
-	h := obs.wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	req := httptest.NewRequest(http.MethodPost, "/graphql", iotest.ErrReader(errors.New("connection reset")))
-	h.ServeHTTP(httptest.NewRecorder(), req)
-	if got := strings.Join(obs.problems(), "; "); !strings.Contains(got, "request body does not read: connection reset") {
-		t.Fatalf("problems = %q, want the read failure recorded", got)
+	for _, tc := range []struct {
+		name string
+		body io.Reader
+	}{
+		{"error before any data", iotest.ErrReader(errors.New("connection reset"))},
+		{"error after a partial read", io.MultiReader(strings.NewReader(`{"operationName":"Q`), iotest.ErrReader(errors.New("connection reset")))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			obs := newRefObserver3393()
+			h := obs.wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+			req := httptest.NewRequest(http.MethodPost, "/graphql", tc.body)
+			h.ServeHTTP(httptest.NewRecorder(), req)
+			got := obs.problems()
+			if len(got) != 1 || !strings.Contains(got[0], "request body does not read: connection reset") {
+				t.Fatalf("problems = %q, want exactly the one read failure", got)
+			}
+		})
 	}
 }
 
@@ -236,9 +250,12 @@ func TestRecoveryGraphEdgeFlagPassesURNsThrough3393(t *testing.T) {
 // The cap is 200 refs inclusive: exactly 200 reach the wire (cli#3571 item 3a).
 func TestRecoveryGraphEdgeFlagAcceptsExactly200Refs3393(t *testing.T) {
 	srv, calls := recoveryServer(t, func(c recCall) string { return c1238Empty })
+	// A fixed permutation (73 is coprime with 200), so a CLI that sorted or reversed the refs
+	// would fail; the expected order is the order given.
+	edge := func(i int) string { return fmt.Sprintf("hrn:edge:acme.com:kb:e%03d", (i*73)%200) }
 	args := []string{"node", "recovery", "graph", "-m", recMemory, "--json"}
 	for i := 0; i < 200; i++ {
-		args = append(args, "--edge", fmt.Sprintf("hrn:edge:acme.com:kb:e%03d", i))
+		args = append(args, "--edge", edge(i))
 	}
 	if _, stderr, code, err := recRun(t, srv, args...); err != nil || code != 0 {
 		t.Fatalf("exit %d, want 0 for exactly 200 refs: %v\n%s", code, err, stderr)
@@ -255,7 +272,7 @@ func TestRecoveryGraphEdgeFlagAcceptsExactly200Refs3393(t *testing.T) {
 		t.Fatalf("sent %d edgeRefs, want 200", len(refs))
 	}
 	for i, got := range refs {
-		if want := fmt.Sprintf("hrn:edge:acme.com:kb:e%03d", i); got != want {
+		if want := edge(i); got != want {
 			t.Fatalf("edgeRefs[%d] = %v, want %q (order as given)", i, got, want)
 		}
 	}
