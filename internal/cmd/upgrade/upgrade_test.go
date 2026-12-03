@@ -27,14 +27,20 @@ import (
 // test fakes the release lookup and the executable path: none needs the
 // network or touches an install.
 
+// fakeEnv is a build of the given version. A plain release version is stamped
+// as the release pipeline stamps it (Channel "release"); tests that need
+// another provenance change Channel or GoModuleSum.
 func fakeEnv(version, exe, latest string) Env {
+	channel := ""
+	if _, ok := releaseVersion(version); ok {
+		channel = ReleaseChannel
+	}
 	return Env{
 		Version:    version,
+		Channel:    channel,
 		GOOS:       "linux",
 		GOARCH:     "amd64",
 		Executable: func() (string, error) { return exe, nil },
-		Getenv:     func(string) string { return "" },
-		HomeDir:    func() (string, error) { return "/home/u", nil },
 		LatestRelease: func(context.Context) (string, error) {
 			if latest == "" {
 				return "", errors.New("could not reach GitHub")
@@ -75,13 +81,10 @@ func TestEachInstallMethodPrintsItsOwnSteps3434(t *testing.T) {
 	brew := "brew upgrade --cask hadron"
 	gocmd := "go install github.com/hadron-memory/hadron-cli/cmd/hadron@latest"
 	curl := `curl -fsSLO "$B/$F"`
-	goEnv := fakeEnv("dev", "/home/u/gobin/hadron", "0.67.0")
-	goEnv.Getenv = func(k string) string {
-		if k == "GOBIN" {
-			return "/home/u/gobin"
-		}
-		return ""
-	}
+	// A go install from the module proxy records the module's checksum; it
+	// is told by that, wherever GOBIN is.
+	goEnv := fakeEnv("dev", "/opt/tools/hadron", "0.67.0")
+	goEnv.GoModuleSum = "h1:P2urT/nEdqJhssli54tmzEdKxXlKyLxKwNSiA8ypUFE="
 	cases := []struct {
 		name, method string
 		env          Env
@@ -89,8 +92,7 @@ func TestEachInstallMethodPrintsItsOwnSteps3434(t *testing.T) {
 	}{
 		{"homebrew", MethodHomebrew, fakeEnv("0.66.0", "/opt/homebrew/Caskroom/hadron/0.66.0/hadron", "0.67.0"),
 			[]string{brew, "brew trust --cask hadron-memory/hadron-cli/hadron"}, []string{gocmd, curl}},
-		{"go install (GOBIN)", MethodGoInstall, goEnv, []string{gocmd, "cannot tell whether it is current"}, []string{brew, curl}},
-		{"go install (default GOPATH)", MethodGoInstall, fakeEnv("dev", "/home/u/go/bin/hadron", "0.67.0"), []string{gocmd}, []string{brew, curl}},
+		{"go install", MethodGoInstall, goEnv, []string{gocmd, "cannot tell whether it is current"}, []string{brew, curl}},
 		{"release archive", MethodReleaseArchive, fakeEnv("0.66.0", "/home/u/.local/bin/hadron", "0.67.0"),
 			[]string{curl, "  V=0.67.0", "F=hadron_${V}_linux_amd64.tar.gz", "sha256sum -c -", "install -m 755 hadron '/home/u/.local/bin/hadron'", "cosign"}, []string{brew, gocmd}},
 	}
@@ -125,9 +127,14 @@ func TestCannotTellListsEveryOptionAndPicksNone3434(t *testing.T) {
 	noPath := fakeEnv("0.66.0", "", "0.67.0")
 	noPath.Executable = func() (string, error) { return "", errors.New("no /proc") }
 	for name, env := range map[string]Env{
-		"source build":  fakeEnv("dev", "/home/u/src/hadron-cli/bin/hadron", "0.67.0"),
-		"make build":    fakeEnv("v0.67.0-220-ge4661a51a", "/home/u/src/hadron-cli/bin/hadron", "0.67.0"),
-		"no executable": noPath,
+		"source build": fakeEnv("dev", "/home/u/src/hadron-cli/bin/hadron", "0.67.0"),
+		// cli#3644 local F1: a make build at a tag stamps a plain version but
+		// not the release channel, and a go build into GOBIN is dev with no
+		// module checksum. Neither is a release archive or a go install.
+		"make build at a tag": func() Env { e := fakeEnv("v0.67.0", "/home/u/.local/bin/hadron", "0.68.0"); e.Channel = ""; return e }(),
+		"go build into GOBIN": fakeEnv("dev", "/home/u/go/bin/hadron", "0.67.0"),
+		"make build":          fakeEnv("v0.67.0-220-ge4661a51a", "/home/u/src/hadron-cli/bin/hadron", "0.67.0"),
+		"no executable":       noPath,
 	} {
 		t.Run(name, func(t *testing.T) {
 			out := run(t, env, false)
