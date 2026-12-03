@@ -24,7 +24,11 @@ func TestRelaunchPromptWithCheckpointFollowsTheShedPrompt3584(t *testing.T) {
 			t.Errorf("prompt still carries %q:\n%s", gone, got)
 		}
 	}
-	if strings.Index(got, "boot-prompt") > strings.Index(got, "take-checkpoint") {
-		t.Errorf("the boot prompt is read before the checkpoint:\n%s", got)
+	// The base prompt already says "run hadron team session recover"; the appended order must put the boot prompt
+	// before that recover and the take after it (blind P2).
+	suffix := strings.TrimPrefix(got, base)
+	b, r, tk := strings.Index(suffix, "boot-prompt"), strings.Index(suffix, "recover as above"), strings.Index(suffix, "take-checkpoint")
+	if b < 0 || r < b || tk < r {
+		t.Errorf("want boot-prompt, then recover, then take-checkpoint:\n%s", suffix)
 	}
 }

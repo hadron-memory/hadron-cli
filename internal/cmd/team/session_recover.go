@@ -30,9 +30,9 @@ import (
 // Reading never makes a session live (pinned in the command tests).
 
 const (
-	// recoverBehindNote is how far (messages) the read mark may trail the channel head before the mentions line says so
+	// recoverReadMarkLagNote is how far (sequence positions: head seq minus read-mark seq, not a count of messages) the read mark may trail the channel head before the mentions line says so
 	// (cli#3584 item 3).
-	recoverBehindNote = 500
+	recoverReadMarkLagNote = 500
 	// recoverStateNoteLoc is the loc of the per-worker state note in the
 	// worker's own working memory, Worker.memoryId (long-lived-agents-on-orca
 	// section 4: one note per worker, overwritten). Confirmed by S7's author and
@@ -516,7 +516,7 @@ func mentionsLine(m recoverMentionsDTO) string {
 		}
 		fmt.Fprintf(&b, "%s (#%d to #%d)", count, m.Items[0].Seq, m.Items[len(m.Items)-1].Seq)
 	}
-	if m.Watermark != nil && m.Head != nil && *m.Head-*m.Watermark > recoverBehindNote {
+	if m.Watermark != nil && m.Head != nil && *m.Head-*m.Watermark > recoverReadMarkLagNote {
 		fmt.Fprintf(&b, "; read mark is %d behind the channel head", *m.Head-*m.Watermark)
 	}
 	if len(m.Items) > 0 {
