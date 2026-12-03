@@ -131,6 +131,7 @@ func TestCanonicalAppRefRefusesFederatedRefs3636(t *testing.T) {
 func TestCanonicalAppRefFederationNeedsACompleteAppURN3636(t *testing.T) {
 	for _, in := range []string{
 		"hrn:app:zeta.org:blue-app@other", // dotless: not an instance
+		"hrn:app:zeta.org:blue-app#data",  // refused for another reason, its suffix trimmed off would leave an App
 		"hrn:app:zeta.org@far.example",    // one atom: not a complete App URN
 		"hrn:mem:zeta.org:kb@far.example", // a federated ref of another type
 		"zeta.org:blue-app@far.example",   // the short form is not a URN
