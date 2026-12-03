@@ -1983,6 +1983,16 @@ type AgentTeamHost {
   updatedAt: DateTime!
 }
 
+type AgentTickerSubscription {
+  id: ID!
+  name: String!
+}
+
+type AgentTickerSubscriptionChange {
+  announcementFailed: Boolean!
+  changed: Boolean!
+}
+
 """
 #2024 — one ticker an Agent declares. Casting a worker from the Agent into an App creates the worker's tickers from the live
 templates and subscribes it, in the cast's own transaction. A SNAPSHOT: a later edit or removal reaches only future casts;
@@ -6763,7 +6773,10 @@ type FindNodesResult {
   degraded: String
 
   """
-  #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out; set with the degraded code encrypted_data_left_out, null otherwise.
+  #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out;
+  set with the degraded code encrypted_data_left_out, null otherwise. Each entry is the memory's canonical URN
+  (`hrn:mem:…`, the same value as `Memory.urn`); a memory whose stored identifier cannot be composed into that form
+  is named as stored, never left out of the list.
   """
   encryptedLeftOut: [String!]
   hits: [NodeHit!]!
@@ -9380,6 +9393,11 @@ type Mutation {
   addAgentTaskBlocker(blockerTaskRef: ID!, instruction: ActInstructionInput, taskRef: ID!): AgentTask!
 
   """
+  Add a ticker name to an Agent’s configuration. Reports whether the list changed and whether an announcement failed.
+  """
+  addAgentTickerSubscription(agentRef: String!, name: String!): AgentTickerSubscriptionChange!
+
+  """
   DEPRECATED: use installAgentIntoApp. Carried for source-compat with
   pre-023 portal callers.
   
@@ -9709,14 +9727,18 @@ type Mutation {
   The kill switch manual handle: PENDING/RUNNING to CANCELLED (hrn:node:hadronmemory.com:specs:cor:agt:010:02).
   'ref' is the run's id or its hrn:apprun URN (renamed from 'id', #4141).
   A ref that cannot name a run is BAD_USER_INPUT; an unknown run answers
-  NOT_FOUND "Run not found."; a non-admin keeps FORBIDDEN.
+  NOT_FOUND "Run not found.".
+  A run of an App an organization owns is cancelled by an ADMIN of that
+  organization or a platform admin: a caller who may read the run but is
+  neither gets FORBIDDEN, and anyone who may not read it gets NOT_FOUND,
+  as for a missing run.
   A run of an App a person owns (#5077,
   hrn:node:hadronmemory.com:specs:cor:dmo:050:12) is cancelled by
   whoever manages that App as themself (its owner or an owner-role member),
   with the full run returned, and by a platform admin, who gets the run with
   its content withheld: identity, owner, status, timestamps, budgets and
-  spend are kept, every other field is null and entryNodeUrn is the empty
-  string. Anyone who may read the run but not cancel it (the App's own key,
+  spend are kept; every other field is null, except entryNodeUrn, which is
+  the empty string, and register, which is an empty list. Anyone who may read the run but not cancel it (the App's own key,
   a member for their own run) gets FORBIDDEN; anyone who may not read it
   gets NOT_FOUND, as for a missing run.
   """
@@ -12344,6 +12366,9 @@ type Mutation {
   """
   removeAgentTeamHost(input: RemoveAgentTeamHostInput!): Boolean!
 
+  """Remove an Agent’s own ticker name; inherited names remain in effect."""
+  removeAgentTickerSubscription(agentRef: String!, name: String!): AgentTickerSubscriptionChange!
+
   """
   Delete an AppMember row. Idempotent (no-op when the row doesn't exist).
   Personal-class memory at (appId, userId) is retained as an orphan per
@@ -14892,7 +14917,7 @@ input NodeFilter {
   includeDeleted: Boolean
 
   """
-  #2999 — runnability is tri-state. true returns only runnable rows; false returns only rows explicitly marked not runnable. A row never marked (NULL) matches neither, and only an omitted filter returns it. (hrn:node:hadronmemory.com:specs:cor:api:060:04)
+  #2999 — runnability is tri-state. true returns only runnable rows; false returns only rows explicitly marked not runnable. A row never marked (NULL) matches neither, and only an omitted filter returns it. (hrn:node:hadronmemory.com:specs:cor:api:060:04; true is also an explicit ask for instructions and lifts the system node-type default, #5485; chat-message nodes and the memory-class default stay)
   """
   isRunnable: Boolean
   locPrefix: String
@@ -14927,7 +14952,7 @@ input NodeFilter {
   minted: Boolean
 
   """
-  Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
+  Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. Two classes of content: knowledge (the default) and instructions for an LLM (type system: tasks, processes, boot prompts, chatbot scripts); asking for instructions (isRunnable true, or a role in an instruction family) lifts system as naming a type does (#5485), and allNodeTypes asks for every type. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
   """
   nodeType: String
 
@@ -14950,7 +14975,7 @@ input NodeFilter {
   objectType: String
 
   """
-  #1322 — role-family filter. 'spec' matches 'spec' and 'spec.*' on a dot boundary, never 'special' / 'specification'.
+  #1322 — role-family filter. 'spec' matches 'spec' and 'spec.*' on a dot boundary, never 'special' / 'specification'. #5485: a role in an instruction family (task, process, prompt, chatbot) is an explicit ask for instructions and lifts the system node-type default; chat-message nodes and the memory-class default stay.
   """
   role: String
   tags: [String!]
@@ -15682,7 +15707,10 @@ type ObjectList {
   degraded: String
 
   """
-  #5650: the URNs of the encrypted memories (here at most the one named) a `where` on `data` left out (a memory you can read); set with the degraded code, null otherwise.
+  #5650: the URNs of the encrypted memories (here at most the one named) a `where` on `data` left out (a memory you can read);
+  set with the degraded code encrypted_data_left_out, null otherwise. Each entry is the memory's canonical URN
+  (`hrn:mem:…`, the same value as `Memory.urn`); a memory whose stored identifier cannot be composed into that form
+  is named as stored, never left out of the list.
   """
   encryptedLeftOut: [String!]
   objects: [JSON!]!
@@ -16613,6 +16641,11 @@ type Query {
   (hrn:node:hadronmemory.com:specs:cor:agt:070:07).
   """
   agentTeamHosts(appRef: String!): [AgentTeamHost!]!
+
+  """
+  Ticker names configured by an Agent; names resolve separately in each installed App.
+  """
+  agentTickerSubscriptions(agentRef: String!): [AgentTickerSubscription!]!
 
   """
   #2024 — the live ticker templates of an Agent, by name. Anyone who can read the Agent. An Agent the caller cannot read answers
@@ -22556,7 +22589,7 @@ type SpecOpenQuestionGroup {
 }
 
 """
-#1449 — one reference to a spec in a draft corpus. For kind URN, field is
+#1449 — one reference to a spec in a memory's specs (draft rights are per node, hrn:node:hadronmemory.com:specs:cor:dmo:120:08). For kind URN, field is
 the text field it was found in and text the URN as written; for kind EDGE,
 field is 'edge' and text the edge's relationship name.
 """

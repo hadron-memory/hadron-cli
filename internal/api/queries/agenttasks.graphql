@@ -494,6 +494,57 @@ query AgentTeamEventsPage(
   }
 }
 
+# `team events` only (cli#1894, server#3941): the same page with each event's
+# server-computed appevent address (urn, null when the server could not
+# compose it). A server that predates AgentTeamEvent.urn refuses this whole
+# document in validation, so the command falls back to AgentTeamEventsPage
+# above, and only for a refusal that names `urn`. Every other reader of the
+# stream (alarms, task tree) keeps the plain document, which any server accepts.
+query AgentTeamEventsPageUrn(
+  $appRef: ID!
+  # @genqlient(omitempty: true)
+  $after: ID
+  # @genqlient(omitempty: true)
+  $before: ID
+  # @genqlient(omitempty: true)
+  $newestFirst: Boolean
+  # @genqlient(omitempty: true)
+  $codePrefix: String
+  # @genqlient(omitempty: true)
+  $alarmsOnly: Boolean
+  # @genqlient(omitempty: true)
+  $alarmsInEffect: Boolean
+  # @genqlient(omitempty: true)
+  $limit: Int
+  # @genqlient(omitempty: true)
+  $since: DateTime
+  # @genqlient(omitempty: true)
+  $taskId: ID
+  # @genqlient(omitempty: true)
+  $types: [String!]
+) {
+  agentTeamEventsPage(
+    appRef: $appRef
+    after: $after
+    before: $before
+    newestFirst: $newestFirst
+    codePrefix: $codePrefix
+    alarmsOnly: $alarmsOnly
+    alarmsInEffect: $alarmsInEffect
+    limit: $limit
+    since: $since
+    taskRef: $taskId
+    types: $types
+  ) {
+    events {
+      ...AgentTeamEventFields
+      urn
+    }
+    hasMore
+    nextCursor
+  }
+}
+
 mutation AlarmAcknowledge($eventId: ID!) {
   acknowledgeAlarm(eventId: $eventId) {
     ...AgentTeamEventFields

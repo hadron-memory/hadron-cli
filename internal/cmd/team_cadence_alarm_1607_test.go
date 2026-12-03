@@ -130,7 +130,12 @@ func TestCoordinatorCadenceAlarm1607(t *testing.T) {
 					keys = append(keys, k)
 				}
 				sort.Strings(keys)
-				if strings.Join(keys, ",") != "acknowledgedAt,acknowledgedBy,actor,actorRunId,appId,chain,createdAt,episodeStart,escalationEndedAt,id,payload,severity,subjectWorker,taskHandle,taskId,type,wakes" {
+				// `team events` rows carry the server's urn (cli#1894); the ack output does not.
+				wantKeys := "acknowledgedAt,acknowledgedBy,actor,actorRunId,appId,chain,createdAt,episodeStart,escalationEndedAt,id,payload,severity,subjectWorker,taskHandle,taskId,type,urn,wakes"
+				if ack {
+					wantKeys = strings.Replace(wantKeys, "urn,", "", 1)
+				}
+				if strings.Join(keys, ",") != wantKeys {
 					t.Fatalf("JSON shape changed: %v", keys)
 				}
 			})
