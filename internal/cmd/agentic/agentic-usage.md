@@ -5488,7 +5488,10 @@ needs a host that carries it out; no host this CLI runs does (the handler was
 removed, cli#3017).
 
 `agent create|update --open-task-limit <N>` (cli#3564, hadron-server#5769,
-cor:agt:060:05) sets how many open tasks a worker of the Agent may hold at once:
+cor:agt:060:05) sets how many open tasks the platform's matcher lets one worker of the Agent hold at once.
+It bounds the matcher only: an assigner may still assign a task directly to a worker that holds others.
+It is not a cap on assignment (that rule is Proposed in cor:agt:060:05, for the
+product owner to confirm; the server schema already states it). The value is
 a whole number from 1 to 100, the server default 1 on create. Omitted sends no
 variable (preserves on update, 1 on create); an explicit value, `0` included, is
 sent as given and the CLI adds no range check, so an out-of-range value reaches
