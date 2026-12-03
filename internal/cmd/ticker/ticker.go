@@ -672,8 +672,9 @@ Get the ticker id from "hadron ticker list". The worker is named by id or by its
 URN (hrn:worker:<root>:<app>:<name>). Who may do this: the worker's holder (the
 person whose terminal runs it), or someone who manages the App; the server
 refuses anyone else. A worker may also subscribe itself to any ticker of its own
-App, at any cadence (an older server can still refuse a fast one with
-SUBSCRIBE_CADENCE_NEEDS_HOLDER). A worker that ended its own subscription to a
+App, at any cadence. Needs server 2026-12-03 or later: an older one
+rejects the request, which now asks for the answer's opt-out (a validation
+error, exit 2). A worker that ended its own subscription to a
 role Agent's list ticker opted out of it; subscribing again clears that opt-out
 (see "hadron ticker unsubscribe"). A worker that is short-lived (started per task
 and ended when it finishes, rather than kept running) is woken by its tasks,
@@ -685,18 +686,21 @@ subscription still stands; this command never retries.`,
 		Example: `  hadron ticker subscribe hrn:ticker:acme.com:ops:check-in --worker hrn:worker:acme.com:ops:iris`}
 	if unsubscribe {
 		c.Short = "Unsubscribe a worker from a ticker"
-		c.Long = `Unsubscribe a worker from a ticker: its ticks stop waking the worker. Get the
-ticker id from "hadron ticker list" and name the worker by id or URN
-(hrn:worker:<root>:<app>:<name>). The worker's holder or someone who manages
-the App may do this; a worker may always unsubscribe itself, at any cadence, and
-that includes a ticker it gets only through its role Agent's list: ending its own
-subscription then opts it out of the ticker for good (both sources), and prints
-"opted out ... since <time>" (--json: an "exclusion" object, else null; the
-"subscription" is null when the worker had no row of its own). Subscribing
-again clears the opt-out. Someone else ending a worker's subscription makes no
-opt-out. It works on any worker, including a short-lived one. If the server tells the
-worker about the change and that notice fails, the change still stands; this
-command never retries.`
+		c.Long = `Unsubscribe a worker from a ticker: its ticks stop waking the worker, unless its
+role Agent's list still names the ticker (see below). Get the ticker id from
+"hadron ticker list" and name the worker by id or URN
+(hrn:worker:<root>:<app>:<name>). The worker's holder or someone who manages the
+App may do this; a worker may always unsubscribe itself, at any cadence.
+
+A worker ending its own subscription stops being woken by the ticker, including
+one it gets only through its role Agent's list: that opts it out, from both
+sources, until it subscribes again. The command prints "opted out ... since
+<time>" (--json: an "exclusion" object, else null; the "subscription" is null
+when the worker had no row of its own). When a holder, a manager or a grant ends
+the subscription instead, only that individual subscription ends and no opt-out
+is made, so the role Agent's list can still wake the worker. It works on any
+worker, including a short-lived one. Needs server 2026-12-03 or later. If the server tells the worker about the change and
+that notice fails, the change still stands; this command never retries.`
 		c.Example = `  hadron ticker unsubscribe hrn:ticker:acme.com:ops:check-in --worker hrn:worker:acme.com:ops:iris`
 	}
 	c.Flags().StringVar(&worker, "worker", "", "Worker ID or fully-qualified worker URN (required)")
@@ -748,6 +752,11 @@ command never retries.`
 			d.Subscription = &sub
 		}
 		if x := got.exclusion; x != nil {
+			// An exclusion without its ticker or worker is an incomplete answer
+			// (the schema makes both non-null): refuse it, never dereference nil.
+			if x.Ticker == nil || x.Worker == nil {
+				return exitcode.Newf(exitcode.Error, "server returned an incomplete opt-out")
+			}
 			d.Exclusion = &exclusionDTO{ID: x.Id, TickerID: x.Ticker.Id, Worker: &identityDTO{x.Worker.Id, x.Worker.Name, x.Worker.Urn}, CreatedAt: x.CreatedAt, EndedAt: x.EndedAt, EndedReason: x.EndedReason}
 		}
 		if a != nil && *a == "FAILED" {

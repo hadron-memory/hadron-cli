@@ -49,7 +49,13 @@ func selfEndCases3613() []selfEnd3613 {
 func (c selfEnd3613) run(t *testing.T, answer string, extra ...string) (string, error) {
 	t.Helper()
 	body := `{"data":{"` + c.field + `":` + answer + `}}`
-	gql := fakeGraphQL(t, map[string]string{c.plain: body, c.instr: body})
+	// Only the operation this case must send is answered: a routing regression
+	// (ignoring or inventing --instruction) gets no data and fails the case.
+	want := c.plain
+	if len(c.prefix) > 5 {
+		want = c.instr
+	}
+	gql := fakeGraphQL(t, map[string]string{want: body})
 	f, out := testFactory(t)
 	r := NewRootCmd(f)
 	r.SetArgs(append(append(append([]string{}, c.prefix...), extra...), "--server", gql.URL))
@@ -57,9 +63,21 @@ func (c selfEnd3613) run(t *testing.T, answer string, extra ...string) (string, 
 	return out.String(), err
 }
 
+// unsubscribeCases3613 are the cases a worker's self-end can answer with an
+// exclusion; subscribe always answers exclusion null (the server's contract).
+func unsubscribeCases3613() []selfEnd3613 {
+	var out []selfEnd3613
+	for _, c := range selfEndCases3613() {
+		if c.verb == "unsubscribe" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // A null subscription with an exclusion exits 0 and shows the opt-out.
 func TestTickerNullSubscriptionWithExclusionIsSuccess3613(t *testing.T) {
-	for _, c := range selfEndCases3613() {
+	for _, c := range unsubscribeCases3613() {
 		t.Run(c.name, func(t *testing.T) {
 			answer := `{"subscription":null,"exclusion":` + exclusionFixture3613 + `,"announcement":null}`
 			text, err := c.run(t, answer)
@@ -86,8 +104,16 @@ func TestTickerNullSubscriptionWithExclusionIsSuccess3613(t *testing.T) {
 				t.Fatalf("subscription must be null: %s", js)
 			}
 			var x map[string]any
-			if err := json.Unmarshal(d["exclusion"], &x); err != nil || x["id"] != "x1" || x["createdAt"] != "2026-12-03T10:00:00Z" || x["endedAt"] != nil || x["endedReason"] != nil {
+			if err := json.Unmarshal(d["exclusion"], &x); err != nil || x["id"] != "x1" || x["tickerId"] != "t1" || x["createdAt"] != "2026-12-03T10:00:00Z" {
 				t.Fatalf("exclusion object: %s (%v)", d["exclusion"], err)
+			}
+			for _, k := range []string{"endedAt", "endedReason"} {
+				if v, ok := x[k]; !ok || v != nil {
+					t.Fatalf("%s must be present and null: %s", k, d["exclusion"])
+				}
+			}
+			if w, _ := x["worker"].(map[string]any); w["id"] != "w1" || w["name"] != "Worker" {
+				t.Fatalf("worker identity: %s", d["exclusion"])
 			}
 			if _, ok := d["announcement"]; !ok {
 				t.Fatalf("announcement dropped: %s", js)
@@ -99,7 +125,7 @@ func TestTickerNullSubscriptionWithExclusionIsSuccess3613(t *testing.T) {
 // A subscription AND an exclusion (the worker's own row and its list entry
 // both ended) prints both.
 func TestTickerSubscriptionWithExclusionPrintsBoth3613(t *testing.T) {
-	for _, c := range selfEndCases3613() {
+	for _, c := range unsubscribeCases3613() {
 		t.Run(c.name, func(t *testing.T) {
 			answer := `{"subscription":` + subscriptionFixture + `,"exclusion":` + exclusionFixture3613 + `,"announcement":null}`
 			text, err := c.run(t, answer)
@@ -201,14 +227,39 @@ func TestTickerHelpStatesTheOptOut3613(t *testing.T) {
 				t.Fatal(err)
 			}
 			help := strings.ToLower(strings.Join(strings.Fields(out.String()), " "))
-			for _, want := range []string{"role", "opt", "subscribing again clears"} {
+			clears := map[string]string{"subscribe": "subscribing again clears", "unsubscribe": "until it subscribes again"}[verb]
+			for _, want := range []string{"role", "opt", clears} {
 				if !strings.Contains(help, want) {
 					t.Fatalf("help lacks %q: %s", want, help)
 				}
+			}
+			if verb == "subscribe" && !strings.Contains(help, "2026-12-03") {
+				t.Fatalf("subscribe help must name the minimum server date: %s", help)
+			}
+			if verb == "unsubscribe" && (!strings.Contains(help, "no opt-out") || strings.Contains(help, "for good")) {
+				t.Fatalf("unsubscribe help must say another caller makes no opt-out, and not 'for good': %s", help)
 			}
 			if strings.Contains(help, "cadence limit") && verb == "subscribe" {
 				t.Fatalf("subscribe help still talks of a self-subscription cadence limit: %s", help)
 			}
 		})
+	}
+}
+
+// An exclusion that lacks its ticker or worker is an incomplete answer: exit 1,
+// never a nil dereference.
+func TestTickerIncompleteExclusionIsRefused3613(t *testing.T) {
+	for name, x := range map[string]string{
+		"no ticker": `{"id":"x1","ticker":null,"worker":{"id":"w1","name":"Worker","urn":null},"createdAt":"2026-12-03T10:00:00Z","endedAt":null,"endedReason":null}`,
+		"no worker": `{"id":"x1","ticker":{"id":"t1"},"worker":null,"createdAt":"2026-12-03T10:00:00Z","endedAt":null,"endedReason":null}`,
+	} {
+		for _, c := range unsubscribeCases3613() {
+			t.Run(c.name+"/"+name, func(t *testing.T) {
+				text, err := c.run(t, `{"subscription":null,"exclusion":`+x+`,"announcement":null}`, "--json")
+				if err == nil || exitCodeFor(err) != exitcode.Error || !strings.Contains(err.Error(), "incomplete opt-out") || text != "" {
+					t.Fatalf("want exit 1 'incomplete opt-out' and no output, got %v / %q", err, text)
+				}
+			})
+		}
 	}
 }
