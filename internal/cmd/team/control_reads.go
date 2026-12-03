@@ -317,7 +317,7 @@ or delivers anything, and prints the server's answer in the order returned.
 worker); when none qualifies, one entry per manager. The server tries in this
 order and stops at the first match: the worker you name with --worker; else one
 holder of the role that does the action (the one least recently assigned); else
-one holder of the coordinator role; else the App's managers (shown only to a
+a fallback holder the server chooses; else the App's managers (shown only to a
 manager). Text mode prints KIND (WORKER or USER) and ID per entry; a worker pick
 has one WORKER entry, the managers pick one USER entry per manager, nearest
 first. "No register pick returned." means nothing matched.

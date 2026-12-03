@@ -580,19 +580,19 @@ section between the markers.
 | `team init` |  |  | y | #1054 | 28b798b2fe94 |  | unread |  |
 | `team metrics` |  |  | y | #1054 | 648a01704e51 |  | unread |  |
 | `team pause` |  |  | y | #1054 | b2d114ef7480 |  | unread |  |
-| `team pr` |  |  | y | #1054 | 0a0db70c89b5 |  | unread |  |
+| `team pr` |  |  | y | #1054 | 8d0bf9d79f74 |  | unread |  |
 | `team pr freeze` |  |  | y | #1054 | db75d8f4345a |  | unread |  |
 | `team pr readiness` |  |  | y | #1054 | e82cbdf736a7 |  | unread |  |
 | `team pr ready` |  |  | y | #1054 | 601744d45cc2 |  | unread |  |
 | `team pr schedule` |  |  | y | #1054 | dfed9683957e |  | unread |  |
-| `team pr seat` |  |  | y | #1054 | 3951924e61f6 |  | unread |  |
-| `team pr verdict` |  |  | y | #1054 | 860e22df8a0c |  | unread |  |
-| `team pr withdraw` |  |  | y | #1054 | 2aa70501e562 |  | unread |  |
+| `team pr seat` |  |  | y | #1054 | ff54303bc783 |  | unread |  |
+| `team pr verdict` |  |  | y | #1054 | 0dc467159cd7 |  | unread |  |
+| `team pr withdraw` |  |  | y | #1054 | 221197ea99b6 |  | unread |  |
 | `team push` |  |  | y | #1054 | 1576000c023d | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team register` |  |  | y | #1054 | 98946c24fa29 |  | unread |  |
 | `team register attendee` |  |  | y | #1054 | 5adac6a995b6 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
 | `team register candidates` |  |  | y | #1054 | 9474416b968d |  | unread |  |
-| `team register pick` |  |  | y | #1054 | 989dcccd90f7 |  | unread |  |
+| `team register pick` |  |  | y | #1054 | cdba6ceac075 |  | unread |  |
 | `team resume` |  |  | y | #1054 | f9f1ef2d0053 |  | unread |  |
 | `team review-stats` |  |  | y | #1054 | 35b1b28ad90b |  | unread |  |
 | `team role` | roles |  | n | #1054 | cc66149dd689 |  | unread |  |
@@ -601,9 +601,9 @@ section between the markers.
 | `team role list` | ls |  | y | #1054 | 0c7024c4bb5e |  | unread |  |
 | `team role rm` | delete |  | y | #1054 | 2ef5e88356e0 |  | unread |  |
 | `team role update` |  |  | y | #1054 | 2dd5af276e7a |  | unread |  |
-| `team role-lists` |  |  | n | #1054 | 9d3395e1eab5 |  | unread |  |
-| `team role-lists get` |  |  | n | #1054 | b01504463e93 |  | unread |  |
-| `team role-lists set` |  |  | y | #1054 | 187718626bd3 |  | unread |  |
+| `team role-lists` |  |  | n | #1054 | a4fd15d98f3a |  | unread |  |
+| `team role-lists get` |  |  | n | #1054 | b0cd1272978d |  | unread |  |
+| `team role-lists set` |  |  | y | #1054 | db861bc216ee |  | unread |  |
 | `team roster` |  |  | n | #1054 | 20c68831a396 |  | unread |  |
 | `team router` |  |  | n | #1054 | 126f5e26e347 |  | unread |  |
 | `team router loop` |  |  | n | #1054 | eb7d402d5194 |  | unread |  |
@@ -651,7 +651,7 @@ section between the markers.
 | `team task finish` |  |  | y | #1054 | 697832d948af |  | unread |  |
 | `team task get` |  |  | y | #1054 | 67d3d5ca1604 |  | unread |  |
 | `team task hand-back` |  |  | y | #1054 | 24b187bfb974 | Jill | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7112564967) |
-| `team task link-defect` |  |  | y | #1054 | 677861264c97 | Jill | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7112564967) |
+| `team task link-defect` |  |  | y | #1054 | 1d47b61c7a15 |  | unread |  |
 | `team task list` | ls |  | y | #1054 | 1a4940cc4be6 |  | unread |  |
 | `team task mine` |  |  | y | #1054 | aa45a7075e39 | Jill | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7112564967) |
 | `team task park` |  |  | y | #1054 | de4dde1e2f8a | Jill | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7112564967) |

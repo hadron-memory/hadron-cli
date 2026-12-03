@@ -314,7 +314,7 @@ func TestRoleListsHelpSaysWhatTheListsAre3030(t *testing.T) {
 			t.Fatalf("%v: %v", argv, err)
 		}
 		help := strings.Join(strings.Fields(out.String()), " ")
-		for _, want := range []string{"defect-link", "register-pick", "review-withdraw", "manages the App", "an empty list means the default", "the server only stores the lists: no door reads them yet"} {
+		for _, want := range []string{"defect-link", "register-pick", "review-withdraw", "manages the App", "an empty list means the default", "register-pick is stored and not read yet"} {
 			if !strings.Contains(help, want) {
 				t.Errorf("%v --help must say %q:\n%s", argv, want, help)
 			}
