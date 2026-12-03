@@ -1410,6 +1410,33 @@ func (v *ActionTicketsResponse) GetActionTickets() *ActionTicketsActionTicketsAc
 	return v.ActionTickets
 }
 
+// AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange includes the requested fields of the GraphQL type AgentTickerSubscriptionChange.
+type AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange struct {
+	Changed            bool `json:"changed"`
+	AnnouncementFailed bool `json:"announcementFailed"`
+}
+
+// GetChanged returns AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange.Changed, and is useful for accessing the field via an interface.
+func (v *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange) GetChanged() bool {
+	return v.Changed
+}
+
+// GetAnnouncementFailed returns AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange.AnnouncementFailed, and is useful for accessing the field via an interface.
+func (v *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange) GetAnnouncementFailed() bool {
+	return v.AnnouncementFailed
+}
+
+// AddAgentTickerSubscriptionResponse is returned by AddAgentTickerSubscription on success.
+type AddAgentTickerSubscriptionResponse struct {
+	// Add a ticker name to an Agent’s configuration. Reports whether the list changed and whether an announcement failed.
+	AddAgentTickerSubscription *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange `json:"addAgentTickerSubscription"`
+}
+
+// GetAddAgentTickerSubscription returns AddAgentTickerSubscriptionResponse.AddAgentTickerSubscription, and is useful for accessing the field via an interface.
+func (v *AddAgentTickerSubscriptionResponse) GetAddAgentTickerSubscription() *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange {
+	return v.AddAgentTickerSubscription
+}
+
 // AddMemoryMemberAddMemoryMemberAddMemoryMemberPayload includes the requested fields of the GraphQL type AddMemoryMemberPayload.
 type AddMemoryMemberAddMemoryMemberAddMemoryMemberPayload struct {
 	MemoryMember *AddMemoryMemberAddMemoryMemberAddMemoryMemberPayloadMemoryMember `json:"memoryMember"`
@@ -21215,6 +21242,33 @@ type AgentTeamHostsResponse struct {
 // GetAgentTeamHosts returns AgentTeamHostsResponse.AgentTeamHosts, and is useful for accessing the field via an interface.
 func (v *AgentTeamHostsResponse) GetAgentTeamHosts() []*AgentTeamHostsAgentTeamHostsAgentTeamHost {
 	return v.AgentTeamHosts
+}
+
+// AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription includes the requested fields of the GraphQL type AgentTickerSubscription.
+type AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetId returns AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription.Id, and is useful for accessing the field via an interface.
+func (v *AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription) GetId() string {
+	return v.Id
+}
+
+// GetName returns AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription.Name, and is useful for accessing the field via an interface.
+func (v *AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription) GetName() string {
+	return v.Name
+}
+
+// AgentTickerSubscriptionsResponse is returned by AgentTickerSubscriptions on success.
+type AgentTickerSubscriptionsResponse struct {
+	// Ticker names configured by an Agent; names resolve separately in each installed App.
+	AgentTickerSubscriptions []*AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription `json:"agentTickerSubscriptions"`
+}
+
+// GetAgentTickerSubscriptions returns AgentTickerSubscriptionsResponse.AgentTickerSubscriptions, and is useful for accessing the field via an interface.
+func (v *AgentTickerSubscriptionsResponse) GetAgentTickerSubscriptions() []*AgentTickerSubscriptionsAgentTickerSubscriptionsAgentTickerSubscription {
+	return v.AgentTickerSubscriptions
 }
 
 // cli#913: per-template CRUD, no runtime ticker writes or worker session.
@@ -91772,6 +91826,33 @@ type RemoveAgentTeamHostResponse struct {
 // GetRemoveAgentTeamHost returns RemoveAgentTeamHostResponse.RemoveAgentTeamHost, and is useful for accessing the field via an interface.
 func (v *RemoveAgentTeamHostResponse) GetRemoveAgentTeamHost() bool { return v.RemoveAgentTeamHost }
 
+// RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange includes the requested fields of the GraphQL type AgentTickerSubscriptionChange.
+type RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange struct {
+	Changed            bool `json:"changed"`
+	AnnouncementFailed bool `json:"announcementFailed"`
+}
+
+// GetChanged returns RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange.Changed, and is useful for accessing the field via an interface.
+func (v *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange) GetChanged() bool {
+	return v.Changed
+}
+
+// GetAnnouncementFailed returns RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange.AnnouncementFailed, and is useful for accessing the field via an interface.
+func (v *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange) GetAnnouncementFailed() bool {
+	return v.AnnouncementFailed
+}
+
+// RemoveAgentTickerSubscriptionResponse is returned by RemoveAgentTickerSubscription on success.
+type RemoveAgentTickerSubscriptionResponse struct {
+	// Remove an Agent’s own ticker name; inherited names remain in effect.
+	RemoveAgentTickerSubscription *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange `json:"removeAgentTickerSubscription"`
+}
+
+// GetRemoveAgentTickerSubscription returns RemoveAgentTickerSubscriptionResponse.RemoveAgentTickerSubscription, and is useful for accessing the field via an interface.
+func (v *RemoveAgentTickerSubscriptionResponse) GetRemoveAgentTickerSubscription() *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange {
+	return v.RemoveAgentTickerSubscription
+}
+
 // RemoveAppMemberInstructedResponse is returned by RemoveAppMemberInstructed on success.
 type RemoveAppMemberInstructedResponse struct {
 	// Delete an AppMember row. Idempotent (no-op when the row doesn't exist).
@@ -141171,6 +141252,18 @@ func (v *__ActionTicketsInput) GetLimit() *int { return v.Limit }
 // GetOffset returns __ActionTicketsInput.Offset, and is useful for accessing the field via an interface.
 func (v *__ActionTicketsInput) GetOffset() *int { return v.Offset }
 
+// __AddAgentTickerSubscriptionInput is used internally by genqlient
+type __AddAgentTickerSubscriptionInput struct {
+	AgentRef string `json:"agentRef"`
+	Name     string `json:"name"`
+}
+
+// GetAgentRef returns __AddAgentTickerSubscriptionInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__AddAgentTickerSubscriptionInput) GetAgentRef() string { return v.AgentRef }
+
+// GetName returns __AddAgentTickerSubscriptionInput.Name, and is useful for accessing the field via an interface.
+func (v *__AddAgentTickerSubscriptionInput) GetName() string { return v.Name }
+
 // __AddMemoryMemberInput is used internally by genqlient
 type __AddMemoryMemberInput struct {
 	MemoryRef string           `json:"memoryRef"`
@@ -142442,6 +142535,14 @@ type __AgentTeamHostsInput struct {
 
 // GetAppRef returns __AgentTeamHostsInput.AppRef, and is useful for accessing the field via an interface.
 func (v *__AgentTeamHostsInput) GetAppRef() string { return v.AppRef }
+
+// __AgentTickerSubscriptionsInput is used internally by genqlient
+type __AgentTickerSubscriptionsInput struct {
+	AgentRef string `json:"agentRef"`
+}
+
+// GetAgentRef returns __AgentTickerSubscriptionsInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__AgentTickerSubscriptionsInput) GetAgentRef() string { return v.AgentRef }
 
 // __AgentTickerTemplatesInput is used internally by genqlient
 type __AgentTickerTemplatesInput struct {
@@ -150087,6 +150188,18 @@ func (v *__RemoveAgentTeamHostInput) GetHostId() string { return v.HostId }
 // GetForce returns __RemoveAgentTeamHostInput.Force, and is useful for accessing the field via an interface.
 func (v *__RemoveAgentTeamHostInput) GetForce() *bool { return v.Force }
 
+// __RemoveAgentTickerSubscriptionInput is used internally by genqlient
+type __RemoveAgentTickerSubscriptionInput struct {
+	AgentRef string `json:"agentRef"`
+	Name     string `json:"name"`
+}
+
+// GetAgentRef returns __RemoveAgentTickerSubscriptionInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__RemoveAgentTickerSubscriptionInput) GetAgentRef() string { return v.AgentRef }
+
+// GetName returns __RemoveAgentTickerSubscriptionInput.Name, and is useful for accessing the field via an interface.
+func (v *__RemoveAgentTickerSubscriptionInput) GetName() string { return v.Name }
+
 // __RemoveAppMemberInput is used internally by genqlient
 type __RemoveAppMemberInput struct {
 	AppRef  string `json:"appRef"`
@@ -156435,6 +156548,43 @@ func ActionTickets(
 	}
 
 	data_ = &ActionTicketsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by AddAgentTickerSubscription.
+const AddAgentTickerSubscription_Operation = `
+mutation AddAgentTickerSubscription ($agentRef: String!, $name: String!) {
+	addAgentTickerSubscription(agentRef: $agentRef, name: $name) {
+		changed
+		announcementFailed
+	}
+}
+`
+
+func AddAgentTickerSubscription(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+	name string,
+) (data_ *AddAgentTickerSubscriptionResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AddAgentTickerSubscription",
+		Query:  AddAgentTickerSubscription_Operation,
+		Variables: &__AddAgentTickerSubscriptionInput{
+			AgentRef: agentRef,
+			Name:     name,
+		},
+	}
+
+	data_ = &AddAgentTickerSubscriptionResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -163633,6 +163783,43 @@ func AgentTeamHosts(
 	}
 
 	data_ = &AgentTeamHostsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by AgentTickerSubscriptions.
+const AgentTickerSubscriptions_Operation = `
+query AgentTickerSubscriptions ($agentRef: String!) {
+	agentTickerSubscriptions(agentRef: $agentRef) {
+		id
+		name
+	}
+}
+`
+
+// cli#3599: a role Agent's own ticker names. The writes carry a bound worktree's
+// worker session so the server can refuse it (cor:agt:080:35); the list does not.
+func AgentTickerSubscriptions(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+) (data_ *AgentTickerSubscriptionsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTickerSubscriptions",
+		Query:  AgentTickerSubscriptions_Operation,
+		Variables: &__AgentTickerSubscriptionsInput{
+			AgentRef: agentRef,
+		},
+	}
+
+	data_ = &AgentTickerSubscriptionsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -190810,6 +190997,43 @@ func RemoveAgentTeamHost(
 	}
 
 	data_ = &RemoveAgentTeamHostResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by RemoveAgentTickerSubscription.
+const RemoveAgentTickerSubscription_Operation = `
+mutation RemoveAgentTickerSubscription ($agentRef: String!, $name: String!) {
+	removeAgentTickerSubscription(agentRef: $agentRef, name: $name) {
+		changed
+		announcementFailed
+	}
+}
+`
+
+func RemoveAgentTickerSubscription(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+	name string,
+) (data_ *RemoveAgentTickerSubscriptionResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RemoveAgentTickerSubscription",
+		Query:  RemoveAgentTickerSubscription_Operation,
+		Variables: &__RemoveAgentTickerSubscriptionInput{
+			AgentRef: agentRef,
+			Name:     name,
+		},
+	}
+
+	data_ = &RemoveAgentTickerSubscriptionResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

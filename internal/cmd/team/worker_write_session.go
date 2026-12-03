@@ -25,6 +25,10 @@ import (
 func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cmdutil.WorkerWriteContext, error) {
 	return func(ctx context.Context, targetApps ...string) (cmdutil.WorkerWriteContext, error) {
 		flag := cmdutil.WorkerWriteDiagnosticFlag(ctx)
+		remedy := "drop " + flag
+		if cmdutil.ImplicitWorkerSession(ctx) {
+			flag, remedy = "this command", "run it outside the bound worktree"
+		}
 		b, _, err := readBindingFile(ctx)
 		switch {
 		case errors.Is(err, errNoWorktree):
@@ -36,8 +40,8 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 		}
 		refuse := func(why string) error {
 			return exitcode.Newf(exitcode.Usage,
-				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or drop %s to act as yourself",
-				b.SessionID, why, flag, flag)
+				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or %s to act as yourself",
+				b.SessionID, why, flag, remedy)
 		}
 		if b.SessionID == "" || b.WorkerID == "" || b.AppID == "" || b.Server == "" {
 			return nil, refuse("the binding is incomplete")
@@ -151,6 +155,8 @@ func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (
 		switch {
 		case errors.Is(err, errNoWorktree):
 			return nil, nil
+		case err != nil && cmdutil.ImplicitWorkerSession(ctx):
+			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so this command cannot tell whether it is a worker's; nothing was sent", err)
 		case err != nil:
 			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so the reveal cannot tell whether it is a worker's; nothing was sent", err)
 		case b == nil:

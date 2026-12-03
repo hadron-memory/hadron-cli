@@ -339,6 +339,23 @@ func (f *Factory) ResolveWorkerSessionIfBound(ctx context.Context, targetApps ..
 	return f.WorkerSessionIfBound(ctx, targetApps...)
 }
 
+// implicitWorkerSessionKey carries diagnostic wording only, never authority.
+type implicitWorkerSessionKey struct{}
+
+// ResolveImplicitWorkerSession is ResolveWorkerSessionIfBound for a command
+// that always writes as the bound worker and has no flag to say otherwise
+// (cli#3599): the same strict rules, with refusals that name no flag.
+func (f *Factory) ResolveImplicitWorkerSession(ctx context.Context) (WorkerWriteContext, error) {
+	return f.ResolveWorkerSessionIfBound(context.WithValue(ctx, implicitWorkerSessionKey{}, true))
+}
+
+// ImplicitWorkerSession reports whether the resolve came from
+// ResolveImplicitWorkerSession.
+func ImplicitWorkerSession(ctx context.Context) bool {
+	v, _ := ctx.Value(implicitWorkerSessionKey{}).(bool)
+	return v
+}
+
 func (f *Factory) ResolveWorkerWrite(ctx context.Context, targetApps ...string) (WorkerWriteContext, error) {
 	if f.WorkerWriteSession == nil {
 		return nil, exitcode.Newf(exitcode.Usage, "%s is unavailable here (no worker-session resolver); nothing was sent", WorkerWriteDiagnosticFlag(ctx))

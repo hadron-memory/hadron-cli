@@ -1511,6 +1511,10 @@ func codeForExtension(code string) int {
 		return exitcode.Usage
 	case code == "BOOT_PROMPT_POINTER_SESSION_REFUSED":
 		return exitcode.Forbidden
+	// Agent management from a worker session (cli#3599, cor:agt:080:35): the
+	// manager acts as themselves, so like the pointer's refusal, 8.
+	case code == "AGENT_MANAGEMENT_WORKER_SESSION_REFUSED":
+		return exitcode.Forbidden
 	// The approval gate's two refusals (cli#1466; hadron-server
 	// bootPromptApproval.ts): approving through a worker session, or as a
 	// principal that does not manage the App. Whoever manages the App approves,

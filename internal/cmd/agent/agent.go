@@ -200,6 +200,7 @@ func NewCmdAgent(f *cmdutil.Factory) *cobra.Command {
 	cmd.AddCommand(newCmdAgentTasks(f))
 	cmd.AddCommand(newCmdAgentInstructions(f))
 	cmd.AddCommand(newCmdAgentTickerTemplates(f))
+	cmd.AddCommand(newCmdAgentTickerSubscriptions(f))
 	cmd.AddCommand(newCmdAgentProcesses(f))
 	cmd.AddCommand(newCmdAgentRevision(f), newCmdAgentLock(f))
 	cmd.AddCommand(newCmdAgentMemory(f))

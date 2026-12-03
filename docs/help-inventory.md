@@ -298,7 +298,7 @@ section between the markers.
 <!-- group:1053 start -->
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
-| `agent` | agents |  | n | #1053 | f4ca0f0c99bb |  | unread |  |
+| `agent` | agents |  | n | #1053 | 9debb39be59c |  | unread |  |
 | `agent ai-config` |  |  | n | #1053 | 17175bf753f2 |  | unread |  |
 | `agent ai-config clear` |  |  | y | #1053 | e22ae16c71f6 |  | unread |  |
 | `agent boot-prompt` |  |  | y | #1053 | 10650306ed8f | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
@@ -345,6 +345,10 @@ section between the markers.
 | `agent tasks create` |  |  | y | #1053 | 7f77d0df1dad |  | unread |  |
 | `agent tasks lint` |  |  | y | #1053 | 7d85971b6317 |  | unread |  |
 | `agent tasks list` | ls |  | y | #1053 | 83905336b5a0 |  | unread |  |
+| `agent ticker-subscriptions` | ticker-subscription |  | n | #1053 | 1d53b4f6408a |  | unread |  |
+| `agent ticker-subscriptions add` |  |  | y | #1053 | c5f63e9314c6 |  | unread |  |
+| `agent ticker-subscriptions list` | ls |  | y | #1053 | c19dda853403 |  | unread |  |
+| `agent ticker-subscriptions remove` | rm |  | y | #1053 | 153371570aa4 |  | unread |  |
 | `agent ticker-templates` | ticker-template |  | n | #1053 | 6fe99803bec1 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent ticker-templates create` |  |  | y | #1053 | 0da9b447745b |  | unread |  |
 | `agent ticker-templates delete` |  |  | y | #1053 | 69df5c50fc3d | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
