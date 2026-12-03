@@ -1518,6 +1518,14 @@ func codeForExtension(code string) int {
 	// permitted for this write, like the pointer's, so 8.
 	case code == "BOOT_PROMPT_APPROVAL_FORBIDDEN" || code == "BOOT_PROMPT_WORKER_SESSION_REFUSED":
 		return exitcode.Forbidden
+	// Agent management through a worker session (cli#3623, cor:agt:080:35,
+	// Holger's V19): the worker is judged, not the person behind the session,
+	// and a worker may not manage an Agent. The server also answers it for a
+	// missing or unreadable target (its concealment), so the CLI adds nothing
+	// and checks nothing of its own: a credential not permitted for this write,
+	// like the boot-prompt refusals, so 8.
+	case code == "AGENT_MANAGEMENT_WORKER_SESSION_REFUSED":
+		return exitcode.Forbidden
 	// An include tag the write adds or changes whose target is missing,
 	// deleted or unreadable by the writer (hadron-server#2226, cor:dmo:150:04).
 	// The server gives the three one answer naming only the authored tag, so
