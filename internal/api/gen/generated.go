@@ -62880,15 +62880,16 @@ func (v *GlobalSearchGlobalSearchGlobalSearchResult) GetScope() *GlobalSearchGlo
 // handle (a user's URN is hrn:user:<handle>); `memoryId` / `organizationId`
 // are convenience handles for building canonical navigation paths.
 type GlobalSearchGlobalSearchGlobalSearchResultHitsGlobalSearchHit struct {
-	Id             string           `json:"id"`
-	EntityType     SearchEntityType `json:"entityType"`
-	Name           *string          `json:"name"`
-	Urn            *string          `json:"urn"`
-	Description    *string          `json:"description"`
-	Score          float64          `json:"score"`
-	MatchedField   SearchField      `json:"matchedField"`
-	MemoryId       *string          `json:"memoryId"`
-	OrganizationId *string          `json:"organizationId"`
+	Id         string           `json:"id"`
+	EntityType SearchEntityType `json:"entityType"`
+	Name       *string          `json:"name"`
+	// #3950: for an agentTask, the URN AgentTask.urn serves (hrn:agenttask:<root>:<app-slug>:<handle>, handle in lower case), null only when its App's urn cannot compose one; matched as a case-insensitive, separator-agnostic substring (hrn:node:hadronmemory.com:specs:cor:api:050:01).
+	Urn            *string     `json:"urn"`
+	Description    *string     `json:"description"`
+	Score          float64     `json:"score"`
+	MatchedField   SearchField `json:"matchedField"`
+	MemoryId       *string     `json:"memoryId"`
+	OrganizationId *string     `json:"organizationId"`
 	// The entity's short handle when its kind has one (an agentTask's bare AT0.6508), else null. Render as given; never compose or parse.
 	Handle *string `json:"handle"`
 }
@@ -98362,7 +98363,7 @@ type SearchEntityType string
 
 const (
 	SearchEntityTypeAgent SearchEntityType = "agent"
-	// GraphQL only (hrn:node:hadronmemory.com:specs:cor:api:050): MCP hadron_search stays at seven types. Hits only for a person or worker session the task read gate admits.
+	// GraphQL only (hrn:node:hadronmemory.com:specs:cor:api:050): MCP hadron_search stays at seven types. Hits only for a person or worker session the task read gate admits. Matched on the title and handle (name) and on the served task URN (urn, #3950).
 	SearchEntityTypeAgenttask       SearchEntityType = "agentTask"
 	SearchEntityTypeAiserviceconfig SearchEntityType = "aiServiceConfig"
 	SearchEntityTypeApp             SearchEntityType = "app"
@@ -101620,7 +101621,7 @@ type SetAgentBaseResponse struct {
 	// extending someone else's needs its owner's active AgentSubscription.
 	// Refused, changing nothing, with AGENT_BASE_CYCLE when the base is this
 	// Agent or extends it, and AGENT_BASE_CHAIN_TOO_LONG when a chain through
-	// this Agent, its own or any Agent's that extends it, would hold more than 4.
+	// this Agent, its own or any Agent's that extends it, would hold more than 10.
 	//
 	// Accepts each Agent's ID or URN.
 	SetAgentBase *SetAgentBaseSetAgentBaseAgent `json:"setAgentBase"`
