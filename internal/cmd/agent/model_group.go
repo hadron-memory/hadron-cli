@@ -277,6 +277,13 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			if err != nil {
 				return err
 			}
+			// The resolver made a network read (the bound session's end), during which the binding
+			// could change again: compare once more, request-free, before dispatching.
+			if again, err := f.TakeBindingSnapshot(cmd.Context()); err != nil {
+				return err
+			} else if again != before {
+				return exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the delete was being prepared, so it was not sent; no mutation was sent. Run it again")
+			}
 			resp, err := gen.DeleteAgentModelGroup(ctx, client, ref, name)
 			if err != nil {
 				return modelGroupWriteError(err)

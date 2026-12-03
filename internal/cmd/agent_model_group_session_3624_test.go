@@ -1,10 +1,14 @@
 package cmd
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
@@ -381,10 +385,70 @@ func TestModelGroupDeleteRefusesABindingThatChangedDuringThePrompt3624(t *testin
 		})
 		refused(t, calls, err)
 	})
+	t.Run("App changed during the prompt", func(t *testing.T) {
+		calls, err := run(t, true, func(dir, _ string) {
+			b, rdErr := os.ReadFile(file(dir))
+			if rdErr != nil || !strings.Contains(string(b), `"appId":"capp100000000000000000000"`) {
+				t.Fatalf("fixture: cannot change the App id: %v", rdErr)
+			}
+			if wrErr := os.WriteFile(file(dir), []byte(strings.Replace(string(b), "capp100000000000000000000", "capp200000000000000000000", 1)), 0o600); wrErr != nil {
+				t.Fatal(wrErr)
+			}
+		})
+		refused(t, calls, err)
+	})
 	t.Run("unbound throughout", func(t *testing.T) {
 		calls, err := run(t, false, func(string, string) {})
 		if err != nil || len(calls) != 1 || calls[0].op != del.op || calls[0].session != "" {
 			t.Fatalf("calls = %+v, err = %v, want one %s with no session", calls, err, del.op)
 		}
 	})
+}
+
+// 5c. The resolver's own read of the bound session's end is a network round trip AFTER the second
+// snapshot; a binding removed during it must still stop the delete (BLIND delta P2). The resolver's
+// send-time guard is what stops it here (the third snapshot in the command is redundant for this
+// case: a mutant dropping it survives). That third compare exists for the other transition, a
+// binding removed between the second snapshot and the resolver's first read, which the resolver
+// then takes for an unbound worktree; it is a microseconds-wide window no test can drive
+// deterministically, so it is defense in depth and is not claimed as pinned.
+func TestModelGroupDeleteRefusesABindingRemovedWhileResolving3624(t *testing.T) {
+	del := mg3624Writes()[1]
+	var dir string
+	var mutations int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/capabilities" {
+			_, _ = w.Write([]byte(`{"capabilities":[]}`))
+			return
+		}
+		var body struct {
+			OperationName string `json:"operationName"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		switch body.OperationName {
+		case "GetBoundSessionEnd":
+			_ = os.Remove(filepath.Join(dir, "hadron-team-session.json"))
+			resp, _ := unstubbedDefault("GetBoundSessionEnd")
+			_, _ = w.Write([]byte(resp))
+		case del.op:
+			atomic.AddInt32(&mutations, 1)
+			_, _ = w.Write([]byte(del.ok))
+		default:
+			t.Errorf("unexpected operation %q", body.OperationName)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	dir = teamGitDir(t)
+	if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	setTeamBindingServer(t, srv.URL)
+	_, err := mgRun(t, srv.URL, "agent", "model-group", "delete", mg3624Agent, "g1", "--yes")
+	if err == nil || exitCodeFor(err) != exitcode.Usage {
+		t.Fatalf("want a usage refusal, got %v", err)
+	}
+	if n := atomic.LoadInt32(&mutations); n != 0 {
+		t.Fatalf("%d mutation(s) sent after the binding was removed during resolution, want none", n)
+	}
 }
