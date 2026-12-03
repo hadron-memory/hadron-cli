@@ -241,7 +241,7 @@ without it: the events still list, with no URN.
 // URN-selecting document goes first. A server that predates AgentTeamEvent.urn
 // refuses that whole document in validation, and ONLY when every error in the
 // refusal names urn does the command read the plain document instead, so the
-// events still list (their URN null). A transport failure, an authorization
+// events still list (their URN null). A transport failure, a 5xx, an authorization
 // refusal, a resolver error or a validation error naming another field stays an
 // error with no second request (cli#1894): a fallback must never hide a refusal.
 func readTeamEventsPage(ctx context.Context, client graphql.Client, appRef string, after, before *string, newest *bool, prefix *string, alarms, inEffect *bool, limit *int, since, task *string, types []string) ([]teamEventRowDTO, bool, *string, error) {
@@ -260,7 +260,9 @@ func readTeamEventsPage(ctx context.Context, client graphql.Client, appRef strin
 		}
 		return rows, resp.AgentTeamEventsPage.HasMore, resp.AgentTeamEventsPage.NextCursor, nil
 	}
-	if !api.IsGraphQLValidationOnlyFor(err, "urn") {
+	// A 5xx can carry a validation-shaped envelope from a gateway; it does not
+	// prove the server refused the field, so it never falls back.
+	if api.FromNon200Envelope(err) || !api.IsGraphQLValidationOnlyFor(err, "urn") {
 		return nil, false, nil, api.MapError(err)
 	}
 	plain, err := gen.AgentTeamEventsPage(ctx, client, appRef, after, before, newest, prefix, alarms, inEffect, limit, since, task, types)
