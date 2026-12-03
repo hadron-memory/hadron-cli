@@ -97,11 +97,13 @@ transport failures) use the usual CLI error exits. Statuses:
   FAIL_OTHER_TOOL            it called a tool other than respond
   FAIL_MULTIPLE_CALLS        it called respond more than once
   FAIL_MALFORMED             the call's arguments were not valid
+  FAIL_TRUNCATED             the response hit the probe's output cap before the call was complete
   FAIL_PROVIDER_UNAVAILABLE  the provider call itself failed; retry after it recovers
   UNSUPPORTED_PROVIDER       the server cannot probe this provider
 After a FAIL other than FAIL_PROVIDER_UNAVAILABLE, pick a different model or
 provider ('ai-config tool-choice' predicts how chat treats a pair; this probe
-checks it for real).`,
+checks it for real). For FAIL_TRUNCATED, first check the config's max tokens:
+the probe uses at most 256, and less when the config sets less.`,
 		Example: "  hadron ai-config test cfg_123 --json\n  hadron ai-config test cfg_123 --override-file edited-config.json --json\n  hadron ai-config test cfg_123 --chat-probe --json",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
