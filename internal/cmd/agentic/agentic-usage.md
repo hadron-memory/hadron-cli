@@ -180,7 +180,7 @@ matches `^[A-Za-z0-9._:-]{1,64}$`; otherwise it is treated as absent. Under `--j
 the failure envelope gains `serverCode` (`"INTERNAL_SERVER_ERROR"`) and, when an id is
 known, `requestId`, additively; `code` stays the exit code. `hadron api` stays verbatim.
 
-**A 5xx is never schema skew** (cli#3603). A GraphQL validation-shaped envelope (`GRAPHQL_VALIDATION_FAILED`, or a `Cannot query field` message) inside a 5xx response is the server or a gateway failing, not the CLI and server disagreeing on the schema: it exits **1** with the server's own message, never the "out of sync" sentence and never exit 2, and no command falls back to an older document or says "older server" for it. The same envelope at a non-5xx status (400) is still schema skew, exit 2.
+**A 5xx is never schema skew** (cli#3603). A GraphQL validation-shaped envelope (`GRAPHQL_VALIDATION_FAILED`, or a `Cannot query field` message) inside a 5xx response is the server or a gateway failing, not the CLI and server disagreeing on the schema: it exits **1** with the server's own message, never the "out of sync" sentence and never exit 2, and no command falls back to an older document or says "older server" for it. The same envelope at a non-5xx status (400) is still schema skew: the generic API error mapper gives exit 2 with the "out of sync" sentence, though a command that handles skew itself (a fallback to an older document, or its own unsupported-server error) may exit differently; its own help says so.
 
 `JSON_KEY_RESERVED` (a `__proto__` key in JSON a memory, node, edge or task write sends; hadron-server#5760) exits 2 and its message names the key's path.
 

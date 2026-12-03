@@ -98,3 +98,31 @@ func TestA5xxInternalFaultKeepsItsClass(t *testing.T) {
 		t.Errorf("exit = %d, want %d", got, exitcode.Error)
 	}
 }
+
+// Both signals on a 5xx: the internal-fault class must survive the new guard.
+func TestA5xxInternalFaultWithValidationMessageKeepsItsClass(t *testing.T) {
+	raw := realClientError(t, 500, `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`)
+	mapped := MapError(raw)
+	if got := exitcode.FromError(mapped); got != exitcode.Error {
+		t.Errorf("exit = %d, want %d: %v", got, exitcode.Error, mapped)
+	}
+	if ServerCodeOf(raw) != "INTERNAL_SERVER_ERROR" {
+		t.Errorf("server code lost: %q", ServerCodeOf(raw))
+	}
+}
+
+// The code alone (message without "Cannot query field") is skew-shaped at 400
+// and not skew at 5xx.
+func TestValidationCodeWithoutMessageIsSkewOnly4xx(t *testing.T) {
+	const body = `{"errors":[{"message":"bad","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	if !IsSchemaSkew(realClientError(t, 400, body)) {
+		t.Error("code-only at 400 must be skew")
+	}
+	raw := realClientError(t, 503, body)
+	if IsSchemaSkew(raw) {
+		t.Error("code-only at 503 must not be skew")
+	}
+	if got := exitcode.FromError(MapError(raw)); got != exitcode.Error {
+		t.Errorf("exit = %d, want %d", got, exitcode.Error)
+	}
+}

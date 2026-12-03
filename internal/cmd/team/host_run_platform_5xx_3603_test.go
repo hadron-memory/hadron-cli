@@ -80,13 +80,17 @@ func TestCallWithSkewFallbackDoesNotFallBackOnA5xx3603(t *testing.T) {
 	}{{503, false}, {400, true}} {
 		raw := realGraphQLError3603(t, tc.status, body)
 		legacyCalls := 0
+		wantCalls := 0
+		if tc.wantLegacy {
+			wantCalls = 1
+		}
 		_, _, usedLegacy, err := callWithSkewFallback(
 			func() (int, error) { return 0, raw },
 			func() (int, error) { legacyCalls++; return 1, nil },
 			false,
 			func(e error) error { return e },
 		)
-		if usedLegacy != tc.wantLegacy || (legacyCalls == 1) != tc.wantLegacy {
+		if usedLegacy != tc.wantLegacy || legacyCalls != wantCalls {
 			t.Errorf("%d: legacy used = %v (calls %d), want %v", tc.status, usedLegacy, legacyCalls, tc.wantLegacy)
 		}
 		if !tc.wantLegacy && err == nil {

@@ -400,7 +400,8 @@ func mapError(err error) error {
 		// path, while `hadron api`'s raw path already asks the envelope first
 		// regardless of status. The status switch is the fallback for a body
 		// with no code (a proxy's HTML 404, an unparsed envelope). Schema-skew
-		// and transport (5xx) are handled above, so they never reach here.
+		// and transport failures are handled above. A 5xx whose envelope parsed can
+		// still reach here (FromNon200Envelope is true for status >= 500).
 		// cli#3603: a 5xx that merely LOOKS like a validation failure is the
 		// server failing, not the caller's input: exit 1 with the server's own
 		// message, not the Usage the typed code below would give. An internal
