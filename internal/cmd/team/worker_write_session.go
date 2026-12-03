@@ -25,9 +25,8 @@ import (
 func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cmdutil.WorkerWriteContext, error) {
 	return func(ctx context.Context, targetApps ...string) (cmdutil.WorkerWriteContext, error) {
 		flag := cmdutil.WorkerWriteDiagnosticFlag(ctx)
-		remedy := "drop " + flag
 		if cmdutil.ImplicitWorkerSession(ctx) {
-			flag, remedy = "this command", "run it outside the bound worktree"
+			flag = "this command"
 		}
 		b, _, err := readBindingFile(ctx)
 		switch {
@@ -39,9 +38,16 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worker-session binding and this worktree has none; nothing was sent. Start a session here, or drop %s to act as yourself", flag, flag)
 		}
 		refuse := func(why string) error {
+			// An implicit write is refused by the server from any worker
+			// session, so pointing it at the binding's server would not help.
+			if cmdutil.ImplicitWorkerSession(ctx) {
+				return exitcode.Newf(exitcode.Usage,
+					"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it outside the bound worktree to act as yourself",
+					b.SessionID, why, flag)
+			}
 			return exitcode.Newf(exitcode.Usage,
-				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or %s to act as yourself",
-				b.SessionID, why, flag, remedy)
+				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or drop %s to act as yourself",
+				b.SessionID, why, flag, flag)
 		}
 		if b.SessionID == "" || b.WorkerID == "" || b.AppID == "" || b.Server == "" {
 			return nil, refuse("the binding is incomplete")

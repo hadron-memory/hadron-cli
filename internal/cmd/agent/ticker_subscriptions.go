@@ -97,7 +97,7 @@ See "hadron agent ticker-subscriptions --help" for what a name does.`,
 			}
 			rows := []tickerSubscriptionDTO{}
 			for _, r := range resp.AgentTickerSubscriptions {
-				if r == nil || r.Id == "" {
+				if r == nil || r.Id == "" || r.Name == "" {
 					return exitcode.Newf(exitcode.Error, "server returned an incomplete ticker name")
 				}
 				rows = append(rows, tickerSubscriptionDTO{ID: r.Id, Name: r.Name})
@@ -180,19 +180,19 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 			if err != nil {
 				return api.MapError(err)
 			}
-			if resp == nil || resp.RemoveAgentTickerSubscription == nil {
-				return exitcode.Newf(exitcode.Error, "server returned no result; list the names to see whether it was removed")
+			if resp == nil || resp.RemoveAgentTickerSubscription == nil || resp.RemoveAgentTickerSubscription.Changed == nil || resp.RemoveAgentTickerSubscription.AnnouncementFailed == nil {
+				return exitcode.Newf(exitcode.Error, "server returned no complete result; list the names to see whether it was removed")
 			}
-			dto.Changed, dto.AnnouncementFailed = resp.RemoveAgentTickerSubscription.Changed, resp.RemoveAgentTickerSubscription.AnnouncementFailed
+			dto.Changed, dto.AnnouncementFailed = *resp.RemoveAgentTickerSubscription.Changed, *resp.RemoveAgentTickerSubscription.AnnouncementFailed
 		} else {
 			resp, err := gen.AddAgentTickerSubscription(ctx, client, agentRef, name)
 			if err != nil {
 				return api.MapError(err)
 			}
-			if resp == nil || resp.AddAgentTickerSubscription == nil {
-				return exitcode.Newf(exitcode.Error, "server returned no result; list the names to see whether it was added")
+			if resp == nil || resp.AddAgentTickerSubscription == nil || resp.AddAgentTickerSubscription.Changed == nil || resp.AddAgentTickerSubscription.AnnouncementFailed == nil {
+				return exitcode.Newf(exitcode.Error, "server returned no complete result; list the names to see whether it was added")
 			}
-			dto.Changed, dto.AnnouncementFailed = resp.AddAgentTickerSubscription.Changed, resp.AddAgentTickerSubscription.AnnouncementFailed
+			dto.Changed, dto.AnnouncementFailed = *resp.AddAgentTickerSubscription.Changed, *resp.AddAgentTickerSubscription.AnnouncementFailed
 		}
 		if dto.AnnouncementFailed {
 			_, _ = fmt.Fprintln(f.IOStreams.ErrOut, "warning: the change was made, but announcing it failed in at least one App's team chat; running the command again will not announce it.")
@@ -205,7 +205,9 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 	return cmd
 }
 
-// tickerSubscriptionWriteContext runs immediately before the mutation. A bound
+// tickerSubscriptionWriteContext runs immediately before the mutation. It is a
+// check at that moment, not a lock: a binding made between it and the send is
+// not seen. A bound
 // worktree's session is re-verified; an unbound one is looked at again, so a
 // binding made during the prompt is never written past as the person.
 func tickerSubscriptionWriteContext(ctx context.Context, f *cmdutil.Factory, session cmdutil.WorkerWriteContext) (context.Context, error) {

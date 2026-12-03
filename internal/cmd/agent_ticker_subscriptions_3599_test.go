@@ -53,6 +53,17 @@ func do3599(t *testing.T, bound bool, responses map[string]string, args ...strin
 	return run3599{calls, out.String(), errOut.String(), err}
 }
 
+func boundSession3599(t *testing.T) string {
+	t.Helper()
+	var b struct {
+		SessionID string `json:"sessionId"`
+	}
+	if err := json.Unmarshal([]byte(bindingFixture), &b); err != nil || b.SessionID == "" {
+		t.Fatal("binding fixture has no sessionId", err)
+	}
+	return b.SessionID
+}
+
 func writes3599() map[string][]string {
 	return map[string][]string{
 		"AddAgentTickerSubscription":    {"add", "a1", "check-in"},
@@ -100,7 +111,11 @@ func TestAgentTickerSubscriptionsWrites3599(t *testing.T) {
 		if r.err != nil || strings.TrimSpace(r.stdout) != tc.text || r.stderr != "" {
 			t.Fatalf("%v: err=%v out=%q errOut=%q", tc.args, r.err, r.stdout, r.stderr)
 		}
-		if c := *r.calls; len(c) != 1 || c[0].Vars["agentRef"] != "a1" || c[0].Vars["name"] != "check-in" || len(c[0].Vars) != 2 {
+		want := "AddAgentTickerSubscription"
+		if tc.args[0] != "add" {
+			want = "RemoveAgentTickerSubscription"
+		}
+		if c := *r.calls; len(c) != 1 || c[0].Op != want || c[0].Vars["agentRef"] != "a1" || c[0].Vars["name"] != "check-in" || len(c[0].Vars) != 2 {
 			t.Fatalf("%+v", c)
 		}
 		r = do3599(t, false, subResponses3599(tc.changed, false), append(tc.args, "--json")...)
@@ -200,7 +215,7 @@ func TestAgentTickerSubscriptionsServerRefusals3599(t *testing.T) {
 func TestAgentTickerSubscriptionsWorkerSession3599(t *testing.T) {
 	for op, args := range writes3599() {
 		r := do3599(t, true, subResponses3599(true, false), args...)
-		if r.err != nil || len(*r.calls) != 1 || (*r.calls)[0].Session == "" {
+		if r.err != nil || len(*r.calls) != 1 || (*r.calls)[0].Session != boundSession3599(t) {
 			t.Fatalf("%s bound: %v %+v", op, r.err, *r.calls)
 		}
 		// Absent and unreadable Agents get this same answer: it is shown as sent, with nothing added.
@@ -241,7 +256,7 @@ func TestAgentTickerSubscriptionsUnusableBinding3599(t *testing.T) {
 			if err == nil || exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 || out.String() != "" {
 				t.Fatalf("%s %s: %v %+v", name, op, err, *calls)
 			}
-			if s := err.Error(); strings.Contains(s, "--as-worker") || strings.Contains(s, "reveal") {
+			if s := err.Error(); strings.Contains(s, "--as-worker") || strings.Contains(s, "reveal") || strings.Contains(s, "Run it against") {
 				t.Fatalf("%s: wrong command's wording: %s", name, s)
 			}
 		}
@@ -279,12 +294,25 @@ func TestAgentTickerSubscriptionsBindingChangedDuringPrompt3599(t *testing.T) {
 		f.IOStreams.In = &onRead3599{r: f.IOStreams.In, before: func() {
 			switch change {
 			case "removed":
-				_ = os.Remove(path)
+				if err := os.Remove(path); err != nil {
+					t.Error(err)
+				}
 			case "replaced":
-				b, _ := os.ReadFile(path)
-				_ = os.WriteFile(path, []byte(strings.Replace(string(b), `"sessionId":"`, `"sessionId":"other-`, 1)), 0o600)
+				b, err := os.ReadFile(path)
+				if err != nil {
+					t.Error(err)
+				}
+				next := strings.Replace(string(b), boundSession3599(t), "other-session", 1)
+				if next == string(b) {
+					t.Error("fixture session was not replaced")
+				}
+				if err := os.WriteFile(path, []byte(next), 0o600); err != nil {
+					t.Error(err)
+				}
 			case "appeared":
-				_ = os.WriteFile(path, []byte(strings.Replace(bindingFixture, `"startedAt"`, `"server":"`+srv.URL+`","startedAt"`, 1)), 0o600)
+				if err := os.WriteFile(path, []byte(strings.Replace(bindingFixture, `"startedAt"`, `"server":"`+srv.URL+`","startedAt"`, 1)), 0o600); err != nil {
+					t.Error(err)
+				}
 			}
 		}}
 		root := NewRootCmd(f)
@@ -302,5 +330,22 @@ func TestAgentTickerSubscriptionsRemoveNeedsYesBeforeAnyRead3599(t *testing.T) {
 	r := do3599(t, true, subResponses3599(true, false), "remove", "a1", "check-in", "--app", "acme.com:other")
 	if r.err == nil || exitCodeFor(r.err) != exitcode.Usage || len(*r.calls) != 0 || !strings.Contains(r.err.Error(), "--yes") {
 		t.Fatalf("%v %+v", r.err, *r.calls)
+	}
+}
+
+// An incomplete answer is an unknown outcome, never "nothing changed".
+func TestAgentTickerSubscriptionsIncompleteAnswer3599(t *testing.T) {
+	for op, args := range writes3599() {
+		field := strings.ToLower(op[:1]) + op[1:]
+		for _, body := range []string{`{}`, `{"changed":true}`, `{"announcementFailed":false}`, `{"changed":null,"announcementFailed":false}`, `{"changed":false,"announcementFailed":null}`} {
+			r := do3599(t, false, map[string]string{op: `{"data":{"` + field + `":` + body + `}}`}, args...)
+			if r.err == nil || exitCodeFor(r.err) != exitcode.Error || r.stdout != "" || !strings.Contains(r.err.Error(), "list the names") {
+				t.Fatalf("%s %s: %v %q", op, body, r.err, r.stdout)
+			}
+		}
+	}
+	r := do3599(t, false, map[string]string{"AgentTickerSubscriptions": `{"data":{"agentTickerSubscriptions":[{"id":"s1"}]}}`}, "list", "a1")
+	if r.err == nil || exitCodeFor(r.err) != exitcode.Error || r.stdout != "" {
+		t.Fatal(r.err, r.stdout)
 	}
 }

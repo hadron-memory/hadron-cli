@@ -8,13 +8,17 @@ query AgentTickerSubscriptions($agentRef: String!) {
 }
 mutation AddAgentTickerSubscription($agentRef: String!, $name: String!) {
   addAgentTickerSubscription(agentRef: $agentRef, name: $name) {
+    # @genqlient(pointer: true)
     changed
+    # @genqlient(pointer: true)
     announcementFailed
   }
 }
 mutation RemoveAgentTickerSubscription($agentRef: String!, $name: String!) {
   removeAgentTickerSubscription(agentRef: $agentRef, name: $name) {
+    # @genqlient(pointer: true)
     changed
+    # @genqlient(pointer: true)
     announcementFailed
   }
 }

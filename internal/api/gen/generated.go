@@ -1412,17 +1412,17 @@ func (v *ActionTicketsResponse) GetActionTickets() *ActionTicketsActionTicketsAc
 
 // AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange includes the requested fields of the GraphQL type AgentTickerSubscriptionChange.
 type AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange struct {
-	Changed            bool `json:"changed"`
-	AnnouncementFailed bool `json:"announcementFailed"`
+	Changed            *bool `json:"changed"`
+	AnnouncementFailed *bool `json:"announcementFailed"`
 }
 
 // GetChanged returns AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange.Changed, and is useful for accessing the field via an interface.
-func (v *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange) GetChanged() bool {
+func (v *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange) GetChanged() *bool {
 	return v.Changed
 }
 
 // GetAnnouncementFailed returns AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange.AnnouncementFailed, and is useful for accessing the field via an interface.
-func (v *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange) GetAnnouncementFailed() bool {
+func (v *AddAgentTickerSubscriptionAddAgentTickerSubscriptionAgentTickerSubscriptionChange) GetAnnouncementFailed() *bool {
 	return v.AnnouncementFailed
 }
 
@@ -92432,17 +92432,17 @@ func (v *RemoveAgentTeamHostResponse) GetRemoveAgentTeamHost() bool { return v.R
 
 // RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange includes the requested fields of the GraphQL type AgentTickerSubscriptionChange.
 type RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange struct {
-	Changed            bool `json:"changed"`
-	AnnouncementFailed bool `json:"announcementFailed"`
+	Changed            *bool `json:"changed"`
+	AnnouncementFailed *bool `json:"announcementFailed"`
 }
 
 // GetChanged returns RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange.Changed, and is useful for accessing the field via an interface.
-func (v *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange) GetChanged() bool {
+func (v *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange) GetChanged() *bool {
 	return v.Changed
 }
 
 // GetAnnouncementFailed returns RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange.AnnouncementFailed, and is useful for accessing the field via an interface.
-func (v *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange) GetAnnouncementFailed() bool {
+func (v *RemoveAgentTickerSubscriptionRemoveAgentTickerSubscriptionAgentTickerSubscriptionChange) GetAnnouncementFailed() *bool {
 	return v.AnnouncementFailed
 }
 
