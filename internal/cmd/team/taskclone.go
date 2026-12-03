@@ -24,7 +24,8 @@ import (
 func newCmdTeamTaskClone(f *cmdutil.Factory) *cobra.Command {
 	var title, description, parent, source, status, assignee, startBy, finishBy string
 	var owner, properties, requireRole, familyIn, familyNotIn, modelGroupIn, modelGroupNotIn, minTier string
-	var tags, refs, excludeWorkers []string
+	var tags, refs, excludeWorkers, endConditions []string
+	var clearEndConditions bool
 	var priority int
 	var finishWithChild bool
 	var noParent, closeSession, noCloseSession, project, isProject, clearTags, clearRefs, clearProperties, clearRequirements bool
@@ -66,6 +67,9 @@ included, and the server judges it.
   --model-group, --model-group-not                replace the WHOLE requirements
                                                   (name every one to keep; not a merge)
   --clear-requirements                            remove every requirement
+  --end-condition PR_FROZEN|SEATS_STARTED (repeatable) | --clear-end-conditions
+                                                  set the clone's end conditions / set none
+                                                  (omitted: the clone keeps the source's)
   --owner worker:<name> | user:<handle>           name the clone's owner (default:
                                                   you, as on create; never cleared)
   --project                                       make the clone a top-level project
@@ -86,6 +90,9 @@ Without either, the parent is kept for someone who may create a child of it
 (otherwise TASK_NOT_ASSIGNEE, exit 8, and nothing is created); a root is cloned
 as a root, and a clone under an ended parent goes under AT0. A value flag and its
 --clear-… twin together are exit 2, as in task update.
+
+End conditions:
+` + endConditionHelp + `
 
 References:
 ` + taskRefCapsSentence + `
@@ -233,6 +240,9 @@ status; --json returns the task with its warnings list, as
 			// tags, references, properties and requirements are RawMessage on the
 			// wire: nil omits the key (keep the copied value), an explicit [] or null
 			// clears (the server reads an omitted field as "preserve").
+			if input.EndConditions, err = endConditionsWire(cmd, endConditions, clearEndConditions); err != nil {
+				return err
+			}
 			switch {
 			case clearTags:
 				input.Tags = json.RawMessage("[]")
@@ -355,6 +365,7 @@ status; --json returns the task with its warnings list, as
 	cmd.Flags().BoolVar(&noCloseSession, "no-close-session", false, "finishing or cancelling does not ask the assignee to end its worker session")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "a tag, repeatable; --tag replaces the whole copied list")
 	cmd.Flags().BoolVar(&clearTags, "clear-tags", false, "the clone has no tags")
+	addEndConditionFlags(cmd, &endConditions, &clearEndConditions, "an end condition, PR_FROZEN or SEATS_STARTED (any case), repeatable; --end-condition sets the whole list on the clone")
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, "typed reference <kind>=<target>[|<label>], repeatable; --ref replaces the whole copied list; kind is "+taskRefKindsDoc+taskRefCapsFlagDoc)
 	cmd.Flags().BoolVar(&clearRefs, "clear-refs", false, "the clone has no references")
 	cmd.Flags().StringVar(&properties, "properties", "", "the clone's own JSON object, or @file; replaces the copied value (left out, not refused, for a caller who may not set properties)")

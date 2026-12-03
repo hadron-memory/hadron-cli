@@ -600,6 +600,7 @@ var taskErrorCodes = []string{
 	"PROPERTIES_NOT_AN_OBJECT", "PROPERTIES_TOO_LARGE",
 	"PROPERTIES_SCHEMA_VIOLATION", "PROPERTIES_SCHEMA_UNUSABLE",
 	"DEFECT_LINK_FORBIDDEN", "PR_REFERENCE_MISSING", "DEFECT_HEAD_NOT_FROZEN",
+	api.TaskEndConditionUnmet,
 }
 
 // mapTaskError is api.MapError for the task commands: the server owns range,
@@ -628,6 +629,10 @@ func mapTaskError(err error) error {
 	var coded *exitcode.CodedError
 	if errors.As(mapped, &coded) {
 		inner := coded.Err
+		// cli#3612: the unmet names, from the typed extension, in fixed words.
+		if unmet, ok := api.UnmetEndConditions(err); ok {
+			inner = unmetError{msg: unmetMessage(unmet), cause: inner}
+		}
 		if prefix != "" {
 			inner = fmt.Errorf("%s: %w", prefix, inner)
 		}
