@@ -33133,14 +33133,18 @@ type CancelAppRunResponse struct {
 	// The kill switch manual handle: PENDING/RUNNING to CANCELLED (hrn:node:hadronmemory.com:specs:cor:agt:010:02).
 	// 'ref' is the run's id or its hrn:apprun URN (renamed from 'id', #4141).
 	// A ref that cannot name a run is BAD_USER_INPUT; an unknown run answers
-	// NOT_FOUND "Run not found."; a non-admin keeps FORBIDDEN.
+	// NOT_FOUND "Run not found.".
+	// A run of an App an organization owns is cancelled by an ADMIN of that
+	// organization or a platform admin: a caller who may read the run but is
+	// neither gets FORBIDDEN, and anyone who may not read it gets NOT_FOUND,
+	// as for a missing run.
 	// A run of an App a person owns (#5077,
 	// hrn:node:hadronmemory.com:specs:cor:dmo:050:12) is cancelled by
 	// whoever manages that App as themself (its owner or an owner-role member),
 	// with the full run returned, and by a platform admin, who gets the run with
 	// its content withheld: identity, owner, status, timestamps, budgets and
-	// spend are kept, every other field is null and entryNodeUrn is the empty
-	// string. Anyone who may read the run but not cancel it (the App's own key,
+	// spend are kept; every other field is null, except entryNodeUrn, which is
+	// the empty string, and register, which is an empty list. Anyone who may read the run but not cancel it (the App's own key,
 	// a member for their own run) gets FORBIDDEN; anyone who may not read it
 	// gets NOT_FOUND, as for a missing run.
 	CancelAppRun *CancelAppRunCancelAppRun `json:"cancelAppRun"`
@@ -56471,7 +56475,10 @@ type FindObjectsWithNoticeFindObjectsObjectList struct {
 	// encrypted memory, whose data is ciphertext, so the memory was left out and the list is empty (the same notice findNodes gives;
 	// `match`, `sort` and a `where` on properties never trigger it). Null otherwise.
 	Degraded *string `json:"degraded"`
-	// #5650: the URNs of the encrypted memories (here at most the one named) a `where` on `data` left out (a memory you can read); set with the degraded code, null otherwise.
+	// #5650: the URNs of the encrypted memories (here at most the one named) a `where` on `data` left out (a memory you can read);
+	// set with the degraded code encrypted_data_left_out, null otherwise. Each entry is the memory's canonical URN
+	// (`hrn:mem:…`, the same value as `Memory.urn`); a memory whose stored identifier cannot be composed into that form
+	// is named as stored, never left out of the list.
 	EncryptedLeftOut []string `json:"encryptedLeftOut"`
 }
 
@@ -78242,7 +78249,7 @@ type NodeFilter struct {
 	HasOpenThreads *bool `json:"hasOpenThreads,omitempty"`
 	// Include soft-deleted nodes (default false).
 	IncludeDeleted *bool `json:"includeDeleted,omitempty"`
-	// #2999 — runnability is tri-state. true returns only runnable rows; false returns only rows explicitly marked not runnable. A row never marked (NULL) matches neither, and only an omitted filter returns it. (hrn:node:hadronmemory.com:specs:cor:api:060:04)
+	// #2999 — runnability is tri-state. true returns only runnable rows; false returns only rows explicitly marked not runnable. A row never marked (NULL) matches neither, and only an omitted filter returns it. (hrn:node:hadronmemory.com:specs:cor:api:060:04; true is also an explicit ask for instructions and lifts the system node-type default, #5485; chat-message nodes and the memory-class default stay)
 	IsRunnable *bool   `json:"isRunnable,omitempty"`
 	LocPrefix  *string `json:"locPrefix,omitempty"`
 	// #5556 — an explicit, bounded list of locs, a union of exact loc equality: only nodes whose loc is one of them,
@@ -78264,7 +78271,7 @@ type NodeFilter struct {
 	MemoryRefs []string `json:"memoryRefs,omitempty"`
 	// #1591 — only minted (true) or unminted (false) nodes.
 	Minted *bool `json:"minted,omitempty"`
-	// Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
+	// Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. Two classes of content: knowledge (the default) and instructions for an LLM (type system: tasks, processes, boot prompts, chatbot scripts); asking for instructions (isRunnable true, or a role in an instruction family) lifts system as naming a type does (#5485), and allNodeTypes asks for every type. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
 	NodeType *string `json:"nodeType,omitempty"`
 	// #3113 — an explicit list of node types, a union: only nodes whose type is in the list
 	// (hrn:node:hadronmemory.com:specs:cor:api:090:02). It narrows, ANDs every other filter and, being
@@ -78278,7 +78285,7 @@ type NodeFilter struct {
 	NodeTypes gqltypes.NodeTypeList `json:"nodeTypes,omitempty"`
 	// #725 — collection facet: only nodes whose objectType equals this (e.g. "competitor").
 	ObjectType *string `json:"objectType,omitempty"`
-	// #1322 — role-family filter. 'spec' matches 'spec' and 'spec.*' on a dot boundary, never 'special' / 'specification'.
+	// #1322 — role-family filter. 'spec' matches 'spec' and 'spec.*' on a dot boundary, never 'special' / 'specification'. #5485: a role in an instruction family (task, process, prompt, chatbot) is an explicit ask for instructions and lifts the system node-type default; chat-message nodes and the memory-class default stay.
 	Role          *string  `json:"role,omitempty"`
 	Tags          []string `json:"tags,omitempty"`
 	UpdatedAfter  *string  `json:"updatedAfter,omitempty"`
@@ -97882,7 +97889,10 @@ type SearchNodesFindNodesFindNodesResult struct {
 	// out of the search and `encryptedLeftOut` names it; a search naming only such a memory
 	// returns no hits with the same notice).
 	Degraded *string `json:"degraded"`
-	// #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out; set with the degraded code encrypted_data_left_out, null otherwise.
+	// #5198: the URNs of the encrypted memories (all ones you can read) a `where`/`sortProperty` on `data` left out;
+	// set with the degraded code encrypted_data_left_out, null otherwise. Each entry is the memory's canonical URN
+	// (`hrn:mem:…`, the same value as `Memory.urn`); a memory whose stored identifier cannot be composed into that form
+	// is named as stored, never left out of the list.
 	EncryptedLeftOut []string `json:"encryptedLeftOut"`
 	Reason           *string  `json:"reason"`
 	// Spec 049 (D-2026-09-13-002): what this search was produced under. Null when no scope applied (the pre-049 accessible set, optionally org-narrowed).
@@ -106197,7 +106207,7 @@ func (v *SpecBacklinksPageSpecBacklinksPageSpecReferencePage) GetHasMore() *bool
 // SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference includes the requested fields of the GraphQL type SpecReference.
 // The GraphQL type's documentation follows.
 //
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
+// #1449 — one reference to a spec in a memory's specs (draft rights are per node, hrn:node:hadronmemory.com:specs:cor:dmo:120:08). For kind URN, field is
 // the text field it was found in and text the URN as written; for kind EDGE,
 // field is 'edge' and text the edge's relationship name.
 type SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference struct {
@@ -107079,7 +107089,7 @@ func (v *SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePa
 // SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageItemsSpecReference includes the requested fields of the GraphQL type SpecReference.
 // The GraphQL type's documentation follows.
 //
-// #1449 — one reference to a spec in a draft corpus. For kind URN, field is
+// #1449 — one reference to a spec in a memory's specs (draft rights are per node, hrn:node:hadronmemory.com:specs:cor:dmo:120:08). For kind URN, field is
 // the text field it was found in and text the URN as written; for kind EDGE,
 // field is 'edge' and text the edge's relationship name.
 type SpecUnresolvedReferencesPageSpecUnresolvedReferencesPageSpecReferencePageItemsSpecReference struct {
