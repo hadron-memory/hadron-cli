@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -46,6 +47,13 @@ type rawSubPage struct {
 // a test can lower it.
 var MaxSubscriptionRows = 10000
 
+// subscribedOrgGrant is `agent subscription add`'s --json shape: the grant as
+// before plus the grant-request report beside it (cli#3645; additive fields).
+type subscribedOrgGrant struct {
+	orgAgentGrantDTO
+	cmdutil.GrantReportOutcome
+}
+
 func newCmdSubscriptionAdd(f *cmdutil.Factory) *cobra.Command {
 	var org, agent string
 	c := &cobra.Command{
@@ -61,7 +69,12 @@ decides every one of these; the CLI infers nothing from an empty result.
 
 The call is sent once. If its outcome cannot be known (a lost connection, an
 unusable answer) nothing is retried: check with "hadron agent subscription list
---org <org>" before running it again.`,
+--org <org>" before running it again.
+
+It also prints the Agent's grant-request report, covering only the
+Apps you manage, so an empty report does not mean nothing was written; a server
+that predates it gets the older call and the output says "no report from this
+server". A failed call is never retried or repeated with the older one.`,
 		Example: `  hadron agent subscription add --org hrn:org:acme.com --agent hrn:agent:hadronmemory.com:scribe
   hadron agent subscription add --org hrn:org:acme.com --agent <agent-id> --json`,
 		Args: cobra.NoArgs,
@@ -74,20 +87,65 @@ unusable answer) nothing is retried: check with "hadron agent subscription list
 			if err != nil {
 				return err
 			}
-			resp, err := gen.SubscribeOrgToAgent(cmd.Context(), client, agent, org)
+			// cli#3645: successor first; only the unknown-field refusal of it
+			// selects the legacy mutation. An execution error is never retried
+			// (orgGrantWriteError already words it as an unknown outcome).
+			toGrant := func(id, orgID string, active bool, created string, activated, expires, revoked *string) (orgAgentGrantDTO, error) {
+				// Rule (same active predicate as revoke, mirrored): a subscribe must
+				// come back ACTIVE and not revoked.
+				if !active || revoked != nil {
+					return orgAgentGrantDTO{}, exitcode.Newf(exitcode.Error, "the server answered, but the subscription of the organization to the Agent (the refs given are not shown) does not come back active and unrevoked (active: %v); check with `hadron agent subscription list --org <org>`", active)
+				}
+				return orgAgentGrantDTO{AgentID: id, OrgID: orgID, IsActive: active, CreatedAt: created, ActivatedAt: activated, ExpiresAt: expires, RevokedAt: revoked}, nil
+			}
+			made, _, err := cmdutil.WithGrantReportFallback("createAgentOrgGrantWithGrantReport",
+				func() (*subscribedOrgGrant, error) {
+					resp, err := gen.SubscribeOrgToAgentWithGrantReport(cmd.Context(), client, agent, org)
+					if err != nil {
+						return nil, err
+					}
+					if resp == nil || resp.CreateAgentOrgGrantWithGrantReport == nil || resp.CreateAgentOrgGrantWithGrantReport.AgentOrgGrant == nil {
+						return nil, nil
+					}
+					p := resp.CreateAgentOrgGrantWithGrantReport
+					g := p.AgentOrgGrant
+					d, err := toGrant(g.AgentId, g.OrgId, g.IsActive, g.CreatedAt, g.ActivatedAt, g.ExpiresAt, g.RevokedAt)
+					if err != nil {
+						return nil, err
+					}
+					return &subscribedOrgGrant{d, cmdutil.GrantReportFrom(p.GrantRequests)}, nil
+				},
+				func() (*subscribedOrgGrant, error) {
+					resp, err := gen.SubscribeOrgToAgent(cmd.Context(), client, agent, org)
+					if err != nil {
+						return nil, err
+					}
+					if resp == nil || resp.CreateAgentOrgGrant == nil {
+						return nil, nil
+					}
+					g := resp.CreateAgentOrgGrant
+					d, err := toGrant(g.AgentId, g.OrgId, g.IsActive, g.CreatedAt, g.ActivatedAt, g.ExpiresAt, g.RevokedAt)
+					if err != nil {
+						return nil, err
+					}
+					return &subscribedOrgGrant{d, cmdutil.GrantReportUnavailableOutcome()}, nil
+				})
 			if err != nil {
+				var coded *exitcode.CodedError
+				if errors.As(err, &coded) {
+					return err
+				}
 				return orgGrantWriteError(err, "subscribe", "createAgentOrgGrant")
 			}
-			if resp == nil || resp.CreateAgentOrgGrant == nil {
+			if made == nil {
 				return orgGrantUnknown("subscribe", nil)
 			}
-			g := resp.CreateAgentOrgGrant
-			// Rule (same active predicate as revoke, mirrored): a subscribe must
-			// come back ACTIVE and not revoked.
-			if !g.IsActive || g.RevokedAt != nil {
-				return exitcode.Newf(exitcode.Error, "the server answered, but the subscription of the organization to the Agent (the refs given are not shown) does not come back active and unrevoked (active: %v); check with `hadron agent subscription list --org <org>`", g.IsActive)
-			}
-			return renderGrant(f, orgAgentGrantDTO{AgentID: g.AgentId, OrgID: g.OrgId, IsActive: g.IsActive, CreatedAt: g.CreatedAt, ActivatedAt: g.ActivatedAt, ExpiresAt: g.ExpiresAt, RevokedAt: g.RevokedAt}, "Subscribed")
+			return output.Write(f.IOStreams, f.JSON, made, func(w io.Writer) error {
+				if _, err := fmt.Fprintf(w, "Subscribed: Agent %s, organization %s (active: %v, revoked: %s)\n", output.SafeCell(made.AgentID), output.SafeCell(made.OrgID), made.IsActive, output.SafeCell(dash(made.RevokedAt))); err != nil {
+					return err
+				}
+				return cmdutil.WriteGrantReportOutcome(w, made.GrantReportOutcome)
+			})
 		}}
 	c.Flags().StringVar(&org, "org", "", "organization id or URN (required)")
 	c.Flags().StringVar(&agent, "agent", "", "Agent id or URN (required)")

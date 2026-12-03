@@ -65,7 +65,7 @@ func TestAgentClone994ReturnedDTOAndOptions(t *testing.T) {
 		if err := json.Unmarshal([]byte(out.String()), &dto); err != nil {
 			t.Fatal(err)
 		}
-		if dto["urn"] != "hrn:agent:target.org:returned-clone" || len(dto) != 24 {
+		if dto["urn"] != "hrn:agent:target.org:returned-clone" || len(dto) != 26 || dto["grantRequestsStatus"] != "reported" { // 24 Agent fields + the cli#3645 report pair
 			t.Fatal(dto)
 		}
 		for _, key := range []string{"id", "urn", "name", "description", "type", "visibility", "organizationId", "surfaces", "systemMemoryId", "tasksIndexRef", "processesIndexRef", "extendsAgentId", "bootPromptRef", "bootPromptTargetDeleted", "aiProvider", "aiModel", "hasAiApiKey", "personaRole", "usesTasks", "resetContextAfterTask", "listedOnMarketplace", "registerDefaults", "memberRoles", "createdAt"} {
@@ -81,7 +81,7 @@ func TestAgentClone994ReturnedDTOAndOptions(t *testing.T) {
 		}
 	}
 	out, _, code, calls := runClone994(t, `{"data":{"cloneAgent":`+agentJSON+`}}`, "source", "--to", "org")
-	if code != 0 || out != "acme.com::support-bot\n" || len(calls) != 1 {
+	if code != 0 || !strings.HasPrefix(out, "acme.com::support-bot\ngrant requests:") || len(calls) != 1 {
 		t.Fatalf("%d %q %v", code, out, calls)
 	}
 }

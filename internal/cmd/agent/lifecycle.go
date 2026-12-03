@@ -123,6 +123,13 @@ type importDTO struct {
 	CreatedAt       string `json:"createdAt"`
 }
 
+// publishedImport is `agent import publish`'s --json shape: the import as
+// before plus the grant-request report beside it (cli#3645; additive fields).
+type publishedImport struct {
+	importDTO
+	cmdutil.GrantReportOutcome
+}
+
 func newCmdAgentImportPublish(f *cmdutil.Factory) *cobra.Command {
 	var position int
 	var required bool
@@ -141,7 +148,13 @@ reports its refusals as they came.
 --required says whether the dependency is mandatory; without the flag the server
 default (required) stands, and --required=false sends false. Prints "✓ imported
 <imported> into <parent> at position <n>"; --json is the import as the server
-returned it (parentAgentId, importedAgentId, position, required, createdAt).`,
+returned it (parentAgentId, importedAgentId, position, required, createdAt).
+
+It also prints the Agent's grant-request report, covering only the
+Apps you manage, so an empty report does not mean nothing was written; a server
+that predates it gets the older call and the output says "no report from this
+server". A failed call is never retried or repeated with the older one. --json
+adds grantRequestsStatus and grantRequests.`,
 		Example: `  hadron agent import publish hrn:agent:acme.com:suite hrn:agent:acme.com:helper --position 1
   hadron agent import publish hrn:agent:acme.com:suite hrn:agent:acme.com:helper --position 2 --required=false`,
 		Args: cobra.ExactArgs(2),
@@ -165,22 +178,50 @@ returned it (parentAgentId, importedAgentId, position, required, createdAt).`,
 			if err != nil {
 				return err
 			}
-			resp, err := gen.PublishAgentImport(cmd.Context(), client, parent, imported, position, reqPtr)
+			// cli#3645: successor first; only the unknown-field refusal of it
+			// selects the legacy mutation, never an execution error.
+			noImport := func() (*publishedImport, error) {
+				return nil, exitcode.Newf(exitcode.Error, "server returned no import")
+			}
+			dto, _, err := cmdutil.WithGrantReportFallback("publishAgentImportWithGrantReport",
+				func() (*publishedImport, error) {
+					resp, err := gen.PublishAgentImportWithGrantReport(cmd.Context(), client, parent, imported, position, reqPtr)
+					if err != nil {
+						return nil, err
+					}
+					p := resp.PublishAgentImportWithGrantReport
+					if p == nil || p.AgentImport == nil {
+						return noImport()
+					}
+					r := p.AgentImport
+					return &publishedImport{importDTO{
+						ParentAgentID: r.ParentAgentId, ImportedAgentID: r.ImportedAgentId,
+						Position: r.Position, Required: r.Required, CreatedAt: r.CreatedAt,
+					}, cmdutil.GrantReportFrom(p.GrantRequests)}, nil
+				},
+				func() (*publishedImport, error) {
+					resp, err := gen.PublishAgentImport(cmd.Context(), client, parent, imported, position, reqPtr)
+					if err != nil {
+						return nil, err
+					}
+					r := resp.PublishAgentImport
+					if r == nil {
+						return noImport()
+					}
+					return &publishedImport{importDTO{
+						ParentAgentID: r.ParentAgentId, ImportedAgentID: r.ImportedAgentId,
+						Position: r.Position, Required: r.Required, CreatedAt: r.CreatedAt,
+					}, cmdutil.GrantReportUnavailableOutcome()}, nil
+				})
 			if err != nil {
 				return api.MapError(err)
 			}
-			r := resp.PublishAgentImport
-			if r == nil {
-				return exitcode.Newf(exitcode.Error, "server returned no import")
-			}
-			dto := importDTO{
-				ParentAgentID: r.ParentAgentId, ImportedAgentID: r.ImportedAgentId,
-				Position: r.Position, Required: r.Required, CreatedAt: r.CreatedAt,
-			}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
-				_, err := fmt.Fprintf(w, "✓ imported %s into %s at position %d\n",
-					output.SafeCell(imported), output.SafeCell(parent), dto.Position)
-				return err
+				if _, err := fmt.Fprintf(w, "✓ imported %s into %s at position %d\n",
+					output.SafeCell(imported), output.SafeCell(parent), dto.Position); err != nil {
+					return err
+				}
+				return cmdutil.WriteGrantReportOutcome(w, dto.GrantReportOutcome)
 			})
 		},
 	}
