@@ -194,9 +194,15 @@ fragment AppAgentRosterData on App {
 # App's worklog root wins, mirroring the worklog locator). The schema rides
 # along so init can keep its three-value status contract (created / updated /
 # unchanged) without the caller naming the memory.
+#
+# availableMemberRoles is the member-projection probe (cli#3481): sharedMemory
+# is null both when the App declares none and when it is withheld from the
+# caller (hadron-server#5952), while availableMemberRoles is null ONLY when
+# withheld.
 query GetAppSharedMemory($appRef: ID!) {
   app(ref: $appRef) {
     id
+    availableMemberRoles
     sharedMemory {
       id
       urn
@@ -300,7 +306,6 @@ mutation UpdateApp(
     name
     # cli#3481: nullable since hadron-server#5661 (withheld from a member). Kept
     # non-pointer here so this change alters no output; #3481 handles null.
-    # @genqlient(pointer: false)
     sessionTimeoutSeconds
   }
 }

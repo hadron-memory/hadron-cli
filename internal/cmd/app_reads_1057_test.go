@@ -42,7 +42,7 @@ func TestAppReads1057(t *testing.T) {
 							pinCalls++
 							mu.Unlock()
 							w.Header().Set("Content-Type", "application/json")
-							fmt.Fprint(w, `{"data":{"app":{"id":"app-id","chatbotAiConfigId":null}}}`)
+							fmt.Fprint(w, `{"data":{"app":{"id":"app-id","chatbotAiConfigId":null,"availableMemberRoles":[]}}}`)
 							return
 						}
 						mu.Lock()

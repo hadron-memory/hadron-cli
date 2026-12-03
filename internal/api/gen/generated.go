@@ -58083,6 +58083,8 @@ type GetAppChatbotAiConfigApp struct {
 	Id string `json:"id"`
 	// #3957 (hrn:node:hadronmemory.com:specs:cor:dmo:050:10): one of this App's OWN AI configs, used for its chats unless a chat stored its own choice. An id, never a key. Readable by an App member and by whoever manages the App; null for anyone else, and null when unset. A deleted config clears it. Set and cleared with setAppChatbotAiConfig.
 	ChatbotAiConfigId *string `json:"chatbotAiConfigId"`
+	// #2171 (R211): the member roles this App offers: the union over its installed Agents, primary first.
+	AvailableMemberRoles []string `json:"availableMemberRoles"`
 }
 
 // GetId returns GetAppChatbotAiConfigApp.Id, and is useful for accessing the field via an interface.
@@ -58090,6 +58092,9 @@ func (v *GetAppChatbotAiConfigApp) GetId() string { return v.Id }
 
 // GetChatbotAiConfigId returns GetAppChatbotAiConfigApp.ChatbotAiConfigId, and is useful for accessing the field via an interface.
 func (v *GetAppChatbotAiConfigApp) GetChatbotAiConfigId() *string { return v.ChatbotAiConfigId }
+
+// GetAvailableMemberRoles returns GetAppChatbotAiConfigApp.AvailableMemberRoles, and is useful for accessing the field via an interface.
+func (v *GetAppChatbotAiConfigApp) GetAvailableMemberRoles() []string { return v.AvailableMemberRoles }
 
 // GetAppChatbotAiConfigResponse is returned by GetAppChatbotAiConfig on success.
 type GetAppChatbotAiConfigResponse struct {
@@ -58210,6 +58215,8 @@ func (v *GetAppRenameURNResponse) GetApp() *GetAppRenameURNApp { return v.App }
 // surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppSharedMemoryApp struct {
 	Id string `json:"id"`
+	// #2171 (R211): the member roles this App offers: the union over its installed Agents, primary first.
+	AvailableMemberRoles []string `json:"availableMemberRoles"`
 	// The App's SHARED app-class memory (#965) — the team space the shared/team
 	// chat and the worklog live in, provisioned at install since #951. This is
 	// the App → memory hop clients need to default a team-memory argument
@@ -58227,6 +58234,9 @@ type GetAppSharedMemoryApp struct {
 
 // GetId returns GetAppSharedMemoryApp.Id, and is useful for accessing the field via an interface.
 func (v *GetAppSharedMemoryApp) GetId() string { return v.Id }
+
+// GetAvailableMemberRoles returns GetAppSharedMemoryApp.AvailableMemberRoles, and is useful for accessing the field via an interface.
+func (v *GetAppSharedMemoryApp) GetAvailableMemberRoles() []string { return v.AvailableMemberRoles }
 
 // GetSharedMemory returns GetAppSharedMemoryApp.SharedMemory, and is useful for accessing the field via an interface.
 func (v *GetAppSharedMemoryApp) GetSharedMemory() *GetAppSharedMemoryAppSharedMemory {
@@ -58302,11 +58312,11 @@ func (v *GetAppSharedMemoryResponse) GetApp() *GetAppSharedMemoryApp { return v.
 // surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
 type GetAppSweepModeApp struct {
 	// #4224 (S3 of #4229): the App's sweep switch (setAppSweepMode). OFF by default.
-	SweepMode SweepMode `json:"sweepMode"`
+	SweepMode *SweepMode `json:"sweepMode"`
 }
 
 // GetSweepMode returns GetAppSweepModeApp.SweepMode, and is useful for accessing the field via an interface.
-func (v *GetAppSweepModeApp) GetSweepMode() SweepMode { return v.SweepMode }
+func (v *GetAppSweepModeApp) GetSweepMode() *SweepMode { return v.SweepMode }
 
 // GetAppSweepModeResponse is returned by GetAppSweepMode on success.
 type GetAppSweepModeResponse struct {
@@ -130350,7 +130360,7 @@ type UpdateAppSettingsPolicyUpdateApp struct {
 	Id                    string `json:"id"`
 	Urn                   string `json:"urn"`
 	Name                  string `json:"name"`
-	SessionTimeoutSeconds int    `json:"sessionTimeoutSeconds"`
+	SessionTimeoutSeconds *int   `json:"sessionTimeoutSeconds"`
 }
 
 // GetId returns UpdateAppSettingsPolicyUpdateApp.Id, and is useful for accessing the field via an interface.
@@ -130363,7 +130373,7 @@ func (v *UpdateAppSettingsPolicyUpdateApp) GetUrn() string { return v.Urn }
 func (v *UpdateAppSettingsPolicyUpdateApp) GetName() string { return v.Name }
 
 // GetSessionTimeoutSeconds returns UpdateAppSettingsPolicyUpdateApp.SessionTimeoutSeconds, and is useful for accessing the field via an interface.
-func (v *UpdateAppSettingsPolicyUpdateApp) GetSessionTimeoutSeconds() int {
+func (v *UpdateAppSettingsPolicyUpdateApp) GetSessionTimeoutSeconds() *int {
 	return v.SessionTimeoutSeconds
 }
 
@@ -130400,7 +130410,7 @@ type UpdateAppSettingsUpdateApp struct {
 	Id                    string `json:"id"`
 	Urn                   string `json:"urn"`
 	Name                  string `json:"name"`
-	SessionTimeoutSeconds int    `json:"sessionTimeoutSeconds"`
+	SessionTimeoutSeconds *int   `json:"sessionTimeoutSeconds"`
 }
 
 // GetId returns UpdateAppSettingsUpdateApp.Id, and is useful for accessing the field via an interface.
@@ -130413,7 +130423,7 @@ func (v *UpdateAppSettingsUpdateApp) GetUrn() string { return v.Urn }
 func (v *UpdateAppSettingsUpdateApp) GetName() string { return v.Name }
 
 // GetSessionTimeoutSeconds returns UpdateAppSettingsUpdateApp.SessionTimeoutSeconds, and is useful for accessing the field via an interface.
-func (v *UpdateAppSettingsUpdateApp) GetSessionTimeoutSeconds() int { return v.SessionTimeoutSeconds }
+func (v *UpdateAppSettingsUpdateApp) GetSessionTimeoutSeconds() *int { return v.SessionTimeoutSeconds }
 
 // UpdateAppUpdateApp includes the requested fields of the GraphQL type App.
 // The GraphQL type's documentation follows.
@@ -130435,7 +130445,7 @@ type UpdateAppUpdateApp struct {
 	Id                    string `json:"id"`
 	Urn                   string `json:"urn"`
 	Name                  string `json:"name"`
-	SessionTimeoutSeconds int    `json:"sessionTimeoutSeconds"`
+	SessionTimeoutSeconds *int   `json:"sessionTimeoutSeconds"`
 }
 
 // GetId returns UpdateAppUpdateApp.Id, and is useful for accessing the field via an interface.
@@ -130448,7 +130458,7 @@ func (v *UpdateAppUpdateApp) GetUrn() string { return v.Urn }
 func (v *UpdateAppUpdateApp) GetName() string { return v.Name }
 
 // GetSessionTimeoutSeconds returns UpdateAppUpdateApp.SessionTimeoutSeconds, and is useful for accessing the field via an interface.
-func (v *UpdateAppUpdateApp) GetSessionTimeoutSeconds() int { return v.SessionTimeoutSeconds }
+func (v *UpdateAppUpdateApp) GetSessionTimeoutSeconds() *int { return v.SessionTimeoutSeconds }
 
 type UpdateChannelInput struct {
 	Description *string `json:"description,omitempty"`
@@ -179356,6 +179366,7 @@ query GetAppChatbotAiConfig ($ref: ID!) {
 	app(ref: $ref) {
 		id
 		chatbotAiConfigId
+		availableMemberRoles
 	}
 }
 `
@@ -179363,6 +179374,10 @@ query GetAppChatbotAiConfig ($ref: ID!) {
 // cli#1913 (hadron-server#3957, cor:dmo:050:10 / cor:dmo:050:12): the App's
 // chatbot AI config selection. Own operation, so a server that predates #3957
 // still serves `app get`. App.chatbotAiConfigId is an id only, never a key.
+// availableMemberRoles rides along as the member-projection probe (cli#3481):
+// chatbotAiConfigId is null both for a manager's real "no pin" and for a caller
+// it is withheld from (hadron-server#5661/#5952), while availableMemberRoles is
+// null ONLY when withheld, so its null tells the two nulls apart.
 func GetAppChatbotAiConfig(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -179466,6 +179481,7 @@ const GetAppSharedMemory_Operation = `
 query GetAppSharedMemory ($appRef: ID!) {
 	app(ref: $appRef) {
 		id
+		availableMemberRoles
 		sharedMemory {
 			id
 			urn
@@ -179481,6 +179497,11 @@ query GetAppSharedMemory ($appRef: ID!) {
 // App's worklog root wins, mirroring the worklog locator). The schema rides
 // along so init can keep its three-value status contract (created / updated /
 // unchanged) without the caller naming the memory.
+//
+// availableMemberRoles is the member-projection probe (cli#3481): sharedMemory
+// is null both when the App declares none and when it is withheld from the
+// caller (hadron-server#5952), while availableMemberRoles is null ONLY when
+// withheld.
 func GetAppSharedMemory(
 	ctx_ context.Context,
 	client_ graphql.Client,
