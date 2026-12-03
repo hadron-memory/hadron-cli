@@ -76,8 +76,8 @@ func TestSyncReportV4ReservedKeyShowsLocAndCodeOnly3527(t *testing.T) {
 	if len(e) != 3 || e["kind"] != "reserved_key" || e["loc"] != "cfg:settings" || e["code"] != "JSON_KEY_RESERVED" {
 		t.Errorf("--json reserved_key entry = %v, want kind, loc and code only", e)
 	}
-	if strings.Contains(mustJSONString(t, rep), "DO_NOT_PRINT") {
-		t.Errorf("--json carries a hidden field: %v", rep)
+	if strings.Contains(mustJSONString(t, dto), "DO_NOT_PRINT") {
+		t.Errorf("--json carries a hidden field: %v", dto)
 	}
 }
 

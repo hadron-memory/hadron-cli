@@ -10,31 +10,56 @@ import (
 // not only through renderSyncReport. `memory get` and `memory sync pull`, text,
 // --json and exit.
 
-func v4PartialReserved() string {
+func v4PartialReservedKeyReport() string {
 	return `{"version":4,"outcome":"partial","recordedAt":"` + recordedAt + `","entries":[{"kind":"reserved_key","loc":"cfg:settings","code":"JSON_KEY_RESERVED"}]}`
 }
 
 // The producer never writes version 4 for a failed report; the reader
 // tolerates it, so a failed v4 pull must still exit 1.
-func v4FailedOwnerLimit() string {
+func v4FailedOwnerLimitReport() string {
 	return `{"version":4,"outcome":"failed","recordedAt":"` + recordedAt + `","entries":[],"code":"OWNER_LIMIT_REACHED"}`
+}
+
+// wantV4Report asserts the decoded --json report keeps its outcome, its
+// failure code and, for a partial report, the reserved_key entry whole.
+func wantV4Report(t *testing.T, dto map[string]any, partial bool) {
+	t.Helper()
+	rep, _ := dto["syncReport"].(map[string]any)
+	if dto["syncReportStatus"] != "recorded" || rep["version"] != float64(4) {
+		t.Fatalf("json = %v", dto)
+	}
+	entries, _ := rep["entries"].([]any)
+	if partial {
+		e, _ := firstEntry(entries)
+		if rep["outcome"] != "partial" || len(entries) != 1 || e["kind"] != "reserved_key" || e["loc"] != "cfg:settings" || e["code"] != "JSON_KEY_RESERVED" {
+			t.Fatalf("partial report = %v", rep)
+		}
+		return
+	}
+	if rep["outcome"] != "failed" || rep["code"] != "OWNER_LIMIT_REACHED" || len(entries) != 0 {
+		t.Fatalf("failed report = %v", rep)
+	}
+}
+
+func firstEntry(entries []any) (map[string]any, bool) {
+	if len(entries) == 0 {
+		return nil, false
+	}
+	e, ok := entries[0].(map[string]any)
+	return e, ok
 }
 
 func TestMemoryGetSyncReportV4_3630(t *testing.T) {
 	for _, tc := range []struct{ report, want string }{
-		{v4PartialReserved(), `- reserved key: "cfg:settings" (JSON_KEY_RESERVED)`},
-		{v4FailedOwnerLimit(), "sync: last sync failed (OWNER_LIMIT_REACHED)"},
+		{v4PartialReservedKeyReport(), `- reserved key: "cfg:settings" (JSON_KEY_RESERVED)`},
+		{v4FailedOwnerLimitReport(), "sync: last sync failed (OWNER_LIMIT_REACHED)"},
 	} {
 		m := syncMemoryJSON(t, sp(gitSource), sp(syncedAt), nil, sp(tc.report), "OK")
 		out, err := runMemoryGetSync(t, m, false)
 		if err != nil || !strings.Contains(out, tc.want) {
 			t.Fatalf("out=%q err=%v, want %q", out, err, tc.want)
 		}
-		dto := memoryGetSyncJSON(t, m)
-		rep, _ := dto["syncReport"].(map[string]any)
-		if dto["syncReportStatus"] != "recorded" || rep["version"] != float64(4) {
-			t.Fatalf("json = %v", dto)
-		}
+		wantV4Report(t, memoryGetSyncJSON(t, m), tc.report == v4PartialReservedKeyReport())
 	}
 }
 
@@ -44,10 +69,9 @@ func TestMemorySyncPullV4_3630(t *testing.T) {
 	for _, tc := range []struct {
 		name, report string
 		exit         int
-		code         any
 	}{
-		{"partial reserved key", v4PartialReserved(), 0, nil},
-		{"failed owner limit", v4FailedOwnerLimit(), 1, "OWNER_LIMIT_REACHED"},
+		{"partial reserved key", v4PartialReservedKeyReport(), 0},
+		{"failed owner limit", v4FailedOwnerLimitReport(), 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gql, _ := captureSyncPull60(t, map[string]string{"SyncMemory": `{"data":{"syncMemory":` + syncMemoryJSON(t, sp(gitSource), sp(syncedAt), nil, sp(tc.report), "OK") + `}}`})
@@ -62,10 +86,10 @@ func TestMemorySyncPullV4_3630(t *testing.T) {
 			if e := json.Unmarshal([]byte(out.String()), &dto); e != nil {
 				t.Fatal(e, out.String())
 			}
-			rep, _ := dto["syncReport"].(map[string]any)
-			if dto["clean"] != false || dto["syncReportStatus"] != "recorded" || rep["version"] != float64(4) || rep["code"] != tc.code {
+			if dto["clean"] != false {
 				t.Fatalf("json = %v", dto)
 			}
+			wantV4Report(t, dto, tc.exit == 0)
 		})
 	}
 	// Text: the partial v4 report prints the reserved-key line; the failed one its code.
@@ -73,8 +97,8 @@ func TestMemorySyncPullV4_3630(t *testing.T) {
 		report, want string
 		exit         int
 	}{
-		{v4PartialReserved(), `- reserved key: "cfg:settings" (JSON_KEY_RESERVED)`, 0},
-		{v4FailedOwnerLimit(), "sync: last sync failed (OWNER_LIMIT_REACHED)", 1},
+		{v4PartialReservedKeyReport(), `- reserved key: "cfg:settings" (JSON_KEY_RESERVED)`, 0},
+		{v4FailedOwnerLimitReport(), "sync: last sync failed (OWNER_LIMIT_REACHED)", 1},
 	} {
 		gql, _ := captureSyncPull60(t, map[string]string{"SyncMemory": `{"data":{"syncMemory":` + syncMemoryJSON(t, sp(gitSource), sp(syncedAt), nil, sp(tc.report), "OK") + `}}`})
 		f, out := testFactory(t)
