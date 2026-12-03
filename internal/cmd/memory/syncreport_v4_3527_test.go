@@ -17,10 +17,11 @@ import (
 
 const v4ReservedEntry = `{"kind":"reserved_key","loc":"cfg:settings","code":"JSON_KEY_RESERVED"}`
 
-// Acceptance 1: a committed version 4 report renders every version 3 kind
-// plus `reserved_key` (label "reserved key"), in text and --json. Red on
-// main, where version 4 reads as unavailable.
-func TestSyncReportV4CommittedRendersEveryKind3527(t *testing.T) {
+// Acceptance 1: a committed version 4 report renders a representative set of
+// version 3 kinds (the rest are pinned in memory_sync_report_1014_test.go) plus
+// `reserved_key` (label "reserved key"), in text and --json. Red on main,
+// where version 4 reads as unavailable.
+func TestSyncReportV4CommittedRendersRepresentativeKinds3527(t *testing.T) {
 	raw := v3Report(4, "partial",
 		`{"kind":"protected","loc":"a:b","code":"PROTECTED_LOC"},`+
 			`{"kind":"attestation_refused","loc":"c:d","code":"AUTHOR_TASK_BROKEN"},`+
@@ -75,8 +76,8 @@ func TestSyncReportV4ReservedKeyShowsLocAndCodeOnly3527(t *testing.T) {
 	if len(e) != 3 || e["kind"] != "reserved_key" || e["loc"] != "cfg:settings" || e["code"] != "JSON_KEY_RESERVED" {
 		t.Errorf("--json reserved_key entry = %v, want kind, loc and code only", e)
 	}
-	if b, _ := dto["syncReport"].(map[string]any); strings.Contains(strings.Join(strings.Fields(mustJSONString(t, b)), ""), "DO_NOT_PRINT") {
-		t.Errorf("--json carries a hidden field: %v", b)
+	if strings.Contains(mustJSONString(t, rep), "DO_NOT_PRINT") {
+		t.Errorf("--json carries a hidden field: %v", rep)
 	}
 }
 
