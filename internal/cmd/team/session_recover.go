@@ -525,7 +525,12 @@ func mentionsLine(m recoverMentionsDTO) string {
 		fmt.Fprintf(&b, "; read mark is %d behind the channel head", *m.Head-*m.Watermark)
 	}
 	if len(m.Items) > 0 {
-		b.WriteString("\n  read them with `hadron team chat read --mentions-me`")
+		// Bare `chat read` is the NEWEST page, not the unread one: the command must start at the watermark.
+		wmSeq := 0
+		if m.Watermark != nil {
+			wmSeq = *m.Watermark
+		}
+		fmt.Fprintf(&b, "\n  read them with `hadron team chat read --mentions-me --since %d` (then its nextSince)", wmSeq)
 	}
 	return b.String()
 }

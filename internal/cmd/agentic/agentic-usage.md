@@ -3378,7 +3378,7 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   (`--json` still carries `standingDirections`); one `note:` line says when the state note is older than
   the worker's `lastActiveAt` (work in between may be on no task or node; nothing is printed when the
   note is as new, or a time is unknown); and mentions print as a count and `#first to #last` seq range
-  (`N or more` on a full page) plus `hadron team chat read --mentions-me`, never a body, with
+  (`N or more` on a full page) plus `hadron team chat read --mentions-me --since <watermark>` (a bare `chat read` is the newest page, not the unread one), never a body, with
   `read mark is N behind the channel head` past 500. `--json` still lists the mention items.
   `--json` shape (keys always present):
   `{bootPrompt, worker:{id,urn,name,role,appId,lastActiveAt}, session:{id,startedAt,server,open,endedAt},
