@@ -9750,6 +9750,13 @@ type AgentTaskGetAgentTask struct {
 	// copied outcome is outside the team's outcome set or the task is a review seat with no verdict at its head. A
 	// cancelled child blocks it for good; clearing the flag returns the task to a finish by hand. False unless set.
 	FinishWithChild bool `json:"finishWithChild"`
+	// #4856 (Holger's ruling (a), 2026-11-30; refines hrn:node:hadronmemory.com:specs:cor:agt:050:08 and
+	// hrn:node:hadronmemory.com:specs:cor:agt:050:02): the end conditions the task's owner states for it, in the order of
+	// TaskEndCondition. While one does not hold, finishing the task is refused TASK_END_CONDITION_UNMET (judged after the
+	// assignee, ended and started checks, before any write; extensions.conditions lists the unmet stated conditions and
+	// nothing else), and the platform's finishWithChild finish leaves it started for its owner. Cancel and hand-back are
+	// not affected. Set by whoever may edit the task, never by its assignee alone. Empty states none.
+	EndConditions []TaskEndCondition `json:"endConditions"`
 	// #2646 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the task this one was cloned from, or null when it was not
 	// made by a clone or the source is not readable to you. Read it as "replaces" when the source's status is FINISHED or
 	// CANCELLED, and "cloned from" otherwise.
@@ -9760,6 +9767,9 @@ type AgentTaskGetAgentTask struct {
 
 // GetFinishWithChild returns AgentTaskGetAgentTask.FinishWithChild, and is useful for accessing the field via an interface.
 func (v *AgentTaskGetAgentTask) GetFinishWithChild() bool { return v.FinishWithChild }
+
+// GetEndConditions returns AgentTaskGetAgentTask.EndConditions, and is useful for accessing the field via an interface.
+func (v *AgentTaskGetAgentTask) GetEndConditions() []TaskEndCondition { return v.EndConditions }
 
 // GetClonedFrom returns AgentTaskGetAgentTask.ClonedFrom, and is useful for accessing the field via an interface.
 func (v *AgentTaskGetAgentTask) GetClonedFrom() *AgentTaskGetAgentTaskClonedFromAgentTask {
@@ -9943,6 +9953,8 @@ func (v *AgentTaskGetAgentTask) UnmarshalJSON(b []byte) error {
 type __premarshalAgentTaskGetAgentTask struct {
 	FinishWithChild bool `json:"finishWithChild"`
 
+	EndConditions []TaskEndCondition `json:"endConditions"`
+
 	ClonedFrom *AgentTaskGetAgentTaskClonedFromAgentTask `json:"clonedFrom"`
 
 	Clones *AgentTaskGetAgentTaskClonesAgentTaskDependencyPage `json:"clones"`
@@ -10036,6 +10048,7 @@ func (v *AgentTaskGetAgentTask) __premarshalJSON() (*__premarshalAgentTaskGetAge
 	var retval __premarshalAgentTaskGetAgentTask
 
 	retval.FinishWithChild = v.FinishWithChild
+	retval.EndConditions = v.EndConditions
 	retval.ClonedFrom = v.ClonedFrom
 	retval.Clones = v.Clones
 	retval.Priority = v.AgentTaskFields.Priority
@@ -38639,8 +38652,8 @@ type CloneAgentTaskInput struct {
 	CloseSessionWhenDone *bool                `json:"closeSessionWhenDone,omitempty"`
 	Description          *string              `json:"description,omitempty"`
 	// #4856: left out or null, the clone keeps the source's end conditions; a list (an empty one included) sets them, and only the source's owner, a worker the owner reports to, or whoever manages the App may name one (anyone else is refused TASK_NOT_OWNER). See AgentTask.endConditions.
-	EndConditions []TaskEndCondition `json:"endConditions"`
-	FinishBy      *string            `json:"finishBy,omitempty"`
+	EndConditions json.RawMessage `json:"endConditions,omitempty"`
+	FinishBy      *string         `json:"finishBy,omitempty"`
 	// #5910: left out or null, the clone keeps the source's flag; true or false sets it. See AgentTask.finishWithChild.
 	FinishWithChild *bool `json:"finishWithChild,omitempty"`
 	// #4997 (hrn:node:hadronmemory.com:specs:cor:agt:050:02): the clone's project marker; left out, the clone keeps the source's. false with project: true is refused.
@@ -38672,7 +38685,7 @@ func (v *CloneAgentTaskInput) GetCloseSessionWhenDone() *bool { return v.CloseSe
 func (v *CloneAgentTaskInput) GetDescription() *string { return v.Description }
 
 // GetEndConditions returns CloneAgentTaskInput.EndConditions, and is useful for accessing the field via an interface.
-func (v *CloneAgentTaskInput) GetEndConditions() []TaskEndCondition { return v.EndConditions }
+func (v *CloneAgentTaskInput) GetEndConditions() json.RawMessage { return v.EndConditions }
 
 // GetFinishBy returns CloneAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *CloneAgentTaskInput) GetFinishBy() *string { return v.FinishBy }
@@ -42674,7 +42687,7 @@ type CreateAgentTaskInput struct {
 	CloseSessionWhenDone *bool   `json:"closeSessionWhenDone"`
 	Description          *string `json:"description"`
 	// #4856 (hrn:node:hadronmemory.com:specs:cor:agt:050:08): defaults to none. Whoever creates the task states them; a repeated condition is refused BAD_USER_INPUT. See AgentTask.endConditions.
-	EndConditions []TaskEndCondition `json:"endConditions"`
+	EndConditions []TaskEndCondition `json:"endConditions,omitempty"`
 	// #3125 S2 (hrn:node:hadronmemory.com:specs:cor:agt:120:02): the outside item this task claims, for example an issue's
 	// canonical URL. Stored and compared exactly as written; 1 to 512 characters with no whitespace, control or invisible
 	// format character and no user name or password (else BAD_USER_INPUT). Set only here: no edit takes it. At most one
@@ -127663,7 +127676,7 @@ type UpdateAgentTaskInput struct {
 	CloseSessionWhenDone *bool           `json:"closeSessionWhenDone,omitempty"`
 	Description          json.RawMessage `json:"description,omitempty"`
 	// #4856 (hrn:node:hadronmemory.com:specs:cor:agt:050:09): set by whoever may edit the task, never by an assignee's properties-only write (TASK_NOT_OWNER). A list replaces the stated conditions; null or an empty list clears them; omission preserves them. A repeated condition is refused BAD_USER_INPUT. See AgentTask.endConditions.
-	EndConditions []TaskEndCondition `json:"endConditions"`
+	EndConditions json.RawMessage `json:"endConditions,omitempty"`
 	// #2648 (hrn:node:hadronmemory.com:specs:cor:agt:050:14): set or change the finish-by deadline (refused BAD_USER_INPUT if in the past or earlier than startBy), or null to clear it, which brings the ordinary stall windows back from this edit. Either change ends the current finish-by episode. Setting only startBy is refused if it is later than the finish-by time.
 	FinishBy json.RawMessage `json:"finishBy,omitempty"`
 	// #5910 (hrn:node:hadronmemory.com:specs:cor:agt:050:09): set by whoever may edit the task, never by an assignee's properties-only write (TASK_NOT_OWNER). Null clears to false; omission preserves it. See AgentTask.finishWithChild.
@@ -127690,7 +127703,7 @@ func (v *UpdateAgentTaskInput) GetCloseSessionWhenDone() *bool { return v.CloseS
 func (v *UpdateAgentTaskInput) GetDescription() json.RawMessage { return v.Description }
 
 // GetEndConditions returns UpdateAgentTaskInput.EndConditions, and is useful for accessing the field via an interface.
-func (v *UpdateAgentTaskInput) GetEndConditions() []TaskEndCondition { return v.EndConditions }
+func (v *UpdateAgentTaskInput) GetEndConditions() json.RawMessage { return v.EndConditions }
 
 // GetFinishBy returns UpdateAgentTaskInput.FinishBy, and is useful for accessing the field via an interface.
 func (v *UpdateAgentTaskInput) GetFinishBy() json.RawMessage { return v.FinishBy }
@@ -158183,6 +158196,7 @@ fragment AgentTaskPartyFields on AgentTaskParty {
 // cli#1579: tags, references, properties and requirements are RawMessage too:
 // a clear is an explicit empty list ([]) or null, which a typed omitempty field
 // would drop; nil still omits the key.
+// cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
 func AgentTaskClone(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -159274,6 +159288,7 @@ query AgentTaskGet ($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
 	agentTask(ref: $id) {
 		... AgentTaskFields
 		finishWithChild
+		endConditions
 		clonedFrom {
 			... AgentTaskDependencyFields
 		}
@@ -159399,6 +159414,8 @@ fragment AgentTaskPartyFields on AgentTaskParty {
 }
 `
 
+// cli#3612: endConditions (hadron-server#5971) rides here beside finishWithChild,
+// not in the shared fragment, so only `get` needs a server that has it.
 func AgentTaskGet(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -163218,6 +163235,7 @@ fragment AgentTaskPartyFields on AgentTaskParty {
 // #2420: nil = key omitted (unchanged), RawMessage("null") = explicit clear. The
 // global JSON binding is a slice, so without omitempty a nil value would be sent
 // as null and clear the task's properties on every unrelated update (#1331).
+// cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
 func AgentTaskUpdate(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -163366,6 +163384,7 @@ fragment AgentTaskPartyFields on AgentTaskParty {
 `
 
 // Same reason as AgentTaskCreateInstructed above.
+// cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
 func AgentTaskUpdateInstructed(
 	ctx_ context.Context,
 	client_ graphql.Client,

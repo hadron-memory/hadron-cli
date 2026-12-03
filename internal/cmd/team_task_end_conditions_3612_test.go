@@ -201,8 +201,27 @@ func TestEndConditionsHelp3612(t *testing.T) {
 		if verb != "create" && !strings.Contains(out, "--clear-end-conditions") {
 			t.Errorf("%s help missing --clear-end-conditions", verb)
 		}
-		if !strings.Contains(out, "hadron-server#6027") {
-			t.Errorf("%s help must say the MCP twin is out of scope (hadron-server#6027)", verb)
+		// The issue number itself lives in agentic-usage and the PR: help carries no
+		// issue numbers (help_citations_2525_test.go).
+		if !strings.Contains(out, "MCP surface do not take them yet") {
+			t.Errorf("%s help must say the MCP twin does not take end conditions", verb)
 		}
+	}
+}
+
+// A batch file's task object follows the generated create input, so a named
+// endConditions reaches the wire by its API name and an unnamed one stays absent.
+func TestEndConditionsBatchFilePassThrough3612(t *testing.T) {
+	p := writeBatch1565(t, `[{"task":{"title":"a","endConditions":["PR_FROZEN"]}},{"task":{"title":"b"}}]`)
+	calls, _, err := runTeamTask(t, batchResponses1565(2, ""), "team", "task", "create", "--batch-file", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v batchVars1565
+	if err := json.Unmarshal(c2Mutation(t, calls, "AgentTaskCreateBatch").RawVars, &v); err != nil {
+		t.Fatal(err)
+	}
+	if string(v.Tasks[0]) != `{"task":{"title":"a","endConditions":["PR_FROZEN"]}}` || string(v.Tasks[1]) != `{"task":{"title":"b"}}` {
+		t.Fatalf("items = %s / %s", v.Tasks[0], v.Tasks[1])
 	}
 }

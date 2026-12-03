@@ -149,6 +149,7 @@ fragment AgentTaskFields on AgentTask {
 # create answer ONLY. It is returned, never stored: the server answers it on a
 # createAgentTask(match: true) that failed, and null everywhere else, so no
 # read document selects it. Needs provider be731afd (0.0.1879) or later.
+# @genqlient(for: "CreateAgentTaskInput.endConditions", omitempty: true)
 mutation AgentTaskCreate(
   $input: CreateAgentTaskInput!
 ) {
@@ -246,10 +247,13 @@ mutation AgentTaskReady($taskId: ID!) {
 # not the shared AgentTaskFields projection, so only `get` needs a provider that
 # has them.
 
+# cli#3612: endConditions (hadron-server#5971) rides here beside finishWithChild,
+# not in the shared fragment, so only `get` needs a server that has it.
 query AgentTaskGet($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
   agentTask(ref: $id) {
     ...AgentTaskFields
     finishWithChild
+    endConditions
     clonedFrom { ...AgentTaskDependencyFields }
     clones(limit: $clonesLimit, offset: $clonesOffset) { total hasMore items { ...AgentTaskDependencyFields } }
   }
@@ -290,6 +294,8 @@ query AgentTaskGetLegacy($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
 # @genqlient(for: "CloneAgentTaskInput.status", omitempty: true)
 # @genqlient(for: "CloneAgentTaskInput.tags", omitempty: true, bind: "encoding/json.RawMessage")
 # @genqlient(for: "CloneAgentTaskInput.title", omitempty: true)
+# cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
+# @genqlient(for: "CloneAgentTaskInput.endConditions", omitempty: true, bind: "encoding/json.RawMessage")
 mutation AgentTaskClone(
   $taskId: ID!
   $input: CloneAgentTaskInput!
@@ -872,6 +878,8 @@ query AgentTaskListFiltered(
 # global JSON binding is a slice, so without omitempty a nil value would be sent
 # as null and clear the task's properties on every unrelated update (#1331).
 # @genqlient(for: "UpdateAgentTaskInput.properties", omitempty: true, bind: "encoding/json.RawMessage")
+# cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
+# @genqlient(for: "UpdateAgentTaskInput.endConditions", omitempty: true, bind: "encoding/json.RawMessage")
 mutation AgentTaskUpdate(
   $taskId: ID!
   $input: UpdateAgentTaskInput!
