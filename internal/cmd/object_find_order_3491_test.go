@@ -21,8 +21,11 @@ func TestObjectFindNoticeOrderAndQueries3491(t *testing.T) {
 			}
 			return false
 		}
-		if !selected(gen.FindObjectsWithNotice_Operation) || selected(gen.FindObjects_Operation) {
-			t.Fatalf("selection of %s is wrong in current or legacy operation", field)
+		if !selected(gen.FindObjectsWithNotice_Operation) {
+			t.Fatalf("FindObjectsWithNotice does not select %s", field)
+		}
+		if selected(gen.FindObjects_Operation) {
+			t.Fatalf("FindObjects unexpectedly selects %s (the old-server query must not)", field)
 		}
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
