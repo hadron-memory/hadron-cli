@@ -135,3 +135,24 @@ func TestA5xxValidationPlusFederationEnvelopeExits1(t *testing.T) {
 		t.Errorf("exit = %d, want %d", got, exitcode.Error)
 	}
 }
+
+// Every caller-blaming typed code that shares a 5xx envelope with a
+// validation-shaped error still exits 1; the same pair at 400 keeps its
+// typed mapping (never exit 1).
+func TestA5xxValidationPlusTypedCodeExits1(t *testing.T) {
+	for _, extra := range []string{
+		`{"message":"x","extensions":{"code":"TASK_RUN_SETTINGS_INVALID","reason":"BAD_VALUE"}}`,
+		`{"message":"x","extensions":{"code":"ROLE_GOVERNED","kind":"comment"}}`,
+		`{"message":"x","extensions":{"code":"RUN_AGENT_REQUIRED"}}`,
+		`{"message":"x","extensions":{"code":"TICKER_ON_SHORT_LIVED"}}`,
+		`{"message":"x","extensions":{"code":"FEDERATION_NOT_SUPPORTED"}}`,
+	} {
+		body := `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},` + extra + `]}`
+		if got := exitcode.FromError(MapError(realClientError(t, 503, body))); got != exitcode.Error {
+			t.Errorf("503 with %s: exit = %d, want %d", extra, got, exitcode.Error)
+		}
+		if got := exitcode.FromError(MapError(realClientError(t, 400, body))); got == exitcode.Error {
+			t.Errorf("400 with %s: exit = %d, the typed mapping must stay (not exit %d)", extra, got, exitcode.Error)
+		}
+	}
+}

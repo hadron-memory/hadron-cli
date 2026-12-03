@@ -298,6 +298,14 @@ func mapError(err error) error {
 	if errors.As(err, &coded) {
 		return err
 	}
+	// cli#3603: a validation-shaped 5xx is the server failing, not the
+	// caller's input. This precedes every caller-blaming mapping below (a typed
+	// code in the same envelope must not turn it into a Usage error or a
+	// "fix your input" hint): exit 1 with the server's own message. An
+	// internal fault keeps its own classification further down.
+	if FromNon200Envelope(err) && validationShaped(err) && !HasErrorCode(err, "INTERNAL_SERVER_ERROR") {
+		return exitcode.New(exitcode.Error, cleaned(err))
+	}
 	// S11: ticker subscription is incompatible with the worker's lifecycle,
 	// not a permission or transport failure. Keep the original error chain so
 	// JSON metadata and callers can still identify the server refusal.
@@ -312,9 +320,7 @@ func mapError(err error) error {
 	// server. A usage error like URN_NOT_QUALIFIED, shown in the CLI's fixed
 	// words (the code name is Proposed, the server's sentence may change), and
 	// the code kept on the error so every command's --json carries serverCode.
-	// cli#3603: a validation-shaped 5xx is the server failing and keeps its
-	// exit 1 even when the envelope also carries this code.
-	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") && (!FromNon200Envelope(err) || !validationShaped(err)) {
+	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") {
 		return WithCode(exitcode.New(codeForExtension("FEDERATION_NOT_SUPPORTED"), &serverError{msg: FederatedRefsNotSupported, err: err}), "FEDERATION_NOT_SUPPORTED")
 	}
 
@@ -418,13 +424,6 @@ func mapError(err error) error {
 		// with no code (a proxy's HTML 404, an unparsed envelope). Schema-skew
 		// and transport failures are handled above. A 5xx whose envelope parsed can
 		// still reach here (FromNon200Envelope is true for status >= 500).
-		// cli#3603: a 5xx that merely LOOKS like a validation failure is the
-		// server failing, not the caller's input: exit 1 with the server's own
-		// message, not the Usage the typed code below would give. An internal
-		// fault was classified above and keeps its class.
-		if FromNon200Envelope(err) && validationShaped(err) {
-			return exitcode.New(exitcode.Error, cleaned(err))
-		}
 		for _, e := range graphQLErrors(err) {
 			if code := extensionCode(e); code != "" {
 				return exitcode.New(codeForExtension(code), cleaned(err))
