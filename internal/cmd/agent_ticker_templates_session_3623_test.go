@@ -266,3 +266,40 @@ func TestTemplateDeleteReverifiesTheBindingAfterThePrompt3623(t *testing.T) {
 		t.Fatalf("the refusal names the replacement session: %v", err)
 	}
 }
+
+// bindOnRead binds the worktree the moment the prompt reads its answer: a
+// binding that appears while the person is being asked (Joost, LOCAL P2 at
+// 9e9522c8).
+type bindOnRead3623 struct {
+	t      *testing.T
+	dir    string
+	server string
+	done   bool
+}
+
+func (r *bindOnRead3623) Read(p []byte) (int, error) {
+	if !r.done {
+		r.done = true
+		writeTeamBindingIn(r.t, r.dir, r.server)
+	}
+	return copy(p, "y\n"), nil
+}
+
+// The re-verification covers absence too: a delete that began unbound (the
+// person's) and whose worktree became bound during its prompt sends nothing,
+// rather than sending the person's delete from what is now a worker's worktree.
+func TestTemplateDeleteRefusesABindingThatAppearedDuringThePrompt3623(t *testing.T) {
+	dir := teamGitDir(t)
+	srv, calls := attnServer(t, templateResponses913())
+	f, _, _ := testFactoryTTY(t, "")
+	f.IOStreams.In = &bindOnRead3623{t: t, dir: dir, server: srv.URL}
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", srv.URL, "agent", "ticker-templates", "delete", "tpl1", "--expected-revision", "3"})
+	err := root.Execute()
+	if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+		t.Fatalf("exit %d calls %v: %v", exitCodeFor(err), opsOf2631(calls), err)
+	}
+	if !strings.Contains(err.Error(), "nothing was sent") {
+		t.Fatalf("the refusal must say nothing was sent: %v", err)
+	}
+}
