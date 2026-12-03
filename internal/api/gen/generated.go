@@ -177798,6 +177798,8 @@ query FindObjects ($memoryRef: String!, $objectType: String!, $match: JSON, $whe
 }
 `
 
+// Query a collection; returns { objects, total }. match/where/sort/limit/offset
+// are optional — nil pointers omitted so an unset filter applies no constraint.
 // Older servers do not expose the notice fields.
 func FindObjects(
 	ctx_ context.Context,
@@ -177848,8 +177850,9 @@ query FindObjectsWithNotice ($memoryRef: String!, $objectType: String!, $match: 
 }
 `
 
-// Query a collection; returns { objects, total }. match/where/sort/limit/offset
-// are optional — nil pointers omitted so an unset filter applies no constraint.
+// Same query as FindObjects, selecting the two notice fields (degraded,
+// encryptedLeftOut) as well. Callers must retry FindObjects only for the
+// qualifying old-server validation refusal, never for any other error.
 func FindObjectsWithNotice(
 	ctx_ context.Context,
 	client_ graphql.Client,
