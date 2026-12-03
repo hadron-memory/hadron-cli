@@ -302,8 +302,11 @@ func mapError(err error) error {
 	// caller's input. This precedes every caller-blaming mapping below (a typed
 	// code in the same envelope must not turn it into a Usage error or a
 	// "fix your input" hint): exit 1 with the server's own message. An
-	// internal fault keeps its own classification further down.
-	if FromNon200Envelope(err) && validationShaped(err) && !HasErrorCode(err, "INTERNAL_SERVER_ERROR") {
+	// internal fault keeps its own class (#898), also ahead of those mappings.
+	if FromNon200Envelope(err) && validationShaped(err) {
+		if id, ok := classifyInternalFault(err); ok {
+			return NewInternalFaultError(id, err)
+		}
 		return exitcode.New(exitcode.Error, cleaned(err))
 	}
 	// S11: ticker subscription is incompatible with the worker's lifecycle,

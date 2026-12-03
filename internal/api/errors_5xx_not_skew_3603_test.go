@@ -140,19 +140,41 @@ func TestA5xxValidationPlusFederationEnvelopeExits1(t *testing.T) {
 // validation-shaped error still exits 1; the same pair at 400 keeps its
 // typed mapping (never exit 1).
 func TestA5xxValidationPlusTypedCodeExits1(t *testing.T) {
-	for _, extra := range []string{
-		`{"message":"x","extensions":{"code":"TASK_RUN_SETTINGS_INVALID","reason":"BAD_VALUE"}}`,
-		`{"message":"x","extensions":{"code":"ROLE_GOVERNED","kind":"comment"}}`,
-		`{"message":"x","extensions":{"code":"RUN_AGENT_REQUIRED"}}`,
-		`{"message":"x","extensions":{"code":"TICKER_ON_SHORT_LIVED"}}`,
-		`{"message":"x","extensions":{"code":"FEDERATION_NOT_SUPPORTED"}}`,
+	for _, tc := range []struct {
+		extra   string
+		want400 int
+	}{
+		{`{"message":"x","extensions":{"code":"TASK_RUN_SETTINGS_INVALID","reason":"BAD_VALUE"}}`, exitcode.Usage},
+		{`{"message":"x","extensions":{"code":"ROLE_GOVERNED","kind":"comment"}}`, exitcode.Usage},
+		{`{"message":"x","extensions":{"code":"RUN_AGENT_REQUIRED"}}`, exitcode.Usage},
+		{`{"message":"x","extensions":{"code":"TICKER_ON_SHORT_LIVED"}}`, codeForExtension("TICKER_ON_SHORT_LIVED")},
+		{`{"message":"x","extensions":{"code":"FEDERATION_NOT_SUPPORTED"}}`, exitcode.Usage},
 	} {
+		extra := tc.extra
 		body := `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},` + extra + `]}`
 		if got := exitcode.FromError(MapError(realClientError(t, 503, body))); got != exitcode.Error {
 			t.Errorf("503 with %s: exit = %d, want %d", extra, got, exitcode.Error)
 		}
-		if got := exitcode.FromError(MapError(realClientError(t, 400, body))); got == exitcode.Error {
-			t.Errorf("400 with %s: exit = %d, the typed mapping must stay (not exit %d)", extra, got, exitcode.Error)
+		if got := exitcode.FromError(MapError(realClientError(t, 400, body))); got != tc.want400 {
+			t.Errorf("400 with %s: exit = %d, want the typed mapping %d", extra, got, tc.want400)
+		}
+	}
+}
+
+// Validation-shaped + INTERNAL_SERVER_ERROR + a typed caller-blaming code on a
+// 5xx: the internal-fault class (exit 1, request id) wins, in either order.
+func TestA5xxValidationInternalFaultAndTypedCodeKeepsInternalFault(t *testing.T) {
+	val := `{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}`
+	internal := `{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR","requestId":"req-3603"}}`
+	fed := `{"message":"x","extensions":{"code":"FEDERATION_NOT_SUPPORTED"}}`
+	for _, order := range []string{val + "," + internal + "," + fed, fed + "," + internal + "," + val, internal + "," + fed + "," + val} {
+		raw := realClientError(t, 503, `{"errors":[`+order+`]}`)
+		mapped := MapError(raw)
+		if got := exitcode.FromError(mapped); got != exitcode.Error {
+			t.Errorf("exit = %d, want %d: %v", got, exitcode.Error, mapped)
+		}
+		if !strings.Contains(mapped.Error(), "req-3603") {
+			t.Errorf("internal-fault request id lost: %v", mapped)
 		}
 	}
 }
