@@ -198,9 +198,15 @@ func TestFinishWithChild3588OldServerGetKeepsTheWholeTask(t *testing.T) {
 	if !strings.Contains(task, `"clonedFrom"`) || !strings.Contains(task, `"clones"`) || !strings.Contains(task, `"id":"b1"`) {
 		t.Fatal("fixture lacks the clone links or a dependency")
 	}
+	var legacyQuery string // the document the legacy rung sent (cli#3622)
 	read := func(r map[string]string) map[string]any {
 		t.Helper()
-		_, out, err := runTeamTask(t, r, "team", "task", "get", "task1", "--json")
+		calls, out, err := runTeamTask(t, r, "team", "task", "get", "task1", "--json")
+		for _, c := range *calls {
+			if c.Op == "AgentTaskGetLegacy" {
+				legacyQuery = c.Query
+			}
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,6 +224,18 @@ func TestFinishWithChild3588OldServerGetKeepsTheWholeTask(t *testing.T) {
 	older["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + task + `}}`
 
 	want, got := read(newer), read(older)
+	// The fake answers by operation name and ignores the selection set, so the
+	// output checks below prove the request only through the generated decoder.
+	// Pin the request itself: dropping a selection from the legacy document must
+	// fail here, not only by the decode dropping it (cli#3622).
+	for _, sel := range []string{"clonedFrom {", "clones(limit: $clonesLimit, offset: $clonesOffset)"} {
+		if !strings.Contains(legacyQuery, sel) {
+			t.Fatalf("the legacy request does not select %q:\n%s", sel, legacyQuery)
+		}
+	}
+	if strings.Contains(legacyQuery, "finishWithChild") {
+		t.Fatalf("the legacy request must not select finishWithChild:\n%s", legacyQuery)
+	}
 	if want["finishWithChild"] != true || got["finishWithChild"] != nil {
 		t.Fatalf("choice: newer %v, older %v", want["finishWithChild"], got["finishWithChild"])
 	}
