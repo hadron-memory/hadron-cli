@@ -167,3 +167,23 @@ func mustServer3481(t *testing.T, responses map[string]string) string {
 	t.Helper()
 	return fakeGraphQL(t, responses).URL
 }
+
+// Blind F1 (PR #3631): the projection probe rides the same query as
+// chatbotAiConfigId, so a server that lacks both answers two validation
+// errors; app get must still be served (capability absence only), while a
+// mixed envelope with any other error is not swallowed.
+func TestAppGetOldServerWithoutChatbotFieldAndProbe3481(t *testing.T) {
+	both := `{"errors":[{"message":"Cannot query field \"chatbotAiConfigId\" on type \"App\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},
+		{"message":"Cannot query field \"availableMemberRoles\" on type \"App\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	resp := map[string]string{"GetAppMetadata": cb1913Meta, "GetAppChatbotAiConfig": both}
+	out, _, _, err := cb1913Run(t, resp, "app", "get", cb1913App, "--json")
+	var got map[string]any
+	if err != nil || json.Unmarshal([]byte(out), &got) != nil || got["chatbotAiConfigId"] != nil {
+		t.Fatalf("an old server missing both fields must still serve app get: %q (%v)", out, err)
+	}
+	mixed := `{"errors":[{"message":"Cannot query field \"availableMemberRoles\" on type \"App\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},
+		{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`
+	if _, _, _, err := cb1913Run(t, map[string]string{"GetAppMetadata": cb1913Meta, "GetAppChatbotAiConfig": mixed}, "app", "get", cb1913App); err == nil {
+		t.Fatal("a validation error mixed with an unrelated error must not be swallowed")
+	}
+}

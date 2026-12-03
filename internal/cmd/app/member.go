@@ -134,7 +134,9 @@ func newCmdMemberList(f *cmdutil.Factory) *cobra.Command {
 		Long: `List the members of the App (--app, else the active App) that you can see.
 
 An empty list means "no members visible to you", never "no members": the server
-returns [] when the App's member list is not readable by you.`,
+returns [] when the App's member list is not readable by you. null (--json
+"members") means the server withheld the list from you, as it does for an outside
+member of an organization's App; text prints "members: withheld".`,
 		Example: `  hadron app member list
   hadron app member list --app hrn:app:acme.com:eng-team --json`,
 		Args: cobra.NoArgs,
@@ -206,8 +208,9 @@ the values "hadron app member add --role" accepts. To change what an Agent
 offers, use "hadron agent update <ref> --member-roles …".
 
 Prints one role per line, or "no member roles offered" when there are none;
---json is an array of role strings. An App that does not exist or that you may
-not see exits 4.`,
+--json is an array of role strings. A plain member is not shown the list: the
+server answers null, so text prints "withheld" and --json prints null. An App
+that does not exist or that you may not see exits 4.`,
 		Example: `  hadron app member roles
   hadron app member roles --app hrn:app:acme.com:eng-team --json`,
 		Args: cobra.NoArgs,
