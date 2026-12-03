@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -352,6 +353,19 @@ func (f *Factory) ResolveWorkerSessionIfBoundFor(ctx context.Context, subject, r
 	ctx = context.WithValue(ctx, workerWriteDiagnosticFlagKey{}, subject)
 	ctx = context.WithValue(ctx, workerWriteRemedyKey{}, remedy)
 	return f.ResolveWorkerSessionIfBound(ctx, targetApps...)
+}
+
+// BindingSnapshotOf builds a binding snapshot string; BindingSnapshotSession reads the session id
+// back out of one ("" for the empty, unbound snapshot). One definition, so the writer
+// (team.BindingSnapshot) and a reader that must compare the resolver's actual session with the
+// approved snapshot (cli#3624) cannot drift apart.
+func BindingSnapshotOf(session, worker, app, server string) string {
+	return session + "|" + worker + "|" + app + "|" + server
+}
+
+func BindingSnapshotSession(snapshot string) string {
+	session, _, _ := strings.Cut(snapshot, "|")
+	return session
 }
 
 // TakeBindingSnapshot returns the worktree's binding snapshot; "" when the factory has no

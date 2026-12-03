@@ -6919,13 +6919,16 @@ Groups resolve live.
   stops with exit 2 and no mutation sent (the resolver's one read of the bound
   session's end, #914, may precede it); it never falls back to the person.
   `delete` confirms BEFORE any request, the resolver's read included, and
-  resolves the binding afterwards, after a request-free snapshot taken before the
-  prompt is compared with the binding after it and again after the resolver's
-  read, and the resolver's own answer (bound or not) must agree with the
-  pre-prompt state: a binding removed, created or replaced (session, worker, App
-  or server) while the prompt or the read waited refuses (exit 2, no mutation
-  sent). `SESSION_NOT_LIVE` exits 5. The resolver is the ticker-template writes'
-  (cli#3623). `list` and every `app model-group` command send no session.
+  resolves the binding afterwards. Three request-free checks guard the gap: a
+  snapshot of the binding (session, worker, App, server) before the prompt is
+  compared with one after it and again after the resolver; and the session the
+  resolver actually chose must be the approved snapshot's (or none, for an
+  unbound one), so a removed, created or replaced binding refuses (exit 2, no
+  mutation sent). They compare what each read sees; a binding that changes and
+  changes back between reads is not visible, and the actor is then the binding
+  at the resolver's read. `SESSION_NOT_LIVE` exits 5. The resolver is the
+  ticker-template writes' (cli#3623). `list` and every `app model-group`
+  command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`
   on both Agent and App set: a group that matches no one.

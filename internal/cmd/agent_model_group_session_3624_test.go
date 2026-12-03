@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
@@ -460,25 +461,59 @@ func TestModelGroupDeleteRefusesABindingRemovedWhileResolving3624(t *testing.T) 
 	}
 }
 
-// 5d. Remove-and-restore (BLIND delta P2): snapshots taken before the prompt, after it and after
-// the resolver all agree, yet the resolver's own read saw an UNBOUND worktree in between. The
-// snapshots are forced to agree here (Factory.BindingSnapshot is the seam) while the real worktree
-// is unbound: the resolver's answer must be checked against the pre-prompt state, so the delete
-// that began in a bound worktree is not sent as the person.
+// 5d. The resolver's own read selects the actor, so its answer is checked against the snapshot the
+// delete approved (BLIND delta P2s, SEC10 F1). The snapshots are forced to agree (Factory.
+// BindingSnapshot is the seam) while the real worktree differs, in each direction: bound in the
+// snapshot but unbound for real (remove-and-restore), bound to a DIFFERENT session for real, and
+// unbound in the snapshot but bound for real. Each must send nothing.
 func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *testing.T) {
 	del := mg3624Writes()[1]
-	url, calls := mgHeaderServer1503(t, map[string]string{del.op: del.ok})
-	teamGitDir(t) // the worktree is UNBOUND: no binding file
-	f, _ := testFactory(t)
-	f.BindingSnapshot = func(context.Context) (string, error) { return "s-new|wkr1|capp|" + url, nil }
-	root := NewRootCmd(f)
-	f.BindingSnapshot = func(context.Context) (string, error) { return "s-new|wkr1|capp|" + url, nil } // NewRootCmd installs the real one
-	root.SetArgs([]string{"agent", "model-group", "delete", mg3624Agent, "g1", "--yes", "--server", url})
-	err := root.Execute()
-	if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "no mutation was sent") {
-		t.Fatalf("want a usage refusal saying no mutation was sent, got %v", err)
-	}
-	if got := calls(); len(got) != 0 {
-		t.Fatalf("requests sent: %+v", got)
+	for _, tc := range []struct {
+		name     string
+		snapshot func(server string) string // what every snapshot reports
+		real     func(t *testing.T, dir, server string)
+	}{
+		{"bound in the snapshot, unbound for real",
+			func(server string) string { return cmdutil.BindingSnapshotOf("s-new", "wkr1", "capp", server) },
+			func(*testing.T, string, string) {}},
+		{"bound in the snapshot, another session for real",
+			func(server string) string { return cmdutil.BindingSnapshotOf("s-new", "wkr1", "capp", server) },
+			func(t *testing.T, dir, server string) {
+				b := strings.Replace(bindingWithTeamFixture, `"s-new"`, `"s-other"`, 1)
+				if b == bindingWithTeamFixture {
+					t.Fatal("fixture: cannot change the session id")
+				}
+				if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(b), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				setTeamBindingServer(t, server)
+			}},
+		{"unbound in the snapshot, bound for real",
+			func(string) string { return "" },
+			func(t *testing.T, dir, server string) {
+				if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				setTeamBindingServer(t, server)
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			url, calls := mgHeaderServer1503(t, map[string]string{del.op: del.ok})
+			dir := teamGitDir(t)
+			tc.real(t, dir, url)
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			f.BindingSnapshot = func(context.Context) (string, error) { return tc.snapshot(url), nil } // after NewRootCmd, which installs the real one
+			root.SetArgs([]string{"agent", "model-group", "delete", mg3624Agent, "g1", "--yes", "--server", url})
+			err := root.Execute()
+			if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "no mutation was sent") {
+				t.Fatalf("want a usage refusal saying no mutation was sent, got %v", err)
+			}
+			for _, c := range calls() {
+				if c.op == del.op {
+					t.Fatalf("the delete was sent: %+v", c)
+				}
+			}
+		})
 	}
 }

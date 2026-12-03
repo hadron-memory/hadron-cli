@@ -26,6 +26,6 @@ func BindingSnapshot(*cmdutil.Factory) func(context.Context) (string, error) {
 		case err != nil:
 			return "", exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so this write cannot tell whether it is a worker's; nothing was sent", err)
 		}
-		return b.SessionID + "|" + b.WorkerID + "|" + b.AppID + "|" + b.Server, nil
+		return cmdutil.BindingSnapshotOf(b.SessionID, b.WorkerID, b.AppID, b.Server), nil
 	}
 }
