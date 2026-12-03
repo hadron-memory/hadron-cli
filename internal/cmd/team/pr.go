@@ -58,7 +58,7 @@ func newCmdTeamPR(f *cmdutil.Factory) *cobra.Command {
 		var head, slot, supersedes, verdict, node, receiptURL, rawInstruction string
 		var slots []string
 		uses := map[string]string{"schedule": "schedule <build-task> --slot <id> [--slot <id>...]", "freeze": "freeze <build-task> <40-hex-sha>", "seat": "seat <seat-task> --slot <id> --head <sha>", "verdict": "verdict <seat-task> --head <sha> --verdict <verdict>", "withdraw": "withdraw <seat-task> --head <sha> [--receipt <url>] [--instruction <kind>:<ref>]", "readiness": "readiness <build-task> --head <sha>", "ready": "ready <build-task> --head <sha>"}
-		shorts := map[string]string{"schedule": "Replace the review slots a PR needs (owner chain only)", "freeze": "Fix the head under review (build assignee only)", "seat": "Bind a seat task to a scheduled slot (the seat task's owner chain only)", "verdict": "Record a seat's verdict without finishing it (seat assignee only)", "withdraw": "Withdraw a finished seat's negative verdict at the same head (its reviewer or a coordinator)", "readiness": "Show whether every scheduled review counts at a head", "ready": "Record the ready call once every review counts (build assignee only)"}
+		shorts := map[string]string{"schedule": "Replace the review slots a PR needs (owner chain only)", "freeze": "Fix the head under review (build assignee only)", "seat": "Bind a seat task to a scheduled slot (the seat task's owner chain only)", "verdict": "Record a seat's verdict without finishing it (seat assignee only)", "withdraw": "Withdraw a finished seat's negative verdict at the same head (its reviewer or whoever the App authorizes)", "readiness": "Show whether every scheduled review counts at a head", "ready": "Record the ready call once every review counts (build assignee only)"}
 		c := &cobra.Command{Use: uses[verb], Short: shorts[verb], Long: prLeafLong[verb], Example: prLeafExample[verb], Args: cobra.ExactArgs(1)}
 		if verb == "freeze" {
 			c.Args = cobra.ExactArgs(2)
@@ -325,7 +325,7 @@ the PR's tip commit:
   2. pr freeze      the build task's assignee fixes the head under review
   3. pr seat        the owner binds a seat task to each slot at that head
   4. pr verdict     each reviewer records a verdict on their seat (pr withdraw
-                    clears a finished negative one: its reviewer or a coordinator)
+                    clears a finished negative one: its reviewer or whoever the App authorizes)
   5. pr readiness   anyone reads whether every slot counts at the head
   6. pr ready       the build task's assignee records the ready call
 After a push, freeze the new head and bind new seats (pr seat --supersedes
@@ -385,7 +385,7 @@ The order is schedule, freeze, seat, verdict, finish. A seat binds to a task
 that has not ended (PENDING or STARTED); only pr verdict needs it STARTED, and a
 finished seat cannot take a verdict. A negative verdict at a head blocks every
 slot there until the head moves, its own reviewer re-rates it, or (once the
-seat is finished) its reviewer or a coordinator withdraws it with pr withdraw.
+seat is finished) its reviewer or whoever the App authorizes withdraws it with pr withdraw.
 
 When a seat cannot bind or record (TASK_ENDED, REVIEW_SEAT_UNASSIGNED or
 REVIEW_HEAD_MISMATCH), only a verdict recorded with pr verdict counts: create a
@@ -470,8 +470,10 @@ task and the register line.` + prReviewRules + prSeeGroup,
 finding was answered or the verdict was recorded in error and you cannot
 re-rate it: a seat that is still STARTED is re-rated by its own reviewer with
 pr verdict instead (TASK_INVALID_TRANSITION otherwise). Only the reviewer who
-recorded the verdict may, or a coordinator: a worker whose current role is
-coordinator in the App, or whoever manages the App.
+recorded the verdict may, or a worker whose role the App's review-withdraw role
+list names (see 'hadron team role-lists get'), or whoever manages the App; when
+the App lists none, only the reviewer who recorded the verdict or whoever manages
+the App.
 
 --head must be the head the verdict was recorded at (REVIEW_HEAD_MISMATCH
 otherwise); --receipt is the URL of a signed PR comment saying why, recorded as
@@ -480,7 +482,7 @@ that head must be negative and not already withdrawn
 (REVIEW_VERDICT_NOT_NEGATIVE, REVIEW_VERDICT_ALREADY_WITHDRAWN). Anyone else is
 refused (REVIEW_WITHDRAW_FORBIDDEN): a worker session that manages the App only
 through the person holding it is refused with no instruction; pass --instruction
-(below), or ask the reviewer or a coordinator.
+(below), or ask the reviewer or whoever the App authorizes.
 
 ` + taskInstructionHelpShort(taskInstructionFloor) + `
 The claim rides this one write and the server decides; the CLI infers nothing
