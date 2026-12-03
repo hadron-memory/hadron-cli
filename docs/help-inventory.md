@@ -581,13 +581,13 @@ section between the markers.
 | `team metrics` |  |  | y | #1054 | 648a01704e51 |  | unread |  |
 | `team pause` |  |  | y | #1054 | b2d114ef7480 |  | unread |  |
 | `team pr` |  |  | y | #1054 | 8d0bf9d79f74 |  | unread |  |
-| `team pr freeze` |  |  | y | #1054 | db75d8f4345a |  | unread |  |
-| `team pr readiness` |  |  | y | #1054 | e82cbdf736a7 |  | unread |  |
-| `team pr ready` |  |  | y | #1054 | 601744d45cc2 |  | unread |  |
+| `team pr freeze` |  |  | y | #1054 | 01dadf3b21c3 |  | unread |  |
+| `team pr readiness` |  |  | y | #1054 | 921eb392684b |  | unread |  |
+| `team pr ready` |  |  | y | #1054 | 754ab6ad199f |  | unread |  |
 | `team pr schedule` |  |  | y | #1054 | dfed9683957e |  | unread |  |
-| `team pr seat` |  |  | y | #1054 | ff54303bc783 |  | unread |  |
-| `team pr verdict` |  |  | y | #1054 | 0dc467159cd7 |  | unread |  |
-| `team pr withdraw` |  |  | y | #1054 | 221197ea99b6 |  | unread |  |
+| `team pr seat` |  |  | y | #1054 | dcff915e77da |  | unread |  |
+| `team pr verdict` |  |  | y | #1054 | 1fbf77930db0 |  | unread |  |
+| `team pr withdraw` |  |  | y | #1054 | 9cd68b75a056 |  | unread |  |
 | `team push` |  |  | y | #1054 | 1576000c023d | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
 | `team register` |  |  | y | #1054 | 98946c24fa29 |  | unread |  |
 | `team register attendee` |  |  | y | #1054 | 5adac6a995b6 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
