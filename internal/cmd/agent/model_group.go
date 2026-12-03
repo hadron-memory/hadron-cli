@@ -76,19 +76,21 @@ const (
 	modelGroupWriteRemedy  = "run it outside a bound worktree to act as yourself"
 )
 
-// prepareModelGroupWrite resolves, before any prompt or request, how the one mutation is sent (cli#3624,
-// cor:agt:080:35): with the bound worker session when this worktree is bound, as the person when
-// it is not, and not at all when the binding cannot be trusted. The returned function runs
-// immediately before the mutation (after delete's confirmation) and refuses if the binding changed
-// in between, in either direction. It is the ticker-template writes' resolver (agentWriteSession).
-func prepareModelGroupWrite(ctx context.Context, f *cmdutil.Factory) (func(context.Context) (context.Context, error), error) {
+// modelGroupWriteContext is the context the one mutation is sent with (cli#3624,
+// cor:agt:080:35): carrying the bound worker session when this worktree is bound, the person's
+// own when it is not, and an error (exit 2, no mutation sent) when the binding cannot be trusted.
+// It is the ticker-template writes' resolver (agentWriteSession) called at the moment of sending:
+// for delete that is AFTER the confirmation, because the resolver may send its read of the bound
+// session's end (#914) and the gate allows no request before the prompt is answered. The identity
+// is therefore the worktree's at send time, whatever it was while the prompt waited.
+func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory) (context.Context, error) {
 	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
 	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
 		"The server refuses a worker this write; "+modelGroupWriteRemedy)
 	if err != nil {
 		return nil, err
 	}
-	return func(c context.Context) (context.Context, error) { return templateWriteContext(c, wctx) }, nil
+	return templateWriteContext(ctx, wctx)
 }
 
 // modelGroupWriteError maps a write's error: SESSION_NOT_LIVE keeps its conflict mapping and fixed
@@ -198,10 +200,6 @@ the server returns it (lowercased).
 			if err != nil {
 				return err
 			}
-			withSend, err := prepareModelGroupWrite(cmd.Context(), f)
-			if err != nil {
-				return err
-			}
 			// Always a non-nil slice: genqlient marshals nil as null, and the
 			// empty list is a real value here.
 			list := append([]string{}, patterns...)
@@ -209,7 +207,7 @@ the server returns it (lowercased).
 			if err != nil {
 				return err
 			}
-			ctx, err := withSend(cmd.Context())
+			ctx, err := modelGroupWriteContext(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
@@ -253,10 +251,6 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 				return err
 			}
 			name := args[1]
-			withSend, err := prepareModelGroupWrite(cmd.Context(), f)
-			if err != nil {
-				return err
-			}
 			if err := cmdutil.ConfirmDeletion(f.IOStreams, yes, fmt.Sprintf("model group %q of agent %s", name, ref)); err != nil {
 				return err
 			}
@@ -264,7 +258,7 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			if err != nil {
 				return err
 			}
-			ctx, err := withSend(cmd.Context())
+			ctx, err := modelGroupWriteContext(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
