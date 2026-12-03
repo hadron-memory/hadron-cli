@@ -792,8 +792,12 @@ query MemoryLocSegments(
   $limit: Int
   # @genqlient(omitempty: true)
   $after: String
+  # cli#3328: nil omitted, a pointer to [] sends [] (the server refuses it); a
+  # plain []string with omitempty would drop both.
+  # @genqlient(omitempty: true, bind: "github.com/hadron-memory/hadron-cli/internal/api/gqltypes.NodeTypeList")
+  $nodeTypes: [String!]
 ) {
-  memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after) {
+  memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after, nodeTypes: $nodeTypes) {
     items { segment hasNode memoryId }
     hasMore
     endCursor

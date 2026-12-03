@@ -147715,10 +147715,11 @@ func (v *__MemoryConfigTemplatesInput) GetOffset() *int { return v.Offset }
 
 // __MemoryLocSegmentsInput is used internally by genqlient
 type __MemoryLocSegmentsInput struct {
-	MemoryIds []string `json:"memoryIds"`
-	ParentLoc string   `json:"parentLoc"`
-	Limit     *int     `json:"limit,omitempty"`
-	After     *string  `json:"after,omitempty"`
+	MemoryIds []string              `json:"memoryIds"`
+	ParentLoc string                `json:"parentLoc"`
+	Limit     *int                  `json:"limit,omitempty"`
+	After     *string               `json:"after,omitempty"`
+	NodeTypes gqltypes.NodeTypeList `json:"nodeTypes,omitempty"`
 }
 
 // GetMemoryIds returns __MemoryLocSegmentsInput.MemoryIds, and is useful for accessing the field via an interface.
@@ -147732,6 +147733,9 @@ func (v *__MemoryLocSegmentsInput) GetLimit() *int { return v.Limit }
 
 // GetAfter returns __MemoryLocSegmentsInput.After, and is useful for accessing the field via an interface.
 func (v *__MemoryLocSegmentsInput) GetAfter() *string { return v.After }
+
+// GetNodeTypes returns __MemoryLocSegmentsInput.NodeTypes, and is useful for accessing the field via an interface.
+func (v *__MemoryLocSegmentsInput) GetNodeTypes() gqltypes.NodeTypeList { return v.NodeTypes }
 
 // __MemoryMembersInput is used internally by genqlient
 type __MemoryMembersInput struct {
@@ -183619,8 +183623,8 @@ func MemoryEncryptionPrincipal(
 
 // The query executed by MemoryLocSegments.
 const MemoryLocSegments_Operation = `
-query MemoryLocSegments ($memoryIds: [ID!]!, $parentLoc: String!, $limit: Int, $after: String) {
-	memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after) {
+query MemoryLocSegments ($memoryIds: [ID!]!, $parentLoc: String!, $limit: Int, $after: String, $nodeTypes: [String!]) {
+	memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after, nodeTypes: $nodeTypes) {
 		items {
 			segment
 			hasNode
@@ -183640,6 +183644,7 @@ func MemoryLocSegments(
 	parentLoc string,
 	limit *int,
 	after *string,
+	nodeTypes gqltypes.NodeTypeList,
 ) (data_ *MemoryLocSegmentsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "MemoryLocSegments",
@@ -183649,6 +183654,7 @@ func MemoryLocSegments(
 			ParentLoc: parentLoc,
 			Limit:     limit,
 			After:     after,
+			NodeTypes: nodeTypes,
 		},
 	}
 

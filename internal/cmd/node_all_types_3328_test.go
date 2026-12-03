@@ -72,11 +72,13 @@ func TestNodeListAllTypesWithTypePassesThrough3328(t *testing.T) {
 		if !ok {
 			t.Fatalf("%v: must reach the server, not a local refusal", args)
 		}
-		var vars map[string]map[string]json.RawMessage
+		var vars struct {
+			Filter map[string]json.RawMessage `json:"filter"`
+		}
 		if err := json.Unmarshal(raw, &vars); err != nil {
 			t.Fatal(err)
 		}
-		if string(vars["filter"]["allNodeTypes"]) != "true" {
+		if string(vars.Filter["allNodeTypes"]) != "true" {
 			t.Fatalf("%v: allNodeTypes not sent: %s", args, raw)
 		}
 	}

@@ -27,9 +27,10 @@ type locSegmentsPageDTO struct {
 func newCmdLocSegments(f *cmdutil.Factory) *cobra.Command {
 	var memories []string
 	var parent, after string
+	var nodeTypes []string
 	var limit int
 	cmd := &cobra.Command{
-		Use:   "loc-segments --memory <id-or-URN> [--memory <id-or-URN> ...] [--parent <loc>] [--limit <n>] [--after <cursor>]",
+		Use:   "loc-segments --memory <id-or-URN> [--memory <id-or-URN> ...] [--parent <loc>] [--types <type,...>] [--limit <n>] [--after <cursor>]",
 		Short: "Browse one page of next loc segments, including node-less branches",
 		Long: `List the next colon-separated loc segments under a parent, one level at a
 time. Omit --parent for the root. A branch with only deeper nodes still appears:
@@ -39,6 +40,10 @@ Name each memory explicitly with repeatable --memory (no -m shorthand). Values
 and --parent go to the server unchanged; there is no ambient-memory fallback or
 existence lookup. Unreadable, unresolvable and empty memories give the same empty
 page. Inherited rows name their source memory, which may differ from your input.
+It shows every node type by default (unlike node list, which leaves out system
+and chat-message nodes); --types narrows the branches to those node types, for
+example --types info. Repeat it or comma-separate the values; an empty value is
+sent and the server refuses it.
 Rows keep server sibling order; equal segment names in different memories remain
 separate. This is not a recursive tree or a cross-request snapshot.
 
@@ -50,6 +55,7 @@ page is refused before any rows or continuation are printed; no fallback query
 is made. Old-provider schema errors use the existing CLI/server-skew refusal.`,
 		Example: `  hadron memory loc-segments --memory hrn:mem:acme.com:kb
   hadron memory loc-segments --memory hrn:mem:acme.com:kb --parent findings --limit 1 --json
+  hadron memory loc-segments --memory hrn:mem:acme.com:kb --types info
   hadron memory loc-segments --memory hrn:mem:acme.com:kb --parent findings --limit 1 --after 'returned-cursor'`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -75,11 +81,17 @@ is made. Old-provider schema errors use the existing CLI/server-skew refusal.`,
 				}
 				cursor = &after
 			}
+			// Presence from Changed: --types "" must arrive as [] (the server
+			// refuses it); an absent flag sends nothing and the server shows every type.
+			var typesArg *[]string
+			if cmd.Flags().Changed("types") {
+				typesArg = &nodeTypes
+			}
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
 			}
-			resp, err := gen.MemoryLocSegments(cmd.Context(), client, memories, parent, pageLimit, cursor)
+			resp, err := gen.MemoryLocSegments(cmd.Context(), client, memories, parent, pageLimit, cursor, typesArg)
 			if err != nil {
 				return api.MapError(err)
 			}
@@ -122,6 +134,7 @@ is made. Old-provider schema errors use the existing CLI/server-skew refusal.`,
 	cmd.Flags().StringArrayVar(&memories, "memory", nil, "memory ID or URN; repeat for multiple memories (never comma-split)")
 	cmd.Flags().StringVar(&parent, "parent", "", "parent loc; omit for the root")
 	cmd.Flags().IntVar(&limit, "limit", 0, "positive page size; server defaults to 20 and caps at 200")
+	cmd.Flags().StringSliceVar(&nodeTypes, "types", nil, "narrow to these node types (repeatable or comma-separated; exact values); omit to show every type")
 	cmd.Flags().StringVar(&after, "after", "", "opaque continuation from the previous page")
 	return cmd
 }
