@@ -11,14 +11,14 @@ import (
 // cli#3633: every head-taking `team pr` verb accepts the head both as --head and as a trailing
 // positional, so a caller who reaches for a sibling's shape is not refused.
 
-const prHeadOther3633 = "fedcba9876543210fedcba9876543210fedcba98"
+const conflictingPRHead = "fedcba9876543210fedcba9876543210fedcba98"
 
-type prHeadVerb3633 struct {
+type prHeadTestCase struct {
 	verb, op, field string
 	extra           []string // flags the verb needs besides the head
 }
 
-var prHeadVerbs3633 = []prHeadVerb3633{
+var prHeadTestCases = []prHeadTestCase{
 	{"freeze", "PRFreeze", "freezePullRequestHead", nil},
 	{"seat", "PRSeat", "assignReviewSeat", []string{"--slot", "local"}},
 	{"verdict", "PRVerdict", "recordReviewVerdict", []string{"--verdict", "APPROVE"}},
@@ -27,19 +27,19 @@ var prHeadVerbs3633 = []prHeadVerb3633{
 	{"ready", "PRReady", "recordReadyCall", nil},
 }
 
-func (v prHeadVerb3633) reply() string {
+func (v prHeadTestCase) reply() string {
 	if v.verb == "readiness" {
 		return `{"data":{"pullRequestReadiness":{"ready":false,"head":"` + prHead1664 + `","slots":[]}}}`
 	}
 	return `{"data":{"` + v.field + `":{"task":{"id":"t1","handle":"AT0.7","status":"STARTED"},"action":{"code":"pr.ready","state":"WITHHELD","taskLoc":null,"taskUrn":null}}}}`
 }
 
-func (v prHeadVerb3633) args(tail ...string) []string {
+func (v prHeadTestCase) args(tail ...string) []string {
 	return append(append([]string{v.verb, "AT0.7"}, v.extra...), tail...)
 }
 
 func TestPRHeadShape3633BothFormsReachTheSamePoint(t *testing.T) {
-	for _, v := range prHeadVerbs3633 {
+	for _, v := range prHeadTestCases {
 		for name, tail := range map[string][]string{
 			"flag":       {"--head", prHead1664},
 			"positional": {prHead1664},
@@ -60,7 +60,7 @@ func TestPRHeadShape3633BothFormsReachTheSamePoint(t *testing.T) {
 }
 
 func TestPRHeadShape3633MissingHeadNamesTheFlag(t *testing.T) {
-	for _, v := range prHeadVerbs3633 {
+	for _, v := range prHeadTestCases {
 		t.Run(v.verb, func(t *testing.T) {
 			_, n, _, err := runPR1664(t, v.op, `{}`, v.args()...)
 			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 {
@@ -74,7 +74,7 @@ func TestPRHeadShape3633MissingHeadNamesTheFlag(t *testing.T) {
 }
 
 func TestPRHeadShape3633BadHeadKeepsTheExistingRefusal(t *testing.T) {
-	for _, v := range prHeadVerbs3633 {
+	for _, v := range prHeadTestCases {
 		for name, tail := range map[string][]string{"flag": {"--head", "abc"}, "positional": {"abc"}} {
 			t.Run(v.verb+"/"+name, func(t *testing.T) {
 				_, n, _, err := runPR1664(t, v.op, `{}`, v.args(tail...)...)
@@ -87,15 +87,15 @@ func TestPRHeadShape3633BadHeadKeepsTheExistingRefusal(t *testing.T) {
 }
 
 func TestPRHeadShape3633DifferingHeadsAreRefused(t *testing.T) {
-	for _, v := range prHeadVerbs3633 {
+	for _, v := range prHeadTestCases {
 		t.Run(v.verb, func(t *testing.T) {
-			_, n, _, err := runPR1664(t, v.op, `{}`, v.args(prHead1664, "--head", prHeadOther3633)...)
+			_, n, _, err := runPR1664(t, v.op, `{}`, v.args(prHead1664, "--head", conflictingPRHead)...)
 			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 {
 				t.Fatalf("calls=%d err=%v", n, err)
 			}
 			// Names both forms; never echoes a typed value (#2898 policy, cli#3029).
 			msg := err.Error()
-			if !strings.Contains(msg, "--head") || !strings.Contains(msg, "argument") || strings.Contains(msg, prHead1664) || strings.Contains(msg, prHeadOther3633) {
+			if !strings.Contains(msg, "--head") || !strings.Contains(msg, "argument") || strings.Contains(msg, prHead1664) || strings.Contains(msg, conflictingPRHead) {
 				t.Fatalf("the refusal must name both forms and echo neither value: %q", err)
 			}
 		})
@@ -111,7 +111,7 @@ func TestPRHeadShape3633ScheduleUnchanged(t *testing.T) {
 
 func TestPRHeadShape3633EmptyAndMixedCase(t *testing.T) {
 	upper := strings.ToUpper(prHead1664)
-	for _, v := range prHeadVerbs3633 {
+	for _, v := range prHeadTestCases {
 		t.Run(v.verb, func(t *testing.T) {
 			// An explicit empty --head is a present, malformed head, not an omitted one.
 			_, n, _, err := runPR1664(t, v.op, `{}`, v.args("--head=")...)
@@ -122,10 +122,18 @@ func TestPRHeadShape3633EmptyAndMixedCase(t *testing.T) {
 			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 || !strings.Contains(err.Error(), "differ") {
 				t.Fatalf("--head= with a valid positional: calls=%d err=%v", n, err)
 			}
-			// The same SHA in two hex cases is the same head.
-			out, n, _, err := runPR1664(t, v.op, v.reply(), v.args(upper, "--head", prHead1664, "--json")...)
-			if err != nil || n != 1 {
-				t.Fatalf("mixed case: calls=%d err=%v out=%s", n, err, out)
+			// Exact spelling: two hex cases of one SHA are not "the same value" (loud, not guessed).
+			_, n, _, err = runPR1664(t, v.op, `{}`, v.args(upper, "--head", prHead1664)...)
+			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 || !strings.Contains(err.Error(), "differ") {
+				t.Fatalf("mixed case: calls=%d err=%v", n, err)
+			}
+			// Uppercase alone is a valid head and goes out as given, in either form.
+			for _, tail := range [][]string{{"--head", upper}, {upper}} {
+				_, n, raw, err := runPR1664(t, v.op, v.reply(), v.args(append(tail, "--json")...)...)
+				var vars map[string]any
+				if err != nil || n != 1 || json.Unmarshal(raw, &vars) != nil || vars["head"] != upper {
+					t.Fatalf("uppercase %v: calls=%d err=%v %s", tail, n, err, raw)
+				}
 			}
 		})
 	}

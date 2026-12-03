@@ -272,7 +272,7 @@ func resolvePRHead(flagGiven bool, flagValue string, args []string) (string, err
 	var head string
 	switch {
 	case flagGiven && posGiven:
-		if !strings.EqualFold(flagValue, args[1]) {
+		if flagValue != args[1] {
 			return "", exitcode.Newf(exitcode.Usage, "--head and the head argument differ (values not shown): give the head once")
 		}
 		head = flagValue
@@ -453,7 +453,7 @@ after "pr schedule" and before "pr seat". Prints the build task and the
 register line.
 
 The head goes in as --head <sha> or as the last argument (pr freeze <task> <sha>);
-every verb that takes a head accepts both. Giving both is fine when they agree.` + prSeeGroup,
+every verb that takes a head accepts both. Giving both is fine when they are the same string (spelling, hex case included).` + prSeeGroup,
 
 	"seat": `Bind a seat task to a scheduled slot at the frozen head: this is how a reviewer
 is named for that review. Only the seat task's owner chain may: its owner (the

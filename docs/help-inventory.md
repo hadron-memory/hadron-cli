@@ -581,7 +581,7 @@ section between the markers.
 | `team metrics` |  |  | y | #1054 | 648a01704e51 |  | unread |  |
 | `team pause` |  |  | y | #1054 | b2d114ef7480 |  | unread |  |
 | `team pr` |  |  | y | #1054 | 8d0bf9d79f74 |  | unread |  |
-| `team pr freeze` |  |  | y | #1054 | c9838403a8ff |  | unread |  |
+| `team pr freeze` |  |  | y | #1054 | 01dadf3b21c3 |  | unread |  |
 | `team pr readiness` |  |  | y | #1054 | 921eb392684b |  | unread |  |
 | `team pr ready` |  |  | y | #1054 | 754ab6ad199f |  | unread |  |
 | `team pr schedule` |  |  | y | #1054 | dfed9683957e |  | unread |  |
