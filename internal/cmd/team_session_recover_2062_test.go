@@ -263,10 +263,17 @@ func TestSessionRecoverTextOutput2062(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"worker: Iris", "open tasks: 1", "Fix the flaky CI build", "state note:", "standing directions (verbatim):\nNever merge.", "mentions after watermark #4: 2"} {
+	for _, want := range []string{"worker: Iris", "open tasks: 1", "Fix the flaky CI build", "state note:", "## Standing directions\nNever merge.\nAsk Wolfgang first.", "mentions after watermark #4: 2 (#5 to #7)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)
 		}
+	}
+	// cli#3584 items 3 and 4: no mention body, and each direction once.
+	if strings.Contains(out, "(verbatim)") || strings.Count(out, "Never merge.") != 1 {
+		t.Errorf("the standing directions must print once, inside the note:\n%s", out)
+	}
+	if strings.Contains(out, "[5] ") || strings.Contains(out, "Iris: m5") {
+		t.Errorf("a mention body was printed:\n%s", out)
 	}
 }
 

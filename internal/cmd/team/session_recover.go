@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/Khan/genqlient/graphql"
 	"github.com/hadron-memory/hadron-cli/internal/api"
@@ -29,6 +30,9 @@ import (
 // Reading never makes a session live (pinned in the command tests).
 
 const (
+	// recoverBehindNote is how far (messages) the read mark may trail the channel head before the mentions line says so
+	// (cli#3584 item 3).
+	recoverBehindNote = 500
 	// recoverStateNoteLoc is the loc of the per-worker state note in the
 	// worker's own working memory, Worker.memoryId (long-lived-agents-on-orca
 	// section 4: one note per worker, overwritten). Confirmed by S7's author and
@@ -76,6 +80,9 @@ type recoverWorkerDTO struct {
 	Name  string  `json:"name"`
 	Role  string  `json:"role"`
 	AppID string  `json:"appId"`
+	// LastActiveAt is the platform's derivation of the worker's last recorded activity (cli#3584); null when never
+	// bound or masked. The text read compares it with the state note's age.
+	LastActiveAt *string `json:"lastActiveAt"`
 }
 
 type recoverSessionDTO struct {
@@ -186,9 +193,16 @@ worktree's bound worker:
   tasks      your PENDING and STARTED tasks (up to 200; tasksMore says more exist)
   state note the worker's state note: the node "` + recoverStateNoteLoc + `" in its own working
              memory; null when there is none
-  directions the note's "Standing directions" section, verbatim; null without one
+  directions the note's "Standing directions" section, verbatim; null without one.
+             The text read prints it once, inside the note; --json carries it
+             as its own field
   mentions   team-chat messages that mention you after your server read
-             watermark (oldest first, --mentions-limit, default 20)
+             watermark (oldest first, --mentions-limit, default 20). The text
+             read prints the count and seq range and the command that reads
+             them, never a body ("read mark is N behind" past 500); --json
+             lists the messages
+  A "note:" line says when the state note is older than your last recorded
+  activity.
 
 It REPLACES: session whoami, the state note read, chat read
 --mentions-me --since <watermark>, task mine. It does not replace reading the
@@ -292,7 +306,7 @@ func runSessionRecover(cmd *cobra.Command, f *cmdutil.Factory, mentionsLimit int
 		if w.Worker.MemoryId != nil {
 			memoryID = *w.Worker.MemoryId
 		}
-		dto.Worker.URN, dto.Worker.Name = w.Worker.Urn, w.Worker.Name
+		dto.Worker.URN, dto.Worker.Name, dto.Worker.LastActiveAt = w.Worker.Urn, w.Worker.Name, w.Worker.LastActiveAt
 		if w.Worker.Role != nil {
 			dto.Worker.Role = *w.Worker.Role
 		}
@@ -448,27 +462,16 @@ func renderRecover(w io.Writer, d recoverDTO) error {
 	if d.StateNote == nil {
 		p("none\n")
 	} else {
-		p("%s (updated %s)\n%s\n", output.SafeCell(d.StateNote.URN), output.SafeCell(d.StateNote.UpdatedAt), d.StateNote.Content)
-	}
-	if d.StandingDirections != nil {
-		p("\nstanding directions (verbatim):\n%s\n", *d.StandingDirections)
+		p("%s (updated %s)\n", output.SafeCell(d.StateNote.URN), output.SafeCell(d.StateNote.UpdatedAt))
+		if line := staleNoteLine(d); line != "" {
+			p("%s\n", line)
+		}
+		// The note is printed whole, so its "Standing directions" section appears here once, byte for byte
+		// (cor:dmo:050:11); the text read adds no second copy (cli#3584 item 4). --json keeps standingDirections.
+		p("%s\n", d.StateNote.Content)
 	}
 
-	wm := "unavailable"
-	if d.Mentions.Watermark != nil {
-		wm = fmt.Sprintf("#%d", *d.Mentions.Watermark)
-	}
-	p("\nmentions after watermark %s: %d\n", wm, len(d.Mentions.Items))
-	for _, m := range d.Mentions.Items {
-		author := "?"
-		if m.AuthorName != nil {
-			author = *m.AuthorName
-		}
-		p("[%d] %s %s: %s\n", m.Seq, output.SafeCell(m.At), output.SafeCell(author), m.Body)
-	}
-	if d.Mentions.More {
-		p("  (a full page: read on with `team chat read --mentions-me --since <last seq> --all`)\n")
-	}
+	p("\n%s\n", mentionsLine(d.Mentions))
 	if len(d.Unavailable) > 0 {
 		p("\nunavailable:\n")
 		for _, u := range d.Unavailable {
@@ -476,4 +479,48 @@ func renderRecover(w io.Writer, d recoverDTO) error {
 		}
 	}
 	return nil
+}
+
+// staleNoteLine is the one line saying the state note is older than the worker's last recorded activity, so the
+// reader knows work in that gap may have reached neither a task nor a node (cli#3584 item 2). Empty when the note is
+// as new as the activity, or when either time is unknown or unreadable: a guess is never printed.
+func staleNoteLine(d recoverDTO) string {
+	if d.StateNote == nil || d.Worker.LastActiveAt == nil {
+		return ""
+	}
+	noteAt, err1 := time.Parse(time.RFC3339, d.StateNote.UpdatedAt)
+	activeAt, err2 := time.Parse(time.RFC3339, *d.Worker.LastActiveAt)
+	if err1 != nil || err2 != nil || !noteAt.Before(activeAt) {
+		return ""
+	}
+	return fmt.Sprintf("  note: the state note was last updated %s, before your last recorded activity at %s; work done in between may be on no task or node",
+		output.SafeCell(d.StateNote.UpdatedAt), output.SafeCell(*d.Worker.LastActiveAt))
+}
+
+// mentionsLine is the whole mentions section of the text read (cli#3584 item 3): the count and seq range, never a
+// body, and the command that reads them. --json keeps the items. The CLI does not read standing directions, so
+// whether to read the mentions stays the worker's call.
+func mentionsLine(m recoverMentionsDTO) string {
+	wm := "unavailable"
+	if m.Watermark != nil {
+		wm = fmt.Sprintf("#%d", *m.Watermark)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "mentions after watermark %s: ", wm)
+	if len(m.Items) == 0 {
+		b.WriteString("0")
+	} else {
+		count := fmt.Sprint(len(m.Items))
+		if m.More {
+			count += " or more"
+		}
+		fmt.Fprintf(&b, "%s (#%d to #%d)", count, m.Items[0].Seq, m.Items[len(m.Items)-1].Seq)
+	}
+	if m.Watermark != nil && m.Head != nil && *m.Head-*m.Watermark > recoverBehindNote {
+		fmt.Fprintf(&b, "; read mark is %d behind the channel head", *m.Head-*m.Watermark)
+	}
+	if len(m.Items) > 0 {
+		b.WriteString("\n  read them with `hadron team chat read --mentions-me`")
+	}
+	return b.String()
 }

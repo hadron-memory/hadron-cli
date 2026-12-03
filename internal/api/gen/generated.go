@@ -90256,6 +90256,18 @@ type RecoverWorkerWorker struct {
 	AppId string  `json:"appId"`
 	// The worker-scoped working memory in the App's container (null until provisioned).
 	MemoryId *string `json:"memoryId"`
+	// hadron-cli#487 — when this worker was last DRIVEN, over every session it has
+	// ever had. Null for a worker nobody has ever bound, and that null is the
+	// point: a casting nobody picked up renders identically to one worked
+	// yesterday on every surface today, so a coordinator can dispatch into a
+	// channel no one reads and get no signal at all.
+	//
+	// The instant is the platform's one derivation of session activity — the
+	// greatest of startedAt, updatedAt, and the newest attributed usage event — so
+	// it agrees with the takeover prompt and with the idle window hasLiveSession
+	// is derived from (#1114: that window DESCRIBES a session, it no longer ends
+	// one). Masked to null on deny, like heldByUserId.
+	LastActiveAt *string `json:"lastActiveAt"`
 }
 
 // GetId returns RecoverWorkerWorker.Id, and is useful for accessing the field via an interface.
@@ -90275,6 +90287,9 @@ func (v *RecoverWorkerWorker) GetAppId() string { return v.AppId }
 
 // GetMemoryId returns RecoverWorkerWorker.MemoryId, and is useful for accessing the field via an interface.
 func (v *RecoverWorkerWorker) GetMemoryId() *string { return v.MemoryId }
+
+// GetLastActiveAt returns RecoverWorkerWorker.LastActiveAt, and is useful for accessing the field via an interface.
+func (v *RecoverWorkerWorker) GetLastActiveAt() *string { return v.LastActiveAt }
 
 // RecoveryEdgesRecoveryEdgesRecoveryEdgesPage includes the requested fields of the GraphQL type RecoveryEdgesPage.
 type RecoveryEdgesRecoveryEdgesRecoveryEdgesPage struct {
@@ -190071,6 +190086,7 @@ query RecoverWorker ($ref: ID!) {
 		role
 		appId
 		memoryId
+		lastActiveAt
 	}
 }
 `
