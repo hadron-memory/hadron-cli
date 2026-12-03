@@ -212,6 +212,7 @@ func TestTaskUpdatePrintsTheTaskAsGetDoes1137(t *testing.T) {
 	}
 	// task get alone selects the new field; mutation receipts remain compatible with older servers.
 	got = strings.Replace(got, "  finish with child: no\n", "", 1)
+	got = strings.Replace(got, "  end conditions: none\n", "", 1) // cli#3612: get only, like finish with child
 	if text != got {
 		t.Fatalf("update text differs from task get:\nupdate:\n%s\nget:\n%s", text, got)
 	}

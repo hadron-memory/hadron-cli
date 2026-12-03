@@ -37,7 +37,8 @@ var jsonNull = json.RawMessage("null")
 func newCmdTeamTaskUpdate(f *cmdutil.Factory) *cobra.Command {
 	var title, description, startBy, finishBy, requireRole, familyIn, familyNotIn, modelGroupIn, modelGroupNotIn, minTier, properties string
 	var tags, excludeWorkers, refs []string
-	var clearRefs bool
+	var clearRefs, clearEndConditions bool
+	var endConditions []string
 	var clearDescription, clearTags, clearRequirements, clearStartBy, clearFinishBy, clearProperties bool
 	var closeSession, noCloseSession, finishWithChild bool
 	var rawInstruction string
@@ -100,6 +101,11 @@ replaces a value has a --clear-… twin that empties it; naming both is refused.
   leaves the choice as it is. ` + "`--close-session=false`" + ` is refused, because
   it cannot be told from leaving the flag out: say no with --no-close-session.
 
+- --end-condition PR_FROZEN|SEATS_STARTED (repeatable) replaces the whole list
+  of end conditions, and --clear-end-conditions empties it; neither flag leaves
+  the list as it is. ` + "`--end-condition`" + ` and ` + "`--clear-end-conditions`" + ` together are refused.
+  ` + endConditionHelp + `
+
 Not editable here: --source (fixed once the task exists), the owner and assignee
 (task assign, task reassign), the status (task start, finish, cancel, park, ready),
 the parent, the priority and the blockers (task set-priority, add-blocker).
@@ -139,7 +145,8 @@ a stall alarm. Success prints the task; --json returns it. The finish-with-child
 			anyField := fl.Changed("title") || fl.Changed("description") || clearDescription ||
 				fl.Changed("tag") || clearTags || fl.Changed("ref") || clearRefs || reqNamed || clearRequirements ||
 				fl.Changed("start-by") || clearStartBy || fl.Changed("finish-by") || clearFinishBy || fl.Changed("close-session") || fl.Changed("no-close-session") ||
-				fl.Changed("properties") || clearProperties || fl.Changed("finish-with-child")
+				fl.Changed("properties") || clearProperties || fl.Changed("finish-with-child") ||
+				fl.Changed("end-condition") || clearEndConditions
 			if !anyField {
 				return usage("pass at least one field flag to change (--title, --description, --tag, --ref, --require-role, --start-by, --finish-by, --close-session, or a --clear-…); nothing was sent")
 			}
@@ -200,6 +207,9 @@ a stall alarm. Success prints the task; --json returns it. The finish-with-child
 				input.Description = jsonNull
 			case fl.Changed("description"):
 				input.Description = mustJSON(description)
+			}
+			if input.EndConditions, err = endConditionsWire(cmd, endConditions, clearEndConditions); err != nil {
+				return err
 			}
 			switch {
 			case clearTags:
@@ -318,6 +328,7 @@ a stall alarm. Success prints the task; --json returns it. The finish-with-child
 	cmd.Flags().BoolVar(&clearDescription, "clear-description", false, "remove the description")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "a tag, repeatable; --tag replaces the whole list")
 	cmd.Flags().BoolVar(&clearTags, "clear-tags", false, "remove every tag")
+	addEndConditionFlags(cmd, &endConditions, &clearEndConditions, "an end condition, PR_FROZEN or SEATS_STARTED (any case), repeatable; --end-condition replaces the whole list")
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, "typed reference <kind>=<target>[|<label>], repeatable; --ref replaces the whole list; kind is "+taskRefKindsDoc+taskRefCapsFlagDoc)
 	cmd.Flags().BoolVar(&clearRefs, "clear-refs", false, "remove every reference")
 	cmd.Flags().StringVar(&minTier, "min-tier", "", "minimum model tier: low, mid or high; replaces the whole requirements")

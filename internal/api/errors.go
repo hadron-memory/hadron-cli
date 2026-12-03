@@ -1920,7 +1920,10 @@ func codeForExtension(code string) int {
 	// already-assigned task, starting a finished one, acknowledging an alarm
 	// whose first acknowledgement already stands. The state must change
 	// before the same call can succeed, like every other Conflict here.
-	case code == "TASK_INVALID_TRANSITION" || code == "TASK_ENDED" ||
+	// cli#3612 (cor:agt:050:08): a finish refused while a stated end condition does
+	// not hold is the task's state, which can change (freeze the head, start the
+	// seats), so a Conflict like the others here.
+	case code == "TASK_INVALID_TRANSITION" || code == "TASK_ENDED" || code == TaskEndConditionUnmet ||
 		code == "TASK_BLOCKER_CYCLE" || code == "TASK_BLOCKED" ||
 		code == "ALARM_ALREADY_ACKNOWLEDGED":
 		return exitcode.Conflict
