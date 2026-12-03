@@ -36,10 +36,12 @@ warning.
 If you stop reading the memory, or the App is uninstalled, the attachment stays:
 it is listed as inactive to whoever may read the memory, it can still be
 detached, and it counts again when the reason ends. Only a person can attach,
-and only to an App you are a member of; anyone else is refused as Forbidden
-(exit 8). This holds for an App's own user too: the owner of a user-owned App
-needs no membership row to create their own memory there, but does need one to
-attach a memory (installing the App normally gives them one). A user-owned App
+and only to an App you are a member of or, for a user-owned App, own; anyone
+else is refused as Forbidden (exit 8). The owner of a user-owned App is admitted
+with no membership row: the owner of a user-owned App needs no membership row to
+create their own memory there or to attach a memory. An older server refuses that
+owner with FORBIDDEN (exit 8); a membership row (installing the App normally gives
+one) gets them past it. A user-owned App
 (one with no organization) takes the same memories: there is no organization to
 match, so your own personal or private memory (made with memory set --owner-me)
 can be attached like any other memory you can read. Attaching the same memory
