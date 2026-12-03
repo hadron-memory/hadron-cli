@@ -25426,6 +25426,7 @@ func (v *AmendQuestionAmendQuestion) __premarshalJSON() (*__premarshalAmendQuest
 
 // #4426 — a change to the question. An omitted field is unchanged; for background, whyNow, assignee, neededBy and defaultAction an explicit null clears it. Answers never change here.
 type AmendQuestionInput struct {
+	// #5887 — a user id or an hrn:user: URN, as on askQuestion; null clears it.
 	Assignee         json.RawMessage                `json:"assignee,omitempty"`
 	Background       json.RawMessage                `json:"background,omitempty"`
 	Blocks           []*QuestionRefInput            `json:"blocks"`
@@ -30176,7 +30177,7 @@ func (v *AskQuestionAskQuestion) __premarshalJSON() (*__premarshalAskQuestionAsk
 
 // #4426 — one question per node. Give options or yesno (or neither, for a free-text question), and then a recommendation or noRecommendation.
 type AskQuestionInput struct {
-	// Who the question is routed to; must be one of its deciders (QUESTION_ASSIGNEE_NOT_DECIDER).
+	// Who the question is routed to: a user id or an hrn:user: URN (anything else is URN_NOT_QUALIFIED); must be one of its deciders (QUESTION_ASSIGNEE_NOT_DECIDER, which names no user).
 	Assignee   *string             `json:"assignee,omitempty"`
 	Authorizes *bool               `json:"authorizes,omitempty"`
 	Background *string             `json:"background,omitempty"`
@@ -38981,7 +38982,7 @@ func (v *ClearOwnerLimitsInput) GetUserRef() *string { return v.UserRef }
 
 // ClearOwnerLimitsResponse is returned by ClearOwnerLimits on success.
 type ClearOwnerLimitsResponse struct {
-	// Delete an owner's limits, so the deployment default applies again (hadron-server issue 5009). PLATFORM ADMIN ONLY. Returns the owner's limits after the change.
+	// Delete an owner's limits, so the deployment default applies again (hadron-server issue 5009). PLATFORM ADMIN, or the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114). Returns the owner's limits after the change.
 	ClearOwnerLimits []*ClearOwnerLimitsClearOwnerLimitsOwnerLimitUsage `json:"clearOwnerLimits"`
 }
 
@@ -83891,7 +83892,7 @@ func (v *OwnerLimitsOwnerLimitsOwnerLimitUsage) GetUsed() string { return v.Used
 
 // OwnerLimitsResponse is returned by OwnerLimits on success.
 type OwnerLimitsResponse struct {
-	// The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any.
+	// The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any, and so does the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114, hrn:node:hadronmemory.com:specs:cor:acl:150:06).
 	OwnerLimits []*OwnerLimitsOwnerLimitsOwnerLimitUsage `json:"ownerLimits"`
 }
 
@@ -104416,7 +104417,7 @@ func (v *SetOwnerLimitsInput) GetUserRef() *string { return v.UserRef }
 
 // SetOwnerLimitsResponse is returned by SetOwnerLimits on success.
 type SetOwnerLimitsResponse struct {
-	// Set an owner's limits (hadron-server issue 5009). PLATFORM ADMIN ONLY. Returns the owner's limits after the change.
+	// Set an owner's limits (hadron-server issue 5009). PLATFORM ADMIN, or the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114). Returns the owner's limits after the change.
 	SetOwnerLimits []*SetOwnerLimitsSetOwnerLimitsOwnerLimitUsage `json:"setOwnerLimits"`
 }
 
@@ -109093,9 +109094,11 @@ func (v *SubscribeOrgToAgentResponse) GetCreateAgentOrgGrant() *SubscribeOrgToAg
 // SubscribeTickerInstructedResponse is returned by SubscribeTickerInstructed on success.
 type SubscribeTickerInstructedResponse struct {
 	// #1747 — subscribe a worker to a ticker (hrn:node:hadronmemory.com:specs:cor:agt:080:20, :25). Its holder and whoever manages
-	// the App, to any ticker; the worker itself only at or slower than the App self-subscription cadence
-	// (SUBSCRIBE_CADENCE_NEEDS_HOLDER); a worker holding the may-subscribe-workers grant, with a person
-	// behind the call, for OTHER workers only. Idempotent for a live subscription. A grant use is announced
+	// the App, to any ticker; the worker itself, to any ticker of its own App with no cadence limit (#5899: the App's
+	// wake-rate ceiling and daily budget are the brake; a worker nobody holds is still subscribed only by a manager or the grant);
+	// a worker holding the may-subscribe-workers grant, with a person
+	// behind the call, for OTHER workers only. Idempotent for a live subscription.
+	// #5899: a successful subscribe also clears the worker's opt-out from the ticker (exclusion null; the ended opt-out stays as history). A grant use is announced
 	// to the team chat, best-effort: announcement says POSTED or FAILED, and the subscription stands either way.
 	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	// #4234: a worker of a SHORT_LIVED Agent is refused TICKER_ON_SHORT_LIVED, after authorization and before anything is
@@ -109112,6 +109115,7 @@ func (v *SubscribeTickerInstructedResponse) GetSubscribeWorker() *SubscribeTicke
 
 // SubscribeTickerInstructedSubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type SubscribeTickerInstructedSubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *SubscribeTickerInstructedSubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
@@ -109235,9 +109239,11 @@ func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultSubscriptionTick
 // SubscribeTickerResponse is returned by SubscribeTicker on success.
 type SubscribeTickerResponse struct {
 	// #1747 — subscribe a worker to a ticker (hrn:node:hadronmemory.com:specs:cor:agt:080:20, :25). Its holder and whoever manages
-	// the App, to any ticker; the worker itself only at or slower than the App self-subscription cadence
-	// (SUBSCRIBE_CADENCE_NEEDS_HOLDER); a worker holding the may-subscribe-workers grant, with a person
-	// behind the call, for OTHER workers only. Idempotent for a live subscription. A grant use is announced
+	// the App, to any ticker; the worker itself, to any ticker of its own App with no cadence limit (#5899: the App's
+	// wake-rate ceiling and daily budget are the brake; a worker nobody holds is still subscribed only by a manager or the grant);
+	// a worker holding the may-subscribe-workers grant, with a person
+	// behind the call, for OTHER workers only. Idempotent for a live subscription.
+	// #5899: a successful subscribe also clears the worker's opt-out from the ticker (exclusion null; the ended opt-out stays as history). A grant use is announced
 	// to the team chat, best-effort: announcement says POSTED or FAILED, and the subscription stands either way.
 	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	// #4234: a worker of a SHORT_LIVED Agent is refused TICKER_ON_SHORT_LIVED, after authorization and before anything is
@@ -109254,6 +109260,7 @@ func (v *SubscribeTickerResponse) GetSubscribeWorker() *SubscribeTickerSubscribe
 
 // SubscribeTickerSubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type SubscribeTickerSubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *SubscribeTickerSubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
@@ -118729,7 +118736,7 @@ func (v *TeamRegisterPickRegisterRolePickEntriesRegisterRouteEntry) GetKind() Re
 
 // TeamRegisterPickResponse is returned by TeamRegisterPick on success.
 type TeamRegisterPickResponse struct {
-	// Experimental: the routed pick for a register code: the named worker, else one role holder (matcher least-recently-assigned), else one coordinator-role holder, else the App's managers (shown only to a manager). Empty when nothing matches. Never assigns or delivers.
+	// Experimental: the routed pick for a register code: the named worker, else one role holder (matcher least-recently-assigned), else one worker whose role Agent subscribes to the code (least-recently-assigned), else the App's managers (shown only to a manager). Empty when nothing matches. Never assigns or delivers.
 	RegisterRolePick *TeamRegisterPickRegisterRolePick `json:"registerRolePick"`
 }
 
@@ -127470,7 +127477,14 @@ func (v *UnsubscribeOrgFromAgentRevokeAgentOrgGrant) GetRevokedAt() *string { re
 
 // UnsubscribeTickerInstructedResponse is returned by UnsubscribeTickerInstructed on success.
 type UnsubscribeTickerInstructedResponse struct {
-	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
+	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always.
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker ending its OWN subscription also opts itself out of the ticker
+	// (the result names the exclusion), whether the subscription was its own row, its role Agent's list (the call needs no individual row then;
+	// it is refused SUBSCRIPTION_NOT_FOUND only when neither the worker nor the list subscribes it) or both. The opt-out suppresses
+	// both sources for that worker alone, in its own App, and survives a list refresh and a session restart; subscribing again
+	// clears it. A holder, a manager or the grant ending a worker's subscription ends that row only and makes no opt-out.
+	// Ending again is answered with the same subscription and changes nothing.
+	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	UnsubscribeWorker *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult `json:"unsubscribeWorker"`
 }
 
@@ -127481,6 +127495,7 @@ func (v *UnsubscribeTickerInstructedResponse) GetUnsubscribeWorker() *Unsubscrib
 
 // UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
@@ -127603,7 +127618,14 @@ func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultSubscription
 
 // UnsubscribeTickerResponse is returned by UnsubscribeTicker on success.
 type UnsubscribeTickerResponse struct {
-	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
+	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always.
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker ending its OWN subscription also opts itself out of the ticker
+	// (the result names the exclusion), whether the subscription was its own row, its role Agent's list (the call needs no individual row then;
+	// it is refused SUBSCRIPTION_NOT_FOUND only when neither the worker nor the list subscribes it) or both. The opt-out suppresses
+	// both sources for that worker alone, in its own App, and survives a list refresh and a session restart; subscribing again
+	// clears it. A holder, a manager or the grant ending a worker's subscription ends that row only and makes no opt-out.
+	// Ending again is answered with the same subscription and changes nothing.
+	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	UnsubscribeWorker *UnsubscribeTickerUnsubscribeWorkerSubscribeResult `json:"unsubscribeWorker"`
 }
 
@@ -127614,6 +127636,7 @@ func (v *UnsubscribeTickerResponse) GetUnsubscribeWorker() *UnsubscribeTickerUns
 
 // UnsubscribeTickerUnsubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type UnsubscribeTickerUnsubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *UnsubscribeTickerUnsubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
