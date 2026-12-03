@@ -134,6 +134,11 @@ found", exit 4, exactly like a missing one (no existence oracle).
 
 On a server without finish-with-child, the choice is unknown (null in JSON).
 
+The "end conditions:" line lists the task's end conditions (PR_FROZEN,
+SEATS_STARTED), "none" when it has none; --json carries endConditions as an
+array, [] when empty. On a server without the field it reads "unknown (older
+server)" and endConditions is null. See ` + "`task create --help`" + `.
+
 Text output neutralises terminal controls and bounds displayed values. Multiline
 values keep line breaks with indented continuations; --json carries complete,
 original values.`,
@@ -152,23 +157,29 @@ original values.`,
 				return err
 			}
 			resp, err := gen.AgentTaskGet(cmd.Context(), client, taskId, clonesLimit, clonesOffset)
-			knownFinishWithChild := true
-			if api.IsFrameworkValidationOnlyFor(err, "finishWithChild") {
-				legacy, legacyErr := gen.AgentTaskGetLegacy(cmd.Context(), client, taskId, clonesLimit, clonesOffset)
-				if legacyErr != nil {
-					return mapTaskError(legacyErr)
-				}
-				knownFinishWithChild = false
-				resp = &gen.AgentTaskGetResponse{}
-				if legacy.AgentTask != nil {
-					b, marshalErr := json.Marshal(legacy.AgentTask)
-					if marshalErr != nil {
-						return marshalErr
-					}
-					resp.AgentTask = &gen.AgentTaskGetAgentTask{}
-					if err := json.Unmarshal(b, resp.AgentTask); err != nil {
+			knownFinishWithChild, knownEndConditions := true, true
+			if api.IsFrameworkValidationOnlyFor(err, "finishWithChild", "endConditions") {
+				// A ladder of older documents: a server with finishWithChild but not
+				// endConditions keeps the choice (cli#3612); one with neither falls to
+				// the legacy document and both read as unknown.
+				knownEndConditions = false
+				mid, midErr := gen.AgentTaskGetNoEndConditions(cmd.Context(), client, taskId, clonesLimit, clonesOffset)
+				switch {
+				case midErr == nil:
+					if resp, err = convertTaskGet(mid.AgentTask); err != nil {
 						return err
 					}
+				case api.IsFrameworkValidationOnlyFor(midErr, "finishWithChild"):
+					legacy, legacyErr := gen.AgentTaskGetLegacy(cmd.Context(), client, taskId, clonesLimit, clonesOffset)
+					if legacyErr != nil {
+						return mapTaskError(legacyErr)
+					}
+					knownFinishWithChild = false
+					if resp, err = convertTaskGet(legacy.AgentTask); err != nil {
+						return err
+					}
+				default:
+					return mapTaskError(midErr)
 				}
 			} else if err != nil {
 				return mapTaskError(err)
@@ -183,6 +194,10 @@ original values.`,
 			detail := taskDetailDTO{taskDTO: base}
 			if knownFinishWithChild {
 				detail.FinishWithChild = boolPtr(resp.AgentTask.FinishWithChild)
+			}
+			if knownEndConditions {
+				conditions := endConditionStrings(resp.AgentTask.EndConditions)
+				detail.EndConditions = &conditions
 			}
 			if src := resp.AgentTask.ClonedFrom; src != nil {
 				detail.ClonedFrom = &taskDependencyDTO{ID: src.Id, Handle: src.Handle, Title: src.Title, Status: string(src.Status)}
@@ -207,6 +222,9 @@ original values.`,
 				if _, err := fmt.Fprintf(w, "  finish with child: %s\n", choice); err != nil {
 					return err
 				}
+				if _, err := fmt.Fprintf(w, "  end conditions: %s\n", renderEndConditions(detail.EndConditions)); err != nil {
+					return err
+				}
 				return renderCloneLinks(w, detail)
 			})
 		},
@@ -221,6 +239,7 @@ original values.`,
 type taskDetailDTO struct {
 	taskDTO
 	FinishWithChild *bool                  `json:"finishWithChild"`
+	EndConditions   *[]string              `json:"endConditions"`
 	ClonedFrom      *taskDependencyDTO     `json:"clonedFrom"`
 	Clones          *taskDependencyPageDTO `json:"clones"`
 }
@@ -1517,4 +1536,39 @@ func settingCell(v *string) string {
 		return "-"
 	}
 	return output.SafeCell(*v)
+}
+
+// renderEndConditions is the `task get` line: the names, "none" for an empty
+// list, and the older-server wording where the field is unknown (cli#3612).
+func renderEndConditions(list *[]string) string {
+	switch {
+	case list == nil:
+		return "unknown (older server)"
+	case len(*list) == 0:
+		return "none"
+	}
+	names := make([]string, len(*list))
+	for i, c := range *list {
+		names[i] = output.SafeCell(c) // the names are the server's words: no terminal controls reach the screen
+	}
+	return joinEndConditions(names)
+}
+
+// convertTaskGet copies an older document's task into the current response
+// shape through JSON, the fields the older document lacks staying zero. A nil
+// task stays nil (not found).
+func convertTaskGet(task any) (*gen.AgentTaskGetResponse, error) {
+	resp := &gen.AgentTaskGetResponse{}
+	b, err := json.Marshal(task)
+	if err != nil {
+		return nil, err
+	}
+	if string(b) == "null" {
+		return resp, nil
+	}
+	resp.AgentTask = &gen.AgentTaskGetAgentTask{}
+	if err := json.Unmarshal(b, resp.AgentTask); err != nil {
+		return nil, err
+	}
+	return resp, nil
 }

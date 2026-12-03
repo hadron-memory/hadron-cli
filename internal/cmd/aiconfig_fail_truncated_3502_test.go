@@ -11,11 +11,12 @@ import (
 func TestAiConfigTestHelpListsFailTruncated3502(t *testing.T) {
 	text := renderHelp2558(t, []string{"ai-config", "test", "--help"})
 
-	if !strings.Contains(text, "FAIL_TRUNCATED") {
-		t.Fatalf("--help does not list FAIL_TRUNCATED:\n%s", text)
-	}
-	// The sentence is compared with whitespace collapsed, so a re-wrap of the help does not break the pin.
+	// Collapse whitespace so formatting changes do not break either assertion.
 	flat := strings.Join(strings.Fields(text), " ")
+	const listing = "FAIL_TRUNCATED the response hit the probe's output cap"
+	if !strings.Contains(flat, listing) {
+		t.Fatalf("--help lacks the FAIL_TRUNCATED status listing %q:\n%s", listing, text)
+	}
 	const sentence = "For FAIL_TRUNCATED, first check the config's max tokens: the probe uses at most 256, and less when the config sets less."
 	if !strings.Contains(flat, sentence) {
 		t.Fatalf("--help lacks the FAIL_TRUNCATED advice sentence %q:\n%s", sentence, text)
