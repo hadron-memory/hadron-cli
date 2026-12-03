@@ -49,15 +49,10 @@ func mgHeaderServer1503(t *testing.T, responses map[string]string) (string, func
 		// cli#2421 F3: a malformed body is reported as that, not as a
 		// confusing 'unexpected operation ""'.
 		decodeErr := json.NewDecoder(r.Body).Decode(&body)
-		// The worker-session resolver reads the bound session's end once (#914), allowed for a
-		// session-bearing write: answered open and not counted among the operation calls.
-		if body.OperationName == "GetBoundSessionEnd" && decodeErr == nil {
-			if resp, ok := unstubbedDefault(body.OperationName); ok {
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(resp))
-				return
-			}
-		}
+		// The worker-session resolver reads the bound session's end once (#914) before a
+		// session-bearing write: answered open, and RECORDED like every other request so a test
+		// sees the whole sequence.
+		sessionEnd := body.OperationName == "GetBoundSessionEnd" && decodeErr == nil
 		mu.Lock()
 		calls = append(calls, mgCall1503{op: body.OperationName, session: r.Header.Get(api.SessionHeader), vars: body.Variables})
 		if decodeErr != nil {
@@ -65,6 +60,9 @@ func mgHeaderServer1503(t *testing.T, responses map[string]string) (string, func
 		}
 		mu.Unlock()
 		resp, ok := responses[body.OperationName]
+		if !ok && sessionEnd {
+			resp, ok = unstubbedDefault(body.OperationName)
+		}
 		if !ok {
 			if decodeErr == nil {
 				mu.Lock()
@@ -100,14 +98,14 @@ func withJSON1503(args []string) []string {
 	return append(append([]string(nil), args...), "--json")
 }
 
-// Item 1: of the six model-group operations only the two Agent WRITES send the
+// Item 1 (TestModelGroup1503SessionHeaders): of the six model-group operations only the two Agent WRITES send the
 // bound worker session (cli#3624, cor:agt:080:35: the server judges the worker
 // managing an Agent); the reads and the App operations send none (§10 P3-1): an
 // X-Hadron-Session added to any of them fails here. The worktree is BOUND to the
 // fake server, so a session that rides in only when a binding exists
 // (AuthoredWriteContext, root.go, attaching it to any mutation on its
 // authored-write list) would show too, not just a hard-coded one.
-func TestModelGroup1503NoSessionHeader(t *testing.T) {
+func TestModelGroup1503SessionHeaders(t *testing.T) {
 	for _, tc := range []struct {
 		op, resp string
 		args     []string
@@ -128,11 +126,21 @@ func TestModelGroup1503NoSessionHeader(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := calls()
-			if len(got) != 1 || got[0].op != tc.op {
-				t.Fatalf("want exactly one %s, got %v", tc.op, got)
+			// The whole sequence: a session-bearing write is preceded by the resolver's one read
+			// of the bound session's end (#914) and nothing else; the rest send only themselves.
+			want := []string{tc.op}
+			if tc.session != "" {
+				want = []string{"GetBoundSessionEnd", tc.op}
 			}
-			if got[0].session != tc.session {
-				t.Fatalf("%s sent %s %q, want %q", tc.op, api.SessionHeader, got[0].session, tc.session)
+			var ops []string
+			for _, c := range got {
+				ops = append(ops, c.op)
+			}
+			if strings.Join(ops, ",") != strings.Join(want, ",") {
+				t.Fatalf("request sequence = %v, want %v", ops, want)
+			}
+			if last := got[len(got)-1]; last.session != tc.session {
+				t.Fatalf("%s sent %s %q, want %q", tc.op, api.SessionHeader, last.session, tc.session)
 			}
 		})
 	}

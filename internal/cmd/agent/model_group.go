@@ -69,20 +69,22 @@ From a bound worktree, set and delete send the worker session, and the server
 refuses a worker managing an Agent (AGENT_MANAGEMENT_WORKER_SESSION_REFUSED,
 exit 8); the Agent's manager runs them outside a bound worktree. A binding that
 cannot be trusted (unreadable, incomplete or for another server) stops the
-command before anything is sent; it never falls back to your own right.`
+command before any mutation is sent; it never falls back to your own right.`
 
 const (
 	modelGroupWriteSubject = "this model-group write"
 	modelGroupWriteRemedy  = "run it outside a bound worktree to act as yourself"
 )
 
-// modelGroupSender resolves, before any prompt or request, how the one mutation is sent (cli#3624,
+// prepareModelGroupWrite resolves, before any prompt or request, how the one mutation is sent (cli#3624,
 // cor:agt:080:35): with the bound worker session when this worktree is bound, as the person when
 // it is not, and not at all when the binding cannot be trusted. The returned function runs
 // immediately before the mutation (after delete's confirmation) and refuses if the binding changed
 // in between, in either direction. It is the ticker-template writes' resolver (agentWriteSession).
-func modelGroupSender(ctx context.Context, f *cmdutil.Factory) (func(context.Context) (context.Context, error), error) {
-	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy)
+func prepareModelGroupWrite(ctx context.Context, f *cmdutil.Factory) (func(context.Context) (context.Context, error), error) {
+	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
+	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
+		"The server refuses a worker this write; "+modelGroupWriteRemedy)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +198,7 @@ the server returns it (lowercased).
 			if err != nil {
 				return err
 			}
-			withSend, err := modelGroupSender(cmd.Context(), f)
+			withSend, err := prepareModelGroupWrite(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
@@ -251,7 +253,7 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 				return err
 			}
 			name := args[1]
-			withSend, err := modelGroupSender(cmd.Context(), f)
+			withSend, err := prepareModelGroupWrite(cmd.Context(), f)
 			if err != nil {
 				return err
 			}

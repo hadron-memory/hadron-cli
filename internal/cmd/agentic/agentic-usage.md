@@ -6910,13 +6910,14 @@ Groups resolve live.
   They manage an Agent, so from a bound worktree each sends the bound worker
   session on its one mutation (per call, never a default) and the server
   refuses a worker managing an Agent: `AGENT_MANAGEMENT_WORKER_SESSION_REFUSED`,
-  exit 8, one request, no retry as the person. The same refusal answers a
+  exit 8, one mutation, no retry as the person. The same refusal answers a
   missing or unreadable Agent, so the CLI looks nothing up. Outside any bound
   worktree they run as the person (the Agent's manager) with no session. A
   binding that cannot be trusted (unreadable, incomplete, for another server,
   or changed during `delete`'s confirmation, either way) stops with exit 2 and
-  nothing sent; it never falls back to the person. `SESSION_NOT_LIVE` exits 5.
-  The resolver is the ticker-template writes' (cli#3623). `list` and every
+  no mutation sent (the resolver's one read of the bound session's end, #914, may
+  precede it); it never falls back to the person. `SESSION_NOT_LIVE` exits 5.
+  The resolver is the ticker-template writes' (cli#3623), and the only request besides the mutation is its read of the bound session's end. `list` and every
   `app model-group` command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`

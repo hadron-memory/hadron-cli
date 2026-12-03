@@ -66,7 +66,10 @@ func mg3624Run(t *testing.T, bind string, responses map[string]string, args ...s
 			setTeamBindingServer(t, srv.URL)
 		}
 		if bind == "incomplete" {
-			b, _ := os.ReadFile(filepath.Join(dir, "hadron-team-session.json"))
+			b, err := os.ReadFile(filepath.Join(dir, "hadron-team-session.json"))
+			if err != nil || !strings.Contains(string(b), `"workerId":"wkr1"`) {
+				t.Fatalf("fixture: cannot blank the worker id: %v", err)
+			}
 			write(strings.Replace(string(b), `"workerId":"wkr1"`, `"workerId":""`, 1))
 		}
 	}
@@ -194,20 +197,15 @@ func TestModelGroupDeleteConfirmsBeforeAnyRequest3624(t *testing.T) {
 // 6. Concealment: the server answers a missing Agent, an unreadable one and (delete) a group the
 // Agent lacks with one refusal; the CLI passes each through alike, adds no lookup, and does not
 // convert the codes the server answers before the refusal.
-func TestModelGroupWriteRefusalsAreNotToldApart3624(t *testing.T) {
+func TestModelGroupWriteRefusalCodesStayDistinct3624(t *testing.T) {
 	for _, w := range mg3624Writes() {
-		t.Run(w.name+"/same-refusal", func(t *testing.T) {
-			var first string
-			for i := 0; i < 3; i++ {
-				calls, stderr, code, _ := mg3624Run(t, "ok", map[string]string{w.op: mg3624Err("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED")}, w.args...)
-				if code != exitcode.Forbidden || len(calls) != 1 {
-					t.Fatalf("run %d: exit %d with %d request(s)", i, code, len(calls))
-				}
-				if i == 0 {
-					first = stderr
-				} else if stderr != first {
-					t.Fatalf("run %d differs:\n%s\nvs\n%s", i, stderr, first)
-				}
+		// A CLI passthrough only: one refusal answered for a missing Agent, an unreadable one or
+		// (delete) an absent group is one exit-8 request with no lookup to tell them apart. That
+		// the SERVER answers the three alike is its own tests' to show, not a fake server's.
+		t.Run(w.name+"/refusal-passthrough", func(t *testing.T) {
+			calls, _, code, _ := mg3624Run(t, "ok", map[string]string{w.op: mg3624Err("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED")}, w.args...)
+			if code != exitcode.Forbidden || len(calls) != 1 {
+				t.Fatalf("exit %d with %d mutation(s), want exit 8 and one", code, len(calls))
 			}
 		})
 		for _, tc := range []struct {
@@ -272,7 +270,7 @@ func (r *swapOnRead3624) Read(p []byte) (int, error) {
 func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 	del := mg3624Writes()[1]
 	args := []string{"agent", "model-group", "delete", mg3624Agent, "g1"}
-	run := func(t *testing.T, bound bool, answers string, swap func(dir, server string)) ([]attnCall, int) {
+	run := func(t *testing.T, bound bool, answers string, swap func(dir, server string)) ([]attnCall, int, string) {
 		t.Helper()
 		srv, calls := attnServer(t, map[string]string{del.op: del.ok})
 		dir := teamGitDir(t)
@@ -282,7 +280,7 @@ func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 			}
 			setTeamBindingServer(t, srv.URL)
 		}
-		f, _, _ := testFactoryTTY(t, answers)
+		f, _, errOut := testFactoryTTY(t, answers)
 		if swap != nil {
 			f.IOStreams.In = &swapOnRead3624{swap: func() { swap(dir, srv.URL) }}
 		}
@@ -290,18 +288,29 @@ func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 		root.SetArgs(append(append([]string{}, args...), "--server", srv.URL))
 		code := 0
 		if err := root.Execute(); err != nil {
+			renderError(f, err)
 			code = exitCodeFor(err)
 		}
-		return *calls, code
+		return *calls, code, errOut.String()
 	}
+	// The control: a stable binding and a yes answer send the delete, with the session.
+	t.Run("approved with a stable binding", func(t *testing.T) {
+		calls, code, _ := run(t, true, "y\n", nil)
+		if code != 0 || len(calls) != 1 || calls[0].Op != del.op || calls[0].Session != "s-new" {
+			t.Fatalf("an approved delete: exit %d, calls %v, want one %s carrying s-new", code, calls, del.op)
+		}
+	})
 	t.Run("declined", func(t *testing.T) {
-		if calls, code := run(t, true, "n\n", nil); code == 0 || len(calls) != 0 {
+		if calls, code, _ := run(t, true, "n\n", nil); code == 0 || len(calls) != 0 {
 			t.Fatalf("a declined prompt: exit %d with %d request(s), want a stop and none", code, len(calls))
 		}
 	})
 	t.Run("rebound during the prompt", func(t *testing.T) {
-		calls, code := run(t, true, "", func(dir, _ string) {
-			b, _ := os.ReadFile(filepath.Join(dir, "hadron-team-session.json"))
+		calls, code, _ := run(t, true, "", func(dir, _ string) {
+			b, err := os.ReadFile(filepath.Join(dir, "hadron-team-session.json"))
+			if err != nil || !strings.Contains(string(b), `"s-new"`) {
+				t.Fatalf("fixture: cannot swap the session id: %v", err)
+			}
 			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(strings.Replace(string(b), `"s-new"`, `"s-other"`, 1)), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -313,7 +322,7 @@ func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 	// Unbound when the command began, a worker's worktree by the time the prompt is answered: the
 	// person's delete must not go out of it.
 	t.Run("bound during the prompt", func(t *testing.T) {
-		calls, code := run(t, false, "", func(dir, server string) {
+		calls, code, stderr := run(t, false, "", func(dir, server string) {
 			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -321,6 +330,11 @@ func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 		})
 		if code == 0 || len(calls) != 0 {
 			t.Fatalf("a worktree bound during the prompt: exit %d with %d request(s), want a refusal and none", code, len(calls))
+		}
+		// A worker is refused this write, so the advice is to leave the bound worktree, never to
+		// rerun as the worker (the template writes' advice).
+		if !strings.Contains(stderr, "outside a bound worktree") || strings.Contains(stderr, "send it as the worker") {
+			t.Fatalf("the recovery advice must point outside the bound worktree: %s", stderr)
 		}
 	})
 }
