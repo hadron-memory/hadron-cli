@@ -39,15 +39,14 @@ func refusal3623(code, message string) string {
 }
 
 // runUnbound3623 runs in a git dir with no binding: a person at their own terminal.
-func runUnbound3623(t *testing.T, responses map[string]string, argv ...string) (*[]attnCall, string, error) {
+func runUnbound3623(t *testing.T, responses map[string]string, argv ...string) (*[]attnCall, error) {
 	t.Helper()
 	teamGitDir(t)
 	srv, calls := attnServer(t, responses)
-	f, out := testFactory(t)
+	f, _ := testFactory(t)
 	root := NewRootCmd(f)
 	root.SetArgs(append([]string{"--server", srv.URL}, argv...))
-	err := root.Execute()
-	return calls, out.String(), err
+	return calls, root.Execute()
 }
 
 func TestTemplateWritesSendTheBoundWorkerSession3623(t *testing.T) {
@@ -90,7 +89,7 @@ func TestTemplateWritesWorkerRefusalExits8WithNoPersonFallback3623(t *testing.T)
 func TestTemplateWritesUnboundPersonSendsNoSession3623(t *testing.T) {
 	for _, w := range templateWrites3623() {
 		t.Run(w.name, func(t *testing.T) {
-			calls, _, err := runUnbound3623(t, templateResponses913(), templateArgv3623(w, "--json")...)
+			calls, err := runUnbound3623(t, templateResponses913(), templateArgv3623(w, "--json")...)
 			if err != nil {
 				t.Fatalf("an unbound manager's write must succeed: %v", err)
 			}
@@ -187,7 +186,7 @@ func TestTemplateWritesConcealmentIsTheServers3623(t *testing.T) {
 					if bound {
 						calls, _, err = runTeamTask(t, r, argv...)
 					} else {
-						calls, _, err = runUnbound3623(t, r, argv...)
+						calls, err = runUnbound3623(t, r, argv...)
 					}
 					if err == nil || len(*calls) != 1 || (*calls)[0].Op != w.op {
 						t.Fatalf("bound=%v %s: one mutation and a refusal: %v %+v", bound, target, err, *calls)
@@ -231,5 +230,39 @@ func TestTemplateHelpStatesTheWorkerSessionRule3623(t *testing.T) {
 		if !strings.Contains(help, want) {
 			t.Fatalf("help lacks %q: %s", want, help)
 		}
+	}
+}
+
+// rebindOnRead swaps the binding the moment the prompt reads its answer: a
+// rebind while the person is being asked.
+type rebindOnRead3623 struct {
+	t    *testing.T
+	done bool
+}
+
+func (r *rebindOnRead3623) Read(p []byte) (int, error) {
+	if !r.done {
+		r.done = true
+		rewriteBinding1592(r.t, func(b map[string]any) { b["sessionId"] = "s-replacement" })
+	}
+	return copy(p, "y\n"), nil
+}
+
+// Gate decision: the binding is re-verified just before the write, after any
+// confirmation. A delete whose binding changed during its prompt sends nothing.
+func TestTemplateDeleteReverifiesTheBindingAfterThePrompt3623(t *testing.T) {
+	writeTeamBinding(t)
+	srv, calls := attnServer(t, templateResponses913())
+	setTeamBindingServer(t, srv.URL)
+	f, _, _ := testFactoryTTY(t, "")
+	f.IOStreams.In = &rebindOnRead3623{t: t}
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"--server", srv.URL, "agent", "ticker-templates", "delete", "tpl1", "--expected-revision", "3"})
+	err := root.Execute()
+	if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+		t.Fatalf("exit %d calls %v: %v", exitCodeFor(err), opsOf2631(calls), err)
+	}
+	if strings.Contains(err.Error(), "s-replacement") {
+		t.Fatalf("the refusal names the replacement session: %v", err)
 	}
 }

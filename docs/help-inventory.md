@@ -345,7 +345,7 @@ section between the markers.
 | `agent tasks create` |  |  | y | #1053 | 7f77d0df1dad |  | unread |  |
 | `agent tasks lint` |  |  | y | #1053 | 7d85971b6317 |  | unread |  |
 | `agent tasks list` | ls |  | y | #1053 | 83905336b5a0 |  | unread |  |
-| `agent ticker-templates` | ticker-template |  | n | #1053 | 6fe99803bec1 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
+| `agent ticker-templates` | ticker-template |  | n | #1053 | ac4c7928663e |  | unread |  |
 | `agent ticker-templates create` |  |  | y | #1053 | 0da9b447745b |  | unread |  |
 | `agent ticker-templates delete` |  |  | y | #1053 | 69df5c50fc3d | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent ticker-templates list` | ls |  | y | #1053 | 3eef83d4fc4a | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
