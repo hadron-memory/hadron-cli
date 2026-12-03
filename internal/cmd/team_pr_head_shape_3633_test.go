@@ -108,3 +108,25 @@ func TestPRHeadShape3633ScheduleUnchanged(t *testing.T) {
 		t.Fatalf("schedule takes no head: calls=%d err=%v", n, err)
 	}
 }
+
+func TestPRHeadShape3633EmptyAndMixedCase(t *testing.T) {
+	upper := strings.ToUpper(prHead1664)
+	for _, v := range prHeadVerbs3633 {
+		t.Run(v.verb, func(t *testing.T) {
+			// An explicit empty --head is a present, malformed head, not an omitted one.
+			_, n, _, err := runPR1664(t, v.op, `{}`, v.args("--head=")...)
+			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 || err.Error() != "head must be a full 40-hex SHA" {
+				t.Fatalf("--head= alone: calls=%d err=%v", n, err)
+			}
+			_, n, _, err = runPR1664(t, v.op, `{}`, v.args(prHead1664, "--head=")...)
+			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 || !strings.Contains(err.Error(), "differ") {
+				t.Fatalf("--head= with a valid positional: calls=%d err=%v", n, err)
+			}
+			// The same SHA in two hex cases is the same head.
+			out, n, _, err := runPR1664(t, v.op, v.reply(), v.args(upper, "--head", prHead1664, "--json")...)
+			if err != nil || n != 1 {
+				t.Fatalf("mixed case: calls=%d err=%v out=%s", n, err, out)
+			}
+		})
+	}
+}

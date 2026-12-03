@@ -57,7 +57,7 @@ func newCmdTeamPR(f *cmdutil.Factory) *cobra.Command {
 	for _, verb := range []string{"schedule", "freeze", "seat", "verdict", "withdraw", "readiness", "ready"} {
 		var head, slot, supersedes, verdict, node, receiptURL, rawInstruction string
 		var slots []string
-		uses := map[string]string{"schedule": "schedule <build-task> --slot <id> [--slot <id>...]", "freeze": "freeze <build-task> (--head <sha> | <sha>)", "seat": "seat <seat-task> --slot <id> --head <sha>", "verdict": "verdict <seat-task> --head <sha> --verdict <verdict>", "withdraw": "withdraw <seat-task> --head <sha> [--receipt <url>] [--instruction <kind>:<ref>]", "readiness": "readiness <build-task> --head <sha>", "ready": "ready <build-task> --head <sha>"}
+		uses := map[string]string{"schedule": "schedule <build-task> --slot <id> [--slot <id>...]", "freeze": "freeze <build-task> (--head <sha> | <sha>)", "seat": "seat <seat-task> --slot <id> (--head <sha> | <sha>)", "verdict": "verdict <seat-task> (--head <sha> | <sha>) --verdict <verdict>", "withdraw": "withdraw <seat-task> (--head <sha> | <sha>) [--receipt <url>] [--instruction <kind>:<ref>]", "readiness": "readiness <build-task> (--head <sha> | <sha>)", "ready": "ready <build-task> (--head <sha> | <sha>)"}
 		shorts := map[string]string{"schedule": "Replace the review slots a PR needs (owner chain only)", "freeze": "Fix the head under review (build assignee only)", "seat": "Bind a seat task to a scheduled slot (the seat task's owner chain only)", "verdict": "Record a seat's verdict without finishing it (seat assignee only)", "withdraw": "Withdraw a finished seat's negative verdict at the same head (its reviewer or whoever the App authorizes)", "readiness": "Show whether every scheduled review counts at a head", "ready": "Record the ready call once every review counts (build assignee only)"}
 		c := &cobra.Command{Use: uses[verb], Short: shorts[verb], Long: prLeafLong[verb], Example: prLeafExample[verb], Args: cobra.ExactArgs(1)}
 		if verb != "schedule" {
@@ -272,7 +272,7 @@ func resolvePRHead(flagGiven bool, flagValue string, args []string) (string, err
 	var head string
 	switch {
 	case flagGiven && posGiven:
-		if flagValue != args[1] {
+		if !strings.EqualFold(flagValue, args[1]) {
 			return "", exitcode.Newf(exitcode.Usage, "--head and the head argument differ (values not shown): give the head once")
 		}
 		head = flagValue
