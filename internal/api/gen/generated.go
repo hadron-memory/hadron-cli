@@ -20714,6 +20714,244 @@ func (v *AgentTeamEventsPageResponse) GetAgentTeamEventsPage() *AgentTeamEventsP
 	return v.AgentTeamEventsPage
 }
 
+// AgentTeamEventsPageUrnAgentTeamEventsPage includes the requested fields of the GraphQL type AgentTeamEventsPage.
+// The GraphQL type's documentation follows.
+//
+// #3933: one page of an App's team events and whether more remain (hrn:node:hadronmemory.com:specs:cor:api:120:04).
+type AgentTeamEventsPageUrnAgentTeamEventsPage struct {
+	Events []*AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent `json:"events"`
+	// True when events beyond this page match the same read.
+	HasMore bool `json:"hasMore"`
+	// The id of the last event served when hasMore, to pass as after (or with newestFirst as before); null on the last page.
+	NextCursor *string `json:"nextCursor"`
+}
+
+// GetEvents returns AgentTeamEventsPageUrnAgentTeamEventsPage.Events, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPage) GetEvents() []*AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent {
+	return v.Events
+}
+
+// GetHasMore returns AgentTeamEventsPageUrnAgentTeamEventsPage.HasMore, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPage) GetHasMore() bool { return v.HasMore }
+
+// GetNextCursor returns AgentTeamEventsPageUrnAgentTeamEventsPage.NextCursor, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPage) GetNextCursor() *string { return v.NextCursor }
+
+// AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent includes the requested fields of the GraphQL type AgentTeamEvent.
+// The GraphQL type's documentation follows.
+//
+// One append-only record of something that happened in a team App's task work
+// (hrn:node:hadronmemory.com:specs:cor:agt:050:11). Never changed or removed; an alarm's acknowledgement is the
+// one thing added later. payload carries ids, counts and outcome words only,
+// never message or description text.
+type AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent struct {
+	AgentTeamEventFields `json:"-"`
+	// #3941 — the event's computed address hrn:appevent:<root>:<app-slug>:<event-id> (hrn:node:hadronmemory.com:specs:cor:urn:010:01, App event row; never stored: composed from the App's current urn plus the event id, so after an App rename only the new spelling is emitted while both spellings keep resolving through the alias map). resolveUrn resolves it behind the gate agentTeamEvents applies. Null only when the stored App urn cannot compose.
+	Urn *string `json:"urn"`
+}
+
+// GetUrn returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Urn, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetUrn() *string {
+	return v.Urn
+}
+
+// GetId returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Id, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetId() string {
+	return v.AgentTeamEventFields.Id
+}
+
+// GetAppId returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.AppId, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetAppId() string {
+	return v.AgentTeamEventFields.AppId
+}
+
+// GetTaskId returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.TaskId, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetTaskId() *string {
+	return v.AgentTeamEventFields.TaskId
+}
+
+// GetTaskHandle returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.TaskHandle, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetTaskHandle() *string {
+	return v.AgentTeamEventFields.TaskHandle
+}
+
+// GetType returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Type, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetType() string {
+	return v.AgentTeamEventFields.Type
+}
+
+// GetSeverity returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Severity, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetSeverity() *AgentTeamEventSeverity {
+	return v.AgentTeamEventFields.Severity
+}
+
+// GetCreatedAt returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.CreatedAt, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetCreatedAt() string {
+	return v.AgentTeamEventFields.CreatedAt
+}
+
+// GetActor returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Actor, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetActor() *AgentTeamEventFieldsActorAgentTaskParty {
+	return v.AgentTeamEventFields.Actor
+}
+
+// GetActorRunId returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.ActorRunId, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetActorRunId() *string {
+	return v.AgentTeamEventFields.ActorRunId
+}
+
+// GetSubjectWorker returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.SubjectWorker, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetSubjectWorker() *AgentTeamEventFieldsSubjectWorkerAgentTaskParty {
+	return v.AgentTeamEventFields.SubjectWorker
+}
+
+// GetPayload returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Payload, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetPayload() json.RawMessage {
+	return v.AgentTeamEventFields.Payload
+}
+
+// GetAcknowledgedAt returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.AcknowledgedAt, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetAcknowledgedAt() *string {
+	return v.AgentTeamEventFields.AcknowledgedAt
+}
+
+// GetAcknowledgedBy returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.AcknowledgedBy, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetAcknowledgedBy() *AgentTeamEventFieldsAcknowledgedByAgentTaskParty {
+	return v.AgentTeamEventFields.AcknowledgedBy
+}
+
+// GetEpisodeStart returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.EpisodeStart, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetEpisodeStart() *string {
+	return v.AgentTeamEventFields.EpisodeStart
+}
+
+// GetEscalationEndedAt returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.EscalationEndedAt, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetEscalationEndedAt() *string {
+	return v.AgentTeamEventFields.EscalationEndedAt
+}
+
+// GetChain returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Chain, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetChain() *json.RawMessage {
+	return v.AgentTeamEventFields.Chain
+}
+
+// GetWakes returns AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent.Wakes, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) GetWakes() []*AgentTeamEventFieldsWakesAgentTeamAlarmSchedule {
+	return v.AgentTeamEventFields.Wakes
+}
+
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentTeamEventFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalAgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent struct {
+	Urn *string `json:"urn"`
+
+	Id string `json:"id"`
+
+	AppId string `json:"appId"`
+
+	TaskId *string `json:"taskId"`
+
+	TaskHandle *string `json:"taskHandle"`
+
+	Type string `json:"type"`
+
+	Severity *AgentTeamEventSeverity `json:"severity"`
+
+	CreatedAt string `json:"createdAt"`
+
+	Actor *AgentTeamEventFieldsActorAgentTaskParty `json:"actor"`
+
+	ActorRunId *string `json:"actorRunId"`
+
+	SubjectWorker *AgentTeamEventFieldsSubjectWorkerAgentTaskParty `json:"subjectWorker"`
+
+	Payload json.RawMessage `json:"payload"`
+
+	AcknowledgedAt *string `json:"acknowledgedAt"`
+
+	AcknowledgedBy *AgentTeamEventFieldsAcknowledgedByAgentTaskParty `json:"acknowledgedBy"`
+
+	EpisodeStart *string `json:"episodeStart"`
+
+	EscalationEndedAt *string `json:"escalationEndedAt"`
+
+	Chain *json.RawMessage `json:"chain"`
+
+	Wakes []*AgentTeamEventFieldsWakesAgentTeamAlarmSchedule `json:"wakes"`
+}
+
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *AgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent) __premarshalJSON() (*__premarshalAgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent, error) {
+	var retval __premarshalAgentTeamEventsPageUrnAgentTeamEventsPageEventsAgentTeamEvent
+
+	retval.Urn = v.Urn
+	retval.Id = v.AgentTeamEventFields.Id
+	retval.AppId = v.AgentTeamEventFields.AppId
+	retval.TaskId = v.AgentTeamEventFields.TaskId
+	retval.TaskHandle = v.AgentTeamEventFields.TaskHandle
+	retval.Type = v.AgentTeamEventFields.Type
+	retval.Severity = v.AgentTeamEventFields.Severity
+	retval.CreatedAt = v.AgentTeamEventFields.CreatedAt
+	retval.Actor = v.AgentTeamEventFields.Actor
+	retval.ActorRunId = v.AgentTeamEventFields.ActorRunId
+	retval.SubjectWorker = v.AgentTeamEventFields.SubjectWorker
+	retval.Payload = v.AgentTeamEventFields.Payload
+	retval.AcknowledgedAt = v.AgentTeamEventFields.AcknowledgedAt
+	retval.AcknowledgedBy = v.AgentTeamEventFields.AcknowledgedBy
+	retval.EpisodeStart = v.AgentTeamEventFields.EpisodeStart
+	retval.EscalationEndedAt = v.AgentTeamEventFields.EscalationEndedAt
+	retval.Chain = v.AgentTeamEventFields.Chain
+	retval.Wakes = v.AgentTeamEventFields.Wakes
+	return &retval, nil
+}
+
+// AgentTeamEventsPageUrnResponse is returned by AgentTeamEventsPageUrn on success.
+type AgentTeamEventsPageUrnResponse struct {
+	// #3933 (hrn:node:hadronmemory.com:specs:cor:api:120:04) — agentTeamEvents with the page's end told: the same arguments, gate,
+	// filters, order and paging (except the page-size floor below), returning hasMore and nextCursor so a reader knows whether older (or newer) events remain without
+	// another read. For the forward stream, hasMore describes the eligible prefix below the snapshot horizon; keep the
+	// cursor and poll again while older transactions remain open. nextCursor is the id of the last event served when more remain, to pass as after (oldest-first) or, with
+	// newestFirst, as before; null on the last page, and non-null whenever hasMore is true. The page size has a floor of 1:
+	// limit is at least 1 (0 or less reads one event, never an empty page), default 20, cap 200 served and never refused
+	// (hrn:node:hadronmemory.com:specs:cor:api:120:04). The legacy agentTeamEvents keeps limit 0 as an empty list.
+	AgentTeamEventsPage *AgentTeamEventsPageUrnAgentTeamEventsPage `json:"agentTeamEventsPage"`
+}
+
+// GetAgentTeamEventsPage returns AgentTeamEventsPageUrnResponse.AgentTeamEventsPage, and is useful for accessing the field via an interface.
+func (v *AgentTeamEventsPageUrnResponse) GetAgentTeamEventsPage() *AgentTeamEventsPageUrnAgentTeamEventsPage {
+	return v.AgentTeamEventsPage
+}
+
 // AgentTeamHostAgentTeamHost includes the requested fields of the GraphQL type AgentTeamHost.
 // The GraphQL type's documentation follows.
 //
@@ -141502,6 +141740,54 @@ func (v *__AgentTeamEventsPageInput) GetTaskId() *string { return v.TaskId }
 // GetTypes returns __AgentTeamEventsPageInput.Types, and is useful for accessing the field via an interface.
 func (v *__AgentTeamEventsPageInput) GetTypes() []string { return v.Types }
 
+// __AgentTeamEventsPageUrnInput is used internally by genqlient
+type __AgentTeamEventsPageUrnInput struct {
+	AppRef         string   `json:"appRef"`
+	After          *string  `json:"after,omitempty"`
+	Before         *string  `json:"before,omitempty"`
+	NewestFirst    *bool    `json:"newestFirst,omitempty"`
+	CodePrefix     *string  `json:"codePrefix,omitempty"`
+	AlarmsOnly     *bool    `json:"alarmsOnly,omitempty"`
+	AlarmsInEffect *bool    `json:"alarmsInEffect,omitempty"`
+	Limit          *int     `json:"limit,omitempty"`
+	Since          *string  `json:"since,omitempty"`
+	TaskId         *string  `json:"taskId,omitempty"`
+	Types          []string `json:"types,omitempty"`
+}
+
+// GetAppRef returns __AgentTeamEventsPageUrnInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetAppRef() string { return v.AppRef }
+
+// GetAfter returns __AgentTeamEventsPageUrnInput.After, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetAfter() *string { return v.After }
+
+// GetBefore returns __AgentTeamEventsPageUrnInput.Before, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetBefore() *string { return v.Before }
+
+// GetNewestFirst returns __AgentTeamEventsPageUrnInput.NewestFirst, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetNewestFirst() *bool { return v.NewestFirst }
+
+// GetCodePrefix returns __AgentTeamEventsPageUrnInput.CodePrefix, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetCodePrefix() *string { return v.CodePrefix }
+
+// GetAlarmsOnly returns __AgentTeamEventsPageUrnInput.AlarmsOnly, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetAlarmsOnly() *bool { return v.AlarmsOnly }
+
+// GetAlarmsInEffect returns __AgentTeamEventsPageUrnInput.AlarmsInEffect, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetAlarmsInEffect() *bool { return v.AlarmsInEffect }
+
+// GetLimit returns __AgentTeamEventsPageUrnInput.Limit, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetLimit() *int { return v.Limit }
+
+// GetSince returns __AgentTeamEventsPageUrnInput.Since, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetSince() *string { return v.Since }
+
+// GetTaskId returns __AgentTeamEventsPageUrnInput.TaskId, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetTaskId() *string { return v.TaskId }
+
+// GetTypes returns __AgentTeamEventsPageUrnInput.Types, and is useful for accessing the field via an interface.
+func (v *__AgentTeamEventsPageUrnInput) GetTypes() []string { return v.Types }
+
 // __AgentTeamHostInput is used internally by genqlient
 type __AgentTeamHostInput struct {
 	AppRef string `json:"appRef"`
@@ -162353,6 +162639,109 @@ func AgentTeamEventsPage(
 	}
 
 	data_ = &AgentTeamEventsPageResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by AgentTeamEventsPageUrn.
+const AgentTeamEventsPageUrn_Operation = `
+query AgentTeamEventsPageUrn ($appRef: ID!, $after: ID, $before: ID, $newestFirst: Boolean, $codePrefix: String, $alarmsOnly: Boolean, $alarmsInEffect: Boolean, $limit: Int, $since: DateTime, $taskId: ID, $types: [String!]) {
+	agentTeamEventsPage(appRef: $appRef, after: $after, before: $before, newestFirst: $newestFirst, codePrefix: $codePrefix, alarmsOnly: $alarmsOnly, alarmsInEffect: $alarmsInEffect, limit: $limit, since: $since, taskRef: $taskId, types: $types) {
+		events {
+			... AgentTeamEventFields
+			urn
+		}
+		hasMore
+		nextCursor
+	}
+}
+fragment AgentTeamEventFields on AgentTeamEvent {
+	id
+	appId
+	taskId
+	taskHandle
+	type
+	severity
+	createdAt
+	actor {
+		... AgentTaskPartyFields
+	}
+	actorRunId
+	subjectWorker {
+		... AgentTaskPartyFields
+	}
+	payload
+	acknowledgedAt
+	acknowledgedBy {
+		... AgentTaskPartyFields
+	}
+	episodeStart
+	escalationEndedAt
+	chain
+	wakes {
+		chainIndex
+		dueAt
+		owner {
+			... AgentTaskPartyFields
+		}
+		wokenAt
+	}
+}
+fragment AgentTaskPartyFields on AgentTaskParty {
+	id
+	kind
+	name
+	urn
+}
+`
+
+// `team events` only (cli#1894, server#3941): the same page with each event's
+// server-computed appevent address (urn, null when the server could not
+// compose it). A server that predates AgentTeamEvent.urn refuses this whole
+// document in validation, so the command falls back to AgentTeamEventsPage
+// above, and only for a refusal that names `urn`. Every other reader of the
+// stream (alarms, task tree) keeps the plain document, which any server accepts.
+func AgentTeamEventsPageUrn(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	after *string,
+	before *string,
+	newestFirst *bool,
+	codePrefix *string,
+	alarmsOnly *bool,
+	alarmsInEffect *bool,
+	limit *int,
+	since *string,
+	taskId *string,
+	types []string,
+) (data_ *AgentTeamEventsPageUrnResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AgentTeamEventsPageUrn",
+		Query:  AgentTeamEventsPageUrn_Operation,
+		Variables: &__AgentTeamEventsPageUrnInput{
+			AppRef:         appRef,
+			After:          after,
+			Before:         before,
+			NewestFirst:    newestFirst,
+			CodePrefix:     codePrefix,
+			AlarmsOnly:     alarmsOnly,
+			AlarmsInEffect: alarmsInEffect,
+			Limit:          limit,
+			Since:          since,
+			TaskId:         taskId,
+			Types:          types,
+		},
+	}
+
+	data_ = &AgentTeamEventsPageUrnResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
