@@ -1,0 +1,100 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/Khan/genqlient/graphql"
+
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+)
+
+// cli#3603: a 5xx is never schema skew. Driven through the real client, as
+// transport_gateway_test.go does, so the error is the one genqlient builds.
+
+const validationShapedBody = `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+
+// realClientError sends one probe query to a server answering status+body and
+// returns the raw error the client built.
+func realClientError(t *testing.T, status int, body string) error {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	client, err := NewClient(srv.URL, "", nil)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	var data struct{}
+	rawErr := client.MakeRequest(context.Background(),
+		&graphql.Request{OpName: "Probe", Query: "query Probe { __typename }"},
+		&graphql.Response{Data: &data})
+	if rawErr == nil {
+		t.Fatal("the server answered with an error status; the client must report it")
+	}
+	return rawErr
+}
+
+func TestA5xxValidationEnvelopeIsNotSchemaSkew(t *testing.T) {
+	for _, status := range []int{500, 502, 503, 504} {
+		raw := realClientError(t, status, validationShapedBody)
+		if IsSchemaSkew(raw) {
+			t.Errorf("%d: IsSchemaSkew must be false for a 5xx", status)
+		}
+		mapped := MapError(raw)
+		if strings.Contains(mapped.Error(), "out of sync") {
+			t.Errorf("%d: a 5xx must not be reported as schema skew: %v", status, mapped)
+		}
+		if got := exitcode.FromError(mapped); got != exitcode.Error {
+			t.Errorf("%d: exit = %d, want %d (Error): a 5xx is not the caller's fault", status, got, exitcode.Error)
+		}
+		if mapped.Error() != `Cannot query field "x"` {
+			t.Errorf("%d: text = %q, want the server's own message", status, mapped.Error())
+		}
+	}
+}
+
+// The same message with no code still counts as skew-shaped ("Cannot query
+// field"), and is still not skew on a 5xx.
+func TestA5xxCannotQueryFieldWithoutCodeIsNotSchemaSkew(t *testing.T) {
+	raw := realClientError(t, 503, `{"errors":[{"message":"Cannot query field \"x\""}]}`)
+	if IsSchemaSkew(raw) {
+		t.Error("IsSchemaSkew must be false for a 5xx")
+	}
+	mapped := MapError(raw)
+	if strings.Contains(mapped.Error(), "out of sync") || exitcode.FromError(mapped) != exitcode.Error {
+		t.Errorf("want exit %d without the skew sentence, got %d: %v", exitcode.Error, exitcode.FromError(mapped), mapped)
+	}
+}
+
+// The over-fix guard: the same body at 400 is still skew.
+func TestA400ValidationEnvelopeIsStillSchemaSkew(t *testing.T) {
+	raw := realClientError(t, 400, validationShapedBody)
+	if !IsSchemaSkew(raw) {
+		t.Error("IsSchemaSkew must stay true at 400")
+	}
+	mapped := MapError(raw)
+	if !strings.Contains(mapped.Error(), "out of sync") {
+		t.Errorf("a 400 validation failure keeps the skew sentence: %v", mapped)
+	}
+	if got := exitcode.FromError(mapped); got != exitcode.Usage {
+		t.Errorf("exit = %d, want %d (Usage)", got, exitcode.Usage)
+	}
+}
+
+// An internal fault keeps its own class (#898) on a 5xx.
+func TestA5xxInternalFaultKeepsItsClass(t *testing.T) {
+	raw := realClientError(t, 500, `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`)
+	if IsSchemaSkew(raw) {
+		t.Error("not skew")
+	}
+	if got := exitcode.FromError(MapError(raw)); got != exitcode.Error {
+		t.Errorf("exit = %d, want %d", got, exitcode.Error)
+	}
+}
