@@ -1,0 +1,235 @@
+package cmd
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/hadron-memory/hadron-cli/internal/cmd/team"
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+)
+
+// cli#3623 (cor:agt:080:35, Holger's V19): an Agent ticker-template write made
+// from a bound worktree is the worker's, so it carries the bound worker session
+// per call, and the server judges the worker. A person runs it outside a bound
+// worktree and sends no session. Fake server only: these pins prove what the
+// CLI sends and how it handles the answer, not the server's guard.
+
+type templateWrite3623 struct {
+	name string
+	op   string
+	args []string // after "agent ticker-templates"; valid input, so the server's validation is not what is tested
+}
+
+func templateWrites3623() []templateWrite3623 {
+	return []templateWrite3623{
+		{"create", "CreateAgentTickerTemplate", []string{"create", "a1", "--name", "Heartbeat", "--cadence-seconds", "60"}},
+		{"update", "UpdateAgentTickerTemplate", []string{"update", "tpl1", "--expected-revision", "3", "--name", "New"}},
+		{"delete", "DeleteAgentTickerTemplate", []string{"delete", "tpl1", "--expected-revision", "3", "--yes"}},
+	}
+}
+
+func templateArgv3623(w templateWrite3623, extra ...string) []string {
+	return append(append([]string{"agent", "ticker-templates"}, w.args...), extra...)
+}
+
+func refusal3623(code, message string) string {
+	return `{"errors":[{"message":"` + message + `","extensions":{"code":"` + code + `"}}]}`
+}
+
+// runUnbound3623 runs in a git dir with no binding: a person at their own terminal.
+func runUnbound3623(t *testing.T, responses map[string]string, argv ...string) (*[]attnCall, string, error) {
+	t.Helper()
+	teamGitDir(t)
+	srv, calls := attnServer(t, responses)
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs(append([]string{"--server", srv.URL}, argv...))
+	err := root.Execute()
+	return calls, out.String(), err
+}
+
+func TestTemplateWritesSendTheBoundWorkerSession3623(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		t.Run(w.name, func(t *testing.T) {
+			calls, _, err := runTeamTask(t, templateResponses913(), templateArgv3623(w, "--json")...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := stopCalls(calls, w.op)
+			if len(got) != 1 || got[0].Session != "s-new" {
+				t.Fatalf("%s from a bound worktree must carry the binding's session s-new: %+v", w.op, got)
+			}
+			if len(*calls) != 1 {
+				t.Fatalf("only the mutation is sent (no lookup of the CLI's own): %v", opsOf2631(calls))
+			}
+		})
+	}
+}
+
+func TestTemplateWritesWorkerRefusalExits8WithNoPersonFallback3623(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		t.Run(w.name, func(t *testing.T) {
+			r := templateResponses913()
+			r[w.op] = refusal3623("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED", "A worker session may not manage an Agent.")
+			calls, _, err := runTeamTask(t, r, templateArgv3623(w)...)
+			if exitCodeFor(err) != exitcode.Forbidden {
+				t.Fatalf("exit %d, want %d (Forbidden): %v", exitCodeFor(err), exitcode.Forbidden, err)
+			}
+			if err == nil || !strings.Contains(err.Error(), "A worker session may not manage an Agent.") {
+				t.Fatalf("the server's refusal must be printed as given: %v", err)
+			}
+			if len(*calls) != 1 || (*calls)[0].Op != w.op || (*calls)[0].Session != "s-new" {
+				t.Fatalf("exactly one mutation, under the session, and no retry without it: %+v", *calls)
+			}
+		})
+	}
+}
+
+func TestTemplateWritesUnboundPersonSendsNoSession3623(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		t.Run(w.name, func(t *testing.T) {
+			calls, _, err := runUnbound3623(t, templateResponses913(), templateArgv3623(w, "--json")...)
+			if err != nil {
+				t.Fatalf("an unbound manager's write must succeed: %v", err)
+			}
+			got := stopCalls(calls, w.op)
+			if len(got) != 1 || got[0].Session != "" || len(*calls) != 1 {
+				t.Fatalf("unbound: one mutation and no session header: %+v", *calls)
+			}
+		})
+	}
+}
+
+// Gate decision (Xylon, CHECKED): an unreadable, corrupt, foreign-server or
+// incomplete binding refuses a write before the mutation; it never falls back
+// to the person.
+func TestTemplateWritesRefuseABadBindingBeforeTheWrite3623(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		for _, tc := range []struct {
+			name   string
+			mutate func(t *testing.T)
+		}{
+			{"corrupt binding refuses", func(t *testing.T) {
+				p := filepath.Join(os.Getenv(team.GitDirEnv), "hadron-team-session.json")
+				if err := os.WriteFile(p, []byte("{not json"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}},
+			{"incomplete binding refuses", func(t *testing.T) {
+				rewriteBinding1592(t, func(b map[string]any) { b["sessionId"] = "" })
+			}},
+			{"foreign-server binding refuses", func(t *testing.T) {
+				rewriteBinding1592(t, func(b map[string]any) { b["server"] = "https://other.invalid" })
+			}},
+		} {
+			t.Run(w.name+"/"+tc.name, func(t *testing.T) {
+				writeTeamBinding(t)
+				srv, calls := attnServer(t, templateResponses913())
+				setTeamBindingServer(t, srv.URL)
+				tc.mutate(t)
+				f, _ := testFactory(t)
+				root := NewRootCmd(f)
+				root.SetArgs(append([]string{"--server", srv.URL}, templateArgv3623(w)...))
+				err := root.Execute()
+				if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+					t.Fatalf("exit %d calls %v: %v", exitCodeFor(err), opsOf2631(calls), err)
+				}
+			})
+		}
+	}
+}
+
+func TestTemplateWritesSessionNotLiveKeepsConflictWithNoFallback3623(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		t.Run(w.name, func(t *testing.T) {
+			r := templateResponses913()
+			r[w.op] = refusal3623("SESSION_NOT_LIVE", "This session has ended.")
+			calls, _, err := runTeamTask(t, r, templateArgv3623(w)...)
+			if exitCodeFor(err) != exitcode.Conflict {
+				t.Fatalf("exit %d, want %d: %v", exitCodeFor(err), exitcode.Conflict, err)
+			}
+			if len(*calls) != 1 || (*calls)[0].Session != "s-new" {
+				t.Fatalf("one mutation under the session, and no person retry: %+v", *calls)
+			}
+		})
+	}
+}
+
+// The CLI makes no existence or permission check of its own: whatever the
+// server answers for a missing target and an unreadable one, the CLI's answer
+// is the same for both, bound and unbound (the #2898 no-echo policy holds).
+func TestTemplateWritesConcealmentIsTheServers3623(t *testing.T) {
+	answers := map[bool]string{
+		true:  refusal3623("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED", "A worker session may not manage an Agent."),
+		false: refusal3623("TICKER_TEMPLATE_NOT_FOUND", "Ticker template not found."),
+	}
+	for _, bound := range []bool{true, false} {
+		for _, w := range templateWrites3623() {
+			t.Run(w.name, func(t *testing.T) {
+				r := templateResponses913()
+				r[w.op] = answers[bound]
+				if w.name == "create" && !bound {
+					r[w.op] = refusal3623("AGENT_NOT_FOUND", "Agent not found.")
+				}
+				type result struct {
+					code int
+					text string
+				}
+				var seen []result
+				for _, target := range []string{"missing-target-3623", "unreadable-target-3623"} {
+					args := append([]string{}, w.args...)
+					args[1] = target
+					argv := append([]string{"agent", "ticker-templates"}, args...)
+					var calls *[]attnCall
+					var err error
+					if bound {
+						calls, _, err = runTeamTask(t, r, argv...)
+					} else {
+						calls, _, err = runUnbound3623(t, r, argv...)
+					}
+					if err == nil || len(*calls) != 1 || (*calls)[0].Op != w.op {
+						t.Fatalf("bound=%v %s: one mutation and a refusal: %v %+v", bound, target, err, *calls)
+					}
+					if strings.Contains(err.Error(), target) {
+						t.Fatalf("the refusal echoes the target: %v", err)
+					}
+					seen = append(seen, result{exitCodeFor(err), err.Error()})
+				}
+				if seen[0] != seen[1] {
+					t.Fatalf("bound=%v: missing and unreadable answer differently: %+v", bound, seen)
+				}
+			})
+		}
+	}
+}
+
+func TestTemplateListSendsNoSessionWhenBound3623(t *testing.T) {
+	calls, _, err := runTeamTask(t, templateResponses913(), "agent", "ticker-templates", "list", "a1", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := stopCalls(calls, "AgentTickerTemplates")
+	if len(got) != 1 || got[0].Session != "" {
+		t.Fatalf("list is a read and sends no session: %+v", got)
+	}
+}
+
+func TestTemplateHelpStatesTheWorkerSessionRule3623(t *testing.T) {
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"agent", "ticker-templates", "--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	help := strings.Join(strings.Fields(out.String()), " ")
+	if strings.Contains(help, "is not sent for these writes") {
+		t.Fatal("help still says the worker session is not sent")
+	}
+	for _, want := range []string{"AGENT_MANAGEMENT_WORKER_SESSION_REFUSED", "outside a bound worktree"} {
+		if !strings.Contains(help, want) {
+			t.Fatalf("help lacks %q: %s", want, help)
+		}
+	}
+}
