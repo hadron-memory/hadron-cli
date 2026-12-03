@@ -80,12 +80,54 @@ func TestAChangedWorkersProfileAccountProgramIsJudgedThoughTheAccountDidNotChang
 	if len(ev) != 1 || !strings.Contains(ev[0].Detail, "writable by group or others") || !strings.Contains(ev[0].Detail, loose) {
 		t.Fatalf("want a refusal naming the worker's profile account program, got %+v", ev)
 	}
-	w, ok := fx.p.config().Worker("oscar")
+	requireWorkerUnchanged(t, fx.p.config(), "oscar", wantModel)
+}
+
+// requireWorkerUnchanged fails unless the worker is still configured with its
+// profile and the model it had: a refused reload must leave it exactly as it
+// was, and a worker the refusal dropped must fail the test, not skip the check.
+func requireWorkerUnchanged(t interface {
+	Helper()
+	Fatalf(string, ...any)
+}, c *Config, name, wantModel string) {
+	t.Helper()
+	w, ok := c.Worker(name)
 	if !ok {
-		t.Fatal("oscar is configured at start and must still be after the refusal")
+		t.Fatalf("%s is configured at start and must still be after the refusal", name)
+		return
 	}
 	if w.Profile == nil || w.Profile.Model != wantModel {
-		t.Fatalf("a refused reload must leave oscar's profile as it was (model %q), got %+v", wantModel, w.Profile)
+		t.Fatalf("a refused reload must leave %s's profile as it was (model %q), got %+v", name, wantModel, w.Profile)
+	}
+}
+
+// The post-refusal check fails on a dropped worker, a cleared profile and a
+// changed model, and passes on an untouched one (cli#2697).
+func TestRequireWorkerUnchangedFailsOnEveryDrift2697(t *testing.T) {
+	t.Parallel()
+	mk := func(w *WorkerConfig) *Config {
+		c := &Config{Workers: map[string]WorkerConfig{}}
+		if w != nil {
+			c.Workers["oscar"] = *w
+		}
+		return c
+	}
+	prof := func(model string) *WorkerConfig { return &WorkerConfig{Profile: &LauncherProfile{Model: model}} }
+	for _, tc := range []struct {
+		name     string
+		cfg      *Config
+		wantFail bool
+	}{
+		{"untouched", mk(prof("opus")), false},
+		{"worker dropped", mk(nil), true},
+		{"profile cleared", mk(&WorkerConfig{}), true},
+		{"model changed", mk(prof("sonnet")), true},
+	} {
+		rec := &recordingT{}
+		requireWorkerUnchanged(rec, tc.cfg, "oscar", "opus")
+		if rec.failed != tc.wantFail {
+			t.Errorf("%s: failed = %v, want %v", tc.name, rec.failed, tc.wantFail)
+		}
 	}
 }
 
