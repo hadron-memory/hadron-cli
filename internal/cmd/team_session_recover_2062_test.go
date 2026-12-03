@@ -324,7 +324,9 @@ func TestSessionRecoverCarriesLastActiveAt3584(t *testing.T) {
 	var d2 struct {
 		Worker map[string]any `json:"worker"`
 	}
-	_ = json.Unmarshal([]byte(none), &d2)
+	if err := json.Unmarshal([]byte(none), &d2); err != nil {
+		t.Fatalf("not JSON: %v", err)
+	}
 	if v, ok := d2.Worker["lastActiveAt"]; !ok || v != nil {
 		t.Errorf("an absent lastActiveAt must be an explicit null, got %v (present=%v)", v, ok)
 	}

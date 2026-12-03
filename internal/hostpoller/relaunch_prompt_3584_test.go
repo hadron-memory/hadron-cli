@@ -28,7 +28,9 @@ func TestRelaunchPromptWithCheckpointFollowsTheShedPrompt3584(t *testing.T) {
 	// before that recover and the take after it (blind P2).
 	suffix := strings.TrimPrefix(got, base)
 	b, r, tk := strings.Index(suffix, "boot-prompt"), strings.Index(suffix, "recover as above"), strings.Index(suffix, "take-checkpoint")
-	if b < 0 || r < b || tk < r {
+	// The base says "act on what it reports": the appended text must hold action back until the take is done (local P2).
+	act := strings.Index(suffix, "Only then act")
+	if b < 0 || r < b || tk < r || act < tk || !strings.Contains(suffix, "act on nothing until the third is done") {
 		t.Errorf("want boot-prompt, then recover, then take-checkpoint:\n%s", suffix)
 	}
 }
