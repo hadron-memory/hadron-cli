@@ -271,7 +271,7 @@ func TestWindowsAndDarwinArchiveSteps3434(t *testing.T) {
 	win := fakeEnv("0.66.0", `C:\Users\u\bin\hadron.exe`, "0.67.0")
 	win.GOOS = "windows"
 	out := run(t, win, false)
-	for _, w := range []string{"F=hadron_${V}_windows_amd64.zip", `unzip -o "$F" hadron.exe`, "cp hadron.exe 'C:/Users/u/bin/hadron.exe'", "Git Bash", "Get-FileHash"} {
+	for _, w := range []string{"F=hadron_${V}_windows_amd64.zip", `unzip -o "$F" hadron.exe`, "cp hadron.exe 'C:/Users/u/bin/hadron.exe'", "Run these from Git Bash, which takes the C:/ path as printed", "wslpath -u", "/mnt/c", "Get-FileHash"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("windows: missing %q:\n%s", w, out)
 		}

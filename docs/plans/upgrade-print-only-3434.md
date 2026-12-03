@@ -82,8 +82,10 @@ GOBIN location does.
 - The path is single-quoted (`'` written as `'\''`). A path with a control
   character, or no path, is replaced by `"${HADRON_PATH:?…}"`. An unknown
   latest version becomes `V="${V:?…}"`. Both fail loudly if left unset.
-- On Windows the commands are for Git Bash or WSL (`unzip`, `cp hadron.exe`,
-  forward slashes), with a PowerShell note (`Get-FileHash`). A note points to
+- On Windows the commands are for Git Bash (`unzip`, `cp hadron.exe`,
+  forward slashes, which Git Bash reads as the Windows path), with a WSL note (WSL
+  names the drive `/mnt/c`, so the path is converted with `wslpath -u`; cli#3644
+  blind F1) and a PowerShell note (`Get-FileHash`). A note points to
   the README's cosign step for the signature of `checksums.txt`.
 
 ## `--json`

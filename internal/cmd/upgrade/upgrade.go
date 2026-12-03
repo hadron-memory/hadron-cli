@@ -154,7 +154,8 @@ current. If the latest release cannot be looked up (offline, rate limited),
 the steps and the releases page are still printed and the latest version is
 shown as unknown; the exit code is still 0.
 
-Commands are POSIX shell; on Windows run them from WSL or Git Bash. --json
+Commands are POSIX shell; on Windows run them from Git Bash (WSL names the
+drive /mnt/c, so the printed C:/ path needs converting there). --json
 gives the same facts and commands as data.`,
 		Example: `  hadron upgrade
   hadron upgrade --json`,
@@ -397,7 +398,9 @@ func steps(method string, env Env, latest *string, exe string) optionDTO {
 			"To also verify the signature of checksums.txt, follow the cosign step: "+cosignURL)
 		if env.GOOS == "windows" {
 			opt.Notes = append(opt.Notes,
-				"Run these from WSL or Git Bash. In PowerShell, download the zip and checksums.txt from the release, compare Get-FileHash with checksums.txt, and replace hadron.exe yourself.")
+				"Run these from Git Bash, which takes the C:/ path as printed.",
+				"In WSL the drive is /mnt/c: replace the path on the cp line with the one wslpath -u prints for it.",
+				"In PowerShell, download the zip and checksums.txt from the release, compare Get-FileHash with checksums.txt, and replace hadron.exe yourself.")
 		}
 	}
 	return opt
