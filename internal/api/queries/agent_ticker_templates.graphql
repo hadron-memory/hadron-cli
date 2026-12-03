@@ -1,12 +1,12 @@
 # cli#913: per-template CRUD, no runtime ticker writes or worker session.
 fragment AgentTickerTemplateFields on AgentTickerTemplate {
- id revision shapeVersion name tickCode cadenceSeconds quietHours relevance reasons
+ id revision shapeVersion name tickCode cadenceSeconds quietHours relevance reasons alarmReasons
  createdAt updatedAt agent { id name }
 }
 query AgentTickerTemplates($agentRef: String!) {
  agentTickerTemplates(agentRef: $agentRef) { ...AgentTickerTemplateFields }
 }
-# @genqlient(for: "AgentTickerTemplateInput.alarmReasons", omitempty: true)
+# @genqlient(for: "AgentTickerTemplateInput.alarmReasons", omitempty: true, bind: "*github.com/hadron-memory/hadron-cli/internal/api/gqltypes.AlarmReasons")
 # @genqlient(for: "AgentTickerTemplateInput.relevance", omitempty: true)
 # @genqlient(for: "AgentTickerTemplateInput.reasons", omitempty: true)
 # @genqlient(for: "AgentTickerTemplateInput.quietHours", omitempty: true)
@@ -16,7 +16,7 @@ mutation CreateAgentTickerTemplate(
 ) {
  createAgentTickerTemplate(agentRef: $agentRef, input: $input) { ...AgentTickerTemplateFields }
 }
-# @genqlient(for: "AgentTickerTemplatePatch.alarmReasons", omitempty: true)
+# @genqlient(for: "AgentTickerTemplatePatch.alarmReasons", omitempty: true, bind: "*github.com/hadron-memory/hadron-cli/internal/api/gqltypes.AlarmReasons")
 # @genqlient(for: "AgentTickerTemplatePatch.name", omitempty: true)
 # @genqlient(for: "AgentTickerTemplatePatch.cadenceSeconds", omitempty: true)
 # @genqlient(for: "AgentTickerTemplatePatch.relevance", omitempty: true)
