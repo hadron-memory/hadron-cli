@@ -1699,7 +1699,7 @@ func newCmdAgentTasksList(f *cmdutil.Factory) *cobra.Command {
 		Short:   "List the tasks the Agent's workers see (own list plus inherited)",
 		Long: `List the tasks the Agent's workers see: the tasks the Agent lists itself plus
 the ones it inherits from its base Agents (the Agents it extends, a chain of up
-to four; see "hadron agent set-base"), with duplicates removed by the server.
+to 10; see "hadron agent set-base"), with duplicates removed by the server.
 The Agent lists its own tasks in its tasks index, a node in its system memory
 that you point it at with "hadron agent update --tasks-index".
 
@@ -1956,7 +1956,7 @@ func newCmdAgentSetBase(f *cmdutil.Factory) *cobra.Command {
 		Long: `Set the base this Agent extends, or clear it with --clear. The base's
 system memory is inherited: its tasks and processes lists, and the nodes its
 workers read, come through the chain (deduped by the server), and a chain may
-hold at most four Agents. Setting a base needs a license to it — a PUBLIC
+hold at most 10 Agents. Setting a base needs a license to it — a PUBLIC
 base needs an active subscription, an org-owned one an org grant. Whoever
 manages the Agent may set its base.`,
 		Args: cobra.RangeArgs(1, 2),
