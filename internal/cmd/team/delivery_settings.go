@@ -18,11 +18,30 @@ import (
 // Explicit DTO: schema regeneration must not change this JSON contract.
 type deliverySettingsDTO struct {
 	DarkAlarmWindowSeconds int `json:"darkAlarmWindowSeconds"`
+	HostAlarmWindowSeconds int `json:"hostAlarmWindowSeconds"`
 	BatchWindowSeconds     int `json:"batchWindowSeconds"`
 	BusyDelaySeconds       int `json:"busyDelaySeconds"`
 	StuckWindowSeconds     int `json:"stuckWindowSeconds"`
 	CheckPeriodSeconds     int `json:"checkPeriodSeconds"`
 	FailedChecksToOverdue  int `json:"failedChecksToOverdue"`
+}
+
+// The host-delivery alarm window's bounds (hadron-server#5735, spec
+// cor:agt:070:11: default 600, 300..86400 seconds). The spec marks the bounds
+// Proposed: the server stays authoritative, so this client check only turns an
+// obvious slip into a Usage refusal before any call. If the spec's bounds move,
+// move these with them, or the CLI refuses values the server accepts.
+const (
+	hostAlarmWindowMin = 300
+	hostAlarmWindowMax = 86400
+)
+
+// deliverySettingFlags names every field flag of `set`, so "was any field
+// supplied" is one list rather than two hand-copied chains.
+var deliverySettingFlags = []string{
+	"batch-window-seconds", "busy-delay-seconds", "stuck-window-seconds",
+	"check-period-seconds", "failed-checks-to-overdue",
+	"dark-alarm-window-seconds", "host-alarm-window-seconds",
 }
 
 const deliverySettingsHelp = `In use: how the server decides a worker has gone quiet.
@@ -34,6 +53,10 @@ workers to check the chat ("hadron ticker --help"). When you change the check
 period, also set the team ticker's cadence to the same value, for example
 "hadron ticker update <ticker-id> --cadence-seconds <seconds>": this command does
 not edit tickers.
+
+A host alarm is the alert raised for a host that held a worker's due wake with
+no acknowledged delivery. It uses the host alarm window (default 600 seconds,
+bounds 300–86400); the server is the authority on the bounds.
 
 A dark alarm is the alert raised for a worker that has gone silent. It uses the
 dark alarm window (default 1800 seconds, server bounds 300–86400). A task-less
@@ -74,9 +97,10 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 	if set {
 		c.Example = `  hadron team delivery-settings set --check-period-seconds 900
   hadron ticker update <ticker-id> --cadence-seconds 900
-  hadron team delivery-settings set --dark-alarm-window-seconds 3600`
+  hadron team delivery-settings set --dark-alarm-window-seconds 3600
+  hadron team delivery-settings set --host-alarm-window-seconds 900`
 	}
-	var batch, busy, stuck, checkPeriod, failedChecks, darkWindow string
+	var batch, busy, stuck, checkPeriod, failedChecks, darkWindow, hostWindow string
 	if set {
 		c.Flags().StringVar(&batch, "batch-window-seconds", "", "Shared ticker cadence floor and batch window, whole seconds (minimum 60); existing tickers keep their cadence; raising above a live ticker is refused")
 		c.Flags().StringVar(&busy, "busy-delay-seconds", "", "Busy delay in whole seconds; the server checks its current limits")
@@ -84,6 +108,7 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 		c.Flags().StringVar(&checkPeriod, "check-period-seconds", "", "Expected team-channel check period in whole seconds; coordinate it with the team ticker cadence")
 		c.Flags().StringVar(&failedChecks, "failed-checks-to-overdue", "", "Missed check periods before OVERDUE (server minimum 1), plus 5 minutes slack")
 		c.Flags().StringVar(&darkWindow, "dark-alarm-window-seconds", "", "Dark-worker alarm window in whole seconds (server bounds 300–86400)")
+		c.Flags().StringVar(&hostWindow, "host-alarm-window-seconds", "", "Host-delivery alarm window in whole seconds, 300..86400 (default 600); how long a host may hold a due wake with no acknowledged delivery")
 	}
 	if set {
 		// One server statement per page: the body says 2026-11-04, so the flag
@@ -101,7 +126,7 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 			}
 		}
 		input := struct {
-			BatchWindowSeconds, BusyDelaySeconds, StuckWindowSeconds, CheckPeriodSeconds, FailedChecksToOverdue, DarkAlarmWindowSeconds *int
+			BatchWindowSeconds, BusyDelaySeconds, StuckWindowSeconds, CheckPeriodSeconds, FailedChecksToOverdue, DarkAlarmWindowSeconds, HostAlarmWindowSeconds *int
 		}{}
 		if set {
 			for _, v := range []struct {
@@ -114,6 +139,7 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 				{"check-period-seconds", checkPeriod, &input.CheckPeriodSeconds},
 				{"failed-checks-to-overdue", failedChecks, &input.FailedChecksToOverdue},
 				{"dark-alarm-window-seconds", darkWindow, &input.DarkAlarmWindowSeconds},
+				{"host-alarm-window-seconds", hostWindow, &input.HostAlarmWindowSeconds},
 			} {
 				if !cmd.Flags().Changed(v.name) {
 					continue
@@ -121,7 +147,13 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 				// GraphQL Int is signed 32-bit. Ranges/relations stay server-owned.
 				n, err := strconv.ParseInt(v.raw, 10, 32)
 				if err != nil {
+					if v.name == "host-alarm-window-seconds" {
+						return exitcode.Newf(exitcode.Usage, "--%s must be a whole number of seconds in %d..%d; no null or default value", v.name, hostAlarmWindowMin, hostAlarmWindowMax)
+					}
 					return exitcode.Newf(exitcode.Usage, "--%s takes a whole number (maximum 2147483647); no null or default value", v.name)
+				}
+				if v.name == "host-alarm-window-seconds" && (n < hostAlarmWindowMin || n > hostAlarmWindowMax) {
+					return exitcode.Newf(exitcode.Usage, "--%s must be a whole number of seconds in %d..%d", v.name, hostAlarmWindowMin, hostAlarmWindowMax)
 				}
 				value := int(n)
 				*v.dst = &value
@@ -146,7 +178,7 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 			if e != nil {
 				return e
 			}
-			r, e := setManagerDeliverySettings(writeCtx, client, scope.Ref, input.BatchWindowSeconds, input.BusyDelaySeconds, input.StuckWindowSeconds, input.CheckPeriodSeconds, input.DarkAlarmWindowSeconds, input.FailedChecksToOverdue, claim)
+			r, e := setManagerDeliverySettings(writeCtx, client, scope.Ref, input.BatchWindowSeconds, input.BusyDelaySeconds, input.StuckWindowSeconds, input.CheckPeriodSeconds, input.DarkAlarmWindowSeconds, input.HostAlarmWindowSeconds, input.FailedChecksToOverdue, claim)
 			if e != nil {
 				return api.MapError(e)
 			}
@@ -169,6 +201,7 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 			BatchWindowSeconds: fields.BatchWindowSeconds, BusyDelaySeconds: fields.BusyDelaySeconds,
 			StuckWindowSeconds:     fields.StuckWindowSeconds,
 			DarkAlarmWindowSeconds: fields.DarkAlarmWindowSeconds,
+			HostAlarmWindowSeconds: fields.HostAlarmWindowSeconds,
 			CheckPeriodSeconds:     fields.CheckPeriodSeconds, FailedChecksToOverdue: fields.FailedChecksToOverdue,
 		}
 		label := lazyAppLabel(ctx, f, scope)
@@ -176,18 +209,25 @@ func newCmdTeamDeliverySettingsAction(f *cmdutil.Factory, set bool) *cobra.Comma
 			if _, err := fmt.Fprintf(w, "app: %s\n", label()); err != nil {
 				return err
 			}
-			if set && !cmd.Flags().Changed("batch-window-seconds") && !cmd.Flags().Changed("busy-delay-seconds") && !cmd.Flags().Changed("stuck-window-seconds") && !cmd.Flags().Changed("check-period-seconds") && !cmd.Flags().Changed("failed-checks-to-overdue") && !cmd.Flags().Changed("dark-alarm-window-seconds") {
+			supplied := false
+			for _, name := range deliverySettingFlags {
+				if set && cmd.Flags().Changed(name) {
+					supplied = true
+				}
+			}
+			if set && !supplied {
 				if _, err := fmt.Fprintln(w, "No setting fields supplied. Current setting values (manager-only set):"); err != nil {
 					return err
 				}
 			}
-			if set && (cmd.Flags().Changed("batch-window-seconds") || cmd.Flags().Changed("busy-delay-seconds") || cmd.Flags().Changed("stuck-window-seconds") || cmd.Flags().Changed("check-period-seconds") || cmd.Flags().Changed("failed-checks-to-overdue") || cmd.Flags().Changed("dark-alarm-window-seconds")) {
+			if supplied {
 				if _, err := fmt.Fprintln(w, "Delivery settings updated."); err != nil {
 					return err
 				}
 			}
 			t := output.NewTable(w, "SETTING", "SERVER VALUE")
 			t.Row("dark alarm window", fmt.Sprintf("%d s", dto.DarkAlarmWindowSeconds))
+			t.Row("host alarm window", fmt.Sprintf("%d s", dto.HostAlarmWindowSeconds))
 			t.Row("check period", fmt.Sprintf("%d s", dto.CheckPeriodSeconds))
 			t.Row("failed checks to overdue", strconv.Itoa(dto.FailedChecksToOverdue))
 			t.Row("batch window / ticker cadence floor (deprecated)", fmt.Sprintf("%d s", dto.BatchWindowSeconds))
