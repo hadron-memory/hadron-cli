@@ -9,6 +9,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
+	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
 // nodeDTO is the stable --json shape for a node in list output.
@@ -168,6 +169,12 @@ type nodeDetailDTO struct {
 	// null is the provider's answer (not shown to you, or not known), never
 	// "nobody", and the key is never omitted.
 	CreatedByUser *cmdutil.Attribution `json:"createdByUser"`
+	// CreatedByWorker / UpdatedByWorker are the Worker behind the create and the
+	// last authored edit (hadron-cli#3653): the provider's {name, urn} or null,
+	// passed through verbatim. POINTERS with NO omitempty, like CreatedByUser:
+	// null means no worker was behind the write, and the key is never omitted.
+	CreatedByWorker *workerRefDTO `json:"createdByWorker"`
+	UpdatedByWorker *workerRefDTO `json:"updatedByWorker"`
 	// IndexTruncated is the server's index-truncated marker (hadron-cli#1481):
 	// more chunks than the index cap, so the node is searchable only through its
 	// first ones. A POINTER with NO omitempty: null means fully indexed, and the
@@ -175,6 +182,25 @@ type nodeDetailDTO struct {
 	IndexTruncated *indexTruncatedDTO `json:"indexTruncated"`
 	OutgoingEdges  []edgeRefDTO       `json:"outgoingEdges"`
 	IncomingEdges  []edgeRefDTO       `json:"incomingEdges"`
+}
+
+// workerRefDTO is an ActorRef { name urn } for a Worker (hadron-cli#3653).
+type workerRefDTO struct {
+	Name string  `json:"name"`
+	URN  *string `json:"urn"`
+}
+
+// display is "name (urn)", or the name alone when the URN is absent or empty.
+// Both halves are provider text, so the line is terminal-sanitized.
+func (w *workerRefDTO) display(maxRunes int) string {
+	if w == nil {
+		return ""
+	}
+	s := w.Name
+	if w.URN != nil && *w.URN != "" {
+		s += " (" + *w.URN + ")"
+	}
+	return output.SafeLine(s, maxRunes)
 }
 
 // indexTruncatedDTO is Node.indexTruncated { omittedChunks }.

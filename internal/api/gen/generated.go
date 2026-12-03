@@ -59562,6 +59562,10 @@ type GetNodeNode struct {
 	CreatedAt  string `json:"createdAt"`
 	// #1151 - the User behind this node's creation, as handle and URN only (the same projection as updatedByUser). Null when the stored creator resolves to no live user (a system job, an app key, a deleted user; the stored value is never echoed), and for nodes written before the column was stamped, which are not backfilled.
 	CreatedByUser *GetNodeNodeCreatedByUserNodeRevisionEditor `json:"createdByUser"`
+	// #1610 — the Worker that created this node, when it was written in a worker session. The user is createdBy. Null for a write with no worker behind it, and for nodes written before #1610.
+	CreatedByWorker *GetNodeNodeCreatedByWorkerActorRef `json:"createdByWorker"`
+	// #1610 — the Worker behind the last authored edit. A later authored edit with no worker behind it clears it, so it always describes the last authored edit (not the updatedAt clock, which operational writes also advance).
+	UpdatedByWorker *GetNodeNodeUpdatedByWorkerActorRef `json:"updatedByWorker"`
 	// Passages omitted by the per-node indexing cap; null when not truncated (hrn:node:hadronmemory.com:specs:cor:rag:010:01).
 	IndexTruncated *GetNodeNodeIndexTruncated      `json:"indexTruncated"`
 	UpdatedAt      string                          `json:"updatedAt"`
@@ -59637,6 +59641,16 @@ func (v *GetNodeNode) GetCreatedByUser() *GetNodeNodeCreatedByUserNodeRevisionEd
 	return v.CreatedByUser
 }
 
+// GetCreatedByWorker returns GetNodeNode.CreatedByWorker, and is useful for accessing the field via an interface.
+func (v *GetNodeNode) GetCreatedByWorker() *GetNodeNodeCreatedByWorkerActorRef {
+	return v.CreatedByWorker
+}
+
+// GetUpdatedByWorker returns GetNodeNode.UpdatedByWorker, and is useful for accessing the field via an interface.
+func (v *GetNodeNode) GetUpdatedByWorker() *GetNodeNodeUpdatedByWorkerActorRef {
+	return v.UpdatedByWorker
+}
+
 // GetIndexTruncated returns GetNodeNode.IndexTruncated, and is useful for accessing the field via an interface.
 func (v *GetNodeNode) GetIndexTruncated() *GetNodeNodeIndexTruncated { return v.IndexTruncated }
 
@@ -59666,6 +59680,22 @@ func (v *GetNodeNodeCreatedByUserNodeRevisionEditor) GetHandle() *string { retur
 
 // GetUrn returns GetNodeNodeCreatedByUserNodeRevisionEditor.Urn, and is useful for accessing the field via an interface.
 func (v *GetNodeNodeCreatedByUserNodeRevisionEditor) GetUrn() *string { return v.Urn }
+
+// GetNodeNodeCreatedByWorkerActorRef includes the requested fields of the GraphQL type ActorRef.
+// The GraphQL type's documentation follows.
+//
+// #1610, #5319 — public identity of a Worker, an Agent or a person (the owner of a ticker, the creator of a subscription): never the full object, whose own read gate this does not pass.
+type GetNodeNodeCreatedByWorkerActorRef struct {
+	Name string `json:"name"`
+	// The canonical hrn:worker:/hrn:agent: URN, or hrn:user:<handle> for a person. Null when it cannot be composed, and for a person with no handle (such a person has no hrn:user: address).
+	Urn *string `json:"urn"`
+}
+
+// GetName returns GetNodeNodeCreatedByWorkerActorRef.Name, and is useful for accessing the field via an interface.
+func (v *GetNodeNodeCreatedByWorkerActorRef) GetName() string { return v.Name }
+
+// GetUrn returns GetNodeNodeCreatedByWorkerActorRef.Urn, and is useful for accessing the field via an interface.
+func (v *GetNodeNodeCreatedByWorkerActorRef) GetUrn() *string { return v.Urn }
 
 // GetNodeNodeIncomingEdgesEdge includes the requested fields of the GraphQL type Edge.
 type GetNodeNodeIncomingEdgesEdge struct {
@@ -59821,6 +59851,22 @@ func (v *GetNodeNodeOutgoingEdgesEdgeTargetNode) GetLoc() string { return v.Loc 
 
 // GetMemoryId returns GetNodeNodeOutgoingEdgesEdgeTargetNode.MemoryId, and is useful for accessing the field via an interface.
 func (v *GetNodeNodeOutgoingEdgesEdgeTargetNode) GetMemoryId() string { return v.MemoryId }
+
+// GetNodeNodeUpdatedByWorkerActorRef includes the requested fields of the GraphQL type ActorRef.
+// The GraphQL type's documentation follows.
+//
+// #1610, #5319 — public identity of a Worker, an Agent or a person (the owner of a ticker, the creator of a subscription): never the full object, whose own read gate this does not pass.
+type GetNodeNodeUpdatedByWorkerActorRef struct {
+	Name string `json:"name"`
+	// The canonical hrn:worker:/hrn:agent: URN, or hrn:user:<handle> for a person. Null when it cannot be composed, and for a person with no handle (such a person has no hrn:user: address).
+	Urn *string `json:"urn"`
+}
+
+// GetName returns GetNodeNodeUpdatedByWorkerActorRef.Name, and is useful for accessing the field via an interface.
+func (v *GetNodeNodeUpdatedByWorkerActorRef) GetName() string { return v.Name }
+
+// GetUrn returns GetNodeNodeUpdatedByWorkerActorRef.Urn, and is useful for accessing the field via an interface.
+func (v *GetNodeNodeUpdatedByWorkerActorRef) GetUrn() *string { return v.Urn }
 
 // GetNodeRawResponse is returned by GetNodeRaw on success.
 type GetNodeRawResponse struct {
@@ -78067,6 +78113,10 @@ type NodeBatchNodeBatchNodeBatchResultNodesNode struct {
 	CreatedAt string  `json:"createdAt"`
 	// #1151 - the User behind this node's creation, as handle and URN only (the same projection as updatedByUser). Null when the stored creator resolves to no live user (a system job, an app key, a deleted user; the stored value is never echoed), and for nodes written before the column was stamped, which are not backfilled.
 	CreatedByUser *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByUserNodeRevisionEditor `json:"createdByUser"`
+	// #1610 — the Worker that created this node, when it was written in a worker session. The user is createdBy. Null for a write with no worker behind it, and for nodes written before #1610.
+	CreatedByWorker *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef `json:"createdByWorker"`
+	// #1610 — the Worker behind the last authored edit. A later authored edit with no worker behind it clears it, so it always describes the last authored edit (not the updatedAt clock, which operational writes also advance).
+	UpdatedByWorker *NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef `json:"updatedByWorker"`
 	// Passages omitted by the per-node indexing cap; null when not truncated (hrn:node:hadronmemory.com:specs:cor:rag:010:01).
 	IndexTruncated *NodeBatchNodeBatchNodeBatchResultNodesNodeIndexTruncated      `json:"indexTruncated"`
 	UpdatedAt      string                                                         `json:"updatedAt"`
@@ -78146,6 +78196,16 @@ func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetCreatedByUser() *NodeBat
 	return v.CreatedByUser
 }
 
+// GetCreatedByWorker returns NodeBatchNodeBatchNodeBatchResultNodesNode.CreatedByWorker, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetCreatedByWorker() *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef {
+	return v.CreatedByWorker
+}
+
+// GetUpdatedByWorker returns NodeBatchNodeBatchNodeBatchResultNodesNode.UpdatedByWorker, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetUpdatedByWorker() *NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef {
+	return v.UpdatedByWorker
+}
+
 // GetIndexTruncated returns NodeBatchNodeBatchNodeBatchResultNodesNode.IndexTruncated, and is useful for accessing the field via an interface.
 func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetIndexTruncated() *NodeBatchNodeBatchNodeBatchResultNodesNodeIndexTruncated {
 	return v.IndexTruncated
@@ -78183,6 +78243,26 @@ func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByUserNodeRevisionEdit
 
 // GetUrn returns NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByUserNodeRevisionEditor.Urn, and is useful for accessing the field via an interface.
 func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByUserNodeRevisionEditor) GetUrn() *string {
+	return v.Urn
+}
+
+// NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef includes the requested fields of the GraphQL type ActorRef.
+// The GraphQL type's documentation follows.
+//
+// #1610, #5319 — public identity of a Worker, an Agent or a person (the owner of a ticker, the creator of a subscription): never the full object, whose own read gate this does not pass.
+type NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef struct {
+	Name string `json:"name"`
+	// The canonical hrn:worker:/hrn:agent: URN, or hrn:user:<handle> for a person. Null when it cannot be composed, and for a person with no handle (such a person has no hrn:user: address).
+	Urn *string `json:"urn"`
+}
+
+// GetName returns NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef.Name, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef) GetName() string {
+	return v.Name
+}
+
+// GetUrn returns NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef.Urn, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeCreatedByWorkerActorRef) GetUrn() *string {
 	return v.Urn
 }
 
@@ -78368,6 +78448,26 @@ func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeOutgoingEdgesEdgeTargetNode) 
 // GetMemoryId returns NodeBatchNodeBatchNodeBatchResultNodesNodeOutgoingEdgesEdgeTargetNode.MemoryId, and is useful for accessing the field via an interface.
 func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeOutgoingEdgesEdgeTargetNode) GetMemoryId() string {
 	return v.MemoryId
+}
+
+// NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef includes the requested fields of the GraphQL type ActorRef.
+// The GraphQL type's documentation follows.
+//
+// #1610, #5319 — public identity of a Worker, an Agent or a person (the owner of a ticker, the creator of a subscription): never the full object, whose own read gate this does not pass.
+type NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef struct {
+	Name string `json:"name"`
+	// The canonical hrn:worker:/hrn:agent: URN, or hrn:user:<handle> for a person. Null when it cannot be composed, and for a person with no handle (such a person has no hrn:user: address).
+	Urn *string `json:"urn"`
+}
+
+// GetName returns NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef.Name, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef) GetName() string {
+	return v.Name
+}
+
+// GetUrn returns NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef.Urn, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNodeUpdatedByWorkerActorRef) GetUrn() *string {
+	return v.Urn
 }
 
 // NodeBatchResponse is returned by NodeBatch on success.
@@ -180605,6 +180705,14 @@ query GetNode ($ref: ID!) {
 			handle
 			urn
 		}
+		createdByWorker {
+			name
+			urn
+		}
+		updatedByWorker {
+			name
+			urn
+		}
 		indexTruncated {
 			omittedChunks
 		}
@@ -180748,6 +180856,14 @@ query GetNodeRaw ($ref: ID!) {
 		createdAt
 		createdByUser {
 			handle
+			urn
+		}
+		createdByWorker {
+			name
+			urn
+		}
+		updatedByWorker {
+			name
 			urn
 		}
 		indexTruncated {
@@ -187422,6 +187538,14 @@ query NextNode ($parentRef: ID!, $currentRef: ID, $raw: Boolean!) {
 			handle
 			urn
 		}
+		createdByWorker {
+			name
+			urn
+		}
+		updatedByWorker {
+			name
+			urn
+		}
 		indexTruncated {
 			omittedChunks
 		}
@@ -187570,6 +187694,14 @@ query NodeBatch ($refs: [ID!], $memory: ID, $locPrefix: String) {
 			createdAt
 			createdByUser {
 				handle
+				urn
+			}
+			createdByWorker {
+				name
+				urn
+			}
+			updatedByWorker {
+				name
 				urn
 			}
 			indexTruncated {
