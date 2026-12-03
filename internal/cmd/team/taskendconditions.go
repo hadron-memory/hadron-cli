@@ -100,12 +100,32 @@ func endConditionStrings(list []gen.TaskEndCondition) []string {
 	return out
 }
 
+// maxEndConditionsShown bounds the names printed on one line: the enum has two
+// values today, so a longer list is a hostile or broken response, not a task.
+const maxEndConditionsShown = 8
+
+// joinEndConditions joins at most maxEndConditionsShown names with ", " and says
+// how many more there were, so a response cannot make one line unbounded
+// (cli#3612 blind review). Callers sanitise each name first.
+func joinEndConditions(names []string) string {
+	extra := 0
+	if len(names) > maxEndConditionsShown {
+		extra = len(names) - maxEndConditionsShown
+		names = names[:maxEndConditionsShown]
+	}
+	out := strings.Join(names, ", ")
+	if extra > 0 {
+		out += fmt.Sprintf(" (and %d more)", extra)
+	}
+	return out
+}
+
 // unmetMessage is the text of a refused finish: the unmet names, nothing else.
 func unmetMessage(conditions []string) string {
 	if len(conditions) == 0 {
 		return "cannot finish: an end condition is not met"
 	}
-	return fmt.Sprintf("cannot finish: end condition not met: %s", strings.Join(conditions, ", "))
+	return fmt.Sprintf("cannot finish: end condition not met: %s", joinEndConditions(conditions))
 }
 
 // unmetError carries the fixed-words message and keeps the server refusal in

@@ -1551,7 +1551,7 @@ func renderEndConditions(list *[]string) string {
 	for i, c := range *list {
 		names[i] = output.SafeCell(c) // the names are the server's words: no terminal controls reach the screen
 	}
-	return strings.Join(names, ", ")
+	return joinEndConditions(names)
 }
 
 // convertTaskGet copies an older document's task into the current response

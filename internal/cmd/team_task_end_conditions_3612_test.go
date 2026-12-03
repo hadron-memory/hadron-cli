@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -311,5 +312,34 @@ func TestEndConditionsFinishRefusalWithoutNames3612(t *testing.T) {
 	}
 	if exitCodeFor(run.Err) != exitcode.Conflict {
 		t.Fatalf("exit %d", exitCodeFor(run.Err))
+	}
+}
+
+// The joined line is bounded however long the response's list is (blind review P2).
+func TestEndConditionsLineBounded3612(t *testing.T) {
+	names := make([]string, 40)
+	for i := range names {
+		names[i] = fmt.Sprintf(`"COND_%d"`, i)
+	}
+	r := taskResponses()
+	r["AgentTaskGet"] = `{"data":{"agentTask":` + withEndConditions3612("["+strings.Join(names, ",")+"]") + `}}`
+	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "COND_7 (and 32 more)") || strings.Contains(out, "COND_8") {
+		t.Fatalf("line not bounded: %q", out)
+	}
+	_, js, err := runTeamTask(t, r, "team", "task", "get", "task1", "--json")
+	if err != nil || !strings.Contains(js, "COND_39") {
+		t.Fatalf("json must stay faithful: %v %s", err, js)
+	}
+	// the finish refusal is bounded the same way
+	cond := strings.Join(names, ",")
+	r = taskResponses()
+	r["AgentTaskFinish"] = `{"data":null,"errors":[{"message":"x","path":["finishAgentTask"],"extensions":{"code":"TASK_END_CONDITION_UNMET","conditions":[` + cond + `]}}]}`
+	run := runTeamTaskFactory(t, r, "team", "task", "finish", "task1", "--outcome", "done")
+	if run.Err == nil || !strings.Contains(run.Err.Error(), "COND_7 (and 32 more)") || strings.Contains(run.Err.Error(), "COND_8") {
+		t.Fatalf("refusal not bounded: %v", run.Err)
 	}
 }
