@@ -1142,3 +1142,52 @@ func TestAutomationManualRunWithoutAppSendsNothing(t *testing.T) {
 		})
 	}
 }
+
+// cli#3603: the same validation-shaped envelope at a 5xx is not skew. The old
+// server sentence (exit 7) must not appear; the command reports the server's
+// failure the way any other 5xx envelope is reported there (exit 1).
+func TestAutomation5xxValidationEnvelopeIsNotSkew(t *testing.T) {
+	const body5xx = `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	fail := func(map[string]any) autoReply { return autoReply{status: 503, body: body5xx} }
+	notSkew := func(t *testing.T, r autoRun, what string) {
+		t.Helper()
+		if r.err == nil || strings.Contains(r.err.Error(), "does not support automation approval") {
+			t.Errorf("%s: a 5xx must not read as an unsupported server: %v", what, r.err)
+		}
+		if r.code != exitcode.Error {
+			t.Errorf("%s: exit = %d, want %d: %v", what, r.code, exitcode.Error, r.err)
+		}
+	}
+	t.Run("readError: ls", func(t *testing.T) {
+		s := newAutoServer(t, map[string]func(map[string]any) autoReply{"AutomationApprovals": fail})
+		notSkew(t, runAuto(t, s, false, "", "ls"), "ls")
+	})
+	t.Run("readError: approval", func(t *testing.T) {
+		s := oneRowServer(t, "UNADOPTED", map[string]func(map[string]any) autoReply{"AutomationApproval": fail})
+		notSkew(t, runAuto(t, s, false, "", "approval", "nightly"), "approval")
+	})
+	t.Run("mutationError: approve and decline", func(t *testing.T) {
+		for _, op := range []string{"approve", "decline"} {
+			s := oneRowServer(t, "UNADOPTED", map[string]func(map[string]any) autoReply{"ApproveAutomation": fail, "DeclineAutomation": fail})
+			notSkew(t, runAuto(t, s, false, "", op, "nightly", "--yes"), op)
+		}
+	})
+	t.Run("requireSupport says nothing about support", func(t *testing.T) {
+		// decline --run asks the first list page only to learn whether the server has the
+		// operations; a 5xx there is not "no support", so the command goes on to its own read.
+		s := newAutoServer(t, map[string]func(map[string]any) autoReply{
+			"AutomationApprovals": fail, "AutomationApproval": fail, "AutomationApprovalDepth": fail,
+			"ApproveAutomation": fail, "DeclineAutomation": fail,
+		})
+		r := runAuto(t, s, false, "", "decline", "--run", "r1", "--yes")
+		if r.err != nil && strings.Contains(r.err.Error(), "does not support automation approval") {
+			t.Errorf("a 5xx must not read as an unsupported server: %v", r.err)
+		}
+		if s.count("AutomationApprovals") != 1 {
+			t.Errorf("requireSupport asks once: %d", s.count("AutomationApprovals"))
+		}
+		if s.count("DeclineAutomation")+s.count("AutomationApproval") == 0 {
+			t.Errorf("the command must go on past requireSupport after a 5xx (it did not reach its own call)")
+		}
+	})
+}

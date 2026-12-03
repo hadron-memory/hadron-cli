@@ -36,8 +36,11 @@ type door1736 struct {
 	state     string
 	successor string // the re-read's `successor`, default a usable one
 	readFails bool   // the re-read gets no answer
-	calls     []string
-	vars      map[string][]map[string]any
+	// preReadStatus and preReadReply, when the reply is set, answer the pre-read (GetSpecNodeForEdit) instead.
+	preReadStatus int
+	preReadReply  string
+	calls         []string
+	vars          map[string][]map[string]any
 }
 
 func spec1736(id, loc, memory string, revision int, tags, abstract, edges string) string {
@@ -104,6 +107,13 @@ func (s *door1736) serve() *httptest.Server {
 			}
 			_, _ = w.Write([]byte(`{"data":{"resolveUrn":{"id":"` + id + `","kind":"node","memoryId":"mem1"}}}`))
 		case "GetSpecNodeForEdit":
+			if s.preReadReply != "" {
+				if s.preReadStatus != 0 {
+					w.WriteHeader(s.preReadStatus)
+				}
+				_, _ = w.Write([]byte(s.preReadReply))
+				return
+			}
 			_, _ = w.Write([]byte(`{"data":{"node":{"id":"sp1","memoryId":"mem1","loc":"msg:010:02","name":"msg:010:02 — W2","description":null,"tags":` + string(tags) +
 				`,"role":"spec.rule","content":"# msg:010:02 — W2\n\nBody {{name}}.\n","abstract":` + abstract + `,"abstractOriginHash":null,"revision":7}}}`))
 		case "AuthContext":
@@ -868,5 +878,32 @@ func TestSpec3266AbstractTooLongFallback(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// cli#3603: the pre-read's "predates node revisions" sentence is for schema
+// skew. The same validation-shaped answer at a 5xx is a failed read, said as
+// the server's own failure (exit 1), and nothing is retired.
+func TestRetirePreReadA5xxValidationEnvelopeIsNotAPreRevisionServer3603(t *testing.T) {
+	const reply = `{"errors":[{"message":"Cannot query field \"revision\" on type \"Node\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	for _, tc := range []struct {
+		status   int
+		wantSaid bool
+		wantExit int
+	}{{503, false, exitcode.Error}, {400, true, exitcode.Usage}} {
+		s := &door1736{preReadStatus: tc.status, preReadReply: reply}
+		_, err := run1736(t, s, verbRescind1736)
+		if err == nil {
+			t.Fatalf("%d: want an error", tc.status)
+		}
+		if said := strings.Contains(err.Error(), "predates node revisions"); said != tc.wantSaid {
+			t.Errorf("%d: predates-revisions sentence = %v, want %v: %v", tc.status, said, tc.wantSaid, err)
+		}
+		if got := exitCodeFor(err); got != tc.wantExit {
+			t.Errorf("%d: exit = %d, want %d: %v", tc.status, got, tc.wantExit, err)
+		}
+		if s.count("RetireSpec") != 0 {
+			t.Errorf("%d: nothing is retired when the pre-read failed", tc.status)
+		}
 	}
 }
