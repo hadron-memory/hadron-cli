@@ -158,9 +158,9 @@ func TestMemoryGetFailedReportShowsCodeAndErrorSeparately(t *testing.T) {
 func TestMemoryGetUnreadableReportIsUnavailable(t *testing.T) {
 	for name, report := range map[string]string{
 		"invalid JSON": `{not json`,
-		// #1775 accepted version 2 and #3506 version 3, so the unknown-version pin
-		// rides 4 (hadron-cli#3527 owns version 4).
-		"unknown version":     `{"version":4,"outcome":"partial","recordedAt":"` + recordedAt + `","entries":[]}`,
+		// #1775 accepted version 2, #3506 version 3 and #3527 version 4, so the
+		// unknown-version pin rides 5.
+		"unknown version":     `{"version":5,"outcome":"partial","recordedAt":"` + recordedAt + `","entries":[]}`,
 		"zero version":        `{"version":0,"outcome":"partial","recordedAt":"` + recordedAt + `","entries":[]}`,
 		"negative version":    `{"version":-1,"outcome":"partial","recordedAt":"` + recordedAt + `","entries":[]}`,
 		"missing version":     `{"outcome":"partial","recordedAt":"` + recordedAt + `","entries":[]}`,
