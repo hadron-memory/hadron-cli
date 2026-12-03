@@ -401,6 +401,13 @@ func mapError(err error) error {
 		// regardless of status. The status switch is the fallback for a body
 		// with no code (a proxy's HTML 404, an unparsed envelope). Schema-skew
 		// and transport (5xx) are handled above, so they never reach here.
+		// cli#3603: a 5xx that merely LOOKS like a validation failure is the
+		// server failing, not the caller's input: exit 1 with the server's own
+		// message, not the Usage the typed code below would give. An internal
+		// fault was classified above and keeps its class.
+		if FromNon200Envelope(err) && validationShaped(err) {
+			return exitcode.New(exitcode.Error, cleaned(err))
+		}
 		for _, e := range graphQLErrors(err) {
 			if code := extensionCode(e); code != "" {
 				return exitcode.New(codeForExtension(code), cleaned(err))
@@ -930,6 +937,16 @@ func IsSchemaSkew(err error) bool { return isSchemaSkew(err) }
 // isSchemaSkew reports whether err is a GraphQL validation failure — the server
 // rejecting a query that references a field/operation it doesn't have.
 func isSchemaSkew(err error) bool {
+	// cli#3603: a 5xx is never schema skew. A gateway or a crashing server can
+	// answer with a validation-shaped envelope, and blaming the CLI/server
+	// versions for that misleads; mapError reports it as a server failure.
+	return !FromNon200Envelope(err) && validationShaped(err)
+}
+
+// validationShaped reports whether err carries the GRAPHQL_VALIDATION_FAILED
+// code or a "Cannot query field" message, at any HTTP status. Skew is this
+// shape on a non-5xx answer (isSchemaSkew).
+func validationShaped(err error) bool {
 	for _, e := range graphQLErrors(err) {
 		if e != nil && (extensionCode(e) == "GRAPHQL_VALIDATION_FAILED" || strings.Contains(e.Message, "Cannot query field")) {
 			return true
