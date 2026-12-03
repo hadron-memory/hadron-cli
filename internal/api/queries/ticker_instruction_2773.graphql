@@ -10,7 +10,7 @@
 # TickerPatch is one generated type shared with UpdateTicker, so its omitempty
 # pragmas must be stated here too, or an omitted field is sent as an explicit null
 # (which the server reads as "clear").
-# @genqlient(for: "TickerPatch.alarmReasons", omitempty: true)
+# @genqlient(for: "TickerPatch.alarmReasons", omitempty: true, bind: "*github.com/hadron-memory/hadron-cli/internal/api/gqltypes.AlarmReasons")
 # @genqlient(for: "TickerPatch.name", omitempty: true)
 # @genqlient(for: "TickerPatch.cadenceSeconds", omitempty: true)
 # @genqlient(for: "TickerPatch.anchorAt", omitempty: true)
