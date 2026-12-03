@@ -148,3 +148,10 @@ func TestRenderRecoverPrintsStandingDirectionsOnce3584(t *testing.T) {
 		t.Errorf("the second block is back:\n%s", out)
 	}
 }
+
+func TestRenderRecoverOneMentionNamesItsSeqOnce3584(t *testing.T) {
+	out := renderRecoverText(t, mentionsDTO(1, 150))
+	if !strings.Contains(out, "1 (#110)") || strings.Contains(out, " to #110") {
+		t.Errorf("one mention reads \"1 (#110)\":\n%s", out)
+	}
+}

@@ -514,7 +514,12 @@ func mentionsLine(m recoverMentionsDTO) string {
 		if m.More {
 			count += " or more"
 		}
-		fmt.Fprintf(&b, "%s (#%d to #%d)", count, m.Items[0].Seq, m.Items[len(m.Items)-1].Seq)
+		first, last := m.Items[0].Seq, m.Items[len(m.Items)-1].Seq
+		if first == last {
+			fmt.Fprintf(&b, "%s (#%d)", count, first)
+		} else {
+			fmt.Fprintf(&b, "%s (#%d to #%d)", count, first, last)
+		}
 	}
 	if m.Watermark != nil && m.Head != nil && *m.Head-*m.Watermark > recoverReadMarkLagNote {
 		fmt.Fprintf(&b, "; read mark is %d behind the channel head", *m.Head-*m.Watermark)
