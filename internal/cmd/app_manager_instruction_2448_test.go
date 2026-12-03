@@ -50,7 +50,7 @@ var managerPlainHashes2448 = map[string]string{
 	"SetAppProperties":        "4f32f157f9fb5f7b63e0cae3497418d82fd6241cd746147052230a919f76ea6c",
 	"SetAppModelGroup":        "82c77f7c4d337ee9ce020c357cfa8993f5e2f744d5ffc33cb98769894a0fe6a4",
 	"DeleteAppModelGroup":     "964f2237788bbde7d3000aa4d958fbb03af048cd5835fb09975ab3bde2138ecd",
-	"TeamDeliverySettingsSet": "d55b6270448967bfb84de9f57eef3433a0683f0788a166d07162d3a3ab241a8c",
+	"TeamDeliverySettingsSet": "43dda76bc1198bf1372cce308cc7e62ce03d2095a552ab6839d812aface4c36d", // cli#3580: hostAlarmWindowSeconds added deliberately, on main 55d8a5f2a
 	"TeamTickerSettingsSet":   "91b80c85e3a3a57a944dd07cadb1e79e23a330062a65902cc7a649eb5ddd0ed0",
 	"TeamAppGrantRm":          "254ec644e01f887f32525351ab5765ae61a8312ac7ab46bf7168cebc367603cf",
 }
