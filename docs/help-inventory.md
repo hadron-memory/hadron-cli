@@ -779,7 +779,7 @@ section between the markers.
 | `config set` |  |  | y | #1056 | 9765c07e9ce8 |  | unread |  |
 | `help` |  | generated | y | #1056 | c86d29522fe2 | Gil | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991356354), [step 3](https://github.com/hadron-memory/hadron-cli/issues/1056#issuecomment-6991617179) |
 | `server-info` | serverinfo |  | y | #1056 | b1f183027128 |  | unread |  |
-| `upgrade` |  |  | y | #1056 | 5c20fb16df62 |  | unread |  |
+| `upgrade` |  |  | y | #1056 | b422d42fd3bb |  | unread |  |
 | `version` |  |  | y | #1056 | d5a674cc8dd5 |  | unread |  |
 <!-- group:1056 end -->
 

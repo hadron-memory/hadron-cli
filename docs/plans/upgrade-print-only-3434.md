@@ -22,21 +22,22 @@ ran, and that includes a failed lookup.
 
 ## Install-method detection
 
-Detection reads the resolved path of the running executable
-(`os.Executable` + `EvalSymlinks`) and the build's version, and only picks a
-method where the signal is reliable:
+Detection picks a method only from provenance the build itself carries, never
+from a version string or a directory alone. The local seat (cli#3644 F1) showed
+both would guess wrong: a `make build` at a tag stamps a plain `vX.Y.Z`, and
+`go build -o ~/go/bin/hadron` sits in GOBIN reporting `dev`.
 
 | Method | Signal | Steps |
 |---|---|---|
-| `homebrew` | path contains `/Caskroom/hadron/` (the cask's install dir; the bin symlink resolves to it) | `brew upgrade --cask hadron`, plus the README's `brew trust` note |
-| `release-archive` | version is a plain release (`MAJOR.MINOR.PATCH`), not under the Caskroom. Only the release pipeline stamps such a version, and it ships just the cask and the archives | download archive + `checksums.txt`, check, extract, `install` at the current path |
-| `go-install` | version `dev` and the executable's directory is `$GOBIN`, else the first `$GOPATH`'s `bin`, else `~/go/bin` (case-insensitive on Windows and macOS) | `go install github.com/hadron-memory/hadron-cli/cmd/hadron@latest` |
-| `unknown` | anything else: a source build (`dev` elsewhere), a `make build` (`git describe` version), an unreadable path | every option, none picked |
+| `homebrew` | the resolved executable path contains `/Caskroom/hadron/` (the cask's install dir; the bin symlink resolves to it) | `brew upgrade --cask hadron`, plus the README's `brew trust` note |
+| `release-archive` | a plain release version AND `build.Channel == "release"`, a new ldflag only `.goreleaser.yaml` sets; not under the Caskroom (the cask ships the same binary) | download archive + `checksums.txt`, check, extract, `install` at the current path |
+| `go-install` | version `dev` AND the build info records this module's checksum (`debug.ReadBuildInfo().Main.Sum`). `go install <module>@<version>` builds from the module proxy and records `h1:…`; any build from a checkout records none (checked: a `go install …@v0.67.0` shows `mod … v0.67.0 h1:…`, a local build shows `(devel)` and no sum) | `go install github.com/hadron-memory/hadron-cli/cmd/hadron@latest` |
+| `unknown` | anything else, including no readable path (a cask can't be ruled out without it) | every option, none picked |
 
-`runtime/debug.ReadBuildInfo` was considered for `go install` and rejected.
-Since Go 1.24 a plain `go build` in a checkout also stamps a VCS pseudo-version,
-so the module version does not tell `go install` from a source build. The
-GOBIN location does.
+Releases before this one carry no channel stamp, so an archive install of an
+older release reads as `unknown` and lists every option. That is the safe
+direction: the command never prints a replace step for a binary it cannot
+place.
 
 ## Versions and the lookup
 

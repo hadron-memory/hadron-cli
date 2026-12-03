@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,8 @@ const (
 	// the checksum manifest's signature.
 	cosignURL = repoURL + "#release-archives-macos-linux-windows"
 	goModule  = "github.com/hadron-memory/hadron-cli/cmd/hadron"
+	// modulePath is this module, as a binary's build info names it.
+	modulePath = "github.com/hadron-memory/hadron-cli"
 
 	// The tap the cask comes from (README "Homebrew (macOS)").
 	brewTapCask = "hadron-memory/hadron-cli/hadron"
@@ -47,6 +50,9 @@ const (
 // ReleaseAPIURL is GitHub's latest-release endpoint for this repository. A
 // variable only so tests can point the lookup at a fake server.
 var ReleaseAPIURL = "https://api.github.com/repos/hadron-memory/hadron-cli/releases/latest"
+
+// ReleaseChannel is build.Channel's value in a release-pipeline build.
+const ReleaseChannel = "release"
 
 // Install methods, as --json's `method` names them.
 const (
@@ -66,13 +72,17 @@ var plainRelease = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[
 // part: no test needs the network or touches an install.
 type Env struct {
 	Version string // the running build's version (build.Version)
-	GOOS    string
-	GOARCH  string
+	// Channel is build.Channel: ReleaseChannel only in a release-pipeline build.
+	Channel string
+	// GoModuleSum is the module checksum in the binary's build info. `go install
+	// <module>@<version>` builds from the module proxy and records it; a build
+	// from a checkout (go build, go install ., make build) records none.
+	GoModuleSum string
+	GOOS        string
+	GOARCH      string
 	// Executable returns the path of the running executable with symlinks
 	// resolved, or an error when it cannot be told.
 	Executable func() (string, error)
-	Getenv     func(string) string
-	HomeDir    func() (string, error)
 	// LatestRelease returns the latest release's version (no leading v), or an
 	// error when it cannot be looked up or is not a plain release version.
 	LatestRelease func(ctx context.Context) (string, error)
@@ -83,9 +93,11 @@ type Env struct {
 // bearer token is added only inside the GraphQL client, never here).
 func DefaultEnv(client *http.Client) Env {
 	return Env{
-		Version: build.Version,
-		GOOS:    runtime.GOOS,
-		GOARCH:  runtime.GOARCH,
+		Version:     build.Version,
+		Channel:     build.Channel,
+		GoModuleSum: goModuleSum(),
+		GOOS:        runtime.GOOS,
+		GOARCH:      runtime.GOARCH,
 		Executable: func() (string, error) {
 			p, err := os.Executable()
 			if err != nil {
@@ -93,8 +105,6 @@ func DefaultEnv(client *http.Client) Env {
 			}
 			return filepath.EvalSymlinks(p)
 		},
-		Getenv:  os.Getenv,
-		HomeDir: os.UserHomeDir,
 		LatestRelease: func(ctx context.Context) (string, error) {
 			return lookupLatestRelease(ctx, client)
 		},
@@ -139,15 +149,18 @@ nothing is downloaded, replaced or written, and it needs no sign-in or Hadron
 server.
 
 It shows the installed version, the latest release (looked up on GitHub,
-without any Hadron credential) and the steps for how this copy was installed,
-told from the path of the running executable:
+without any Hadron credential) and the steps for how this copy was installed.
+That is told only from what the build itself records (the Homebrew Caskroom
+path, the release pipeline's stamp, a go install's module checksum), never
+guessed from a version or a directory:
 
   Homebrew         brew upgrade --cask hadron
   go install       go install github.com/hadron-memory/hadron-cli/cmd/hadron@latest
   release archive  commands that download the archive and checksums.txt, stop
                    unless the checksum matches, then replace the binary at
                    its current path
-  cannot tell      every option above; it picks none
+  cannot tell      every option above; it picks none (a source or make build,
+                   or an archive of a release older than this command)
 
 A go install or source build reports version 'dev', so it is never called
 current. If the latest release cannot be looked up (offline, rate limited),
@@ -316,63 +329,43 @@ func executablePath(env Env) string {
 	return p
 }
 
-// detect tells the install method from the executable's path and the build's
-// version, only where that is reliable; otherwise it says unknown.
+// detect tells the install method only from provenance the build itself
+// carries, never from a version string or a directory alone: a `make build` at
+// a tag also stamps a plain version, and a `go build -o ~/go/bin/hadron` also
+// sits in GOBIN reporting dev (cli#3644 local F1). Anything else is unknown.
 func detect(env Env, exe string) string {
+	// Without the path a cask install cannot be ruled out, and the cask ships
+	// the same release-stamped binary as the archives.
 	if exe == "" {
 		return MethodUnknown
 	}
-	slashed := filepath.ToSlash(exe)
 	// The cask installs into Homebrew's Caskroom and links from its bin; the
-	// path is resolved, so the link's target is what we see.
-	if strings.Contains(slashed, "/Caskroom/hadron/") {
+	// path is resolved, so the link's target is what we see. Read first: the
+	// cask ships the release pipeline's binary, which is also release-stamped.
+	if strings.Contains(filepath.ToSlash(exe), "/Caskroom/hadron/") {
 		return MethodHomebrew
 	}
-	if _, ok := releaseVersion(env.Version); ok {
-		// Stamped with a plain release version and not Homebrew's: only the
-		// release pipeline stamps one, and it ships the cask and the archives.
+	// Only the release pipeline stamps the channel; it ships the cask (above)
+	// and the archives.
+	if _, ok := releaseVersion(env.Version); ok && env.Channel == ReleaseChannel {
 		return MethodReleaseArchive
 	}
-	// Unstamped: a go install lands in GOBIN (or the first GOPATH's bin); a
-	// source build anywhere else also reports dev and is not told apart.
-	if env.Version == "dev" {
-		if dir := goBin(env); dir != "" && samePath(env.GOOS, filepath.Dir(exe), dir) {
-			return MethodGoInstall
-		}
+	// A go install from the module proxy is unstamped (dev) and records the
+	// module's checksum, wherever GOBIN points.
+	if env.Version == "dev" && env.GoModuleSum != "" {
+		return MethodGoInstall
 	}
 	return MethodUnknown
 }
 
-func goBin(env Env) string {
-	getenv := env.Getenv
-	if getenv == nil {
-		getenv = func(string) string { return "" }
-	}
-	if b := getenv("GOBIN"); b != "" {
-		return filepath.Clean(b)
-	}
-	if gp := getenv("GOPATH"); gp != "" {
-		first := filepath.SplitList(gp)[0]
-		if first != "" {
-			return filepath.Join(first, "bin")
-		}
-	}
-	if env.HomeDir == nil {
+// goModuleSum is the checksum of this module in the running binary's build
+// info, or "" when it has none (any build from a checkout).
+func goModuleSum() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok || bi.Main.Path != modulePath {
 		return ""
 	}
-	home, err := env.HomeDir()
-	if err != nil || home == "" {
-		return ""
-	}
-	return filepath.Join(home, "go", "bin")
-}
-
-func samePath(goos, a, b string) bool {
-	a, b = filepath.Clean(a), filepath.Clean(b)
-	if goos == "windows" || goos == "darwin" {
-		return strings.EqualFold(a, b)
-	}
-	return a == b
+	return bi.Main.Sum
 }
 
 // shQuote quotes s for a POSIX shell: single quotes, with each ' written as '\”.
