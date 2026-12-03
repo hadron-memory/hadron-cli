@@ -189,9 +189,9 @@ func TestAContextResetExitRelaunchesAtOnceWithoutASecondSweep2161(t *testing.T) 
 	if _, err := os.Lstat(f.stamp); !os.IsNotExist(err) {
 		t.Fatalf("the stamp was not consumed: %v", err)
 	}
-	// `session recover` does not read checkpoints: the first prompt names it
-	// (found while answering Jibril's claim P3).
-	if p := f.launches[0].Prompt; !strings.Contains(p, "session recover") || !strings.Contains(p, "hadron node get "+checkpoint2161) {
+	// `session recover` does not read checkpoints: the first prompt names the take (found while answering Jibril's
+	// claim P3), never the node: cli#3584 item 1.
+	if p := f.launches[0].Prompt; !strings.Contains(p, "session recover") || !strings.Contains(p, "session take-checkpoint") || strings.Contains(p, checkpoint2161) {
 		t.Fatalf("the relaunch prompt does not point at the checkpoint: %q", p)
 	}
 	if rec := f.journal["id-iris"]; len(rec.Attempts) != 0 || len(rec.Resets) != 1 {

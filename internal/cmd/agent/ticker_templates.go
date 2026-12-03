@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -51,8 +52,12 @@ cast (created from that Agent into an App). Reading requires access to the
 Agent; writing requires managing it: its user owner, its organization's OWNERs
 and ADMINs, or a platform admin. Managing an App alone is not enough.
 Use the same Agent reference as "agent get" for list/create. Update/delete take
-only the opaque template id returned by list. Uses signed-in credentials; a
-bound worker session is not sent for these writes.
+only the opaque template id returned by list. From a bound worktree, create,
+update and delete send the worker session, and the server refuses a worker
+managing an Agent (AGENT_MANAGEMENT_WORKER_SESSION_REFUSED, exit 8). The Agent's
+manager runs them outside a bound worktree. A binding that cannot be read, is
+incomplete or names another server refuses the write before anything is sent.
+List is a read and sends no session.
 
 Templates are snapshots at cast: edits and deletion affect future casts only.
 Existing workers and their tickers are untouched. To add the template tickers
@@ -65,7 +70,80 @@ address a template by its opaque id; a name is unique within its Agent.
 Read its revision, then supply --expected-revision to update or
 delete: a stale revision exits 5 with no automatic fetch or retry.
 Unreadable Agent/template: exit 4; caller cannot manage Agent: exit 8; name/cap/revision conflict:
-exit 5. Invalid input is exit 2. tickCode is server-derived from the name.`
+exit 5; worker session no longer live: exit 5. Invalid input is exit 2.
+tickCode is server-derived from the name.`
+
+// cli#3623 (cor:agt:080:35): the wording the worker-session resolver uses for
+// these writes, which have no --as-worker flag to drop.
+const (
+	templateWriteSubject = "this ticker-template write"
+	templateWriteRemedy  = "run it outside a bound worktree to act as yourself"
+)
+
+// templateWriteSession resolves this worktree's worker session for a template
+// write, BEFORE any request or prompt, and returns the guard the write calls
+// right before its mutation (after any prompt). Bound: the guard re-verifies
+// the binding and attaches its session. Unbound (a person writes, with no
+// session): the guard re-checks that the worktree is still unbound, so a
+// binding that appeared during the prompt stops the write instead of the
+// person's delete going out of what is now a worker's worktree (Joost, LOCAL P2
+// at 9e9522c8). A binding that cannot be read, is incomplete or names another
+// server is an error (exit 2, nothing sent), now or at the guard. It never
+// falls back to the person once a binding exists. The re-check narrows the
+// bind-after-check window to the instant between it and the send; it cannot
+// close it (a binding written in that instant is not seen), as for the bound
+// guard's re-verification.
+func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.WorkerWriteContext, error) {
+	return agentWriteSession(ctx, f, templateWriteSubject, templateWriteRemedy)
+}
+
+// agentWriteSession is templateWriteSession for any Agent-management write: subject and remedy
+// are the wording of its refusals (cli#3624 reuses it for model-group set|delete).
+func agentWriteSession(ctx context.Context, f *cmdutil.Factory, subject, remedy string) (cmdutil.WorkerWriteContext, error) {
+	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
+	if err != nil || wctx != nil {
+		return wctx, err
+	}
+	return func(ctx context.Context, _ ...string) (context.Context, error) {
+		now, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
+		if err != nil {
+			return nil, err
+		}
+		// A valid new binding has been through the resolver, which sends
+		// #914's read of that session's end (allowed, Xylon at 25ceb07f), so
+		// this refusal says no WRITE was sent, not that nothing was.
+		if now != nil {
+			return nil, exitcode.Newf(exitcode.Usage,
+				"this worktree became bound to a worker session after %s began as yours; no write was sent. Run it again to send it as the worker, or %s",
+				subject, remedy)
+		}
+		return ctx, nil
+	}, nil
+}
+
+// templateWriteContext is the mutation's context from templateWriteSession's
+// guard, run now (after any prompt): the bound session, or the person's plain
+// context once the worktree is confirmed still unbound.
+func templateWriteContext(ctx context.Context, wctx cmdutil.WorkerWriteContext) (context.Context, error) {
+	if wctx == nil {
+		return ctx, nil
+	}
+	return wctx(ctx)
+}
+
+// templateWriteError maps a write's error. SESSION_NOT_LIVE (the bound session
+// ended or is not this caller's) exits 5 with the server's text and fixed next
+// step, as the other session-bearing commands do; nothing is retried without
+// the session.
+func templateWriteError(err error) error {
+	mapped := api.MapError(err)
+	if !api.OnlyErrorCodes(err, "SESSION_NOT_LIVE") {
+		return mapped
+	}
+	return api.AnnotateSessionNotLive(mapped.Error(), func(text string) error {
+		return api.WithServerCode(exitcode.Newf(exitcode.Conflict, "%s", text), err)
+	}, err)
+}
 
 func newCmdAgentTickerTemplates(f *cmdutil.Factory) *cobra.Command {
 	group := &cobra.Command{Use: "ticker-templates", Aliases: []string{"ticker-template"}, Short: "Read and edit Agent ticker templates for future casts", Long: templateHelp}
@@ -260,14 +338,22 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`
 		if err != nil {
 			return err
 		}
+		wctx, err := templateWriteSession(cmd.Context(), f)
+		if err != nil {
+			return err
+		}
 		client, err := f.GraphQLClient()
 		if err != nil {
 			return err
 		}
+		ctx, err := templateWriteContext(cmd.Context(), wctx)
+		if err != nil {
+			return err
+		}
 		if update {
-			resp, err := gen.UpdateAgentTickerTemplate(cmd.Context(), client, args[0], v.revision, patch)
+			resp, err := gen.UpdateAgentTickerTemplate(ctx, client, args[0], v.revision, patch)
 			if err != nil {
-				return api.MapError(err)
+				return templateWriteError(err)
 			}
 			if resp == nil || resp.UpdateAgentTickerTemplate == nil {
 				return exitcode.Newf(exitcode.Error, "server returned no ticker template")
@@ -275,9 +361,9 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`
 			return writeTemplate(f, resp.UpdateAgentTickerTemplate.AgentTickerTemplateFields)
 		}
 		input := &gen.AgentTickerTemplateInput{Name: v.name, CadenceSeconds: v.cadence, QuietHours: patch.QuietHours, Reasons: patch.Reasons, AlarmReasons: patch.AlarmReasons, Relevance: patch.Relevance}
-		resp, err := gen.CreateAgentTickerTemplate(cmd.Context(), client, args[0], input)
+		resp, err := gen.CreateAgentTickerTemplate(ctx, client, args[0], input)
 		if err != nil {
-			return api.MapError(err)
+			return templateWriteError(err)
 		}
 		if resp == nil || resp.CreateAgentTickerTemplate == nil {
 			return exitcode.Newf(exitcode.Error, "server returned no ticker template")
@@ -301,6 +387,12 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`,
 	_ = cmd.MarkFlagRequired("expected-revision")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Confirm template deletion without prompting")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		// The binding is resolved before the prompt (a bad one refuses with
+		// nothing asked or sent) and re-verified after it, right before the write.
+		wctx, err := templateWriteSession(cmd.Context(), f)
+		if err != nil {
+			return err
+		}
 		if err := cmdutil.Confirm(f.IOStreams, yes, "Delete Agent ticker template "+output.SafeCell(args[0])+"? Existing workers and tickers stay untouched."); err != nil {
 			return err
 		}
@@ -308,9 +400,13 @@ See "hadron agent ticker-templates --help" for shared rules and permissions.`,
 		if err != nil {
 			return err
 		}
-		resp, err := gen.DeleteAgentTickerTemplate(cmd.Context(), client, args[0], revision)
+		ctx, err := templateWriteContext(cmd.Context(), wctx)
 		if err != nil {
-			return api.MapError(err)
+			return err
+		}
+		resp, err := gen.DeleteAgentTickerTemplate(ctx, client, args[0], revision)
+		if err != nil {
+			return templateWriteError(err)
 		}
 		if resp == nil || !resp.DeleteAgentTickerTemplate {
 			return exitcode.Newf(exitcode.Error, "server did not confirm template deletion")

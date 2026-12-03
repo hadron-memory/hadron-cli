@@ -649,7 +649,7 @@ hadron agent compile <agent> [--no-set-pointer] [--as-worker] | list [--org <id>
   # Agent detail (`hadron agent get <ref>`): when systemMemoryId is present, one optional memory read adds the server-returned URN as systemMemoryUrn and displays `system memory: <urn> (<id>)`. If that read is unavailable, refused, missing or unsupported by the server, the command silently keeps its ID-only output and omits systemMemoryUrn. Agent listing is unchanged.
 hadron agent tasks create <agentRef> <slug> --name <n> --abstract <text> --body-file <path> --trigger <label> [--export-skill <name> --skill-description <text>] [--json] | --template   # cli#2990, a THIN client of hadron-server#4864: ONE server call to the existing task door with its index and skill arguments writes the runnable task node at `tasks:<slug>` in the Agent's own system memory (read once from the Agent) and its edge to the Agent's tasks index (`--trigger` is the edge's label: the trigger only, about ten words or fewer) atomically (the server's contract: a task never exists unindexed); the CLI has no content rule or lint of its own (it only asks for the inputs the call needs, and the two skill flags together), and the server's refusals (an existing slug, an Agent with no tasks index, an index outside the Agent's system memory, a malformed slug, below the writer level) map through the usual exit codes with the server's message (the write is never retried); NO skill export unless `--export-skill <name>` with `--skill-description` (both together, else exit 2 before any request), which asks the server for an enabled `properties.exports.claudeSkill` block it validates (an error-severity lint finding refuses the whole call; any advice the server attaches to its answer prints to stderr and never blocks); prints the created node's loc, URN and index edge, `--json` = `{id, loc, urn, name, edges:[{id, label, targetLoc, targetUrn}]}` (`[]` when none); `--template` prints the fenced body template of the add-role-task node (an ordinary node read) and creates nothing, so it takes no other command flag (`--json` included; the global read-context flags (`--app`, `--server`, the unlock flags) still apply) or argument (given one, exit 2 before any request, cli#3038); an answer that lists no edge at all adds a stderr note, since the server contract writes the index edge with the node (still exit 0, `--json` stdout unchanged), and an answer with no node is the lost-answer exit 1 with the outcome unknown (check `agent tasks list` before retrying). Write a task after doing the work once, never speculatively, and a rule only one team follows belongs in that team's process, not a shared role memory. Editing a task is `node update --content-file`.
 hadron agent tasks lint <agentRef> [--json]   # cli#3263, a THIN wrapper over hadron-server#5170's agentTaskLint read (the role-task set linter's default run, deterministic and model-free): the same set `agent tasks list` shows, read through the same gate, so a task you cannot read is never named. The CLI computes nothing and looks nothing up: each finding's severity (ERROR|WARNING|INFO), stable rule id (same-trigger, similar-trigger, near-duplicate, dead-link, link-not-runnable, orphan, index-edge-not-runnable, export-name-collision, abstract-stale, structure-*; match on these, never on the message), task URN(s), quote (the text or edge, null when none) and one-line message are the server's, printed in its order; a dead link into a memory you cannot read reads exactly like one to a missing node. Text: a first line `tasks: <taskCount>, findings: <N>, errors: <errorCount>`, then per finding `SEVERITY rule URN...` with the quote and the message on indented lines. `--json` = the server's report `{taskCount, errorCount, findings:[{severity, rule, taskUrns, quote, message}]}` (`[]` when none). Exit 5 when the run has an ERROR finding (errorCount above 0 or an ERROR row: fails closed), else 0, in text and --json alike; the lint reports and never fixes or blocks. An answer with no lint report is exit 1, nothing printed (never read as clean). AGENT_NOT_FOUND exit 4 (unknown and unreadable alike), ROLE_TASK_LINT_TOO_LARGE (over the server's per-run task cap) exit 2 with the server's message; other refusals map normally. `--deep` (the model-assisted run) is NOT offered by the server yet: refused in every form, `--deep=false` included, exit 2 before any request, never a fallback to the default run; the refusal's --json envelope has no serverCode, unlike the server's ROLE_TASK_LINT_TOO_LARGE refusal. `<agentRef>` is trimmed of surrounding whitespace as `agent tasks list` does; empty or blank = usage error exit 2, no request. No `--memory`: the server read takes the Agent only. Needs a server at 0.71.0 or later; an older one refuses the unknown field (a validation error, exit 2).
-hadron agent ticker-templates list <agent-ref> | create <agent-ref> --name <n> --cadence-seconds <s> [--relevance all|mentions] [--reasons read-team-channel,every-tick,live-check] [--alarm-reasons alarm:<event-type>,...] [--quiet-hours <json>] | update <template-id> --expected-revision <n> [--name <n>] [--cadence-seconds <s>] [--relevance all|mentions] [--reasons <csv>] [--alarm-reasons <csv> | --clear-alarm-reasons] [--quiet-hours <json> | --clear-quiet-hours] | delete <template-id> --expected-revision <n> [--yes]   # singular alias ticker-template; Agent managers write, future casts only, existing workers/tickers untouched; explicit revision, no fetch/retry; requested cadence (cast raises to App floor); --alarm-reasons/--clear-alarm-reasons as on `ticker` (cli#3582; ALARM REASONS column, alarmReasons in --json)
+hadron agent ticker-templates list <agent-ref> | create <agent-ref> --name <n> --cadence-seconds <s> [--relevance all|mentions] [--reasons read-team-channel,every-tick,live-check] [--alarm-reasons alarm:<event-type>,...] [--quiet-hours <json>] | update <template-id> --expected-revision <n> [--name <n>] [--cadence-seconds <s>] [--relevance all|mentions] [--reasons <csv>] [--alarm-reasons <csv> | --clear-alarm-reasons] [--quiet-hours <json> | --clear-quiet-hours] | delete <template-id> --expected-revision <n> [--yes]   # singular alias ticker-template; Agent managers write, future casts only, existing workers/tickers untouched; explicit revision, no fetch/retry; requested cadence (cast raises to App floor); --alarm-reasons/--clear-alarm-reasons as on `ticker` (cli#3582; ALARM REASONS column, alarmReasons in --json); writes from a bound worktree send the worker session, refused exit 8 (cli#3623)
 
 hadron agent clone <source> --to <org> [--name N] [--slug S]   # one server clone mutation, sent once and never retried, into an organization you administer; new PERSONAL draft with its own system-memory copy, links/imports retained; linked memories stay links. Source must be PUBLIC or managed in its own org. Text prints the returned NEW URN; --json prints the normal Agent DTO (no origin field). No install/subscription second step or manual-copy fallback. **Exit codes:** a typed refusal is a definite answer, nothing was created, so fix the cause and rerun: exit 8 for AGENT_NOT_PUBLIC and unreadable/unusable linked-memory, base or import; exit 2 for an unsupported target or encrypted content; a source-changed conflict (exit 5) carries retryable=true but is never retried for you, rerun by hand. Exit 3 is rejected credentials: nothing was created. Exit 1 with `(clone server error: …)` is a server fault whose effect on the clone is not known: verify as for exit 7 before rerunning. **UNKNOWN (exit 7, never success)** means the answer was lost, or a success reply carried no Agent (null/missing `cloneAgent`): the clone may exist. Verify before cloning again: `hadron agent list --org <org> --visibility PERSONAL` (`--org` takes the same id, slug or URN as `--to`; a new clone is a PERSONAL draft and is listed for org members); with `--name` look for that name, without it the server copies the SOURCE's name, so look for a PERSONAL agent bearing it. Refusal details are the first GraphQL error's own `code`/`reason`/`retryable` and blocker counts, positions and supplied names only (a hidden subject never gets a name); an empty-details first error yields none, never a later error's. The text suffix (stderr, human mode only) names the answer: `(clone refusal: …)`, `(clone authentication: …)` or `(clone server error: …)`, followed by the code, `reason <R>` and, when retryable is true, `retryable: rerun by hand`; each blocker then gets its own indented line, `blocker <CODE>  count <N>  "<name>" (position <P>), position <P>`, with positions as received and a quoted name only where the server supplied one. Server strings are made one-line and control-free; a name is backslash-escaped for `\` and `"` inside its quotes, and a reason containing a comma, quote or backslash is quoted the same way; parse `--json`, not this text. Requires server cloneAgent S1; older providers reject as schema skew.
 hadron team app sweep-mode [OFF|OBSERVE|APPLY] [--instruction <kind>:<ref>] (uses --app, the context, or the binding)
@@ -3373,8 +3373,15 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   (cli#3346, cli#3366).
   It sends NO `X-Hadron-Session` header, so it records no heartbeat, never
   acknowledges, never advances the watermark (`team chat mark-read` does) and
-  never makes a session live. `--json` shape (keys always present):
-  `{bootPrompt, worker:{id,urn,name,role,appId}, session:{id,startedAt,server,open,endedAt},
+  never makes a session live. **The text read is shorter than `--json` (cli#3584):**
+  the state note prints whole, so the `## Standing directions` section appears once, byte for byte
+  (`--json` still carries `standingDirections`); one `note:` line says when the state note is older than
+  the worker's `lastActiveAt` (work in between may be on no task or node; nothing is printed when the
+  note is as new, or a time is unknown); and mentions print as a count and `#first to #last` seq range
+  (`N or more` on a full page) plus `hadron team chat read --mentions-me --since <watermark> --all` (a bare `chat read` is the newest page, not the unread one), never a body, with
+  `read mark is N behind the channel head` past 500. `--json` still lists the mention items.
+  `--json` shape (keys always present):
+  `{bootPrompt, worker:{id,urn,name,role,appId,lastActiveAt}, session:{id,startedAt,server,open,endedAt},
   tasks:[{id,handle,status,priority,title,blocked,waitingOnChildren,parentTaskId}],
   tasksMore, stateNote:{urn,updatedAt,content}|null, standingDirections:string|null,
   mentions:{watermark,head,items:[chat message DTO, oldest first],more},
@@ -5481,7 +5488,10 @@ needs a host that carries it out; no host this CLI runs does (the handler was
 removed, cli#3017).
 
 `agent create|update --open-task-limit <N>` (cli#3564, hadron-server#5769,
-cor:agt:060:05) sets how many open tasks a worker of the Agent may hold at once:
+cor:agt:060:05) sets how many open tasks the platform's matcher lets one worker of the Agent hold at once.
+It bounds the matcher only: an assigner may still assign a task directly to a worker that holds others.
+It is not a cap on assignment (that rule is Proposed in cor:agt:060:05, for the
+product owner to confirm; the server schema already states it). The value is
 a whole number from 1 to 100, the server default 1 on create. Omitted sends no
 variable (preserves on update, 1 on create); an explicit value, `0` included, is
 sent as given and the CLI adds no range check, so an out-of-range value reaches
@@ -6609,13 +6619,22 @@ for server defaults. Update sends only changed field flags, requires an explicit
 with --quiet-hours. --reasons must be nonempty; quiet-hours timezone/window and
 cadence bounds are validated by the server. Delete also requires the revision
 read from that template. A mismatch is sent once and never retried or re-fetched.
-All three writes deliberately carry no bound worker-session attribution.
+From a bound worktree all three writes send the worker session (cli#3623,
+cor:agt:080:35): the worker is judged, not the person behind it, and the server
+refuses a worker managing an Agent with AGENT_MANAGEMENT_WORKER_SESSION_REFUSED
+(exit 8; it gives the same answer for a missing or unreadable target, and the CLI
+checks nothing of its own). The Agent's manager runs them outside a bound
+worktree, where no session is sent. A binding that cannot be read, is incomplete
+or names another server refuses the write with exit 2 before anything is sent;
+the binding is re-verified right before the mutation (after delete's prompt).
+SESSION_NOT_LIVE exits 5. No refusal is retried without the session. List sends
+no session.
 
 Exit 2: missing/invalid flags, BAD_USER_INPUT, TICKER_CADENCE_OUT_OF_RANGE or
 TICKER_QUIET_HOURS_INVALID. Exit 4: AGENT_NOT_FOUND (also unreadable Agent) or
 TICKER_TEMPLATE_NOT_FOUND. Exit 5: TICKER_TEMPLATE_NAME_TAKEN,
-TICKER_TEMPLATE_LIMIT_REACHED or TICKER_TEMPLATE_REVISION_MISMATCH. Exit 8:
-FORBIDDEN/caller cannot manage the Agent. Standard auth/transport errors retain exits 3/7; malformed
+TICKER_TEMPLATE_LIMIT_REACHED, TICKER_TEMPLATE_REVISION_MISMATCH or SESSION_NOT_LIVE. Exit 8:
+FORBIDDEN/caller cannot manage the Agent, or AGENT_MANAGEMENT_WORKER_SESSION_REFUSED. Standard auth/transport errors retain exits 3/7; malformed
 success payloads are errors, not fabricated success.
 
 
@@ -6894,8 +6913,9 @@ Groups resolve live.
   missing or unreadable Agent, so the CLI looks nothing up. Outside any bound
   worktree they run as the person (the Agent's manager) with no session. A
   binding that cannot be trusted (unreadable, incomplete, for another server,
-  or rewritten during `delete`'s confirmation) stops with exit 2 and
-  "nothing was sent"; it never falls back to the person. `list` and every
+  or changed during `delete`'s confirmation, either way) stops with exit 2 and
+  nothing sent; it never falls back to the person. `SESSION_NOT_LIVE` exits 5.
+  The resolver is the ticker-template writes' (cli#3623). `list` and every
   `app model-group` command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`

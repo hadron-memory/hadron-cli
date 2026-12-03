@@ -71,19 +71,31 @@ exit 8); the Agent's manager runs them outside a bound worktree. A binding that
 cannot be trusted (unreadable, incomplete or for another server) stops the
 command before anything is sent; it never falls back to your own right.`
 
-// modelGroupSender resolves, before any prompt or request, how the one mutation is sent: with
-// the bound worker session when this worktree is bound, as the person when it is not, and not at
-// all when the binding cannot be trusted. The returned function runs immediately before the
-// mutation and refuses if the binding changed in between (cli#3624).
+const (
+	modelGroupWriteSubject = "this model-group write"
+	modelGroupWriteRemedy  = "run it outside a bound worktree to act as yourself"
+)
+
+// modelGroupSender resolves, before any prompt or request, how the one mutation is sent (cli#3624,
+// cor:agt:080:35): with the bound worker session when this worktree is bound, as the person when
+// it is not, and not at all when the binding cannot be trusted. The returned function runs
+// immediately before the mutation (after delete's confirmation) and refuses if the binding changed
+// in between, in either direction. It is the ticker-template writes' resolver (agentWriteSession).
 func modelGroupSender(ctx context.Context, f *cmdutil.Factory) (func(context.Context) (context.Context, error), error) {
-	send, err := f.ResolveBoundWorkerSession(ctx)
+	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy)
 	if err != nil {
 		return nil, err
 	}
-	if send == nil {
-		return func(c context.Context) (context.Context, error) { return c, nil }, nil
+	return func(c context.Context) (context.Context, error) { return templateWriteContext(c, wctx) }, nil
+}
+
+// modelGroupWriteError maps a write's error: SESSION_NOT_LIVE keeps its conflict mapping and fixed
+// next step (as the template writes), every other code its own exit with the server code kept.
+func modelGroupWriteError(err error) error {
+	if api.OnlyErrorCodes(err, "SESSION_NOT_LIVE") {
+		return templateWriteError(err)
 	}
-	return func(c context.Context) (context.Context, error) { return send(c) }, nil
+	return api.MapErrorKeepingCode(err)
 }
 
 func newCmdAgentModelGroup(f *cmdutil.Factory) *cobra.Command {
@@ -201,7 +213,7 @@ the server returns it (lowercased).
 			}
 			resp, err := gen.SetAgentModelGroup(ctx, client, ref, args[1], list)
 			if err != nil {
-				return api.MapErrorKeepingCode(err)
+				return modelGroupWriteError(err)
 			}
 			g := resp.SetAgentModelGroup
 			if g == nil {
@@ -256,7 +268,7 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			}
 			resp, err := gen.DeleteAgentModelGroup(ctx, client, ref, name)
 			if err != nil {
-				return api.MapErrorKeepingCode(err)
+				return modelGroupWriteError(err)
 			}
 			if !resp.DeleteAgentModelGroup {
 				return exitcode.Newf(exitcode.Error, "the server did not confirm the deletion; list the Agent's groups before retrying")

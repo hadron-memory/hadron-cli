@@ -49,6 +49,15 @@ func mgHeaderServer1503(t *testing.T, responses map[string]string) (string, func
 		// cli#2421 F3: a malformed body is reported as that, not as a
 		// confusing 'unexpected operation ""'.
 		decodeErr := json.NewDecoder(r.Body).Decode(&body)
+		// The worker-session resolver reads the bound session's end once (#914), allowed for a
+		// session-bearing write: answered open and not counted among the operation calls.
+		if body.OperationName == "GetBoundSessionEnd" && decodeErr == nil {
+			if resp, ok := unstubbedDefault(body.OperationName); ok {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(resp))
+				return
+			}
+		}
 		mu.Lock()
 		calls = append(calls, mgCall1503{op: body.OperationName, session: r.Header.Get(api.SessionHeader), vars: body.Variables})
 		if decodeErr != nil {

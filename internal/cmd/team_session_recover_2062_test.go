@@ -263,10 +263,17 @@ func TestSessionRecoverTextOutput2062(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"worker: Iris", "open tasks: 1", "Fix the flaky CI build", "state note:", "standing directions (verbatim):\nNever merge.", "mentions after watermark #4: 2"} {
+	for _, want := range []string{"worker: Iris", "open tasks: 1", "Fix the flaky CI build", "state note:", "## Standing directions\nNever merge.\nAsk Wolfgang first.", "mentions after watermark #4: 2 (#5 to #7)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q:\n%s", want, out)
 		}
+	}
+	// cli#3584 items 3 and 4: no mention body, and each direction once.
+	if strings.Contains(out, "(verbatim)") || strings.Count(out, "Never merge.") != 1 {
+		t.Errorf("the standing directions must print once, inside the note:\n%s", out)
+	}
+	if strings.Contains(out, "[5] ") || strings.Contains(out, "Iris: m5") {
+		t.Errorf("a mention body was printed:\n%s", out)
 	}
 }
 
@@ -285,5 +292,42 @@ func TestSessionRecoverStateNoteFailureIsLoud2062(t *testing.T) {
 		if len(dto.Unavailable) != 1 || dto.Unavailable[0].Section != "stateNote" {
 			t.Errorf("%s failing: unavailable = %+v, want stateNote", op, dto.Unavailable)
 		}
+	}
+}
+
+// cli#3584 item 2, end to end (blind P3): the worker response's lastActiveAt reaches the text line and the JSON, and
+// an absent one is an explicit null with no line.
+func TestSessionRecoverCarriesLastActiveAt3584(t *testing.T) {
+	r := recoverResponses2062()
+	r["RecoverWorker"] = strings.Replace(r["RecoverWorker"], `"memoryId":"mw1"`, `"memoryId":"mw1","lastActiveAt":"2026-11-15T12:00:00Z"`, 1)
+	out, _, err := runRecover2062(t, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "before your last recorded activity at 2026-11-15T12:00:00Z") {
+		t.Errorf("the note (09:00Z) is older than the activity (12:00Z):\n%s", out)
+	}
+	jout, _, err := runRecover2062(t, r, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dto struct {
+		Worker map[string]any `json:"worker"`
+	}
+	if err := json.Unmarshal([]byte(jout), &dto); err != nil || dto.Worker["lastActiveAt"] != "2026-11-15T12:00:00Z" {
+		t.Errorf("worker.lastActiveAt = %v (%v)", dto.Worker["lastActiveAt"], err)
+	}
+	none, _, err := runRecover2062(t, recoverResponses2062(), "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d2 struct {
+		Worker map[string]any `json:"worker"`
+	}
+	if err := json.Unmarshal([]byte(none), &d2); err != nil {
+		t.Fatalf("not JSON: %v", err)
+	}
+	if v, ok := d2.Worker["lastActiveAt"]; !ok || v != nil {
+		t.Errorf("an absent lastActiveAt must be an explicit null, got %v (present=%v)", v, ok)
 	}
 }

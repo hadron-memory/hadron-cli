@@ -72,13 +72,6 @@ type Factory struct {
 	// exists the strict rules apply.
 	WorkerSessionIfBound func(ctx context.Context, targetApps ...string) (WorkerWriteContext, error)
 
-	// BoundWorkerSession is installed by the root (cli#3624). The resolver for an Agent-management
-	// write that the server judges as the bound worker (cor:agt:080:35): an unbound worktree
-	// returns a nil WorkerWriteContext (send as the person), a usable binding returns the guard
-	// that attaches its session to the one mutation, and an unusable one is an error (exit 2,
-	// nothing sent), never a fallback to the person. No --app comparison.
-	BoundWorkerSession func(ctx context.Context) (WorkerWriteContext, error)
-
 	// NoteApprovingAsPerson is installed by the root (cli#1843). An approval on
 	// the default path calls it just before its mutation: from a worktree bound
 	// to a worker session it prints one stderr note (once per run) that the
@@ -346,13 +339,14 @@ func (f *Factory) ResolveWorkerSessionIfBound(ctx context.Context, targetApps ..
 	return f.WorkerSessionIfBound(ctx, targetApps...)
 }
 
-// ResolveBoundWorkerSession resolves the session an Agent-management write sends, if this
-// worktree is bound (nil when it is not). See BoundWorkerSession.
-func (f *Factory) ResolveBoundWorkerSession(ctx context.Context) (WorkerWriteContext, error) {
-	if f.BoundWorkerSession == nil {
-		return nil, nil
-	}
-	return f.BoundWorkerSession(ctx)
+// ResolveWorkerSessionIfBoundFor is ResolveWorkerSessionIfBound for a write
+// that has no --as-worker flag (cli#3623): subject names the write in the
+// resolver's refusals, and remedy says how to make it as yourself instead.
+// Only the wording differs; the rules are the same.
+func (f *Factory) ResolveWorkerSessionIfBoundFor(ctx context.Context, subject, remedy string, targetApps ...string) (WorkerWriteContext, error) {
+	ctx = context.WithValue(ctx, workerWriteDiagnosticFlagKey{}, subject)
+	ctx = context.WithValue(ctx, workerWriteRemedyKey{}, remedy)
+	return f.ResolveWorkerSessionIfBound(ctx, targetApps...)
 }
 
 func (f *Factory) ResolveWorkerWrite(ctx context.Context, targetApps ...string) (WorkerWriteContext, error) {
@@ -374,8 +368,26 @@ func (f *Factory) ResolveWorkerWriteForFlag(ctx context.Context, flag string, ta
 // WorkerWriteDiagnosticFlag is captured by the strict resolver for its errors.
 // Existing --as-worker callers retain their exact default wording.
 func WorkerWriteDiagnosticFlag(ctx context.Context) string {
-	if flag, ok := ctx.Value(workerWriteDiagnosticFlagKey{}).(string); ok && flag != "" {
+	if flag, ok := WorkerWriteSubject(ctx); ok {
 		return flag
 	}
 	return "--as-worker"
+}
+
+// WorkerWriteSubject is the wording a caller set for the write, if any.
+func WorkerWriteSubject(ctx context.Context) (string, bool) {
+	flag, ok := ctx.Value(workerWriteDiagnosticFlagKey{}).(string)
+	return flag, ok && flag != ""
+}
+
+// workerWriteRemedyKey carries display wording only, never authority.
+type workerWriteRemedyKey struct{}
+
+// WorkerWriteRemedy is how the resolver's refusals tell the caller to act as
+// themselves: dropping the flag, unless the caller named another way.
+func WorkerWriteRemedy(ctx context.Context) string {
+	if remedy, ok := ctx.Value(workerWriteRemedyKey{}).(string); ok && remedy != "" {
+		return remedy
+	}
+	return "drop " + WorkerWriteDiagnosticFlag(ctx) + " to act as yourself"
 }

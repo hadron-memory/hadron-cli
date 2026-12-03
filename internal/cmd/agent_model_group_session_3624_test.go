@@ -167,13 +167,12 @@ func TestModelGroupWritesFailClosedOnAnUnusableBinding3624(t *testing.T) {
 			})
 		}
 		t.Run(w.name+"/not-live", func(t *testing.T) {
-			// The server's own refusal of a session it will not accept: passed through as the
-			// error it is, after exactly one request and with no retry as the person. (The CLI
-			// has no Agent-write mapping of this code to pin an exit for; that is the server's
-			// matter, cor:aut:020:02.)
+			// The server's refusal of a session it will not accept keeps the conflict mapping the
+			// other session-bearing commands give it (exit 5), after exactly one request and with
+			// no retry as the person.
 			calls, _, code, _ := mg3624Run(t, "ok", map[string]string{w.op: mg3624Err("SESSION_NOT_LIVE")}, w.args...)
-			if code == 0 {
-				t.Fatal("a refused session must not read as success")
+			if code != exitcode.Conflict {
+				t.Fatalf("exit %d, want %d (SESSION_NOT_LIVE keeps its conflict mapping)", code, exitcode.Conflict)
 			}
 			if len(calls) != 1 {
 				t.Fatalf("want one request and no fallback, got %v", calls)
@@ -273,17 +272,19 @@ func (r *swapOnRead3624) Read(p []byte) (int, error) {
 func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 	del := mg3624Writes()[1]
 	args := []string{"agent", "model-group", "delete", mg3624Agent, "g1"}
-	run := func(t *testing.T, answers string, swap func(dir string)) ([]attnCall, int) {
+	run := func(t *testing.T, bound bool, answers string, swap func(dir, server string)) ([]attnCall, int) {
 		t.Helper()
 		srv, calls := attnServer(t, map[string]string{del.op: del.ok})
 		dir := teamGitDir(t)
-		if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
-			t.Fatal(err)
+		if bound {
+			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			setTeamBindingServer(t, srv.URL)
 		}
-		setTeamBindingServer(t, srv.URL)
 		f, _, _ := testFactoryTTY(t, answers)
 		if swap != nil {
-			f.IOStreams.In = &swapOnRead3624{swap: func() { swap(dir) }}
+			f.IOStreams.In = &swapOnRead3624{swap: func() { swap(dir, srv.URL) }}
 		}
 		root := NewRootCmd(f)
 		root.SetArgs(append(append([]string{}, args...), "--server", srv.URL))
@@ -294,12 +295,12 @@ func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 		return *calls, code
 	}
 	t.Run("declined", func(t *testing.T) {
-		if calls, code := run(t, "n\n", nil); code == 0 || len(calls) != 0 {
+		if calls, code := run(t, true, "n\n", nil); code == 0 || len(calls) != 0 {
 			t.Fatalf("a declined prompt: exit %d with %d request(s), want a stop and none", code, len(calls))
 		}
 	})
 	t.Run("rebound during the prompt", func(t *testing.T) {
-		calls, code := run(t, "", func(dir string) {
+		calls, code := run(t, true, "", func(dir, _ string) {
 			b, _ := os.ReadFile(filepath.Join(dir, "hadron-team-session.json"))
 			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(strings.Replace(string(b), `"s-new"`, `"s-other"`, 1)), 0o600); err != nil {
 				t.Fatal(err)
@@ -307,6 +308,19 @@ func TestModelGroupDeleteConfirmationGapIsGuarded3624(t *testing.T) {
 		})
 		if code == 0 || len(calls) != 0 {
 			t.Fatalf("a binding swapped during the prompt: exit %d with %d request(s), want a refusal and none", code, len(calls))
+		}
+	})
+	// Unbound when the command began, a worker's worktree by the time the prompt is answered: the
+	// person's delete must not go out of it.
+	t.Run("bound during the prompt", func(t *testing.T) {
+		calls, code := run(t, false, "", func(dir, server string) {
+			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			setTeamBindingServer(t, server)
+		})
+		if code == 0 || len(calls) != 0 {
+			t.Fatalf("a worktree bound during the prompt: exit %d with %d request(s), want a refusal and none", code, len(calls))
 		}
 	})
 }
