@@ -141,9 +141,13 @@ func initViaMemory(cmd *cobra.Command, f *cmdutil.Factory, client graphql.Client
 }
 
 // sharedMemoryStatus pre-reads the App's canonical shared memory — the
-// memory the convergence writes to — for the three-value status contract. A
-// null sharedMemory IS the answer: nothing declared (the server provisions
-// on write).
+// memory the convergence writes to — for the three-value status contract. For
+// a caller who sees the App's full projection, a null sharedMemory IS the
+// answer: nothing declared (the server provisions on write). For a plain
+// member the null is "withheld" (hadron-server#5661/#5952) and says nothing
+// about the App, so it stops here: converging would write as if the App had
+// none (cor:dmo:050:02). availableMemberRoles, null only when withheld, tells
+// the two nulls apart.
 func sharedMemoryStatus(ctx context.Context, client graphql.Client, appRef string) (declared bool, preID, preURN string, err error) {
 	pre, err := gen.GetAppSharedMemory(ctx, client, appRef)
 	if err != nil {
@@ -151,6 +155,9 @@ func sharedMemoryStatus(ctx context.Context, client graphql.Client, appRef strin
 	}
 	if pre.App == nil {
 		return false, "", "", exitcode.Newf(exitcode.NotFound, "App not found (the ref given is not shown)")
+	}
+	if pre.App.SharedMemory == nil && pre.App.AvailableMemberRoles == nil {
+		return false, "", "", exitcode.Newf(exitcode.Forbidden, "the App's team shared memory is %s from you (a plain member does not see it), so nothing was converged; ask the App's manager to run this", output.Withheld)
 	}
 	if pre.App.SharedMemory == nil {
 		return false, "", "", nil

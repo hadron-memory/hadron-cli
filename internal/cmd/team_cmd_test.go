@@ -4413,7 +4413,7 @@ func TestTeamInitAppPath(t *testing.T) {
 	// An App with NO shared memory yet: nothing declared by definition ⇒
 	// status created, and the target is read back from the response.
 	gql2, _ := captureGraphQL(t, map[string]string{
-		"GetAppSharedMemory": `{"data":{"app":{"id":"capp100000000000000000000","sharedMemory":null}}}`,
+		"GetAppSharedMemory": `{"data":{"app":{"id":"capp100000000000000000000","availableMemberRoles":[],"sharedMemory":null}}}`,
 		"UpdateTeamCollections": `{"data":{"updateTeamCollections":{"memoryId":"m9",
 			"collections":["worklog"],"changed":true}}}`,
 		"GetMemory": `{"data":{"memory":{"id":"m9","urn":"hrn:mem:acme.com:eng-team","name":"Eng Team",

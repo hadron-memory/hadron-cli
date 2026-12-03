@@ -28,11 +28,13 @@ func TestSweepPassIsExemptFromTheApplySweepModeRefusal2652(t *testing.T) {
 // read, cli#3020), and a refused apply never gets that far. A mode the server
 // does not report fails closed with its own message whatever shape "not
 // reported" takes on the wire, however the client decodes it: an empty string,
-// null, a missing field or an unknown value (refused naming it); an App the
+// null or a missing field (withheld, cli#3481) or an unknown value (refused naming it); an App the
 // read cannot find is its own refusal (cli#3020).
 func TestRunHostUpReadsTheSweepModeOnlyForAManualApply2652(t *testing.T) {
 	manual := hostUpOptions{host: "h1", apply: true, readyChecked: true, lockHeld: true, orcaBin: "/nonexistent/fixture-orca", timeout: time.Second}
 	const notReported = "sweep mode is not reported, so --apply is refused and nothing issued"
+	// cli#3481: null (or a missing field) is "withheld from this caller", never a mode.
+	const withheld = "sweep mode is withheld, so --apply is refused and nothing issued"
 	for _, tc := range []struct {
 		name        string
 		opts        hostUpOptions
@@ -45,8 +47,8 @@ func TestRunHostUpReadsTheSweepModeOnlyForAManualApply2652(t *testing.T) {
 		{"sweep timer", sweepHostUpOptions("h1", "", "/nonexistent/fixture-orca", "", true, time.Now()), `{"sweepMode":"OFF"}`, 0, 1, 0, ""},
 		{"manual apply", manual, `{"sweepMode":"OFF"}`, 1, 0, exitcode.Conflict, "sweep mode is OFF"},
 		{"manual apply, mode empty", manual, `{"sweepMode":""}`, 1, 0, exitcode.Conflict, notReported},
-		{"manual apply, mode null", manual, `{"sweepMode":null}`, 1, 0, exitcode.Conflict, notReported},
-		{"manual apply, mode field missing", manual, `{}`, 1, 0, exitcode.Conflict, notReported},
+		{"manual apply, mode null", manual, `{"sweepMode":null}`, 1, 0, exitcode.Conflict, withheld},
+		{"manual apply, mode field missing", manual, `{}`, 1, 0, exitcode.Conflict, withheld},
 		{"manual apply, unknown mode", manual, `{"sweepMode":"BOGUS"}`, 1, 0, exitcode.Conflict, "sweep mode is BOGUS, so --apply is refused"},
 		{"manual apply, App not found", manual, `null`, 1, 0, exitcode.NotFound, "could not read the App's sweep mode (App not found)"},
 	} {
