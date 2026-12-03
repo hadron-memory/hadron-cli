@@ -314,7 +314,7 @@ func mapError(err error) error {
 	// the code kept on the error so every command's --json carries serverCode.
 	// cli#3603: a validation-shaped 5xx is the server failing and keeps its
 	// exit 1 even when the envelope also carries this code.
-	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") && !(FromNon200Envelope(err) && validationShaped(err)) {
+	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") && (!FromNon200Envelope(err) || !validationShaped(err)) {
 		return WithCode(exitcode.New(codeForExtension("FEDERATION_NOT_SUPPORTED"), &serverError{msg: FederatedRefsNotSupported, err: err}), "FEDERATION_NOT_SUPPORTED")
 	}
 
