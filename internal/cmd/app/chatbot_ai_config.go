@@ -55,7 +55,8 @@ type chatbotPinDTO struct {
 // readChatbotPin reads App.chatbotAiConfigId in its own operation so a server
 // that predates #3957 still serves `app get`: with tolerateOldServer only that
 // documented capability absence (every error a validation error on chatbotAiConfigId or on
-// the availableMemberRoles projection probe, which a server that lacks the one also lacks)
+// the availableMemberRoles projection probe, which a server that lacks the one also lacks;
+// the rejected-field position only, so a `Did you mean "availableMemberRoles"?` suggestion on an unrelated rejection is not read as one, cli#3635)
 // comes back as nil. The explicit `chatbot-ai-config get` passes false: it must
 // not claim a selection is unset when the capability was never read. A null App
 // is NotFound for both, never an unset pin.
@@ -66,7 +67,7 @@ type chatbotPinDTO struct {
 func readChatbotPin(ctx context.Context, client graphql.Client, ref string, tolerateOldServer bool) (*string, bool, error) {
 	resp, err := gen.GetAppChatbotAiConfig(ctx, client, ref)
 	if err != nil {
-		if tolerateOldServer && api.IsGraphQLValidationOnlyFor(err, "chatbotAiConfigId", "availableMemberRoles") {
+		if tolerateOldServer && api.IsFrameworkValidationOnlyFor(err, "chatbotAiConfigId", "availableMemberRoles") {
 			return nil, false, nil
 		}
 		return nil, false, api.MapErrorKeepingCode(err)
