@@ -29,6 +29,9 @@ func TestMemorySyncPull60(t *testing.T) {
 		{"never", nil, nil, false, "none"},
 		{"kind", sp(strings.Replace(partialReport(), "protected", "new_kind", 1)), sp(syncedAt), false, "unavailable"},
 		{"code", sp(strings.Replace(partialReport(), "PROTECTED_LOC", "NEW_CODE", 1)), sp(syncedAt), false, "unavailable"},
+		// cli#3629: the renamed code reads, the retired one does not (no alias).
+		{"protected question", sp(strings.Replace(partialReport(), "PROTECTED_LOC", "PROTECTED_QUESTION", 1)), sp(syncedAt), false, "recorded"},
+		{"legacy protected decision", sp(strings.Replace(partialReport(), "PROTECTED_LOC", "PROTECTED_DECISION", 1)), sp(syncedAt), false, "unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, asJSON := range []bool{false, true} {
@@ -76,6 +79,9 @@ func TestMemorySyncPull60(t *testing.T) {
 								t.Fatalf("missing %s: %s", s, out)
 							}
 						}
+					}
+					if tc.name == "protected question" && !strings.Contains(out.String(), "PROTECTED_QUESTION") {
+						t.Fatalf("the entry is not listed: %s", out)
 					}
 					if !tc.clean && strings.Contains(out.String(), "clean sync") {
 						t.Fatal(out)

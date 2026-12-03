@@ -116,7 +116,11 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 	return rep, syncReportRecorded
 }
 
-// Human labels and closed per-kind vocabulary (cor:int:010:01). Each version
+// Human labels and closed per-kind vocabulary (cor:int:010:01). The protected
+// codes are PROTECTED_LOC, PROTECTED_COMMENT, PROTECTED_BOOT_PROMPT and
+// PROTECTED_QUESTION; PROTECTED_DECISION was renamed with the Questions epic
+// (hadron-server#4425, clean break, no alias; hadron-cli#3629), so a report that
+// still carries it reads unavailable, never clean, until the next sync. Each version
 // is the previous one plus its additions: version 2 adds the reviewed
 // attestation kind (hadron-server#3612); version 3 adds the `oversize` kind
 // and the OWNER_LIMIT_REACHED report code (hadron-server#5154); version 4 adds
@@ -137,7 +141,7 @@ var (
 		"reserved_key":         "reserved key",
 	}
 	syncEntryCodesV1 = map[string]map[string]bool{
-		"protected":            {"PROTECTED_LOC": true, "PROTECTED_COMMENT": true, "PROTECTED_BOOT_PROMPT": true, "PROTECTED_DECISION": true},
+		"protected":            {"PROTECTED_LOC": true, "PROTECTED_COMMENT": true, "PROTECTED_BOOT_PROMPT": true, "PROTECTED_QUESTION": true},
 		"object_type_rejected": {"OBJECT_TYPE_REJECTED": true},
 		"undeclared_role":      {"ROLE_NOT_DECLARED": true},
 		"invalid_include":      {"INVALID_INCLUDE": true, "INCLUDE_CYCLE": true, "INCLUDE_TARGET_UNAVAILABLE": true},
