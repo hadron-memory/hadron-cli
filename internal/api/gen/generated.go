@@ -43890,6 +43890,293 @@ func (v *CreateAgentWithLifecycleSlugResponse) GetCreateAgent() *CreateAgentWith
 	return v.CreateAgent
 }
 
+// CreateAgentWithOpenTaskLimitCreateAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type CreateAgentWithOpenTaskLimitCreateAgent struct {
+	AgentFields `json:"-"`
+	// #4224 (S3 of #4229): how long this Agent's workers run. LONG_LIVED (default): a worker's process should always run. SHORT_LIVED: only while the worker is the assignee of a pending or started task, one waiting on its child tasks included. Read by hostDesiredState at each call; changing it moves no session or process by itself. #4223 (hrn:node:hadronmemory.com:specs:cor:agt:050:10, Proposed there): for a SHORT_LIVED Agent's worker a task's closeSessionWhenDone is not read; the worker is asked to end its session when the last pending or started task assigned to it finishes or is cancelled, never while another is open, and no context reset is requested (resetContextAfterTask is not read). A worker marked leave-alone keeps the ordinary rule. Set by whoever manages the Agent, like usesTasks.
+	Lifecycle AgentLifecycle `json:"lifecycle"`
+	// #4225 (S4b of #4229; hrn:node:hadronmemory.com:specs:cor:agt:050:27 part 12, Proposed; G4): the context size, in tokens,
+	// above which a worker of this LONG_LIVED Agent whose host reports it idle at an empty prompt is reset (one
+	// worker.reset-context, at most one an hour per worker). Null (the default) is no cap. A busy worker is never reset
+	// for it, and a SHORT_LIVED Agent's workers ignore it. Set by whoever manages the Agent.
+	ContextCap *int `json:"contextCap"`
+	// How many pending or started tasks the platform's matcher lets one worker of this Agent hold (free for work,
+	// hrn:node:hadronmemory.com:specs:cor:agt:060:05). 1 (the default): a worker that holds any open task is given no
+	// other. A higher value lets the matcher assign while the worker holds fewer open tasks than this. It bounds the
+	// matcher only: an assigner may still assign a task directly to a worker that holds others. A whole number from 1
+	// to 100. Set by whoever manages the Agent, like usesTasks.
+	OpenTaskLimit int `json:"openTaskLimit"`
+}
+
+// GetLifecycle returns CreateAgentWithOpenTaskLimitCreateAgent.Lifecycle, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetLifecycle() AgentLifecycle { return v.Lifecycle }
+
+// GetContextCap returns CreateAgentWithOpenTaskLimitCreateAgent.ContextCap, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetContextCap() *int { return v.ContextCap }
+
+// GetOpenTaskLimit returns CreateAgentWithOpenTaskLimitCreateAgent.OpenTaskLimit, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetOpenTaskLimit() int { return v.OpenTaskLimit }
+
+// GetId returns CreateAgentWithOpenTaskLimitCreateAgent.Id, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetId() string { return v.AgentFields.Id }
+
+// GetUrn returns CreateAgentWithOpenTaskLimitCreateAgent.Urn, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetUrn() string { return v.AgentFields.Urn }
+
+// GetName returns CreateAgentWithOpenTaskLimitCreateAgent.Name, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetName() string { return v.AgentFields.Name }
+
+// GetDescription returns CreateAgentWithOpenTaskLimitCreateAgent.Description, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetDescription() *string {
+	return v.AgentFields.Description
+}
+
+// GetType returns CreateAgentWithOpenTaskLimitCreateAgent.Type, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetType() AgentType { return v.AgentFields.Type }
+
+// GetVisibility returns CreateAgentWithOpenTaskLimitCreateAgent.Visibility, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetVisibility() AgentVisibility {
+	return v.AgentFields.Visibility
+}
+
+// GetOrganizationId returns CreateAgentWithOpenTaskLimitCreateAgent.OrganizationId, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetOrganizationId() *string {
+	return v.AgentFields.OrganizationId
+}
+
+// GetSurfaces returns CreateAgentWithOpenTaskLimitCreateAgent.Surfaces, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetSurfaces() []string {
+	return v.AgentFields.Surfaces
+}
+
+// GetSystemMemoryId returns CreateAgentWithOpenTaskLimitCreateAgent.SystemMemoryId, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetSystemMemoryId() *string {
+	return v.AgentFields.SystemMemoryId
+}
+
+// GetTasksIndexRef returns CreateAgentWithOpenTaskLimitCreateAgent.TasksIndexRef, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetTasksIndexRef() *string {
+	return v.AgentFields.TasksIndexRef
+}
+
+// GetProcessesIndexRef returns CreateAgentWithOpenTaskLimitCreateAgent.ProcessesIndexRef, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetProcessesIndexRef() *string {
+	return v.AgentFields.ProcessesIndexRef
+}
+
+// GetExtendsAgentId returns CreateAgentWithOpenTaskLimitCreateAgent.ExtendsAgentId, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetExtendsAgentId() *string {
+	return v.AgentFields.ExtendsAgentId
+}
+
+// GetBootPromptRef returns CreateAgentWithOpenTaskLimitCreateAgent.BootPromptRef, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetBootPromptRef() *string {
+	return v.AgentFields.BootPromptRef
+}
+
+// GetBootPromptTargetDeleted returns CreateAgentWithOpenTaskLimitCreateAgent.BootPromptTargetDeleted, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetBootPromptTargetDeleted() *bool {
+	return v.AgentFields.BootPromptTargetDeleted
+}
+
+// GetAiProvider returns CreateAgentWithOpenTaskLimitCreateAgent.AiProvider, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetAiProvider() *string {
+	return v.AgentFields.AiProvider
+}
+
+// GetAiModel returns CreateAgentWithOpenTaskLimitCreateAgent.AiModel, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetAiModel() *string { return v.AgentFields.AiModel }
+
+// GetHasAiApiKey returns CreateAgentWithOpenTaskLimitCreateAgent.HasAiApiKey, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetHasAiApiKey() bool {
+	return v.AgentFields.HasAiApiKey
+}
+
+// GetPersonaRole returns CreateAgentWithOpenTaskLimitCreateAgent.PersonaRole, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetPersonaRole() *string {
+	return v.AgentFields.PersonaRole
+}
+
+// GetUsesTasks returns CreateAgentWithOpenTaskLimitCreateAgent.UsesTasks, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetUsesTasks() bool { return v.AgentFields.UsesTasks }
+
+// GetResetContextAfterTask returns CreateAgentWithOpenTaskLimitCreateAgent.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetResetContextAfterTask() bool {
+	return v.AgentFields.ResetContextAfterTask
+}
+
+// GetListedOnMarketplace returns CreateAgentWithOpenTaskLimitCreateAgent.ListedOnMarketplace, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetListedOnMarketplace() bool {
+	return v.AgentFields.ListedOnMarketplace
+}
+
+// GetRegisterDefaults returns CreateAgentWithOpenTaskLimitCreateAgent.RegisterDefaults, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetRegisterDefaults() *AgentFieldsRegisterDefaults {
+	return v.AgentFields.RegisterDefaults
+}
+
+// GetInstallationPolicy returns CreateAgentWithOpenTaskLimitCreateAgent.InstallationPolicy, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetInstallationPolicy() *AgentFieldsInstallationPolicy {
+	return v.AgentFields.InstallationPolicy
+}
+
+// GetCreatedAt returns CreateAgentWithOpenTaskLimitCreateAgent.CreatedAt, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) GetCreatedAt() string {
+	return v.AgentFields.CreatedAt
+}
+
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CreateAgentWithOpenTaskLimitCreateAgent
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CreateAgentWithOpenTaskLimitCreateAgent = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCreateAgentWithOpenTaskLimitCreateAgent struct {
+	Lifecycle AgentLifecycle `json:"lifecycle"`
+
+	ContextCap *int `json:"contextCap"`
+
+	OpenTaskLimit int `json:"openTaskLimit"`
+
+	Id string `json:"id"`
+
+	Urn string `json:"urn"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	Type AgentType `json:"type"`
+
+	Visibility AgentVisibility `json:"visibility"`
+
+	OrganizationId *string `json:"organizationId"`
+
+	Surfaces []string `json:"surfaces"`
+
+	SystemMemoryId *string `json:"systemMemoryId"`
+
+	TasksIndexRef *string `json:"tasksIndexRef"`
+
+	ProcessesIndexRef *string `json:"processesIndexRef"`
+
+	ExtendsAgentId *string `json:"extendsAgentId"`
+
+	BootPromptRef *string `json:"bootPromptRef"`
+
+	BootPromptTargetDeleted *bool `json:"bootPromptTargetDeleted"`
+
+	AiProvider *string `json:"aiProvider"`
+
+	AiModel *string `json:"aiModel"`
+
+	HasAiApiKey bool `json:"hasAiApiKey"`
+
+	PersonaRole *string `json:"personaRole"`
+
+	UsesTasks bool `json:"usesTasks"`
+
+	ResetContextAfterTask bool `json:"resetContextAfterTask"`
+
+	ListedOnMarketplace bool `json:"listedOnMarketplace"`
+
+	RegisterDefaults *AgentFieldsRegisterDefaults `json:"registerDefaults"`
+
+	InstallationPolicy *AgentFieldsInstallationPolicy `json:"installationPolicy"`
+
+	CreatedAt string `json:"createdAt"`
+}
+
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CreateAgentWithOpenTaskLimitCreateAgent) __premarshalJSON() (*__premarshalCreateAgentWithOpenTaskLimitCreateAgent, error) {
+	var retval __premarshalCreateAgentWithOpenTaskLimitCreateAgent
+
+	retval.Lifecycle = v.Lifecycle
+	retval.ContextCap = v.ContextCap
+	retval.OpenTaskLimit = v.OpenTaskLimit
+	retval.Id = v.AgentFields.Id
+	retval.Urn = v.AgentFields.Urn
+	retval.Name = v.AgentFields.Name
+	retval.Description = v.AgentFields.Description
+	retval.Type = v.AgentFields.Type
+	retval.Visibility = v.AgentFields.Visibility
+	retval.OrganizationId = v.AgentFields.OrganizationId
+	retval.Surfaces = v.AgentFields.Surfaces
+	retval.SystemMemoryId = v.AgentFields.SystemMemoryId
+	retval.TasksIndexRef = v.AgentFields.TasksIndexRef
+	retval.ProcessesIndexRef = v.AgentFields.ProcessesIndexRef
+	retval.ExtendsAgentId = v.AgentFields.ExtendsAgentId
+	retval.BootPromptRef = v.AgentFields.BootPromptRef
+	retval.BootPromptTargetDeleted = v.AgentFields.BootPromptTargetDeleted
+	retval.AiProvider = v.AgentFields.AiProvider
+	retval.AiModel = v.AgentFields.AiModel
+	retval.HasAiApiKey = v.AgentFields.HasAiApiKey
+	retval.PersonaRole = v.AgentFields.PersonaRole
+	retval.UsesTasks = v.AgentFields.UsesTasks
+	retval.ResetContextAfterTask = v.AgentFields.ResetContextAfterTask
+	retval.ListedOnMarketplace = v.AgentFields.ListedOnMarketplace
+	retval.RegisterDefaults = v.AgentFields.RegisterDefaults
+	retval.InstallationPolicy = v.AgentFields.InstallationPolicy
+	retval.CreatedAt = v.AgentFields.CreatedAt
+	return &retval, nil
+}
+
+// CreateAgentWithOpenTaskLimitResponse is returned by CreateAgentWithOpenTaskLimit on success.
+type CreateAgentWithOpenTaskLimitResponse struct {
+	// Create an agent. Provide orgRef to create an ORG-owned agent (requires org
+	// ADMIN); OMIT orgRef to create a USER-OWNED agent owned by the caller — its
+	// URN is rooted on the caller's bare handle (hrn:agent:<handle>:<slug>, grammar
+	// v2 — no @ sigil) and its system memory is user-owned too. Exactly one owner
+	// (org XOR user).
+	//
+	// personaRole is the persona dressing (hrn:node:hadronmemory.com:specs:cor:agt:020:01), the reusable role.
+	// A new Agent has no boot prompt: write its boot:source, compile it and
+	// approve the compiled revision (hrn:node:hadronmemory.com:specs:cor:agt:040:10,
+	// hrn:node:hadronmemory.com:specs:cor:agt:040:12). The NAMED identity is a
+	// Worker, cast with castWorker; names never live on agents.
+	//
+	// orgRef accepts the org's ID or URN; an empty orgRef is BAD_USER_INPUT. An empty
+	// systemMemoryRef means none (a system memory is provisioned).
+	CreateAgent *CreateAgentWithOpenTaskLimitCreateAgent `json:"createAgent"`
+}
+
+// GetCreateAgent returns CreateAgentWithOpenTaskLimitResponse.CreateAgent, and is useful for accessing the field via an interface.
+func (v *CreateAgentWithOpenTaskLimitResponse) GetCreateAgent() *CreateAgentWithOpenTaskLimitCreateAgent {
+	return v.CreateAgent
+}
+
 // CreateAiServiceConfigCreateAiServiceConfig includes the requested fields of the GraphQL type AiServiceConfig.
 // The GraphQL type's documentation follows.
 //
@@ -56831,6 +57118,43 @@ type GetAgentLifecycleResponse struct {
 
 // GetAgent returns GetAgentLifecycleResponse.Agent, and is useful for accessing the field via an interface.
 func (v *GetAgentLifecycleResponse) GetAgent() *GetAgentLifecycleAgent { return v.Agent }
+
+// GetAgentOpenTaskLimitAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type GetAgentOpenTaskLimitAgent struct {
+	Id string `json:"id"`
+	// How many pending or started tasks the platform's matcher lets one worker of this Agent hold (free for work,
+	// hrn:node:hadronmemory.com:specs:cor:agt:060:05). 1 (the default): a worker that holds any open task is given no
+	// other. A higher value lets the matcher assign while the worker holds fewer open tasks than this. It bounds the
+	// matcher only: an assigner may still assign a task directly to a worker that holds others. A whole number from 1
+	// to 100. Set by whoever manages the Agent, like usesTasks.
+	OpenTaskLimit int `json:"openTaskLimit"`
+}
+
+// GetId returns GetAgentOpenTaskLimitAgent.Id, and is useful for accessing the field via an interface.
+func (v *GetAgentOpenTaskLimitAgent) GetId() string { return v.Id }
+
+// GetOpenTaskLimit returns GetAgentOpenTaskLimitAgent.OpenTaskLimit, and is useful for accessing the field via an interface.
+func (v *GetAgentOpenTaskLimitAgent) GetOpenTaskLimit() int { return v.OpenTaskLimit }
+
+// GetAgentOpenTaskLimitResponse is returned by GetAgentOpenTaskLimit on success.
+type GetAgentOpenTaskLimitResponse struct {
+	// The uniform single-agent read. Uses the shared Agent read gate, including
+	// PUBLIC visibility and owner-aware access to user-owned Agents. An absent
+	// or unreadable Agent returns null; malformed or under-qualified refs remain
+	// input errors. Nested fields keep their own exposure gates.
+	//
+	// 'ref' accepts the entity's ID or URN.
+	Agent *GetAgentOpenTaskLimitAgent `json:"agent"`
+}
+
+// GetAgent returns GetAgentOpenTaskLimitResponse.Agent, and is useful for accessing the field via an interface.
+func (v *GetAgentOpenTaskLimitResponse) GetAgent() *GetAgentOpenTaskLimitAgent { return v.Agent }
 
 // GetAgentResponse is returned by GetAgent on success.
 type GetAgentResponse struct {
@@ -128135,6 +128459,287 @@ func (v *UpdateAgentWithLifecycleUpdateAgent) __premarshalJSON() (*__premarshalU
 	return &retval, nil
 }
 
+// UpdateAgentWithOpenTaskLimitResponse is returned by UpdateAgentWithOpenTaskLimit on success.
+type UpdateAgentWithOpenTaskLimitResponse struct {
+	// Update an Agent.
+	//
+	// urn renames the slug (org-owned agents only). personaRole is normalized
+	// (explicit null or blank clears, omitted preserves). Worker castings
+	// referencing this agent are unaffected —
+	// the named identity lives on the Worker.
+	//
+	// Accepts the entity's ID or URN.
+	UpdateAgent *UpdateAgentWithOpenTaskLimitUpdateAgent `json:"updateAgent"`
+}
+
+// GetUpdateAgent returns UpdateAgentWithOpenTaskLimitResponse.UpdateAgent, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitResponse) GetUpdateAgent() *UpdateAgentWithOpenTaskLimitUpdateAgent {
+	return v.UpdateAgent
+}
+
+// UpdateAgentWithOpenTaskLimitUpdateAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type UpdateAgentWithOpenTaskLimitUpdateAgent struct {
+	AgentFields `json:"-"`
+	// #4224 (S3 of #4229): how long this Agent's workers run. LONG_LIVED (default): a worker's process should always run. SHORT_LIVED: only while the worker is the assignee of a pending or started task, one waiting on its child tasks included. Read by hostDesiredState at each call; changing it moves no session or process by itself. #4223 (hrn:node:hadronmemory.com:specs:cor:agt:050:10, Proposed there): for a SHORT_LIVED Agent's worker a task's closeSessionWhenDone is not read; the worker is asked to end its session when the last pending or started task assigned to it finishes or is cancelled, never while another is open, and no context reset is requested (resetContextAfterTask is not read). A worker marked leave-alone keeps the ordinary rule. Set by whoever manages the Agent, like usesTasks.
+	Lifecycle AgentLifecycle `json:"lifecycle"`
+	// #4225 (S4b of #4229; hrn:node:hadronmemory.com:specs:cor:agt:050:27 part 12, Proposed; G4): the context size, in tokens,
+	// above which a worker of this LONG_LIVED Agent whose host reports it idle at an empty prompt is reset (one
+	// worker.reset-context, at most one an hour per worker). Null (the default) is no cap. A busy worker is never reset
+	// for it, and a SHORT_LIVED Agent's workers ignore it. Set by whoever manages the Agent.
+	ContextCap *int `json:"contextCap"`
+	// How many pending or started tasks the platform's matcher lets one worker of this Agent hold (free for work,
+	// hrn:node:hadronmemory.com:specs:cor:agt:060:05). 1 (the default): a worker that holds any open task is given no
+	// other. A higher value lets the matcher assign while the worker holds fewer open tasks than this. It bounds the
+	// matcher only: an assigner may still assign a task directly to a worker that holds others. A whole number from 1
+	// to 100. Set by whoever manages the Agent, like usesTasks.
+	OpenTaskLimit int `json:"openTaskLimit"`
+}
+
+// GetLifecycle returns UpdateAgentWithOpenTaskLimitUpdateAgent.Lifecycle, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetLifecycle() AgentLifecycle { return v.Lifecycle }
+
+// GetContextCap returns UpdateAgentWithOpenTaskLimitUpdateAgent.ContextCap, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetContextCap() *int { return v.ContextCap }
+
+// GetOpenTaskLimit returns UpdateAgentWithOpenTaskLimitUpdateAgent.OpenTaskLimit, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetOpenTaskLimit() int { return v.OpenTaskLimit }
+
+// GetId returns UpdateAgentWithOpenTaskLimitUpdateAgent.Id, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetId() string { return v.AgentFields.Id }
+
+// GetUrn returns UpdateAgentWithOpenTaskLimitUpdateAgent.Urn, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetUrn() string { return v.AgentFields.Urn }
+
+// GetName returns UpdateAgentWithOpenTaskLimitUpdateAgent.Name, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetName() string { return v.AgentFields.Name }
+
+// GetDescription returns UpdateAgentWithOpenTaskLimitUpdateAgent.Description, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetDescription() *string {
+	return v.AgentFields.Description
+}
+
+// GetType returns UpdateAgentWithOpenTaskLimitUpdateAgent.Type, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetType() AgentType { return v.AgentFields.Type }
+
+// GetVisibility returns UpdateAgentWithOpenTaskLimitUpdateAgent.Visibility, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetVisibility() AgentVisibility {
+	return v.AgentFields.Visibility
+}
+
+// GetOrganizationId returns UpdateAgentWithOpenTaskLimitUpdateAgent.OrganizationId, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetOrganizationId() *string {
+	return v.AgentFields.OrganizationId
+}
+
+// GetSurfaces returns UpdateAgentWithOpenTaskLimitUpdateAgent.Surfaces, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetSurfaces() []string {
+	return v.AgentFields.Surfaces
+}
+
+// GetSystemMemoryId returns UpdateAgentWithOpenTaskLimitUpdateAgent.SystemMemoryId, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetSystemMemoryId() *string {
+	return v.AgentFields.SystemMemoryId
+}
+
+// GetTasksIndexRef returns UpdateAgentWithOpenTaskLimitUpdateAgent.TasksIndexRef, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetTasksIndexRef() *string {
+	return v.AgentFields.TasksIndexRef
+}
+
+// GetProcessesIndexRef returns UpdateAgentWithOpenTaskLimitUpdateAgent.ProcessesIndexRef, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetProcessesIndexRef() *string {
+	return v.AgentFields.ProcessesIndexRef
+}
+
+// GetExtendsAgentId returns UpdateAgentWithOpenTaskLimitUpdateAgent.ExtendsAgentId, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetExtendsAgentId() *string {
+	return v.AgentFields.ExtendsAgentId
+}
+
+// GetBootPromptRef returns UpdateAgentWithOpenTaskLimitUpdateAgent.BootPromptRef, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetBootPromptRef() *string {
+	return v.AgentFields.BootPromptRef
+}
+
+// GetBootPromptTargetDeleted returns UpdateAgentWithOpenTaskLimitUpdateAgent.BootPromptTargetDeleted, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetBootPromptTargetDeleted() *bool {
+	return v.AgentFields.BootPromptTargetDeleted
+}
+
+// GetAiProvider returns UpdateAgentWithOpenTaskLimitUpdateAgent.AiProvider, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetAiProvider() *string {
+	return v.AgentFields.AiProvider
+}
+
+// GetAiModel returns UpdateAgentWithOpenTaskLimitUpdateAgent.AiModel, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetAiModel() *string { return v.AgentFields.AiModel }
+
+// GetHasAiApiKey returns UpdateAgentWithOpenTaskLimitUpdateAgent.HasAiApiKey, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetHasAiApiKey() bool {
+	return v.AgentFields.HasAiApiKey
+}
+
+// GetPersonaRole returns UpdateAgentWithOpenTaskLimitUpdateAgent.PersonaRole, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetPersonaRole() *string {
+	return v.AgentFields.PersonaRole
+}
+
+// GetUsesTasks returns UpdateAgentWithOpenTaskLimitUpdateAgent.UsesTasks, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetUsesTasks() bool { return v.AgentFields.UsesTasks }
+
+// GetResetContextAfterTask returns UpdateAgentWithOpenTaskLimitUpdateAgent.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetResetContextAfterTask() bool {
+	return v.AgentFields.ResetContextAfterTask
+}
+
+// GetListedOnMarketplace returns UpdateAgentWithOpenTaskLimitUpdateAgent.ListedOnMarketplace, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetListedOnMarketplace() bool {
+	return v.AgentFields.ListedOnMarketplace
+}
+
+// GetRegisterDefaults returns UpdateAgentWithOpenTaskLimitUpdateAgent.RegisterDefaults, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetRegisterDefaults() *AgentFieldsRegisterDefaults {
+	return v.AgentFields.RegisterDefaults
+}
+
+// GetInstallationPolicy returns UpdateAgentWithOpenTaskLimitUpdateAgent.InstallationPolicy, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetInstallationPolicy() *AgentFieldsInstallationPolicy {
+	return v.AgentFields.InstallationPolicy
+}
+
+// GetCreatedAt returns UpdateAgentWithOpenTaskLimitUpdateAgent.CreatedAt, and is useful for accessing the field via an interface.
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) GetCreatedAt() string {
+	return v.AgentFields.CreatedAt
+}
+
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UpdateAgentWithOpenTaskLimitUpdateAgent
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UpdateAgentWithOpenTaskLimitUpdateAgent = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUpdateAgentWithOpenTaskLimitUpdateAgent struct {
+	Lifecycle AgentLifecycle `json:"lifecycle"`
+
+	ContextCap *int `json:"contextCap"`
+
+	OpenTaskLimit int `json:"openTaskLimit"`
+
+	Id string `json:"id"`
+
+	Urn string `json:"urn"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	Type AgentType `json:"type"`
+
+	Visibility AgentVisibility `json:"visibility"`
+
+	OrganizationId *string `json:"organizationId"`
+
+	Surfaces []string `json:"surfaces"`
+
+	SystemMemoryId *string `json:"systemMemoryId"`
+
+	TasksIndexRef *string `json:"tasksIndexRef"`
+
+	ProcessesIndexRef *string `json:"processesIndexRef"`
+
+	ExtendsAgentId *string `json:"extendsAgentId"`
+
+	BootPromptRef *string `json:"bootPromptRef"`
+
+	BootPromptTargetDeleted *bool `json:"bootPromptTargetDeleted"`
+
+	AiProvider *string `json:"aiProvider"`
+
+	AiModel *string `json:"aiModel"`
+
+	HasAiApiKey bool `json:"hasAiApiKey"`
+
+	PersonaRole *string `json:"personaRole"`
+
+	UsesTasks bool `json:"usesTasks"`
+
+	ResetContextAfterTask bool `json:"resetContextAfterTask"`
+
+	ListedOnMarketplace bool `json:"listedOnMarketplace"`
+
+	RegisterDefaults *AgentFieldsRegisterDefaults `json:"registerDefaults"`
+
+	InstallationPolicy *AgentFieldsInstallationPolicy `json:"installationPolicy"`
+
+	CreatedAt string `json:"createdAt"`
+}
+
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UpdateAgentWithOpenTaskLimitUpdateAgent) __premarshalJSON() (*__premarshalUpdateAgentWithOpenTaskLimitUpdateAgent, error) {
+	var retval __premarshalUpdateAgentWithOpenTaskLimitUpdateAgent
+
+	retval.Lifecycle = v.Lifecycle
+	retval.ContextCap = v.ContextCap
+	retval.OpenTaskLimit = v.OpenTaskLimit
+	retval.Id = v.AgentFields.Id
+	retval.Urn = v.AgentFields.Urn
+	retval.Name = v.AgentFields.Name
+	retval.Description = v.AgentFields.Description
+	retval.Type = v.AgentFields.Type
+	retval.Visibility = v.AgentFields.Visibility
+	retval.OrganizationId = v.AgentFields.OrganizationId
+	retval.Surfaces = v.AgentFields.Surfaces
+	retval.SystemMemoryId = v.AgentFields.SystemMemoryId
+	retval.TasksIndexRef = v.AgentFields.TasksIndexRef
+	retval.ProcessesIndexRef = v.AgentFields.ProcessesIndexRef
+	retval.ExtendsAgentId = v.AgentFields.ExtendsAgentId
+	retval.BootPromptRef = v.AgentFields.BootPromptRef
+	retval.BootPromptTargetDeleted = v.AgentFields.BootPromptTargetDeleted
+	retval.AiProvider = v.AgentFields.AiProvider
+	retval.AiModel = v.AgentFields.AiModel
+	retval.HasAiApiKey = v.AgentFields.HasAiApiKey
+	retval.PersonaRole = v.AgentFields.PersonaRole
+	retval.UsesTasks = v.AgentFields.UsesTasks
+	retval.ResetContextAfterTask = v.AgentFields.ResetContextAfterTask
+	retval.ListedOnMarketplace = v.AgentFields.ListedOnMarketplace
+	retval.RegisterDefaults = v.AgentFields.RegisterDefaults
+	retval.InstallationPolicy = v.AgentFields.InstallationPolicy
+	retval.CreatedAt = v.AgentFields.CreatedAt
+	return &retval, nil
+}
+
 // UpdateAiServiceConfigResponse is returned by UpdateAiServiceConfig on success.
 type UpdateAiServiceConfigResponse struct {
 	// 036-ai-service-config: update a named AI config. All fields optional.
@@ -143736,6 +144341,74 @@ func (v *__CreateAgentWithLifecycleSlugInput) GetResetContextAfterTask() *bool {
 	return v.ResetContextAfterTask
 }
 
+// __CreateAgentWithOpenTaskLimitInput is used internally by genqlient
+type __CreateAgentWithOpenTaskLimitInput struct {
+	Name                  string                    `json:"name"`
+	Slug                  *string                   `json:"slug,omitempty"`
+	Lifecycle             *AgentLifecycle           `json:"lifecycle,omitempty"`
+	OrgRef                *string                   `json:"orgRef,omitempty"`
+	Description           *string                   `json:"description,omitempty"`
+	AgentType             *AgentType                `json:"agentType,omitempty"`
+	Visibility            *AgentVisibility          `json:"visibility,omitempty"`
+	SystemMemoryRef       *string                   `json:"systemMemoryRef,omitempty"`
+	Surfaces              []string                  `json:"surfaces,omitempty"`
+	PersonaRole           *string                   `json:"personaRole,omitempty"`
+	MemberRoles           []string                  `json:"memberRoles,omitempty"`
+	UsesTasks             *bool                     `json:"usesTasks,omitempty"`
+	ResetContextAfterTask *bool                     `json:"resetContextAfterTask,omitempty"`
+	ContextCap            *gqltypes.ContextCapInput `json:"contextCap,omitempty"`
+	OpenTaskLimit         *int                      `json:"openTaskLimit,omitempty"`
+}
+
+// GetName returns __CreateAgentWithOpenTaskLimitInput.Name, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetName() string { return v.Name }
+
+// GetSlug returns __CreateAgentWithOpenTaskLimitInput.Slug, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetSlug() *string { return v.Slug }
+
+// GetLifecycle returns __CreateAgentWithOpenTaskLimitInput.Lifecycle, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetLifecycle() *AgentLifecycle { return v.Lifecycle }
+
+// GetOrgRef returns __CreateAgentWithOpenTaskLimitInput.OrgRef, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetOrgRef() *string { return v.OrgRef }
+
+// GetDescription returns __CreateAgentWithOpenTaskLimitInput.Description, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetDescription() *string { return v.Description }
+
+// GetAgentType returns __CreateAgentWithOpenTaskLimitInput.AgentType, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetAgentType() *AgentType { return v.AgentType }
+
+// GetVisibility returns __CreateAgentWithOpenTaskLimitInput.Visibility, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetVisibility() *AgentVisibility { return v.Visibility }
+
+// GetSystemMemoryRef returns __CreateAgentWithOpenTaskLimitInput.SystemMemoryRef, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetSystemMemoryRef() *string { return v.SystemMemoryRef }
+
+// GetSurfaces returns __CreateAgentWithOpenTaskLimitInput.Surfaces, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetSurfaces() []string { return v.Surfaces }
+
+// GetPersonaRole returns __CreateAgentWithOpenTaskLimitInput.PersonaRole, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetPersonaRole() *string { return v.PersonaRole }
+
+// GetMemberRoles returns __CreateAgentWithOpenTaskLimitInput.MemberRoles, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetMemberRoles() []string { return v.MemberRoles }
+
+// GetUsesTasks returns __CreateAgentWithOpenTaskLimitInput.UsesTasks, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetUsesTasks() *bool { return v.UsesTasks }
+
+// GetResetContextAfterTask returns __CreateAgentWithOpenTaskLimitInput.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetResetContextAfterTask() *bool {
+	return v.ResetContextAfterTask
+}
+
+// GetContextCap returns __CreateAgentWithOpenTaskLimitInput.ContextCap, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetContextCap() *gqltypes.ContextCapInput {
+	return v.ContextCap
+}
+
+// GetOpenTaskLimit returns __CreateAgentWithOpenTaskLimitInput.OpenTaskLimit, and is useful for accessing the field via an interface.
+func (v *__CreateAgentWithOpenTaskLimitInput) GetOpenTaskLimit() *int { return v.OpenTaskLimit }
+
 // __CreateAiServiceConfigInput is used internally by genqlient
 type __CreateAiServiceConfigInput struct {
 	Name      string            `json:"name"`
@@ -146203,6 +146876,14 @@ type __GetAgentLifecycleInput struct {
 
 // GetRef returns __GetAgentLifecycleInput.Ref, and is useful for accessing the field via an interface.
 func (v *__GetAgentLifecycleInput) GetRef() string { return v.Ref }
+
+// __GetAgentOpenTaskLimitInput is used internally by genqlient
+type __GetAgentOpenTaskLimitInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __GetAgentOpenTaskLimitInput.Ref, and is useful for accessing the field via an interface.
+func (v *__GetAgentOpenTaskLimitInput) GetRef() string { return v.Ref }
 
 // __GetAppChatbotAiConfigInput is used internally by genqlient
 type __GetAppChatbotAiConfigInput struct {
@@ -152697,6 +153378,86 @@ func (v *__UpdateAgentWithLifecycleInput) GetListedOnMarketplace() *bool {
 func (v *__UpdateAgentWithLifecycleInput) GetRegisterDefaults() *gqltypes.RegisterDefaultsInput {
 	return v.RegisterDefaults
 }
+
+// __UpdateAgentWithOpenTaskLimitInput is used internally by genqlient
+type __UpdateAgentWithOpenTaskLimitInput struct {
+	Ref                   string                          `json:"ref"`
+	Lifecycle             *AgentLifecycle                 `json:"lifecycle,omitempty"`
+	Name                  *string                         `json:"name,omitempty"`
+	Description           *string                         `json:"description,omitempty"`
+	AgentType             *AgentType                      `json:"agentType,omitempty"`
+	Visibility            *AgentVisibility                `json:"visibility,omitempty"`
+	SystemMemoryRef       *string                         `json:"systemMemoryRef,omitempty"`
+	Surfaces              []string                        `json:"surfaces,omitempty"`
+	Urn                   *string                         `json:"urn,omitempty"`
+	PersonaRole           *string                         `json:"personaRole,omitempty"`
+	UsesTasks             *bool                           `json:"usesTasks,omitempty"`
+	ResetContextAfterTask *bool                           `json:"resetContextAfterTask,omitempty"`
+	MemberRoles           []string                        `json:"memberRoles,omitempty"`
+	ListedOnMarketplace   *bool                           `json:"listedOnMarketplace,omitempty"`
+	RegisterDefaults      *gqltypes.RegisterDefaultsInput `json:"registerDefaults,omitempty"`
+	ContextCap            *gqltypes.ContextCapInput       `json:"contextCap,omitempty"`
+	OpenTaskLimit         *int                            `json:"openTaskLimit,omitempty"`
+}
+
+// GetRef returns __UpdateAgentWithOpenTaskLimitInput.Ref, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetRef() string { return v.Ref }
+
+// GetLifecycle returns __UpdateAgentWithOpenTaskLimitInput.Lifecycle, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetLifecycle() *AgentLifecycle { return v.Lifecycle }
+
+// GetName returns __UpdateAgentWithOpenTaskLimitInput.Name, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetName() *string { return v.Name }
+
+// GetDescription returns __UpdateAgentWithOpenTaskLimitInput.Description, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetDescription() *string { return v.Description }
+
+// GetAgentType returns __UpdateAgentWithOpenTaskLimitInput.AgentType, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetAgentType() *AgentType { return v.AgentType }
+
+// GetVisibility returns __UpdateAgentWithOpenTaskLimitInput.Visibility, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetVisibility() *AgentVisibility { return v.Visibility }
+
+// GetSystemMemoryRef returns __UpdateAgentWithOpenTaskLimitInput.SystemMemoryRef, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetSystemMemoryRef() *string { return v.SystemMemoryRef }
+
+// GetSurfaces returns __UpdateAgentWithOpenTaskLimitInput.Surfaces, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetSurfaces() []string { return v.Surfaces }
+
+// GetUrn returns __UpdateAgentWithOpenTaskLimitInput.Urn, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetUrn() *string { return v.Urn }
+
+// GetPersonaRole returns __UpdateAgentWithOpenTaskLimitInput.PersonaRole, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetPersonaRole() *string { return v.PersonaRole }
+
+// GetUsesTasks returns __UpdateAgentWithOpenTaskLimitInput.UsesTasks, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetUsesTasks() *bool { return v.UsesTasks }
+
+// GetResetContextAfterTask returns __UpdateAgentWithOpenTaskLimitInput.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetResetContextAfterTask() *bool {
+	return v.ResetContextAfterTask
+}
+
+// GetMemberRoles returns __UpdateAgentWithOpenTaskLimitInput.MemberRoles, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetMemberRoles() []string { return v.MemberRoles }
+
+// GetListedOnMarketplace returns __UpdateAgentWithOpenTaskLimitInput.ListedOnMarketplace, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetListedOnMarketplace() *bool {
+	return v.ListedOnMarketplace
+}
+
+// GetRegisterDefaults returns __UpdateAgentWithOpenTaskLimitInput.RegisterDefaults, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetRegisterDefaults() *gqltypes.RegisterDefaultsInput {
+	return v.RegisterDefaults
+}
+
+// GetContextCap returns __UpdateAgentWithOpenTaskLimitInput.ContextCap, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetContextCap() *gqltypes.ContextCapInput {
+	return v.ContextCap
+}
+
+// GetOpenTaskLimit returns __UpdateAgentWithOpenTaskLimitInput.OpenTaskLimit, and is useful for accessing the field via an interface.
+func (v *__UpdateAgentWithOpenTaskLimitInput) GetOpenTaskLimit() *int { return v.OpenTaskLimit }
 
 // __UpdateAiServiceConfigInput is used internally by genqlient
 type __UpdateAiServiceConfigInput struct {
@@ -170259,6 +171020,101 @@ func CreateAgentWithLifecycleSlug(
 	return data_, err_
 }
 
+// The mutation executed by CreateAgentWithOpenTaskLimit.
+const CreateAgentWithOpenTaskLimit_Operation = `
+mutation CreateAgentWithOpenTaskLimit ($name: String!, $slug: String, $lifecycle: AgentLifecycle, $orgRef: ID, $description: String, $agentType: AgentType, $visibility: AgentVisibility, $systemMemoryRef: ID, $surfaces: [String!], $personaRole: String, $memberRoles: [String!], $usesTasks: Boolean, $resetContextAfterTask: Boolean, $contextCap: Int, $openTaskLimit: Int) {
+	createAgent(contextCap: $contextCap, openTaskLimit: $openTaskLimit, name: $name, slug: $slug, lifecycle: $lifecycle, orgRef: $orgRef, description: $description, type: $agentType, visibility: $visibility, systemMemoryRef: $systemMemoryRef, surfaces: $surfaces, personaRole: $personaRole, memberRoles: $memberRoles, usesTasks: $usesTasks, resetContextAfterTask: $resetContextAfterTask) {
+		... AgentFields
+		lifecycle
+		contextCap
+		openTaskLimit
+	}
+}
+fragment AgentFields on Agent {
+	id
+	urn
+	name
+	description
+	type
+	visibility
+	organizationId
+	surfaces
+	systemMemoryId
+	tasksIndexRef
+	processesIndexRef
+	extendsAgentId
+	bootPromptRef
+	bootPromptTargetDeleted
+	aiProvider
+	aiModel
+	hasAiApiKey
+	personaRole
+	usesTasks
+	resetContextAfterTask
+	listedOnMarketplace
+	registerDefaults {
+		mentionOnly
+	}
+	installationPolicy {
+		memberRoles
+	}
+	createdAt
+}
+`
+
+func CreateAgentWithOpenTaskLimit(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	name string,
+	slug *string,
+	lifecycle *AgentLifecycle,
+	orgRef *string,
+	description *string,
+	agentType *AgentType,
+	visibility *AgentVisibility,
+	systemMemoryRef *string,
+	surfaces []string,
+	personaRole *string,
+	memberRoles []string,
+	usesTasks *bool,
+	resetContextAfterTask *bool,
+	contextCap *gqltypes.ContextCapInput,
+	openTaskLimit *int,
+) (data_ *CreateAgentWithOpenTaskLimitResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CreateAgentWithOpenTaskLimit",
+		Query:  CreateAgentWithOpenTaskLimit_Operation,
+		Variables: &__CreateAgentWithOpenTaskLimitInput{
+			Name:                  name,
+			Slug:                  slug,
+			Lifecycle:             lifecycle,
+			OrgRef:                orgRef,
+			Description:           description,
+			AgentType:             agentType,
+			Visibility:            visibility,
+			SystemMemoryRef:       systemMemoryRef,
+			Surfaces:              surfaces,
+			PersonaRole:           personaRole,
+			MemberRoles:           memberRoles,
+			UsesTasks:             usesTasks,
+			ResetContextAfterTask: resetContextAfterTask,
+			ContextCap:            contextCap,
+			OpenTaskLimit:         openTaskLimit,
+		},
+	}
+
+	data_ = &CreateAgentWithOpenTaskLimitResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by CreateAiServiceConfig.
 const CreateAiServiceConfig_Operation = `
 mutation CreateAiServiceConfig ($name: String!, $provider: String!, $model: String!, $ownerId: ID!, $ownerType: AiConfigOwnerType!, $apiKey: String, $enabled: Boolean, $params: JSON) {
@@ -177075,6 +177931,43 @@ func GetAgentLifecycle(
 	}
 
 	data_ = &GetAgentLifecycleResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetAgentOpenTaskLimit.
+const GetAgentOpenTaskLimit_Operation = `
+query GetAgentOpenTaskLimit ($ref: ID!) {
+	agent(ref: $ref) {
+		id
+		openTaskLimit
+	}
+}
+`
+
+// agent get's read of the limit: its own document, like GetAgentContextCap, so a
+// server without the field rejects only this one and get still answers.
+func GetAgentOpenTaskLimit(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *GetAgentOpenTaskLimitResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetAgentOpenTaskLimit",
+		Query:  GetAgentOpenTaskLimit_Operation,
+		Variables: &__GetAgentOpenTaskLimitInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &GetAgentOpenTaskLimitResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -202912,6 +203805,105 @@ func UpdateAgentWithLifecycle(
 	}
 
 	data_ = &UpdateAgentWithLifecycleResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by UpdateAgentWithOpenTaskLimit.
+const UpdateAgentWithOpenTaskLimit_Operation = `
+mutation UpdateAgentWithOpenTaskLimit ($ref: ID!, $lifecycle: AgentLifecycle, $name: String, $description: String, $agentType: AgentType, $visibility: AgentVisibility, $systemMemoryRef: ID, $surfaces: [String!], $urn: String, $personaRole: String, $usesTasks: Boolean, $resetContextAfterTask: Boolean, $memberRoles: [String!], $listedOnMarketplace: Boolean, $registerDefaults: RegisterDefaultsInput, $contextCap: Int, $openTaskLimit: Int) {
+	updateAgent(contextCap: $contextCap, openTaskLimit: $openTaskLimit, ref: $ref, lifecycle: $lifecycle, name: $name, description: $description, type: $agentType, visibility: $visibility, systemMemoryRef: $systemMemoryRef, surfaces: $surfaces, urn: $urn, personaRole: $personaRole, usesTasks: $usesTasks, resetContextAfterTask: $resetContextAfterTask, memberRoles: $memberRoles, listedOnMarketplace: $listedOnMarketplace, registerDefaults: $registerDefaults) {
+		... AgentFields
+		lifecycle
+		contextCap
+		openTaskLimit
+	}
+}
+fragment AgentFields on Agent {
+	id
+	urn
+	name
+	description
+	type
+	visibility
+	organizationId
+	surfaces
+	systemMemoryId
+	tasksIndexRef
+	processesIndexRef
+	extendsAgentId
+	bootPromptRef
+	bootPromptTargetDeleted
+	aiProvider
+	aiModel
+	hasAiApiKey
+	personaRole
+	usesTasks
+	resetContextAfterTask
+	listedOnMarketplace
+	registerDefaults {
+		mentionOnly
+	}
+	installationPolicy {
+		memberRoles
+	}
+	createdAt
+}
+`
+
+func UpdateAgentWithOpenTaskLimit(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+	lifecycle *AgentLifecycle,
+	name *string,
+	description *string,
+	agentType *AgentType,
+	visibility *AgentVisibility,
+	systemMemoryRef *string,
+	surfaces []string,
+	urn *string,
+	personaRole *string,
+	usesTasks *bool,
+	resetContextAfterTask *bool,
+	memberRoles []string,
+	listedOnMarketplace *bool,
+	registerDefaults *gqltypes.RegisterDefaultsInput,
+	contextCap *gqltypes.ContextCapInput,
+	openTaskLimit *int,
+) (data_ *UpdateAgentWithOpenTaskLimitResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UpdateAgentWithOpenTaskLimit",
+		Query:  UpdateAgentWithOpenTaskLimit_Operation,
+		Variables: &__UpdateAgentWithOpenTaskLimitInput{
+			Ref:                   ref,
+			Lifecycle:             lifecycle,
+			Name:                  name,
+			Description:           description,
+			AgentType:             agentType,
+			Visibility:            visibility,
+			SystemMemoryRef:       systemMemoryRef,
+			Surfaces:              surfaces,
+			Urn:                   urn,
+			PersonaRole:           personaRole,
+			UsesTasks:             usesTasks,
+			ResetContextAfterTask: resetContextAfterTask,
+			MemberRoles:           memberRoles,
+			ListedOnMarketplace:   listedOnMarketplace,
+			RegisterDefaults:      registerDefaults,
+			ContextCap:            contextCap,
+			OpenTaskLimit:         openTaskLimit,
+		},
+	}
+
+	data_ = &UpdateAgentWithOpenTaskLimitResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

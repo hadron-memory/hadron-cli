@@ -5479,6 +5479,22 @@ cap:` the same way (JSON `contextCap`, absent and "unknown (server before
 needs a host that carries it out; no host this CLI runs does (the handler was
 removed, cli#3017).
 
+`agent create|update --open-task-limit <N>` (cli#3564, hadron-server#5769,
+cor:agt:060:05) sets how many open tasks a worker of the Agent may hold at once:
+a whole number from 1 to 100, the server default 1 on create. Omitted sends no
+variable (preserves on update, 1 on create); an explicit value, `0` included, is
+sent as given and the CLI adds no range check, so an out-of-range value reaches
+the server's `BAD_USER_INPUT` text and exits as any server refusal does (a
+non-integer is a usage error before any request). The same manage-the-Agent gate
+as every other agent write applies; the CLI adds none. A write that sends the flag
+uses its own document (which also carries `--lifecycle`, `--context-cap` and, on
+create, `--slug`, so they combine) and the receipt prints `open task limit: N`
+(JSON `openTaskLimit`, an int, present only on such a write); every other agent
+command is unchanged, so an older server keeps working and rejects only the limit
+write (exit 2). `agent get` shows `open task limit:` the same way (JSON
+`openTaskLimit`, absent and "unknown (server before #5769)" when the server has
+no such field).
+
 `agent create --uses-tasks[=false] --reset-context-after-task[=false]` (cli#58
 slice 2) set the same two settings at creation. Pass a flag only to choose a
 value: left out, the server default stands (uses tasks true, reset false) and
