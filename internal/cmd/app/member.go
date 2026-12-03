@@ -155,6 +155,13 @@ returns [] when the App's member list is not readable by you.`,
 				return exitcode.Newf(exitcode.NotFound, "app not found, or not visible to you (the ref given is not shown)")
 			}
 			dto := appMemberListDTO{AppID: resp.App.Id, AppURN: resp.App.Urn, Members: []appMemberRowDTO{}}
+			// members: null is "withheld from this caller" (an outside member of an
+			// organization's App, hadron-server#5952): never an empty list. JSON
+			// carries null; the text says withheld.
+			withheld := resp.App.Members == nil
+			if withheld {
+				dto.Members = nil
+			}
 			for _, m := range resp.App.Members {
 				if m == nil || m.User == nil {
 					return exitcode.Newf(exitcode.Error, "server returned a malformed member row for the App (the ref given is not shown)")
@@ -167,6 +174,10 @@ returns [] when the App's member list is not readable by you.`,
 			}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				if _, err := fmt.Fprintf(w, "app: %s (%s)\n", memberText(dto.AppURN), source); err != nil {
+					return err
+				}
+				if withheld {
+					_, err := fmt.Fprintln(w, "members: "+output.Withheld)
 					return err
 				}
 				if len(dto.Members) == 0 {
@@ -216,8 +227,18 @@ not see exits 4.`,
 			if resp == nil || resp.App == nil {
 				return exitcode.Newf(exitcode.NotFound, "app not found, or not visible to you (the ref given is not shown)")
 			}
-			roles := append([]string{}, resp.App.AvailableMemberRoles...)
+			// availableMemberRoles: null is "withheld from this caller" (a plain
+			// member, hadron-server#5661), never "no roles": JSON carries null.
+			withheld := resp.App.AvailableMemberRoles == nil
+			var roles []string
+			if !withheld {
+				roles = append([]string{}, resp.App.AvailableMemberRoles...)
+			}
 			return output.Write(f.IOStreams, f.JSON, roles, func(w io.Writer) error {
+				if withheld {
+					_, err := fmt.Fprintln(w, output.Withheld)
+					return err
+				}
 				if len(roles) == 0 {
 					_, err := fmt.Fprintln(w, "no member roles offered")
 					return err

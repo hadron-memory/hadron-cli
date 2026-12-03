@@ -1,10 +1,15 @@
 # cli#1913 (hadron-server#3957, cor:dmo:050:10 / cor:dmo:050:12): the App's
 # chatbot AI config selection. Own operation, so a server that predates #3957
 # still serves `app get`. App.chatbotAiConfigId is an id only, never a key.
+# availableMemberRoles rides along as the member-projection probe (cli#3481):
+# chatbotAiConfigId is null both for a manager's real "no pin" and for a caller
+# it is withheld from (hadron-server#5661/#5952), while availableMemberRoles is
+# null ONLY when withheld, so its null tells the two nulls apart.
 query GetAppChatbotAiConfig($ref: ID!) {
   app(ref: $ref) {
     id
     chatbotAiConfigId
+    availableMemberRoles
   }
 }
 

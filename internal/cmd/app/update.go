@@ -25,7 +25,7 @@ type updateAppDTO struct {
 	ID                    string   `json:"id"`
 	URN                   string   `json:"urn"`
 	Name                  string   `json:"name"`
-	SessionTimeoutSeconds int      `json:"sessionTimeoutSeconds"`
+	SessionTimeoutSeconds *int     `json:"sessionTimeoutSeconds"`
 	Status                string   `json:"status"`
 	Changed               []string `json:"changed"`
 }
