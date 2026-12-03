@@ -630,7 +630,7 @@ func mapTaskError(err error) error {
 	if errors.As(mapped, &coded) {
 		inner := coded.Err
 		// cli#3612: the unmet names, from the typed extension, in fixed words.
-		if unmet, ok := api.UnmetEndConditions(err); ok && len(unmet) > 0 {
+		if unmet, ok := api.UnmetEndConditions(err); ok {
 			inner = unmetError{msg: unmetMessage(unmet), cause: inner}
 		}
 		if prefix != "" {

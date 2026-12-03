@@ -92,6 +92,7 @@ func TestFinishWithChild3585OldServerRefusesBeforeWrite(t *testing.T) {
 func TestFinishWithChild3585OldServerGet(t *testing.T) {
 	r := taskResponses()
 	r["AgentTaskGet"] = `{"errors":[{"message":"Cannot query field \"finishWithChild\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	r["AgentTaskGetNoEndConditions"] = r["AgentTaskGet"] // cli#3612: the middle rung rejects it too
 	r["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + taskFieldsJSON + `}}`
 	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
 	if err != nil || !strings.Contains(out, "finish with child: unknown") {

@@ -26,7 +26,8 @@ that must hold before the assignee may finish the task; "task finish" is refused
 (TASK_END_CONDITION_UNMET, naming only the unmet ones) while one does not.
 Cancel and hand-back are never gated. PR_FROZEN: the task's PR has a frozen head.
 SEATS_STARTED: the PR has a frozen head and a review schedule, and every
-scheduled review seat is started at the latest frozen head. Only whoever may
+scheduled review seat is started at the latest frozen head ("started" means its
+task is STARTED or FINISHED; a seat that was superseded does not count). Only whoever may
 edit the task sets them (the assignee alone is refused TASK_NOT_OWNER); the
 server judges that, not the CLI. The task tools in the MCP surface do not take
 them yet.`
@@ -101,6 +102,9 @@ func endConditionStrings(list []gen.TaskEndCondition) []string {
 
 // unmetMessage is the text of a refused finish: the unmet names, nothing else.
 func unmetMessage(conditions []string) string {
+	if len(conditions) == 0 {
+		return "cannot finish: an end condition is not met"
+	}
 	return fmt.Sprintf("cannot finish: end condition not met: %s", strings.Join(conditions, ", "))
 }
 

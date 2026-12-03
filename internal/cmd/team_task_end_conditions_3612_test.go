@@ -94,9 +94,13 @@ func TestEndConditionsRefusedBeforeAnyCall3612(t *testing.T) {
 			if err == nil {
 				t.Fatal("must be refused")
 			}
+			if code := exitCodeFor(err); code != exitcode.Usage {
+				t.Fatalf("exit %d, want %d (usage): %v", code, exitcode.Usage, err)
+			}
+			// Nothing about a task is read or written: no AgentTask operation at all.
 			for _, c := range *calls {
-				if strings.HasPrefix(c.Op, "AgentTaskCreate") || strings.HasPrefix(c.Op, "AgentTaskUpdate") || c.Op == "AgentTaskClone" {
-					t.Fatalf("a write was sent: %s", c.Op)
+				if strings.HasPrefix(c.Op, "AgentTask") {
+					t.Fatalf("a task call was sent: %s", c.Op)
 				}
 			}
 		})
@@ -137,6 +141,7 @@ func TestEndConditionsGet3612(t *testing.T) {
 func TestEndConditionsGetOlderServer3612(t *testing.T) {
 	r := taskResponses()
 	r["AgentTaskGet"] = `{"errors":[{"message":"Cannot query field \"endConditions\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	r["AgentTaskGetNoEndConditions"] = `{"errors":[{"message":"Cannot query field \"finishWithChild\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
 	r["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + taskFieldsJSON + `}}`
 	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
 	if err != nil || !strings.Contains(out, "end conditions: unknown (older server)") {
@@ -193,7 +198,7 @@ func TestEndConditionsFinishRefusal3612(t *testing.T) {
 func TestEndConditionsHelp3612(t *testing.T) {
 	for _, verb := range []string{"create", "update", "clone"} {
 		out := helpText(t, verb)
-		for _, want := range []string{"--end-condition", "PR_FROZEN", "SEATS_STARTED", "has a frozen head", "every scheduled review seat is started at the latest frozen head"} {
+		for _, want := range []string{"--end-condition", "PR_FROZEN", "SEATS_STARTED", "has a frozen head", "every scheduled review seat is started at the latest frozen head", "STARTED or FINISHED", "superseded"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s help missing %q", verb, want)
 			}
@@ -223,5 +228,88 @@ func TestEndConditionsBatchFilePassThrough3612(t *testing.T) {
 	}
 	if string(v.Tasks[0]) != `{"task":{"title":"a","endConditions":["PR_FROZEN"]}}` || string(v.Tasks[1]) != `{"task":{"title":"b"}}` {
 		t.Fatalf("items = %s / %s", v.Tasks[0], v.Tasks[1])
+	}
+}
+
+// The instructed documents carry the same wire value (their own annotations).
+func TestEndConditionsInstructedWire3612(t *testing.T) {
+	ins := []string{"--instruction", "team-chat-message:" + taskInstructionRef2422}
+	r := endConditionResponses3612()
+	r["AgentTaskCreateInstructed"] = `{"data":{"createAgentTask":` + taskFieldsJSON + `}}`
+	r["AgentTaskUpdateInstructed"] = `{"data":{"updateAgentTask":` + taskFieldsJSON + `}}`
+	for _, c := range []struct {
+		op, want string
+		argv     []string
+	}{
+		{"AgentTaskCreateInstructed", `["PR_FROZEN"]`, append([]string{"team", "task", "create", "T", "--source", "https://x/1", "--end-condition", "PR_FROZEN"}, ins...)},
+		{"AgentTaskUpdateInstructed", `["SEATS_STARTED"]`, append([]string{"team", "task", "update", "task1", "--end-condition", "SEATS_STARTED"}, ins...)},
+		{"AgentTaskUpdateInstructed", `[]`, append([]string{"team", "task", "update", "task1", "--clear-end-conditions"}, ins...)},
+	} {
+		calls, _, err := runTeamTask(t, r, c.argv...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var v struct {
+			Input map[string]json.RawMessage `json:"input"`
+		}
+		if err := json.Unmarshal(c2Mutation(t, calls, c.op).RawVars, &v); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(v.Input["endConditions"]); got != c.want {
+			t.Fatalf("%s endConditions = %s, want %s", c.op, got, c.want)
+		}
+	}
+}
+
+// The older-server ladder keeps what the server still has (cli#3612 review F1).
+func TestEndConditionsGetLadder3612(t *testing.T) {
+	const noEC = `{"errors":[{"message":"Cannot query field \"endConditions\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	const noFWC = `{"errors":[{"message":"Cannot query field \"finishWithChild\" on type \"AgentTask\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	// finishWithChild without endConditions: the choice survives, the conditions are unknown.
+	r := taskResponses()
+	r["AgentTaskGet"] = noEC
+	r["AgentTaskGetNoEndConditions"] = `{"data":{"agentTask":` + strings.TrimSuffix(taskFieldsJSON, "}") + `,"finishWithChild":true}}}`
+	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
+	if err != nil || !strings.Contains(out, "finish with child: yes") || !strings.Contains(out, "end conditions: unknown (older server)") {
+		t.Fatalf("text %q (%v)", out, err)
+	}
+	_, out, err = runTeamTask(t, r, "team", "task", "get", "task1", "--json")
+	if err != nil || !strings.Contains(out, `"finishWithChild": true`) || !strings.Contains(out, `"endConditions": null`) {
+		t.Fatalf("json %q (%v)", out, err)
+	}
+	// neither field: the legacy document, both unknown
+	r = taskResponses()
+	r["AgentTaskGet"] = noFWC
+	r["AgentTaskGetNoEndConditions"] = noFWC
+	r["AgentTaskGetLegacy"] = `{"data":{"agentTask":` + taskFieldsJSON + `}}`
+	_, out, err = runTeamTask(t, r, "team", "task", "get", "task1")
+	if err != nil || !strings.Contains(out, "finish with child: unknown") || !strings.Contains(out, "end conditions: unknown (older server)") {
+		t.Fatalf("text %q (%v)", out, err)
+	}
+}
+
+// A hostile condition name cannot reach the terminal (review F2); JSON stays faithful.
+func TestEndConditionsGetSanitised3612(t *testing.T) {
+	r := taskResponses()
+	r["AgentTaskGet"] = `{"data":{"agentTask":` + withEndConditions3612(`["PR_FROZEN\u001b[31m","X\nINJECTED: line"]`) + `}}`
+	_, out, err := runTeamTask(t, r, "team", "task", "get", "task1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsRune(out, 0x1b) || strings.Contains(out, "\nINJECTED") {
+		t.Fatalf("raw control or injected line reached the text output: %q", out)
+	}
+}
+
+// A recognised refusal with no usable names still gets the fixed words (review F4).
+func TestEndConditionsFinishRefusalWithoutNames3612(t *testing.T) {
+	r := taskResponses()
+	r["AgentTaskFinish"] = `{"data":null,"errors":[{"message":"A stated end condition does not hold.","path":["finishAgentTask"],"extensions":{"code":"TASK_END_CONDITION_UNMET"}}]}`
+	run := runTeamTaskFactory(t, r, "team", "task", "finish", "task1", "--outcome", "done")
+	if run.Err == nil || !strings.Contains(run.Err.Error(), "cannot finish: an end condition is not met") {
+		t.Fatalf("error %v", run.Err)
+	}
+	if exitCodeFor(run.Err) != exitcode.Conflict {
+		t.Fatalf("exit %d", exitCodeFor(run.Err))
 	}
 }

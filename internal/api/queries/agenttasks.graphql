@@ -259,6 +259,17 @@ query AgentTaskGet($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
   }
 }
 
+# cli#3612: a server that has finishWithChild but not endConditions (hadron-server#5971)
+# keeps the finish-with-child choice through this middle document.
+query AgentTaskGetNoEndConditions($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
+  agentTask(ref: $id) {
+    ...AgentTaskFields
+    finishWithChild
+    clonedFrom { ...AgentTaskDependencyFields }
+    clones(limit: $clonesLimit, offset: $clonesOffset) { total hasMore items { ...AgentTaskDependencyFields } }
+  }
+}
+
 query AgentTaskGetLegacy($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
   agentTask(ref: $id) {
     ...AgentTaskFields

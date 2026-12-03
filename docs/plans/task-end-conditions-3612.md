@@ -46,9 +46,13 @@ annotation, because genqlient keeps one Go type per input.
 - **`endConditions` is read in `AgentTaskGet` only**, beside `finishWithChild`,
   not in the shared `AgentTaskFields` fragment. Only `get` needs a server that
   has it, so every other task command keeps working against an older one. A
-  validation refusal for either field falls back to the legacy document and
-  reads `unknown (older server)` / `null`; a server that has the field never
-  gives null.
+  validation refusal for either field falls down a ladder (review F1): first a
+  document with `finishWithChild` only (a server that has the choice but not
+  the conditions keeps the choice), then the legacy document with neither. Each
+  unknown reads `unknown (older server)` / `null`; a server that has the field
+  never gives null. Text names are sanitised with `output.SafeCell`; `--json`
+  stays faithful. A refusal with no usable names still gets the fixed words
+  `cannot finish: an end condition is not met`.
 - **The refusal's conditions are fixed words.** `extensions.conditions` is read
   by `api.UnmetEndConditions`, which keeps only enum-shaped names, so free text
   or control characters from a proxy never reach a terminal or an agent. The
