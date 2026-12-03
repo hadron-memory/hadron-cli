@@ -308,6 +308,14 @@ func mapError(err error) error {
 		})
 	}
 
+	// cli#3615 (cor:urn:010:02, hadron-server#5993): a ref to another Hadron
+	// server. A usage error like URN_NOT_QUALIFIED, shown in the CLI's fixed
+	// words (the code name is Proposed, the server's sentence may change), and
+	// the code kept on the error so every command's --json carries serverCode.
+	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") {
+		return WithCode(exitcode.New(codeForExtension("FEDERATION_NOT_SUPPORTED"), &serverError{msg: FederatedRefsNotSupported, err: err}), "FEDERATION_NOT_SUPPORTED")
+	}
+
 	// cli#2206: a task's run settings the server refused. The reason names
 	// which rule (MODEL_OUTSIDE_FAMILY, FAMILY_EXCLUDED, TIER_BELOW_MINIMUM,
 	// BAD_VALUE, ...); it depends on the task's requirements, so the server
@@ -1569,7 +1577,7 @@ func codeForExtension(code string) int {
 	case code == "DOOR_RETIRED":
 		return exitcode.Usage
 	// Bulk template target cap is caller-correctable input, never truncation (#1701).
-	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" ||
+	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" || code == "FEDERATION_NOT_SUPPORTED" ||
 		code == "AiConfigValidationError" || code == "UnknownAiProviderError" ||
 		code == "UNSUPPORTED_MEMORY_CLASS" || code == "MEMORY_TRANSFER_MEMBER_RESET_INVALID" ||
 		code == "MEMORY_TRANSFER_USER_TARGET_UNSUPPORTED" || code == "MEMORY_TRANSFER_SAME_OWNER":
