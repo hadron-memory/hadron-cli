@@ -524,7 +524,7 @@ section between the markers.
 | `team delivery-settings` |  |  | n | #1054 | ded88a9bb77f |  | unread |  |
 | `team delivery-settings get` |  |  | n | #1054 | d390f927ea9b |  | unread |  |
 | `team delivery-settings set` |  |  | y | #1054 | f3f02ce8ed7c |  | unread |  |
-| `team events` |  |  | n | #1054 | 67dc94725738 |  | unread |  |
+| `team events` |  |  | n | #1054 | b07b158ca58f |  | unread |  |
 | `team external-tasks` |  |  | n | #1054 | 524804e05036 |  | unread |  |
 | `team external-tasks report` |  |  | y | #1054 | 93c4ed08f746 |  | unread |  |
 | `team grant` |  |  | n | #1054 | 242d865776b5 |  | unread |  |

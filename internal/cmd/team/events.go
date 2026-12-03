@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Khan/genqlient/graphql"
 	"github.com/spf13/cobra"
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
@@ -39,9 +40,19 @@ const (
 // teamEventsPageDTO is `team events --json` (cli#1919, J2): the events in the
 // server's order plus the server's page end. Events is never null.
 type teamEventsPageDTO struct {
-	Events     []teamEventDTO `json:"events"`
-	HasMore    bool           `json:"hasMore"`
-	NextCursor *string        `json:"nextCursor"`
+	Events     []teamEventRowDTO `json:"events"`
+	HasMore    bool              `json:"hasMore"`
+	NextCursor *string           `json:"nextCursor"`
+}
+
+// teamEventRowDTO is one `team events` row: the shared event DTO plus the
+// server-computed appevent address (cli#1894). URN is passed through exactly as
+// the server sent it, never built or parsed here, and is null when the server
+// sent none or a server that predates the field answered. The key is present on
+// every row in both paths. Other commands that print an event keep teamEventDTO.
+type teamEventRowDTO struct {
+	teamEventDTO
+	URN *string `json:"urn"`
 }
 
 func newCmdTeamEvents(f *cmdutil.Factory) *cobra.Command {
@@ -110,6 +121,10 @@ cell stays the bare id. --json adds taskHandle beside taskId, exactly as the
 server sent it, null for an event with no task. --task takes either form.
 Showing the handle needs a server released on or after 2026-11-14; an older
 one refuses the read and nothing is printed.
+Each event's URN column is the server's own address for it (hrn:appevent:…),
+shown exactly as sent and blank when the server sent none; --json carries it as
+urn on every event, null when absent. A server without that field is read
+without it: the events still list, with no URN.
 --limit takes 1 to ` + strconv.Itoa(teamEventPageCap) + ` — the server's page cap; above it the request is clamped silently, so the CLI refuses it instead.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -145,21 +160,11 @@ one refuses the read and nothing is printed.
 			if cmd.Flags().Changed("code-prefix") {
 				prefix = &codePrefix
 			}
-			resp, err := gen.AgentTeamEventsPage(ctx, client, scope.Ref, optStr(after), optStr(before), optBool(newest), prefix, optBool(alarms), optBool(alarmsInEffect), &limit, optStr(since), optStr(task), types)
+			rows, hasMore, nextCursor, err := readTeamEventsPage(ctx, client, scope.Ref, optStr(after), optStr(before), optBool(newest), prefix, optBool(alarms), optBool(alarmsInEffect), &limit, optStr(since), optStr(task), types)
 			if err != nil {
-				return api.MapError(err)
+				return err
 			}
-			// A success answer can still carry a null selected page (cli#2477):
-			// the same guard walkAlarms has — a command error, never a panic.
-			if resp.AgentTeamEventsPage == nil {
-				return exitcode.Newf(exitcode.Error, "the server returned no events page; the list cannot be trusted")
-			}
-			page := teamEventsPageDTO{Events: []teamEventDTO{}, HasMore: resp.AgentTeamEventsPage.HasMore, NextCursor: resp.AgentTeamEventsPage.NextCursor}
-			for _, e := range resp.AgentTeamEventsPage.Events {
-				if e != nil {
-					page.Events = append(page.Events, teamEventDTOFrom(&e.AgentTeamEventFields))
-				}
-			}
+			page := teamEventsPageDTO{Events: rows, HasMore: hasMore, NextCursor: nextCursor}
 			events := page.Events
 			return output.Write(f.IOStreams, f.JSON, page, func(w io.Writer) error {
 				// Which stream, from where (#470) — page one of a long
@@ -167,7 +172,7 @@ one refuses the read and nothing is printed.
 				if _, err := fmt.Fprintf(w, "app: %s\n", appLabel()); err != nil {
 					return err
 				}
-				t := output.NewTable(w, "ID", "AT", "TYPE", "ACTOR", "TASK", "ACK", "ESCALATION ENDED")
+				t := output.NewTable(w, "ID", "AT", "TYPE", "ACTOR", "TASK", "ACK", "ESCALATION ENDED", "URN")
 				for _, e := range events {
 					ack := ""
 					if e.Severity != nil {
@@ -179,9 +184,9 @@ one refuses the read and nothing is printed.
 					}
 					var task string
 					if e.TaskID != nil {
-						task = eventTaskCell(e)
+						task = eventTaskCell(e.teamEventDTO)
 					} else {
-						task = tasklessAlarmCell(e)
+						task = tasklessAlarmCell(e.teamEventDTO)
 					}
 					// Blank when the server recorded no end: no placeholder,
 					// and never the acknowledgement time (cor:agt:050:20).
@@ -189,7 +194,12 @@ one refuses the read and nothing is printed.
 					if e.EscalationEndedAt != nil {
 						ended = output.SafeCell(*e.EscalationEndedAt)
 					}
-					t.Row(output.SafeCell(e.ID), output.SafeCell(e.CreatedAt), output.SafeCell(e.Type), output.SafeCell(eventActorCell(e)), output.SafeCell(task), output.SafeCell(ack), ended)
+					// The server's address, shown as sent; blank when it sent none.
+					urn := ""
+					if e.URN != nil {
+						urn = output.SafeCell(*e.URN)
+					}
+					t.Row(output.SafeCell(e.ID), output.SafeCell(e.CreatedAt), output.SafeCell(e.Type), output.SafeCell(eventActorCell(e.teamEventDTO)), output.SafeCell(task), output.SafeCell(ack), ended, urn)
 				}
 				if err := t.Flush(); err != nil {
 					return err
@@ -225,6 +235,49 @@ one refuses the read and nothing is printed.
 	cmd.Flags().StringSliceVar(&types, "type", nil, "event type filter, repeatable (e.g. task.created)")
 	cmd.Flags().IntVar(&limit, "limit", teamEventsDefaultLimit, "page size (server cap 200)")
 	return cmd
+}
+
+// readTeamEventsPage reads one page of the stream with each event's URN. The
+// URN-selecting document goes first. A server that predates AgentTeamEvent.urn
+// refuses that whole document in validation, and ONLY when every error in the
+// refusal names urn does the command read the plain document instead, so the
+// events still list (their URN null). A transport failure, a 5xx, an authorization
+// refusal, a resolver error or a validation error naming another field stays an
+// error with no second request (cli#1894): a fallback must never hide a refusal.
+func readTeamEventsPage(ctx context.Context, client graphql.Client, appRef string, after, before *string, newest *bool, prefix *string, alarms, inEffect *bool, limit *int, since, task *string, types []string) ([]teamEventRowDTO, bool, *string, error) {
+	rows := []teamEventRowDTO{}
+	resp, err := gen.AgentTeamEventsPageUrn(ctx, client, appRef, after, before, newest, prefix, alarms, inEffect, limit, since, task, types)
+	if err == nil {
+		// A success answer can still carry a null selected page (cli#2477):
+		// the same guard walkAlarms has — a command error, never a panic.
+		if resp.AgentTeamEventsPage == nil {
+			return nil, false, nil, exitcode.Newf(exitcode.Error, "the server returned no events page; the list cannot be trusted")
+		}
+		for _, e := range resp.AgentTeamEventsPage.Events {
+			if e != nil {
+				rows = append(rows, teamEventRowDTO{teamEventDTO: teamEventDTOFrom(&e.AgentTeamEventFields), URN: e.Urn})
+			}
+		}
+		return rows, resp.AgentTeamEventsPage.HasMore, resp.AgentTeamEventsPage.NextCursor, nil
+	}
+	// A 5xx can carry a validation-shaped envelope from a gateway; it does not
+	// prove the server refused the field, so it never falls back.
+	if api.FromNon200Envelope(err) || !api.IsGraphQLValidationOnlyFor(err, "urn") {
+		return nil, false, nil, api.MapError(err)
+	}
+	plain, err := gen.AgentTeamEventsPage(ctx, client, appRef, after, before, newest, prefix, alarms, inEffect, limit, since, task, types)
+	if err != nil {
+		return nil, false, nil, api.MapError(err)
+	}
+	if plain.AgentTeamEventsPage == nil {
+		return nil, false, nil, exitcode.Newf(exitcode.Error, "the server returned no events page; the list cannot be trusted")
+	}
+	for _, e := range plain.AgentTeamEventsPage.Events {
+		if e != nil {
+			rows = append(rows, teamEventRowDTO{teamEventDTO: teamEventDTOFrom(&e.AgentTeamEventFields)})
+		}
+	}
+	return rows, plain.AgentTeamEventsPage.HasMore, plain.AgentTeamEventsPage.NextCursor, nil
 }
 
 // eventActorCell renders who made an event. A lapse (#858 over server
