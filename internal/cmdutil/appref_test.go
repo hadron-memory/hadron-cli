@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
@@ -85,6 +86,66 @@ func TestCanonicalAppRefRefusesWhatTheServerWould(t *testing.T) {
 	}
 	if _, err := CanonicalAppRef("--app", "acme.com:a:b"); err == nil || strings.Contains(err.Error(), "not org-qualified") {
 		t.Errorf("a three-atom ref IS org-qualified; it just is not an App: %v", err)
+	}
+}
+
+// cli#3636 (cor:urn:010:02, urn-lib-go#36): a complete App URN followed by
+// @<instance> names an App on another Hadron server. CanonicalAppRef refuses it
+// client side with cli#3615's one shared sentence and exit 2, never the generic
+// "does not name an App" refusal and never the value itself (cli#2876).
+//
+// The instance is a DOTTED hostname: urn-lib-go's federation rule, so a
+// dotless "@other" stays the input's original refusal (see below).
+func TestCanonicalAppRefRefusesFederatedRefs3636(t *testing.T) {
+	for _, in := range []string{
+		"hrn:app:zeta.org:blue-app@far.example",   // v2, the canonical spelling
+		"hrn:app:zeta.org::blue-app@far.example",  // v1 separator, still accepted on input
+		"urn:app:zeta.org:blue-app@far.example",   // legacy scheme
+		" hrn:app:zeta.org:blue-app@far.example ", // trimmed like every other ref
+	} {
+		got, err := CanonicalAppRef("--app", in)
+		if err == nil {
+			t.Errorf("CanonicalAppRef(%q) = %q, want the federation refusal", in, got)
+			continue
+		}
+		if code := exitcode.FromError(err); code != exitcode.Usage {
+			t.Errorf("CanonicalAppRef(%q) exit = %d, want Usage", in, code)
+		}
+		msg := err.Error()
+		if !strings.Contains(msg, api.FederatedRefsNotSupported) {
+			t.Errorf("CanonicalAppRef(%q) lacks cli#3615's text:\n%s", in, msg)
+		}
+		if !strings.Contains(msg, "--app") {
+			t.Errorf("CanonicalAppRef(%q) does not name the flag:\n%s", in, msg)
+		}
+		for _, leak := range []string{"far.example", "blue-app", "zeta.org"} {
+			if strings.Contains(msg, leak) {
+				t.Errorf("CanonicalAppRef(%q) echoes %q (cli#2876):\n%s", in, leak, msg)
+			}
+		}
+	}
+}
+
+// Only a complete URN plus a hostname is federated. A dotless suffix, or one on
+// something that is not an App URN, keeps the refusal it had before the bump.
+func TestCanonicalAppRefFederationNeedsACompleteAppURN3636(t *testing.T) {
+	for _, in := range []string{
+		"hrn:app:zeta.org:blue-app@other", // dotless: not an instance
+		"hrn:app:zeta.org@far.example",    // one atom: not a complete App URN
+		"hrn:mem:zeta.org:kb@far.example", // a federated ref of another type
+		"zeta.org:blue-app@far.example",   // the short form is not a URN
+	} {
+		_, err := CanonicalAppRef("--app", in)
+		if err == nil {
+			t.Errorf("CanonicalAppRef(%q) accepted", in)
+			continue
+		}
+		if strings.Contains(err.Error(), api.FederatedRefsNotSupported) {
+			t.Errorf("CanonicalAppRef(%q) took the federation refusal:\n%s", in, err)
+		}
+		if !strings.Contains(err.Error(), "hrn:app:<root>:<slug>") {
+			t.Errorf("CanonicalAppRef(%q) lost the accepted forms:\n%s", in, err)
+		}
 	}
 }
 
