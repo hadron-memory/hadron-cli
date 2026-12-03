@@ -57,22 +57,24 @@ func newCmdTeamPR(f *cmdutil.Factory) *cobra.Command {
 	for _, verb := range []string{"schedule", "freeze", "seat", "verdict", "withdraw", "readiness", "ready"} {
 		var head, slot, supersedes, verdict, node, receiptURL, rawInstruction string
 		var slots []string
-		uses := map[string]string{"schedule": "schedule <build-task> --slot <id> [--slot <id>...]", "freeze": "freeze <build-task> <40-hex-sha>", "seat": "seat <seat-task> --slot <id> --head <sha>", "verdict": "verdict <seat-task> --head <sha> --verdict <verdict>", "withdraw": "withdraw <seat-task> --head <sha> [--receipt <url>] [--instruction <kind>:<ref>]", "readiness": "readiness <build-task> --head <sha>", "ready": "ready <build-task> --head <sha>"}
+		uses := map[string]string{"schedule": "schedule <build-task> --slot <id> [--slot <id>...]", "freeze": "freeze <build-task> (--head <sha> | <sha>)", "seat": "seat <seat-task> --slot <id> --head <sha>", "verdict": "verdict <seat-task> --head <sha> --verdict <verdict>", "withdraw": "withdraw <seat-task> --head <sha> [--receipt <url>] [--instruction <kind>:<ref>]", "readiness": "readiness <build-task> --head <sha>", "ready": "ready <build-task> --head <sha>"}
 		shorts := map[string]string{"schedule": "Replace the review slots a PR needs (owner chain only)", "freeze": "Fix the head under review (build assignee only)", "seat": "Bind a seat task to a scheduled slot (the seat task's owner chain only)", "verdict": "Record a seat's verdict without finishing it (seat assignee only)", "withdraw": "Withdraw a finished seat's negative verdict at the same head (its reviewer or whoever the App authorizes)", "readiness": "Show whether every scheduled review counts at a head", "ready": "Record the ready call once every review counts (build assignee only)"}
 		c := &cobra.Command{Use: uses[verb], Short: shorts[verb], Long: prLeafLong[verb], Example: prLeafExample[verb], Args: cobra.ExactArgs(1)}
-		if verb == "freeze" {
-			c.Args = cobra.ExactArgs(2)
+		if verb != "schedule" {
+			// The head is --head or a trailing positional on every head-taking verb (cli#3633).
+			c.Args = cobra.RangeArgs(1, 2)
 		}
 		c.RunE = func(cmd *cobra.Command, args []string) error {
 			task := strings.TrimSpace(args[0])
 			if task == "" {
 				return exitcode.Newf(exitcode.Usage, "task reference must not be blank")
 			}
-			if verb == "freeze" {
-				head = args[1]
-			}
-			if verb != "schedule" && !prSHA.MatchString(head) {
-				return exitcode.Newf(exitcode.Usage, "head must be a full 40-hex SHA")
+			if verb != "schedule" {
+				h, err := resolvePRHead(cmd.Flags().Changed("head"), head, args)
+				if err != nil {
+					return err
+				}
+				head = h
 			}
 			if verb == "schedule" {
 				if len(slots) == 0 {
@@ -241,9 +243,8 @@ func newCmdTeamPR(f *cmdutil.Factory) *cobra.Command {
 		switch verb {
 		case "schedule":
 			c.Flags().StringArrayVar(&slots, "slot", nil, "one required review, such as local, blind or qa; repeat for each (unique; colon-separated atoms, at most 64 characters)")
-		case "freeze":
 		default:
-			c.Flags().StringVar(&head, "head", "", "the frozen head: the full 40-hex SHA given to pr freeze (required; never guessed)")
+			c.Flags().StringVar(&head, "head", "", "the head: the full 40-hex SHA (required; never guessed); a trailing <sha> argument is the same thing")
 		}
 		if verb == "seat" {
 			c.Flags().StringVar(&slot, "slot", "", "the scheduled slot this seat fills, as given to pr schedule (required)")
@@ -261,6 +262,31 @@ func newCmdTeamPR(f *cmdutil.Factory) *cobra.Command {
 		parent.AddCommand(c)
 	}
 	return parent
+}
+
+// resolvePRHead returns the head a head-taking `pr` verb was given, as --head or as the trailing
+// positional (cli#3633). Giving neither is refused naming both forms; giving both is fine only
+// when they agree. The value must be a full 40-hex SHA either way.
+func resolvePRHead(flagGiven bool, flagValue string, args []string) (string, error) {
+	posGiven := len(args) == 2
+	var head string
+	switch {
+	case flagGiven && posGiven:
+		if flagValue != args[1] {
+			return "", exitcode.Newf(exitcode.Usage, "--head and the head argument differ (values not shown): give the head once")
+		}
+		head = flagValue
+	case flagGiven:
+		head = flagValue
+	case posGiven:
+		head = args[1]
+	default:
+		return "", exitcode.Newf(exitcode.Usage, "the head is required: pass --head <sha> (or the full SHA as the last argument)")
+	}
+	if !prSHA.MatchString(head) {
+		return "", exitcode.Newf(exitcode.Usage, "head must be a full 40-hex SHA")
+	}
+	return head, nil
 }
 
 // prRegisterLine renders the server's optional register guidance (the
@@ -424,7 +450,10 @@ the server refuses with PR_REFERENCE_MISSING. A head that already has a negative
 seat verdict cannot be frozen again, unless that verdict was withdrawn (pr
 withdraw): otherwise answer the finding with a new head. Normally run it
 after "pr schedule" and before "pr seat". Prints the build task and the
-register line.` + prSeeGroup,
+register line.
+
+The head goes in as --head <sha> or as the last argument (pr freeze <task> <sha>);
+every verb that takes a head accepts both. Giving both is fine when they agree.` + prSeeGroup,
 
 	"seat": `Bind a seat task to a scheduled slot at the frozen head: this is how a reviewer
 is named for that review. Only the seat task's owner chain may: its owner (the
@@ -525,7 +554,7 @@ the register line.` + prSeeGroup,
 
 var prLeafExample = map[string]string{
 	"schedule":  "  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa",
-	"freeze":    "  hadron team pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567",
+	"freeze":    "  hadron team pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567\n  hadron team pr freeze AT0.7850 --head 0123456789abcdef0123456789abcdef01234567",
 	"seat":      "  hadron team pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567\n  hadron team pr seat AT0.7850.4 --slot local --head <new-head> --supersedes AT0.7850.1",
 	"verdict":   "  hadron team pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE --receipt https://github.com/acme/app/pull/9#issuecomment-1",
 	"withdraw":  "  hadron team pr withdraw AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --receipt https://github.com/acme/app/pull/9#issuecomment-2",

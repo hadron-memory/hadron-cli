@@ -93,8 +93,10 @@ func TestPRHeadShape3633DifferingHeadsAreRefused(t *testing.T) {
 			if err == nil || exitCodeFor(err) != exitcode.Usage || n != 0 {
 				t.Fatalf("calls=%d err=%v", n, err)
 			}
-			if !strings.Contains(err.Error(), prHead1664) || !strings.Contains(err.Error(), prHeadOther3633) {
-				t.Fatalf("the refusal must name both values: %q", err)
+			// Names both forms; never echoes a typed value (#2898 policy, cli#3029).
+			msg := err.Error()
+			if !strings.Contains(msg, "--head") || !strings.Contains(msg, "argument") || strings.Contains(msg, prHead1664) || strings.Contains(msg, prHeadOther3633) {
+				t.Fatalf("the refusal must name both forms and echo neither value: %q", err)
 			}
 		})
 	}
