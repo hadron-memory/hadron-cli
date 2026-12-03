@@ -472,10 +472,16 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 		name     string
 		snapshot func(server string) string // what every snapshot reports
 		real     func(t *testing.T, dir, server string)
+		wantOps  string // the COMPLETE request log: the resolver's one read of the bound session's end, never the delete
 	}{
 		{"bound in the snapshot, unbound for real",
 			func(server string) string { return cmdutil.BindingSnapshotOf("s-new", "wkr1", "capp", server) },
-			func(*testing.T, string, string) {}},
+			func(*testing.T, string, string) {}, ""},
+		// cli#3641 (SEC10 F2): an incomplete binding (no session id) in the approved snapshot, removed
+		// while the resolver read, would take the empty session for an unbound send.
+		{"blank session in the snapshot, unbound for real",
+			func(server string) string { return cmdutil.BindingSnapshotOf("", "wkr1", "capp", server) },
+			func(*testing.T, string, string) {}, ""},
 		{"bound in the snapshot, another session for real",
 			func(server string) string { return cmdutil.BindingSnapshotOf("s-new", "wkr1", "capp", server) },
 			func(t *testing.T, dir, server string) {
@@ -487,7 +493,7 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 					t.Fatal(err)
 				}
 				setTeamBindingServer(t, server)
-			}},
+			}, "GetBoundSessionEnd"},
 		{"unbound in the snapshot, bound for real",
 			func(string) string { return "" },
 			func(t *testing.T, dir, server string) {
@@ -495,7 +501,7 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 					t.Fatal(err)
 				}
 				setTeamBindingServer(t, server)
-			}},
+			}, "GetBoundSessionEnd"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			url, calls := mgHeaderServer1503(t, map[string]string{del.op: del.ok})
@@ -509,10 +515,12 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 			if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "no mutation was sent") {
 				t.Fatalf("want a usage refusal saying no mutation was sent, got %v", err)
 			}
+			var ops []string
 			for _, c := range calls() {
-				if c.op == del.op {
-					t.Fatalf("the delete was sent: %+v", c)
-				}
+				ops = append(ops, c.op)
+			}
+			if got := strings.Join(ops, ","); got != tc.wantOps {
+				t.Fatalf("request log = %q, want %q (nothing but the resolver's read; never the delete)", got, tc.wantOps)
 			}
 		})
 	}
