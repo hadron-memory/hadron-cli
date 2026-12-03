@@ -31,10 +31,10 @@ mutation UpdateTickerInstructed(
 mutation DeleteTickerInstructed($ref: String!, $instruction: ActInstructionInput!) {
  deleteTicker(ref: $ref, instruction: $instruction) }
 mutation SubscribeTickerInstructed($tickerRef: String!, $workerRef: String!, $instruction: ActInstructionInput!) {
- subscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef, instruction: $instruction) { subscription { ...TickerSubscriptionFields } announcement }
+ subscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef, instruction: $instruction) { subscription { ...TickerSubscriptionFields } exclusion { ...WorkerTickerExclusionFields } announcement }
 }
 mutation UnsubscribeTickerInstructed($tickerRef: String!, $workerRef: String!, $instruction: ActInstructionInput!) {
- unsubscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef, instruction: $instruction) { subscription { ...TickerSubscriptionFields } announcement }
+ unsubscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef, instruction: $instruction) { subscription { ...TickerSubscriptionFields } exclusion { ...WorkerTickerExclusionFields } announcement }
 }
 mutation ApplyAgentTickerTemplatesInstructed($workerRef: String!, $instruction: ActInstructionInput!) {
  applyAgentTickerTemplates(workerRef: $workerRef, instruction: $instruction) {

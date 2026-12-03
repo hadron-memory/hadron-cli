@@ -92,6 +92,7 @@ func (i instructed) deleteTicker(ctx context.Context, c graphql.Client, ref stri
 // operation carried it.
 type subscription struct {
 	fields       *gen.TickerSubscriptionFields
+	exclusion    *gen.WorkerTickerExclusionFields
 	announcement *gen.GrantAnnouncement
 }
 
@@ -104,6 +105,9 @@ func (i instructed) subscribe(ctx context.Context, c graphql.Client, ticker, wor
 			return out, err
 		}
 		out.announcement = r.UnsubscribeWorker.Announcement
+		if x := r.UnsubscribeWorker.Exclusion; x != nil {
+			out.exclusion = &x.WorkerTickerExclusionFields
+		}
 		if s := r.UnsubscribeWorker.Subscription; s != nil {
 			out.fields = &s.TickerSubscriptionFields
 		}
@@ -113,6 +117,9 @@ func (i instructed) subscribe(ctx context.Context, c graphql.Client, ticker, wor
 			return out, err
 		}
 		out.announcement = r.SubscribeWorker.Announcement
+		if x := r.SubscribeWorker.Exclusion; x != nil {
+			out.exclusion = &x.WorkerTickerExclusionFields
+		}
 		if s := r.SubscribeWorker.Subscription; s != nil {
 			out.fields = &s.TickerSubscriptionFields
 		}
@@ -122,6 +129,9 @@ func (i instructed) subscribe(ctx context.Context, c graphql.Client, ticker, wor
 			return out, err
 		}
 		out.announcement = r.UnsubscribeWorker.Announcement
+		if x := r.UnsubscribeWorker.Exclusion; x != nil {
+			out.exclusion = &x.WorkerTickerExclusionFields
+		}
 		if s := r.UnsubscribeWorker.Subscription; s != nil {
 			out.fields = &s.TickerSubscriptionFields
 		}
@@ -131,6 +141,9 @@ func (i instructed) subscribe(ctx context.Context, c graphql.Client, ticker, wor
 			return out, err
 		}
 		out.announcement = r.SubscribeWorker.Announcement
+		if x := r.SubscribeWorker.Exclusion; x != nil {
+			out.exclusion = &x.WorkerTickerExclusionFields
+		}
 		if s := r.SubscribeWorker.Subscription; s != nil {
 			out.fields = &s.TickerSubscriptionFields
 		}

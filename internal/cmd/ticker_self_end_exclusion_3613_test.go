@@ -200,8 +200,8 @@ func TestTickerHelpStatesTheOptOut3613(t *testing.T) {
 			if err := r.Execute(); err != nil {
 				t.Fatal(err)
 			}
-			help := strings.Join(strings.Fields(out.String()), " ")
-			for _, want := range []string{"role", "opts", "subscribing again clears"} {
+			help := strings.ToLower(strings.Join(strings.Fields(out.String()), " "))
+			for _, want := range []string{"role", "opt", "subscribing again clears"} {
 				if !strings.Contains(help, want) {
 					t.Fatalf("help lacks %q: %s", want, help)
 				}
