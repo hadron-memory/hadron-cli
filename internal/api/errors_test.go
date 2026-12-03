@@ -227,6 +227,8 @@ func TestMapError(t *testing.T) {
 		// permitted for this write, like the pointer's, so 8 (was 1 by default).
 		{"boot prompt approval forbidden", gqlErr("BOOT_PROMPT_APPROVAL_FORBIDDEN"), exitcode.Forbidden},
 		{"boot prompt worker session refused", gqlErr("BOOT_PROMPT_WORKER_SESSION_REFUSED"), exitcode.Forbidden},
+		// A worker session managing an Agent (cor:agt:080:35, V19): not permitted for this write.
+		{"agent management worker session refused", gqlErr("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED"), exitcode.Forbidden},
 		// Include write refusals (cli#916 C5a, hadron-server#2226 / #2165).
 		{"include target unavailable", gqlErr("INCLUDE_TARGET_UNAVAILABLE"), exitcode.NotFound},
 		{"include cycle", gqlErr("INCLUDE_CYCLE"), exitcode.Usage},

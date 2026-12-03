@@ -91,22 +91,25 @@ func withJSON1503(args []string) []string {
 	return append(append([]string(nil), args...), "--json")
 }
 
-// Item 1: none of the six model-group operations sends a worker session
-// (§10 P3-1): an X-Hadron-Session added to any of them fails here. The
-// worktree is BOUND to the fake server, so a session that rides in only when a
-// binding exists (AuthoredWriteContext, root.go, attaching it to any mutation
-// on its authored-write list) would show too, not just a hard-coded one.
+// Item 1: of the six model-group operations only the two Agent WRITES send the
+// bound worker session (cli#3624, cor:agt:080:35: the server judges the worker
+// managing an Agent); the reads and the App operations send none (§10 P3-1): an
+// X-Hadron-Session added to any of them fails here. The worktree is BOUND to the
+// fake server, so a session that rides in only when a binding exists
+// (AuthoredWriteContext, root.go, attaching it to any mutation on its
+// authored-write list) would show too, not just a hard-coded one.
 func TestModelGroup1503NoSessionHeader(t *testing.T) {
 	for _, tc := range []struct {
 		op, resp string
 		args     []string
+		session  string
 	}{
-		{"AgentModelGroups", `{"data":{"agentModelGroups":[` + mgGroupJSON + `]}}`, []string{"agent", "model-group", "list", "agt1"}},
-		{"SetAgentModelGroup", `{"data":{"setAgentModelGroup":` + mgGroupJSON + `}}`, []string{"agent", "model-group", "set", "agt1", "frontier", "--pattern", "x"}},
-		{"DeleteAgentModelGroup", `{"data":{"deleteAgentModelGroup":true}}`, []string{"agent", "model-group", "delete", "agt1", "frontier", "--yes"}},
-		{"EffectiveModelGroups", `{"data":{"effectiveModelGroups":[]}}`, []string{"app", "model-group", "list", mgApp1503}},
-		{"SetAppModelGroup", `{"data":{"setAppModelGroup":` + mgGroupJSON + `}}`, []string{"app", "model-group", "set", mgApp1503, "frontier", "--pattern", "x"}},
-		{"DeleteAppModelGroup", `{"data":{"deleteAppModelGroup":true}}`, []string{"app", "model-group", "clear", mgApp1503, "frontier", "--yes"}},
+		{"AgentModelGroups", `{"data":{"agentModelGroups":[` + mgGroupJSON + `]}}`, []string{"agent", "model-group", "list", "agt1"}, ""},
+		{"SetAgentModelGroup", `{"data":{"setAgentModelGroup":` + mgGroupJSON + `}}`, []string{"agent", "model-group", "set", "agt1", "frontier", "--pattern", "x"}, "s-new"},
+		{"DeleteAgentModelGroup", `{"data":{"deleteAgentModelGroup":true}}`, []string{"agent", "model-group", "delete", "agt1", "frontier", "--yes"}, "s-new"},
+		{"EffectiveModelGroups", `{"data":{"effectiveModelGroups":[]}}`, []string{"app", "model-group", "list", mgApp1503}, ""},
+		{"SetAppModelGroup", `{"data":{"setAppModelGroup":` + mgGroupJSON + `}}`, []string{"app", "model-group", "set", mgApp1503, "frontier", "--pattern", "x"}, ""},
+		{"DeleteAppModelGroup", `{"data":{"deleteAppModelGroup":true}}`, []string{"app", "model-group", "clear", mgApp1503, "frontier", "--yes"}, ""},
 	} {
 		t.Run(tc.op, func(t *testing.T) {
 			url, calls := mgHeaderServer1503(t, map[string]string{tc.op: tc.resp})
@@ -119,8 +122,8 @@ func TestModelGroup1503NoSessionHeader(t *testing.T) {
 			if len(got) != 1 || got[0].op != tc.op {
 				t.Fatalf("want exactly one %s, got %v", tc.op, got)
 			}
-			if got[0].session != "" {
-				t.Fatalf("%s sent %s %q; model-group calls carry no worker session", tc.op, api.SessionHeader, got[0].session)
+			if got[0].session != tc.session {
+				t.Fatalf("%s sent %s %q, want %q", tc.op, api.SessionHeader, got[0].session, tc.session)
 			}
 		})
 	}
