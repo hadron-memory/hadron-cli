@@ -6936,7 +6936,8 @@ Groups resolve live.
   compared with one after it and again after the resolver; and the session the
   resolver actually chose must be the approved snapshot's (or none, for an
   unbound one), so a removed, created or replaced binding refuses (exit 2, no
-  mutation sent). They compare what each read sees; a binding that changes and
+  mutation sent); a snapshot with no session id (an incomplete binding) refuses
+  the same way. They compare what each read sees; a binding that changes and
   changes back between reads is not visible, and the actor is then the binding
   at the resolver's read. `SESSION_NOT_LIVE` exits 5. The resolver is the
   ticker-template writes' (cli#3623). `list` and every `app model-group`
