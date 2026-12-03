@@ -12,7 +12,7 @@ print the grant-request report beside their own line. `installAgentIntoApp`
 (cli#3377) is unchanged. `addAgentToApp` has no CLI call site (`app agent add`
 uses `installAgentIntoApp`), so its successor is not used.
 
-- Schema snapshot refreshed at server 75c315ebd5 (additive: +106 lines), `server_sha` moved.
+- Schema snapshot: main already carries the `*WithGrantReport` fields (refresh to hadron-server cc619a9b20, #3610); this change builds on it and adds no snapshot change.
 - One fragment, `GrantReportFields` (`internal/api/queries/grant_report_3645.graphql`),
   so the four successors share one generated report type; entries carry `appId`.
 - `internal/cmdutil/grant_report.go`: `GrantReportFrom` (converter), `GrantReportOutcome`
