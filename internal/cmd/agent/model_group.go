@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -59,6 +60,31 @@ team chat.
 Names and patterns are sent exactly as given. The server lowercases them and
 enforces the name grammar and its limits; the CLI decides nothing about them.
 Only whoever manages the Agent may read or change its groups.`
+
+// modelGroupWriteLong is added to set and delete only: list is a read, and the worker-session
+// rule covers writes that manage an Agent (cor:agt:080:35).
+const modelGroupWriteLong = `
+
+From a bound worktree, set and delete send the worker session, and the server
+refuses a worker managing an Agent (AGENT_MANAGEMENT_WORKER_SESSION_REFUSED,
+exit 8); the Agent's manager runs them outside a bound worktree. A binding that
+cannot be trusted (unreadable, incomplete or for another server) stops the
+command before anything is sent; it never falls back to your own right.`
+
+// modelGroupSender resolves, before any prompt or request, how the one mutation is sent: with
+// the bound worker session when this worktree is bound, as the person when it is not, and not at
+// all when the binding cannot be trusted. The returned function runs immediately before the
+// mutation and refuses if the binding changed in between (cli#3624).
+func modelGroupSender(ctx context.Context, f *cmdutil.Factory) (func(context.Context) (context.Context, error), error) {
+	send, err := f.ResolveBoundWorkerSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if send == nil {
+		return func(c context.Context) (context.Context, error) { return c, nil }, nil
+	}
+	return func(c context.Context) (context.Context, error) { return send(c) }, nil
+}
 
 func newCmdAgentModelGroup(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
@@ -149,12 +175,16 @@ Installs that override this group keep their own list. One mutation is sent
 and never retried. JSON is the stored group {name, patterns, updatedAt}, as
 the server returns it (lowercased).
 
-` + modelGroupLong,
+` + modelGroupLong + modelGroupWriteLong,
 		Example: `  hadron agent model-group set hrn:agent:acme.com:iris frontier --pattern 'claude-opus-*' --pattern 'gpt-6*'
   hadron agent model-group set hrn:agent:acme.com:iris parked`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref, err := agentRefArg(args[0])
+			if err != nil {
+				return err
+			}
+			withSend, err := modelGroupSender(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
@@ -165,7 +195,11 @@ the server returns it (lowercased).
 			if err != nil {
 				return err
 			}
-			resp, err := gen.SetAgentModelGroup(cmd.Context(), client, ref, args[1], list)
+			ctx, err := withSend(cmd.Context())
+			if err != nil {
+				return err
+			}
+			resp, err := gen.SetAgentModelGroup(ctx, client, ref, args[1], list)
 			if err != nil {
 				return api.MapErrorKeepingCode(err)
 			}
@@ -196,7 +230,7 @@ own list. A name the Agent does not declare is refused by the server
 
 One mutation is sent and never retried. JSON is {agent, name, deleted}.
 
-` + modelGroupLong,
+` + modelGroupLong + modelGroupWriteLong,
 		Example: `  hadron agent model-group delete hrn:agent:acme.com:iris parked --yes`,
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -205,6 +239,10 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 				return err
 			}
 			name := args[1]
+			withSend, err := modelGroupSender(cmd.Context(), f)
+			if err != nil {
+				return err
+			}
 			if err := cmdutil.ConfirmDeletion(f.IOStreams, yes, fmt.Sprintf("model group %q of agent %s", name, ref)); err != nil {
 				return err
 			}
@@ -212,7 +250,11 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			if err != nil {
 				return err
 			}
-			resp, err := gen.DeleteAgentModelGroup(cmd.Context(), client, ref, name)
+			ctx, err := withSend(cmd.Context())
+			if err != nil {
+				return err
+			}
+			resp, err := gen.DeleteAgentModelGroup(ctx, client, ref, name)
 			if err != nil {
 				return api.MapErrorKeepingCode(err)
 			}

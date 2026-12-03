@@ -6886,6 +6886,17 @@ Groups resolve live.
   lowercasing, grammar or limit checks); the server normalises, validates and
   authorizes, and the output prints what it stored. App set/clear with
   --instruction may resolve the App first; no write is retried.
+- **Worker session on `agent model-group set|delete` (cli#3624, cor:agt:080:35).**
+  They manage an Agent, so from a bound worktree each sends the bound worker
+  session on its one mutation (per call, never a default) and the server
+  refuses a worker managing an Agent: `AGENT_MANAGEMENT_WORKER_SESSION_REFUSED`,
+  exit 8, one request, no retry as the person. The same refusal answers a
+  missing or unreadable Agent, so the CLI looks nothing up. Outside any bound
+  worktree they run as the person (the Agent's manager) with no session. A
+  binding that cannot be trusted (unreadable, incomplete, for another server,
+  or rewritten during `delete`'s confirmation) stops with exit 2 and
+  "nothing was sent"; it never falls back to the person. `list` and every
+  `app model-group` command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`
   on both Agent and App set: a group that matches no one.
