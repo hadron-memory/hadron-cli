@@ -126,3 +126,12 @@ func TestValidationCodeWithoutMessageIsSkewOnly4xx(t *testing.T) {
 		t.Errorf("exit = %d, want %d", got, exitcode.Error)
 	}
 }
+
+// A 5xx envelope carrying a validation error and FEDERATION_NOT_SUPPORTED is
+// still the server failing: exit 1, not the federation Usage mapping.
+func TestA5xxValidationPlusFederationEnvelopeExits1(t *testing.T) {
+	raw := realClientError(t, 503, `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},{"message":"fed","extensions":{"code":"FEDERATION_NOT_SUPPORTED"}}]}`)
+	if got := exitcode.FromError(MapError(raw)); got != exitcode.Error {
+		t.Errorf("exit = %d, want %d", got, exitcode.Error)
+	}
+}

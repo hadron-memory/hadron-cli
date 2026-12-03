@@ -312,7 +312,9 @@ func mapError(err error) error {
 	// server. A usage error like URN_NOT_QUALIFIED, shown in the CLI's fixed
 	// words (the code name is Proposed, the server's sentence may change), and
 	// the code kept on the error so every command's --json carries serverCode.
-	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") {
+	// cli#3603: a validation-shaped 5xx is the server failing and keeps its
+	// exit 1 even when the envelope also carries this code.
+	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") && !(FromNon200Envelope(err) && validationShaped(err)) {
 		return WithCode(exitcode.New(codeForExtension("FEDERATION_NOT_SUPPORTED"), &serverError{msg: FederatedRefsNotSupported, err: err}), "FEDERATION_NOT_SUPPORTED")
 	}
 
