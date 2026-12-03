@@ -335,7 +335,7 @@ section between the markers.
 | `agent session` |  |  | n | #1053 | 9e3ff7d2f95e |  | unread |  |
 | `agent session end` |  |  | y | #1053 | 1de047b2441b |  | unread |  |
 | `agent session start` |  |  | y | #1053 | 4b5028549d4d |  | unread |  |
-| `agent set-base` |  |  | n | #1053 | 262c332aec88 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
+| `agent set-base` |  |  | n | #1053 | 444f86a45dce |  | unread |  |
 | `agent set-boot-prompt` |  |  | y | #1053 | b0ad7f8bd680 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent subscription` |  |  | n | #1053 | ab703c07e966 |  | unread |  |
 | `agent subscription add` |  |  | y | #1053 | 5c59b4343e3a |  | unread |  |
@@ -344,7 +344,7 @@ section between the markers.
 | `agent tasks` |  |  | n | #1053 | b6001f9c815b |  | unread |  |
 | `agent tasks create` |  |  | y | #1053 | 7f77d0df1dad |  | unread |  |
 | `agent tasks lint` |  |  | y | #1053 | 7d85971b6317 |  | unread |  |
-| `agent tasks list` | ls |  | y | #1053 | f89364be80f3 |  | unread |  |
+| `agent tasks list` | ls |  | y | #1053 | 83905336b5a0 |  | unread |  |
 | `agent ticker-templates` | ticker-template |  | n | #1053 | 6fe99803bec1 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `agent ticker-templates create` |  |  | y | #1053 | 0da9b447745b |  | unread |  |
 | `agent ticker-templates delete` |  |  | y | #1053 | 69df5c50fc3d | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
