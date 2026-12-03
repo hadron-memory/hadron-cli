@@ -25426,6 +25426,7 @@ func (v *AmendQuestionAmendQuestion) __premarshalJSON() (*__premarshalAmendQuest
 
 // #4426 — a change to the question. An omitted field is unchanged; for background, whyNow, assignee, neededBy and defaultAction an explicit null clears it. Answers never change here.
 type AmendQuestionInput struct {
+	// #5887 — a user id or an hrn:user: URN, as on askQuestion; null clears it.
 	Assignee         json.RawMessage                `json:"assignee,omitempty"`
 	Background       json.RawMessage                `json:"background,omitempty"`
 	Blocks           []*QuestionRefInput            `json:"blocks"`
@@ -30176,7 +30177,7 @@ func (v *AskQuestionAskQuestion) __premarshalJSON() (*__premarshalAskQuestionAsk
 
 // #4426 — one question per node. Give options or yesno (or neither, for a free-text question), and then a recommendation or noRecommendation.
 type AskQuestionInput struct {
-	// Who the question is routed to; must be one of its deciders (QUESTION_ASSIGNEE_NOT_DECIDER).
+	// Who the question is routed to: a user id or an hrn:user: URN (anything else is URN_NOT_QUALIFIED); must be one of its deciders (QUESTION_ASSIGNEE_NOT_DECIDER, which names no user).
 	Assignee   *string             `json:"assignee,omitempty"`
 	Authorizes *bool               `json:"authorizes,omitempty"`
 	Background *string             `json:"background,omitempty"`
@@ -38981,7 +38982,7 @@ func (v *ClearOwnerLimitsInput) GetUserRef() *string { return v.UserRef }
 
 // ClearOwnerLimitsResponse is returned by ClearOwnerLimits on success.
 type ClearOwnerLimitsResponse struct {
-	// Delete an owner's limits, so the deployment default applies again (hadron-server issue 5009). PLATFORM ADMIN ONLY. Returns the owner's limits after the change.
+	// Delete an owner's limits, so the deployment default applies again (hadron-server issue 5009). PLATFORM ADMIN, or the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114). Returns the owner's limits after the change.
 	ClearOwnerLimits []*ClearOwnerLimitsClearOwnerLimitsOwnerLimitUsage `json:"clearOwnerLimits"`
 }
 
@@ -83891,7 +83892,7 @@ func (v *OwnerLimitsOwnerLimitsOwnerLimitUsage) GetUsed() string { return v.Used
 
 // OwnerLimitsResponse is returned by OwnerLimits on success.
 type OwnerLimitsResponse struct {
-	// The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any.
+	// The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any, and so does the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114, hrn:node:hadronmemory.com:specs:cor:acl:150:06).
 	OwnerLimits []*OwnerLimitsOwnerLimitsOwnerLimitUsage `json:"ownerLimits"`
 }
 
@@ -104416,7 +104417,7 @@ func (v *SetOwnerLimitsInput) GetUserRef() *string { return v.UserRef }
 
 // SetOwnerLimitsResponse is returned by SetOwnerLimits on success.
 type SetOwnerLimitsResponse struct {
-	// Set an owner's limits (hadron-server issue 5009). PLATFORM ADMIN ONLY. Returns the owner's limits after the change.
+	// Set an owner's limits (hadron-server issue 5009). PLATFORM ADMIN, or the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114). Returns the owner's limits after the change.
 	SetOwnerLimits []*SetOwnerLimitsSetOwnerLimitsOwnerLimitUsage `json:"setOwnerLimits"`
 }
 
@@ -109093,9 +109094,11 @@ func (v *SubscribeOrgToAgentResponse) GetCreateAgentOrgGrant() *SubscribeOrgToAg
 // SubscribeTickerInstructedResponse is returned by SubscribeTickerInstructed on success.
 type SubscribeTickerInstructedResponse struct {
 	// #1747 — subscribe a worker to a ticker (hrn:node:hadronmemory.com:specs:cor:agt:080:20, :25). Its holder and whoever manages
-	// the App, to any ticker; the worker itself only at or slower than the App self-subscription cadence
-	// (SUBSCRIBE_CADENCE_NEEDS_HOLDER); a worker holding the may-subscribe-workers grant, with a person
-	// behind the call, for OTHER workers only. Idempotent for a live subscription. A grant use is announced
+	// the App, to any ticker; the worker itself, to any ticker of its own App with no cadence limit (#5899: the App's
+	// wake-rate ceiling and daily budget are the brake; a worker nobody holds is still subscribed only by a manager or the grant);
+	// a worker holding the may-subscribe-workers grant, with a person
+	// behind the call, for OTHER workers only. Idempotent for a live subscription.
+	// #5899: a successful subscribe also clears the worker's opt-out from the ticker (exclusion null; the ended opt-out stays as history). A grant use is announced
 	// to the team chat, best-effort: announcement says POSTED or FAILED, and the subscription stands either way.
 	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	// #4234: a worker of a SHORT_LIVED Agent is refused TICKER_ON_SHORT_LIVED, after authorization and before anything is
@@ -109112,7 +109115,10 @@ func (v *SubscribeTickerInstructedResponse) GetSubscribeWorker() *SubscribeTicke
 
 // SubscribeTickerInstructedSubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type SubscribeTickerInstructedSubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *SubscribeTickerInstructedSubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker's live opt-out from this ticker after a self-end; null after any subscribe and after another caller's end.
+	Exclusion *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion `json:"exclusion"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
 }
@@ -109122,9 +109128,111 @@ func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResult) GetSubscriptio
 	return v.Subscription
 }
 
+// GetExclusion returns SubscribeTickerInstructedSubscribeWorkerSubscribeResult.Exclusion, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResult) GetExclusion() *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion {
+	return v.Exclusion
+}
+
 // GetAnnouncement returns SubscribeTickerInstructedSubscribeWorkerSubscribeResult.Announcement, and is useful for accessing the field via an interface.
 func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResult) GetAnnouncement() *GrantAnnouncement {
 	return v.Announcement
+}
+
+// SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion includes the requested fields of the GraphQL type WorkerTickerExclusion.
+// The GraphQL type's documentation follows.
+//
+// #5899 — a worker's own opt-out from a ticker. An ended one stays as history.
+type SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	WorkerTickerExclusionFields `json:"-"`
+}
+
+// GetId returns SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Id, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetId() string {
+	return v.WorkerTickerExclusionFields.Id
+}
+
+// GetTicker returns SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Ticker, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetTicker() *WorkerTickerExclusionFieldsTicker {
+	return v.WorkerTickerExclusionFields.Ticker
+}
+
+// GetWorker returns SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Worker, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetWorker() *WorkerTickerExclusionFieldsWorker {
+	return v.WorkerTickerExclusionFields.Worker
+}
+
+// GetCreatedAt returns SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetCreatedAt() string {
+	return v.WorkerTickerExclusionFields.CreatedAt
+}
+
+// GetEndedAt returns SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedAt() *string {
+	return v.WorkerTickerExclusionFields.EndedAt
+}
+
+// GetEndedReason returns SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedReason, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedReason() *string {
+	return v.WorkerTickerExclusionFields.EndedReason
+}
+
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.WorkerTickerExclusionFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalSubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	Id string `json:"id"`
+
+	Ticker *WorkerTickerExclusionFieldsTicker `json:"ticker"`
+
+	Worker *WorkerTickerExclusionFieldsWorker `json:"worker"`
+
+	CreatedAt string `json:"createdAt"`
+
+	EndedAt *string `json:"endedAt"`
+
+	EndedReason *string `json:"endedReason"`
+}
+
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) __premarshalJSON() (*__premarshalSubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion, error) {
+	var retval __premarshalSubscribeTickerInstructedSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+
+	retval.Id = v.WorkerTickerExclusionFields.Id
+	retval.Ticker = v.WorkerTickerExclusionFields.Ticker
+	retval.Worker = v.WorkerTickerExclusionFields.Worker
+	retval.CreatedAt = v.WorkerTickerExclusionFields.CreatedAt
+	retval.EndedAt = v.WorkerTickerExclusionFields.EndedAt
+	retval.EndedReason = v.WorkerTickerExclusionFields.EndedReason
+	return &retval, nil
 }
 
 // SubscribeTickerInstructedSubscribeWorkerSubscribeResultSubscriptionTickerSubscription includes the requested fields of the GraphQL type TickerSubscription.
@@ -109235,9 +109343,11 @@ func (v *SubscribeTickerInstructedSubscribeWorkerSubscribeResultSubscriptionTick
 // SubscribeTickerResponse is returned by SubscribeTicker on success.
 type SubscribeTickerResponse struct {
 	// #1747 — subscribe a worker to a ticker (hrn:node:hadronmemory.com:specs:cor:agt:080:20, :25). Its holder and whoever manages
-	// the App, to any ticker; the worker itself only at or slower than the App self-subscription cadence
-	// (SUBSCRIBE_CADENCE_NEEDS_HOLDER); a worker holding the may-subscribe-workers grant, with a person
-	// behind the call, for OTHER workers only. Idempotent for a live subscription. A grant use is announced
+	// the App, to any ticker; the worker itself, to any ticker of its own App with no cadence limit (#5899: the App's
+	// wake-rate ceiling and daily budget are the brake; a worker nobody holds is still subscribed only by a manager or the grant);
+	// a worker holding the may-subscribe-workers grant, with a person
+	// behind the call, for OTHER workers only. Idempotent for a live subscription.
+	// #5899: a successful subscribe also clears the worker's opt-out from the ticker (exclusion null; the ended opt-out stays as history). A grant use is announced
 	// to the team chat, best-effort: announcement says POSTED or FAILED, and the subscription stands either way.
 	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	// #4234: a worker of a SHORT_LIVED Agent is refused TICKER_ON_SHORT_LIVED, after authorization and before anything is
@@ -109254,7 +109364,10 @@ func (v *SubscribeTickerResponse) GetSubscribeWorker() *SubscribeTickerSubscribe
 
 // SubscribeTickerSubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type SubscribeTickerSubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *SubscribeTickerSubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker's live opt-out from this ticker after a self-end; null after any subscribe and after another caller's end.
+	Exclusion *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion `json:"exclusion"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
 }
@@ -109264,9 +109377,111 @@ func (v *SubscribeTickerSubscribeWorkerSubscribeResult) GetSubscription() *Subsc
 	return v.Subscription
 }
 
+// GetExclusion returns SubscribeTickerSubscribeWorkerSubscribeResult.Exclusion, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResult) GetExclusion() *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion {
+	return v.Exclusion
+}
+
 // GetAnnouncement returns SubscribeTickerSubscribeWorkerSubscribeResult.Announcement, and is useful for accessing the field via an interface.
 func (v *SubscribeTickerSubscribeWorkerSubscribeResult) GetAnnouncement() *GrantAnnouncement {
 	return v.Announcement
+}
+
+// SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion includes the requested fields of the GraphQL type WorkerTickerExclusion.
+// The GraphQL type's documentation follows.
+//
+// #5899 — a worker's own opt-out from a ticker. An ended one stays as history.
+type SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	WorkerTickerExclusionFields `json:"-"`
+}
+
+// GetId returns SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Id, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetId() string {
+	return v.WorkerTickerExclusionFields.Id
+}
+
+// GetTicker returns SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Ticker, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetTicker() *WorkerTickerExclusionFieldsTicker {
+	return v.WorkerTickerExclusionFields.Ticker
+}
+
+// GetWorker returns SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Worker, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetWorker() *WorkerTickerExclusionFieldsWorker {
+	return v.WorkerTickerExclusionFields.Worker
+}
+
+// GetCreatedAt returns SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetCreatedAt() string {
+	return v.WorkerTickerExclusionFields.CreatedAt
+}
+
+// GetEndedAt returns SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedAt() *string {
+	return v.WorkerTickerExclusionFields.EndedAt
+}
+
+// GetEndedReason returns SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedReason, and is useful for accessing the field via an interface.
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedReason() *string {
+	return v.WorkerTickerExclusionFields.EndedReason
+}
+
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.WorkerTickerExclusionFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalSubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	Id string `json:"id"`
+
+	Ticker *WorkerTickerExclusionFieldsTicker `json:"ticker"`
+
+	Worker *WorkerTickerExclusionFieldsWorker `json:"worker"`
+
+	CreatedAt string `json:"createdAt"`
+
+	EndedAt *string `json:"endedAt"`
+
+	EndedReason *string `json:"endedReason"`
+}
+
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *SubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) __premarshalJSON() (*__premarshalSubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion, error) {
+	var retval __premarshalSubscribeTickerSubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+
+	retval.Id = v.WorkerTickerExclusionFields.Id
+	retval.Ticker = v.WorkerTickerExclusionFields.Ticker
+	retval.Worker = v.WorkerTickerExclusionFields.Worker
+	retval.CreatedAt = v.WorkerTickerExclusionFields.CreatedAt
+	retval.EndedAt = v.WorkerTickerExclusionFields.EndedAt
+	retval.EndedReason = v.WorkerTickerExclusionFields.EndedReason
+	return &retval, nil
 }
 
 // SubscribeTickerSubscribeWorkerSubscribeResultSubscriptionTickerSubscription includes the requested fields of the GraphQL type TickerSubscription.
@@ -118729,7 +118944,7 @@ func (v *TeamRegisterPickRegisterRolePickEntriesRegisterRouteEntry) GetKind() Re
 
 // TeamRegisterPickResponse is returned by TeamRegisterPick on success.
 type TeamRegisterPickResponse struct {
-	// Experimental: the routed pick for a register code: the named worker, else one role holder (matcher least-recently-assigned), else one coordinator-role holder, else the App's managers (shown only to a manager). Empty when nothing matches. Never assigns or delivers.
+	// Experimental: the routed pick for a register code: the named worker, else one role holder (matcher least-recently-assigned), else one worker whose role Agent subscribes to the code (least-recently-assigned), else the App's managers (shown only to a manager). Empty when nothing matches. Never assigns or delivers.
 	RegisterRolePick *TeamRegisterPickRegisterRolePick `json:"registerRolePick"`
 }
 
@@ -127470,7 +127685,14 @@ func (v *UnsubscribeOrgFromAgentRevokeAgentOrgGrant) GetRevokedAt() *string { re
 
 // UnsubscribeTickerInstructedResponse is returned by UnsubscribeTickerInstructed on success.
 type UnsubscribeTickerInstructedResponse struct {
-	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
+	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always.
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker ending its OWN subscription also opts itself out of the ticker
+	// (the result names the exclusion), whether the subscription was its own row, its role Agent's list (the call needs no individual row then;
+	// it is refused SUBSCRIPTION_NOT_FOUND only when neither the worker nor the list subscribes it) or both. The opt-out suppresses
+	// both sources for that worker alone, in its own App, and survives a list refresh and a session restart; subscribing again
+	// clears it. A holder, a manager or the grant ending a worker's subscription ends that row only and makes no opt-out.
+	// Ending again is answered with the same subscription and changes nothing.
+	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	UnsubscribeWorker *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult `json:"unsubscribeWorker"`
 }
 
@@ -127481,7 +127703,10 @@ func (v *UnsubscribeTickerInstructedResponse) GetUnsubscribeWorker() *Unsubscrib
 
 // UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker's live opt-out from this ticker after a self-end; null after any subscribe and after another caller's end.
+	Exclusion *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion `json:"exclusion"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
 }
@@ -127491,9 +127716,111 @@ func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult) GetSubscri
 	return v.Subscription
 }
 
+// GetExclusion returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult.Exclusion, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult) GetExclusion() *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion {
+	return v.Exclusion
+}
+
 // GetAnnouncement returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult.Announcement, and is useful for accessing the field via an interface.
 func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResult) GetAnnouncement() *GrantAnnouncement {
 	return v.Announcement
+}
+
+// UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion includes the requested fields of the GraphQL type WorkerTickerExclusion.
+// The GraphQL type's documentation follows.
+//
+// #5899 — a worker's own opt-out from a ticker. An ended one stays as history.
+type UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	WorkerTickerExclusionFields `json:"-"`
+}
+
+// GetId returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Id, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetId() string {
+	return v.WorkerTickerExclusionFields.Id
+}
+
+// GetTicker returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Ticker, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetTicker() *WorkerTickerExclusionFieldsTicker {
+	return v.WorkerTickerExclusionFields.Ticker
+}
+
+// GetWorker returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Worker, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetWorker() *WorkerTickerExclusionFieldsWorker {
+	return v.WorkerTickerExclusionFields.Worker
+}
+
+// GetCreatedAt returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.CreatedAt, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetCreatedAt() string {
+	return v.WorkerTickerExclusionFields.CreatedAt
+}
+
+// GetEndedAt returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedAt, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedAt() *string {
+	return v.WorkerTickerExclusionFields.EndedAt
+}
+
+// GetEndedReason returns UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedReason, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedReason() *string {
+	return v.WorkerTickerExclusionFields.EndedReason
+}
+
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.WorkerTickerExclusionFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	Id string `json:"id"`
+
+	Ticker *WorkerTickerExclusionFieldsTicker `json:"ticker"`
+
+	Worker *WorkerTickerExclusionFieldsWorker `json:"worker"`
+
+	CreatedAt string `json:"createdAt"`
+
+	EndedAt *string `json:"endedAt"`
+
+	EndedReason *string `json:"endedReason"`
+}
+
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) __premarshalJSON() (*__premarshalUnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion, error) {
+	var retval __premarshalUnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+
+	retval.Id = v.WorkerTickerExclusionFields.Id
+	retval.Ticker = v.WorkerTickerExclusionFields.Ticker
+	retval.Worker = v.WorkerTickerExclusionFields.Worker
+	retval.CreatedAt = v.WorkerTickerExclusionFields.CreatedAt
+	retval.EndedAt = v.WorkerTickerExclusionFields.EndedAt
+	retval.EndedReason = v.WorkerTickerExclusionFields.EndedReason
+	return &retval, nil
 }
 
 // UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultSubscriptionTickerSubscription includes the requested fields of the GraphQL type TickerSubscription.
@@ -127603,7 +127930,14 @@ func (v *UnsubscribeTickerInstructedUnsubscribeWorkerSubscribeResultSubscription
 
 // UnsubscribeTickerResponse is returned by UnsubscribeTicker on success.
 type UnsubscribeTickerResponse struct {
-	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
+	// #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always.
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker ending its OWN subscription also opts itself out of the ticker
+	// (the result names the exclusion), whether the subscription was its own row, its role Agent's list (the call needs no individual row then;
+	// it is refused SUBSCRIPTION_NOT_FOUND only when neither the worker nor the list subscribes it) or both. The opt-out suppresses
+	// both sources for that worker alone, in its own App, and survives a list refresh and a session restart; subscribing again
+	// clears it. A holder, a manager or the grant ending a worker's subscription ends that row only and makes no opt-out.
+	// Ending again is answered with the same subscription and changes nothing.
+	// #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
 	UnsubscribeWorker *UnsubscribeTickerUnsubscribeWorkerSubscribeResult `json:"unsubscribeWorker"`
 }
 
@@ -127614,7 +127948,10 @@ func (v *UnsubscribeTickerResponse) GetUnsubscribeWorker() *UnsubscribeTickerUns
 
 // UnsubscribeTickerUnsubscribeWorkerSubscribeResult includes the requested fields of the GraphQL type SubscribeResult.
 type UnsubscribeTickerUnsubscribeWorkerSubscribeResult struct {
+	// The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
 	Subscription *UnsubscribeTickerUnsubscribeWorkerSubscribeResultSubscriptionTickerSubscription `json:"subscription"`
+	// #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker's live opt-out from this ticker after a self-end; null after any subscribe and after another caller's end.
+	Exclusion *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion `json:"exclusion"`
 	// Set only when the call used the grant: whether the team-chat post went out.
 	Announcement *GrantAnnouncement `json:"announcement"`
 }
@@ -127624,9 +127961,111 @@ func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResult) GetSubscription() *U
 	return v.Subscription
 }
 
+// GetExclusion returns UnsubscribeTickerUnsubscribeWorkerSubscribeResult.Exclusion, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResult) GetExclusion() *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion {
+	return v.Exclusion
+}
+
 // GetAnnouncement returns UnsubscribeTickerUnsubscribeWorkerSubscribeResult.Announcement, and is useful for accessing the field via an interface.
 func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResult) GetAnnouncement() *GrantAnnouncement {
 	return v.Announcement
+}
+
+// UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion includes the requested fields of the GraphQL type WorkerTickerExclusion.
+// The GraphQL type's documentation follows.
+//
+// #5899 — a worker's own opt-out from a ticker. An ended one stays as history.
+type UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	WorkerTickerExclusionFields `json:"-"`
+}
+
+// GetId returns UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Id, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetId() string {
+	return v.WorkerTickerExclusionFields.Id
+}
+
+// GetTicker returns UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Ticker, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetTicker() *WorkerTickerExclusionFieldsTicker {
+	return v.WorkerTickerExclusionFields.Ticker
+}
+
+// GetWorker returns UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.Worker, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetWorker() *WorkerTickerExclusionFieldsWorker {
+	return v.WorkerTickerExclusionFields.Worker
+}
+
+// GetCreatedAt returns UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.CreatedAt, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetCreatedAt() string {
+	return v.WorkerTickerExclusionFields.CreatedAt
+}
+
+// GetEndedAt returns UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedAt, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedAt() *string {
+	return v.WorkerTickerExclusionFields.EndedAt
+}
+
+// GetEndedReason returns UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion.EndedReason, and is useful for accessing the field via an interface.
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) GetEndedReason() *string {
+	return v.WorkerTickerExclusionFields.EndedReason
+}
+
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.WorkerTickerExclusionFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion struct {
+	Id string `json:"id"`
+
+	Ticker *WorkerTickerExclusionFieldsTicker `json:"ticker"`
+
+	Worker *WorkerTickerExclusionFieldsWorker `json:"worker"`
+
+	CreatedAt string `json:"createdAt"`
+
+	EndedAt *string `json:"endedAt"`
+
+	EndedReason *string `json:"endedReason"`
+}
+
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion) __premarshalJSON() (*__premarshalUnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion, error) {
+	var retval __premarshalUnsubscribeTickerUnsubscribeWorkerSubscribeResultExclusionWorkerTickerExclusion
+
+	retval.Id = v.WorkerTickerExclusionFields.Id
+	retval.Ticker = v.WorkerTickerExclusionFields.Ticker
+	retval.Worker = v.WorkerTickerExclusionFields.Worker
+	retval.CreatedAt = v.WorkerTickerExclusionFields.CreatedAt
+	retval.EndedAt = v.WorkerTickerExclusionFields.EndedAt
+	retval.EndedReason = v.WorkerTickerExclusionFields.EndedReason
+	return &retval, nil
 }
 
 // UnsubscribeTickerUnsubscribeWorkerSubscribeResultSubscriptionTickerSubscription includes the requested fields of the GraphQL type TickerSubscription.
@@ -141015,6 +141454,77 @@ var AllWorkerTerminalState = []WorkerTerminalState{
 	WorkerTerminalStateIdle,
 	WorkerTerminalStateLocked,
 }
+
+// cli#3613: the live opt-out a worker's own self-end records (SubscribeResult.exclusion).
+type WorkerTickerExclusionFields struct {
+	Id          string                             `json:"id"`
+	Ticker      *WorkerTickerExclusionFieldsTicker `json:"ticker"`
+	Worker      *WorkerTickerExclusionFieldsWorker `json:"worker"`
+	CreatedAt   string                             `json:"createdAt"`
+	EndedAt     *string                            `json:"endedAt"`
+	EndedReason *string                            `json:"endedReason"`
+}
+
+// GetId returns WorkerTickerExclusionFields.Id, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFields) GetId() string { return v.Id }
+
+// GetTicker returns WorkerTickerExclusionFields.Ticker, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFields) GetTicker() *WorkerTickerExclusionFieldsTicker { return v.Ticker }
+
+// GetWorker returns WorkerTickerExclusionFields.Worker, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFields) GetWorker() *WorkerTickerExclusionFieldsWorker { return v.Worker }
+
+// GetCreatedAt returns WorkerTickerExclusionFields.CreatedAt, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFields) GetCreatedAt() string { return v.CreatedAt }
+
+// GetEndedAt returns WorkerTickerExclusionFields.EndedAt, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFields) GetEndedAt() *string { return v.EndedAt }
+
+// GetEndedReason returns WorkerTickerExclusionFields.EndedReason, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFields) GetEndedReason() *string { return v.EndedReason }
+
+// WorkerTickerExclusionFieldsTicker includes the requested fields of the GraphQL type Ticker.
+// The GraphQL type's documentation follows.
+//
+// #1747 — a named wake schedule owned by one team App (hrn:node:hadronmemory.com:specs:cor:agt:080:01). Its URN is hrn:ticker:ROOT:APP-SLUG:SLUG,
+// computed from the App and the permanent slug. Ticks are computed, not stored; nothing reads a ticker until due wakes ship.
+type WorkerTickerExclusionFieldsTicker struct {
+	Id string `json:"id"`
+}
+
+// GetId returns WorkerTickerExclusionFieldsTicker.Id, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFieldsTicker) GetId() string { return v.Id }
+
+// WorkerTickerExclusionFieldsWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type WorkerTickerExclusionFieldsWorker struct {
+	Id string `json:"id"`
+	// The worker's name ('Iris') — the identity every surface renders.
+	Name string `json:"name"`
+	// hrn:worker:<root>:<app-slug>:<slug> (#991) — computed from the App's URN
+	// plus `slug`, not stored. Accepted anywhere a workerRef is taken, and
+	// resolvable via Query.resolveUrn, so a client can address a worker without
+	// holding its id. Null only when the App's URN predates the flat grammar-v2
+	// shape this arity requires.
+	Urn *string `json:"urn"`
+}
+
+// GetId returns WorkerTickerExclusionFieldsWorker.Id, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFieldsWorker) GetId() string { return v.Id }
+
+// GetName returns WorkerTickerExclusionFieldsWorker.Name, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFieldsWorker) GetName() string { return v.Name }
+
+// GetUrn returns WorkerTickerExclusionFieldsWorker.Urn, and is useful for accessing the field via an interface.
+func (v *WorkerTickerExclusionFieldsWorker) GetUrn() *string { return v.Urn }
 
 // A worker's wake settings (cli#1292, cor:agt:080:03). One selection shared by
 // the continuing read and pause/mention writes. Retired isolation fields and
@@ -198280,6 +198790,9 @@ mutation SubscribeTicker ($tickerRef: String!, $workerRef: String!) {
 		subscription {
 			... TickerSubscriptionFields
 		}
+		exclusion {
+			... WorkerTickerExclusionFields
+		}
 		announcement
 	}
 }
@@ -198296,6 +198809,20 @@ fragment TickerSubscriptionFields on TickerSubscription {
 		urn
 	}
 	viaGrant
+	createdAt
+	endedAt
+	endedReason
+}
+fragment WorkerTickerExclusionFields on WorkerTickerExclusion {
+	id
+	ticker {
+		id
+	}
+	worker {
+		id
+		name
+		urn
+	}
 	createdAt
 	endedAt
 	endedReason
@@ -198336,6 +198863,9 @@ mutation SubscribeTickerInstructed ($tickerRef: String!, $workerRef: String!, $i
 		subscription {
 			... TickerSubscriptionFields
 		}
+		exclusion {
+			... WorkerTickerExclusionFields
+		}
 		announcement
 	}
 }
@@ -198352,6 +198882,20 @@ fragment TickerSubscriptionFields on TickerSubscription {
 		urn
 	}
 	viaGrant
+	createdAt
+	endedAt
+	endedReason
+}
+fragment WorkerTickerExclusionFields on WorkerTickerExclusion {
+	id
+	ticker {
+		id
+	}
+	worker {
+		id
+		name
+		urn
+	}
 	createdAt
 	endedAt
 	endedReason
@@ -204556,6 +205100,9 @@ mutation UnsubscribeTicker ($tickerRef: String!, $workerRef: String!) {
 		subscription {
 			... TickerSubscriptionFields
 		}
+		exclusion {
+			... WorkerTickerExclusionFields
+		}
 		announcement
 	}
 }
@@ -204572,6 +205119,20 @@ fragment TickerSubscriptionFields on TickerSubscription {
 		urn
 	}
 	viaGrant
+	createdAt
+	endedAt
+	endedReason
+}
+fragment WorkerTickerExclusionFields on WorkerTickerExclusion {
+	id
+	ticker {
+		id
+	}
+	worker {
+		id
+		name
+		urn
+	}
 	createdAt
 	endedAt
 	endedReason
@@ -204612,6 +205173,9 @@ mutation UnsubscribeTickerInstructed ($tickerRef: String!, $workerRef: String!, 
 		subscription {
 			... TickerSubscriptionFields
 		}
+		exclusion {
+			... WorkerTickerExclusionFields
+		}
 		announcement
 	}
 }
@@ -204628,6 +205192,20 @@ fragment TickerSubscriptionFields on TickerSubscription {
 		urn
 	}
 	viaGrant
+	createdAt
+	endedAt
+	endedReason
+}
+fragment WorkerTickerExclusionFields on WorkerTickerExclusion {
+	id
+	ticker {
+		id
+	}
+	worker {
+		id
+		name
+		urn
+	}
 	createdAt
 	endedAt
 	endedReason

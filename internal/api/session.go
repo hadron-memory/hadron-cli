@@ -36,6 +36,10 @@ func sessionFrom(ctx context.Context) string {
 	return id
 }
 
+// SessionIn is the worker session id a call's context carries ("" for none): what the request
+// will attribute itself to, for a caller that must check the actor it is about to send as.
+func SessionIn(ctx context.Context) string { return sessionFrom(ctx) }
+
 // WithoutSession removes worker attribution from a host-maintenance call while
 // preserving cancellation, deadlines and every unrelated context value.
 // WithSession(ctx, "") intentionally does not clear an existing attribution.

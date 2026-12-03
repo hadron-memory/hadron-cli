@@ -83,6 +83,7 @@ func NewRootCmd(f *cmdutil.Factory) *cobra.Command {
 	f.GraphQLRequestGuard = teamcmd.ForeignBindingGuard()
 	f.WorkerWriteSession = teamcmd.WorkerWriteSession(f)
 	f.WorkerSessionIfBound = teamcmd.WorkerSessionIfBound(f)
+	f.BindingSnapshot = teamcmd.BindingSnapshot(f)
 	f.NoteApprovingAsPerson = teamcmd.ApprovalAsPersonNote(f)
 	f.InstructedContext = teamcmd.CredentialInstructionContext(f)
 	f.BeginServerTargetInstructedWrite = teamcmd.BeginServerTargetInstructedWrite(f)

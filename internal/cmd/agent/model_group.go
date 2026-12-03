@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -59,6 +60,59 @@ team chat.
 Names and patterns are sent exactly as given. The server lowercases them and
 enforces the name grammar and its limits; the CLI decides nothing about them.
 Only whoever manages the Agent may read or change its groups.`
+
+// modelGroupWriteLong is added to set and delete only: list is a read, and the worker-session
+// rule covers writes that manage an Agent (cor:agt:080:35).
+const modelGroupWriteLong = `
+
+From a bound worktree, set and delete send the worker session, and the server
+refuses a worker managing an Agent (AGENT_MANAGEMENT_WORKER_SESSION_REFUSED,
+exit 8); the Agent's manager runs them outside a bound worktree. A binding that
+cannot be trusted (unreadable, incomplete or for another server) stops the
+command before any mutation is sent; it never falls back to your own right.`
+
+const (
+	modelGroupWriteSubject = "this model-group write"
+	modelGroupWriteRemedy  = "run it outside a bound worktree to act as yourself"
+)
+
+// modelGroupWriteContext is the context the one mutation is sent with (cli#3624,
+// cor:agt:080:35): carrying the bound worker session when this worktree is bound, the person's
+// own when it is not, and an error (exit 2, no mutation sent) when the binding cannot be trusted.
+// It is the ticker-template writes' resolver (agentWriteSession) called at the moment of sending:
+// for delete that is AFTER the confirmation, because the resolver may send its read of the bound
+// session's end (#914) and the gate allows no request before the prompt is answered; delete guards
+// the gap with a request-free binding snapshot taken before the prompt and compared after it.
+func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory, approved *string) (context.Context, error) {
+	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
+	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
+		"The server refuses a worker this write; "+modelGroupWriteRemedy)
+	if err != nil {
+		return nil, err
+	}
+	sendCtx, err := templateWriteContext(ctx, wctx)
+	if err != nil {
+		return nil, err
+	}
+	// The resolver's own read selects the actor. When the caller approved a snapshot before a
+	// prompt, the session the resolver chose must BE that snapshot's session (or none, for an
+	// unbound snapshot): a binding removed, replaced or restored between two local snapshots
+	// cannot then change who the delete is sent as, in any direction (bound to unbound, unbound
+	// to bound, or bound to a different session).
+	if approved != nil && api.SessionIn(sendCtx) != cmdutil.BindingSnapshotSession(*approved) {
+		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the delete was being prepared, so it was not sent; no mutation was sent. Run it again")
+	}
+	return sendCtx, nil
+}
+
+// modelGroupWriteError maps a write's error: SESSION_NOT_LIVE keeps its conflict mapping and fixed
+// next step (as the template writes), every other code its own exit with the server code kept.
+func modelGroupWriteError(err error) error {
+	if api.OnlyErrorCodes(err, "SESSION_NOT_LIVE") {
+		return templateWriteError(err)
+	}
+	return api.MapErrorKeepingCode(err)
+}
 
 func newCmdAgentModelGroup(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
@@ -149,7 +203,7 @@ Installs that override this group keep their own list. One mutation is sent
 and never retried. JSON is the stored group {name, patterns, updatedAt}, as
 the server returns it (lowercased).
 
-` + modelGroupLong,
+` + modelGroupLong + modelGroupWriteLong,
 		Example: `  hadron agent model-group set hrn:agent:acme.com:iris frontier --pattern 'claude-opus-*' --pattern 'gpt-6*'
   hadron agent model-group set hrn:agent:acme.com:iris parked`,
 		Args: cobra.ExactArgs(2),
@@ -165,9 +219,13 @@ the server returns it (lowercased).
 			if err != nil {
 				return err
 			}
-			resp, err := gen.SetAgentModelGroup(cmd.Context(), client, ref, args[1], list)
+			ctx, err := modelGroupWriteContext(cmd.Context(), f, nil)
 			if err != nil {
-				return api.MapErrorKeepingCode(err)
+				return err
+			}
+			resp, err := gen.SetAgentModelGroup(ctx, client, ref, args[1], list)
+			if err != nil {
+				return modelGroupWriteError(err)
 			}
 			g := resp.SetAgentModelGroup
 			if g == nil {
@@ -196,7 +254,7 @@ own list. A name the Agent does not declare is refused by the server
 
 One mutation is sent and never retried. JSON is {agent, name, deleted}.
 
-` + modelGroupLong,
+` + modelGroupLong + modelGroupWriteLong,
 		Example: `  hadron agent model-group delete hrn:agent:acme.com:iris parked --yes`,
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -205,16 +263,42 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 				return err
 			}
 			name := args[1]
+			// A request-free snapshot of the binding BEFORE the prompt, compared after it: the
+			// resolver below may send a request, which the gate allows only once the prompt is
+			// answered, yet a binding removed, created or replaced while it waited must not turn
+			// a worker's delete into the person's (or the reverse).
+			before, err := f.TakeBindingSnapshot(cmd.Context())
+			if err != nil {
+				return err
+			}
 			if err := cmdutil.ConfirmDeletion(f.IOStreams, yes, fmt.Sprintf("model group %q of agent %s", name, ref)); err != nil {
 				return err
+			}
+			after, err := f.TakeBindingSnapshot(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if after != before {
+				return exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the confirmation waited, so the delete was not sent; nothing was sent. Run it again")
 			}
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
 			}
-			resp, err := gen.DeleteAgentModelGroup(cmd.Context(), client, ref, name)
+			ctx, err := modelGroupWriteContext(cmd.Context(), f, &before)
 			if err != nil {
-				return api.MapErrorKeepingCode(err)
+				return err
+			}
+			// The resolver made a network read (the bound session's end), during which the binding
+			// could change again: compare once more, request-free, before dispatching.
+			if again, err := f.TakeBindingSnapshot(cmd.Context()); err != nil {
+				return err
+			} else if again != before {
+				return exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the delete was being prepared, so it was not sent; no mutation was sent. Run it again")
+			}
+			resp, err := gen.DeleteAgentModelGroup(ctx, client, ref, name)
+			if err != nil {
+				return modelGroupWriteError(err)
 			}
 			if !resp.DeleteAgentModelGroup {
 				return exitcode.Newf(exitcode.Error, "the server did not confirm the deletion; list the Agent's groups before retrying")

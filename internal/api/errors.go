@@ -298,6 +298,17 @@ func mapError(err error) error {
 	if errors.As(err, &coded) {
 		return err
 	}
+	// cli#3603: a validation-shaped 5xx is the server failing, not the
+	// caller's input. This precedes every caller-blaming mapping below (a typed
+	// code in the same envelope must not turn it into a Usage error or a
+	// "fix your input" hint): exit 1 with the server's own message. An
+	// internal fault keeps its own class (#898), also ahead of those mappings.
+	if FromNon200Envelope(err) && validationShaped(err) {
+		if id, ok := classifyInternalFault(err); ok {
+			return NewInternalFaultError(id, err)
+		}
+		return exitcode.New(exitcode.Error, cleaned(err))
+	}
 	// S11: ticker subscription is incompatible with the worker's lifecycle,
 	// not a permission or transport failure. Keep the original error chain so
 	// JSON metadata and callers can still identify the server refusal.
@@ -414,7 +425,8 @@ func mapError(err error) error {
 		// path, while `hadron api`'s raw path already asks the envelope first
 		// regardless of status. The status switch is the fallback for a body
 		// with no code (a proxy's HTML 404, an unparsed envelope). Schema-skew
-		// and transport (5xx) are handled above, so they never reach here.
+		// and transport failures are handled above. A 5xx whose envelope parsed can
+		// still reach here (FromNon200Envelope is true for status >= 500).
 		for _, e := range graphQLErrors(err) {
 			if code := extensionCode(e); code != "" {
 				return exitcode.New(codeForExtension(code), cleaned(err))
@@ -944,6 +956,16 @@ func IsSchemaSkew(err error) bool { return isSchemaSkew(err) }
 // isSchemaSkew reports whether err is a GraphQL validation failure — the server
 // rejecting a query that references a field/operation it doesn't have.
 func isSchemaSkew(err error) bool {
+	// cli#3603: a 5xx is never schema skew. A gateway or a crashing server can
+	// answer with a validation-shaped envelope, and blaming the CLI/server
+	// versions for that misleads; mapError reports it as a server failure.
+	return !FromNon200Envelope(err) && validationShaped(err)
+}
+
+// validationShaped reports whether err carries the GRAPHQL_VALIDATION_FAILED
+// code or a "Cannot query field" message, at any HTTP status. Skew is this
+// shape on a non-5xx answer (isSchemaSkew).
+func validationShaped(err error) bool {
 	for _, e := range graphQLErrors(err) {
 		if e != nil && (extensionCode(e) == "GRAPHQL_VALIDATION_FAILED" || strings.Contains(e.Message, "Cannot query field")) {
 			return true

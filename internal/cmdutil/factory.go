@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,6 +72,11 @@ type Factory struct {
 	// WorkerWriteContext and the caller sends without a session. Once a binding
 	// exists the strict rules apply.
 	WorkerSessionIfBound func(ctx context.Context, targetApps ...string) (WorkerWriteContext, error)
+
+	// BindingSnapshot is installed by the root (cli#3624): a local-only, request-free look at this
+	// worktree's worker-session binding ("" when there is none), for a write that must prove the
+	// binding did not change while a confirmation prompt waited.
+	BindingSnapshot func(ctx context.Context) (string, error)
 
 	// NoteApprovingAsPerson is installed by the root (cli#1843). An approval on
 	// the default path calls it just before its mutation: from a worktree bound
@@ -347,6 +353,28 @@ func (f *Factory) ResolveWorkerSessionIfBoundFor(ctx context.Context, subject, r
 	ctx = context.WithValue(ctx, workerWriteDiagnosticFlagKey{}, subject)
 	ctx = context.WithValue(ctx, workerWriteRemedyKey{}, remedy)
 	return f.ResolveWorkerSessionIfBound(ctx, targetApps...)
+}
+
+// BindingSnapshotOf builds a binding snapshot string; BindingSnapshotSession reads the session id
+// back out of one ("" for the empty, unbound snapshot). One definition, so the writer
+// (team.BindingSnapshot) and a reader that must compare the resolver's actual session with the
+// approved snapshot (cli#3624) cannot drift apart.
+func BindingSnapshotOf(session, worker, app, server string) string {
+	return session + "|" + worker + "|" + app + "|" + server
+}
+
+func BindingSnapshotSession(snapshot string) string {
+	session, _, _ := strings.Cut(snapshot, "|")
+	return session
+}
+
+// TakeBindingSnapshot returns the worktree's binding snapshot; "" when the factory has no
+// resolver installed (a bare test factory), which compares equal to itself.
+func (f *Factory) TakeBindingSnapshot(ctx context.Context) (string, error) {
+	if f.BindingSnapshot == nil {
+		return "", nil
+	}
+	return f.BindingSnapshot(ctx)
 }
 
 func (f *Factory) ResolveWorkerWrite(ctx context.Context, targetApps ...string) (WorkerWriteContext, error) {

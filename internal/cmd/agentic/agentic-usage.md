@@ -180,6 +180,8 @@ matches `^[A-Za-z0-9._:-]{1,64}$`; otherwise it is treated as absent. Under `--j
 the failure envelope gains `serverCode` (`"INTERNAL_SERVER_ERROR"`) and, when an id is
 known, `requestId`, additively; `code` stays the exit code. `hadron api` stays verbatim.
 
+**A 5xx is never schema skew** (cli#3603). A GraphQL validation-shaped envelope (`GRAPHQL_VALIDATION_FAILED`, or a `Cannot query field` message) inside a 5xx response is the server or a gateway failing, not the CLI and server disagreeing on the schema: it exits **1** with the server's own message, never the "out of sync" sentence and never exit 2, and no command falls back to an older document or says "older server" for it. The same envelope at a non-5xx status (400) is still schema skew: the generic API error mapper gives exit 2 with the "out of sync" sentence, though a command that handles skew itself (a fallback to an older document, or its own unsupported-server error) may exit differently; its own help says so.
+
 `JSON_KEY_RESERVED` (a `__proto__` key in JSON a memory, node, edge or task write sends; hadron-server#5760) exits 2 and its message names the key's path.
 
 `FEDERATION_NOT_SUPPORTED` (a complete URN ending in `@<instance>`, which names another Hadron server; cor:urn:010:02, hadron-server#5993, cli#3615) exits 2 on every command, like `URN_NOT_QUALIFIED`. The CLI prints its own fixed sentence, never the server's: `references to another Hadron server (federated refs, a URN ending in @<instance>) are not supported yet; use a reference to this server`. Under `--json` the failure envelope gains `serverCode` (`"FEDERATION_NOT_SUPPORTED"`). An App ref is pre-checked client-side, so a federated App ref (`hrn:app:<root>:<slug>@<instance>`, the instance a dotted hostname) is refused before any request: exit 2, the same sentence prefixed with the flag or argument that carried it (`--app: …`, `<app-ref>: …`), no `serverCode` (the server was never asked), and the ref is not echoed (cli#3636).
@@ -773,7 +775,7 @@ hadron admin impersonation list [--org <org>] [--active] [--limit N] [--offset N
 hadron profile set [--name <n>] [--handle <h>] [--email <e>]   # --email is accepted and REFUSED locally (exit 2, "Changing your email address is not supported here.") — the flag stays so scripts fail loudly (#844)
 hadron server-info
 hadron run trigger --app <ref> --entry <node-urn> [--as-self] [--agent <ref>] [--arg k=v]... [--ai-config <n>] [--budget-tokens N] [--budget-actions N] [--wait] | list [--statuses <csv>] [--parent <id>] [--sort createdAt|startedAt|finishedAt|duration|status] [--dir asc|desc] [--app <ref> | --org <ref>] [--status <s>] | get <id> | cancel <id> --yes
-hadron ticker list | get <id-or-URN> | create --name <n> --cadence-seconds <n> [--reasons read-team-channel,every-tick,live-check] [--alarm-reasons alarm:<event-type>,...] | update <id-or-URN> [--reasons <list>] [--alarm-reasons <list> | --clear-alarm-reasons] | delete <id-or-URN> --yes | subscribe <id-or-URN> --worker <id-or-URN> | unsubscribe <id-or-URN> --worker <id-or-URN> | apply-templates --worker <id-or-URN>   # cli#3582: --alarm-reasons <alarm:<event-type>,...> wakes subscribed workers when such an alarm is raised (Proposed, cor:agt:080:01); omitted on update sends no variable (kept), --clear-alarm-reasons sends the empty list, an empty value or both flags exit 2; a value not shaped alarm:<event-type> only warns on stderr and is still sent, the server decides (team.dark is its refusal); --json carries alarmReasons ([] never null) beside reasons; whether a kind added to an existing subscription also wakes for alarms raised since it began is NOT settled
+hadron ticker list | get <id-or-URN> | create --name <n> --cadence-seconds <n> [--reasons read-team-channel,every-tick,live-check] [--alarm-reasons alarm:<event-type>,...] | update <id-or-URN> [--reasons <list>] [--alarm-reasons <list> | --clear-alarm-reasons] | delete <id-or-URN> --yes | subscribe <id-or-URN> --worker <id-or-URN> | unsubscribe <id-or-URN> --worker <id-or-URN> | apply-templates --worker <id-or-URN>   # cli#3582: --alarm-reasons <alarm:<event-type>,...> wakes subscribed workers when such an alarm is raised (Proposed, cor:agt:080:01); omitted on update sends no variable (kept), --clear-alarm-reasons sends the empty list, an empty value or both flags exit 2; a value not shaped alarm:<event-type> only warns on stderr and is still sent, the server decides (team.dark is its refusal); --json carries alarmReasons ([] never null) beside reasons; whether a kind added to an existing subscription also wakes for alarms raised since it began is NOT settled; cli#3613 (cor:agt:080:20, server #5899): `ticker subscribe|unsubscribe --json` = `{subscription, exclusion, announcement}`; a worker ending its OWN subscription also opts itself out of the ticker (both the individual row and its role Agent's list), so `exclusion` is the live opt-out object `{id, tickerId, worker, createdAt, endedAt, endedReason}` (text: `worker <w> opted out of ticker <t> since <time>`; an exclusion missing its ticker or worker is exit 1 `server returned an incomplete opt-out`), and `subscription` is `null` when the worker had only the role-list entry (exit 0, the opt-out was recorded); a subscribe or another caller's end gives `exclusion: null` (never absent, never `[]`), and subscribing again clears the opt-out; null on both stays exit 1 (`server returned no subscription`); a worker may subscribe itself with no cadence limit; needs server 2026-12-03 or later (hadron-server#5987, merge 09b0839a02): the four operations select `exclusion`, so an older server rejects them as a validation error (exit 2, nothing happens), never reaching its SUBSCRIBE_CADENCE_NEEDS_HOLDER refusal (the exit-class row stays)
 hadron schedule preview --app <ref> --entry <node-urn> (--cron '<expr>' | --run-at <RFC3339>) [--tz <zone>] [--agent <ref>] [--as-self] [--ai-config <n>] [--arg k=v]... [--disabled] [--budget-tokens N] [--budget-actions N] [--json]
 hadron schedule create [--scope <id|name>] --app <ref> --name <n> (--cron '<expr>' | --run-at <RFC3339>) [--tz <zone>] --entry <node-urn> [--as-self] [--policy <json>] [--ai-config <n>] [--arg k=v]... [--budget-tokens N] [--budget-actions N] | list --app <ref> | update <id> [--run-at <RFC3339>] [--scope <id|name|"">] [--agent <ref>] ... [--budget-tokens N|--clear-budget-tokens] [--budget-actions N|--clear-budget-actions] | rm <id> --yes
 hadron automation preview <kind> <ref> | re-adopt <kind> <ref> --expected-hash <digest> [--yes] | list | approval (<name> | --run <run-id>) [--depth] | approve (<name> | --run <run-id>) [--yes] | decline (<name> | --run <run-id>) [--yes]   # cli#1071: an App owner reviews and approves schedules/webhooks without a row id or hash; name is schedule/<name>, webhook/<name> or a bare <name> that exactly one trigger has; --app on every subcommand
@@ -6917,6 +6919,27 @@ Groups resolve live.
   lowercasing, grammar or limit checks); the server normalises, validates and
   authorizes, and the output prints what it stored. App set/clear with
   --instruction may resolve the App first; no write is retried.
+- **Worker session on `agent model-group set|delete` (cli#3624, cor:agt:080:35).**
+  They manage an Agent, so from a bound worktree each sends the bound worker
+  session on its one mutation (per call, never a default) and the server
+  refuses a worker managing an Agent: `AGENT_MANAGEMENT_WORKER_SESSION_REFUSED`,
+  exit 8, one mutation, no retry as the person. The same refusal answers a
+  missing or unreadable Agent, so the CLI looks nothing up. Outside any bound
+  worktree they run as the person (the Agent's manager) with no session. A
+  binding that cannot be trusted (unreadable, incomplete or for another server)
+  stops with exit 2 and no mutation sent (the resolver's one read of the bound
+  session's end, #914, may precede it); it never falls back to the person.
+  `delete` confirms BEFORE any request, the resolver's read included, and
+  resolves the binding afterwards. Three request-free checks guard the gap: a
+  snapshot of the binding (session, worker, App, server) before the prompt is
+  compared with one after it and again after the resolver; and the session the
+  resolver actually chose must be the approved snapshot's (or none, for an
+  unbound one), so a removed, created or replaced binding refuses (exit 2, no
+  mutation sent). They compare what each read sees; a binding that changes and
+  changes back between reads is not visible, and the actor is then the binding
+  at the resolver's read. `SESSION_NOT_LIVE` exits 5. The resolver is the
+  ticker-template writes' (cli#3623). `list` and every `app model-group`
+  command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`
   on both Agent and App set: a group that matches no one.

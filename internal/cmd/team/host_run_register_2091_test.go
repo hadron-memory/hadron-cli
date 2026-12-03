@@ -387,3 +387,19 @@ type failingRegistrationBody2401 struct{ closed bool }
 
 func (*failingRegistrationBody2401) Read([]byte) (int, error) { return 0, errSyntheticBodyRead2401 }
 func (b *failingRegistrationBody2401) Close() error           { b.closed = true; return nil }
+
+// cli#3603: a 5xx carrying a validation-shaped envelope is not schema skew, so
+// the registration is not asked again as the plain document and nothing is
+// pinned: the failure is the registration's own.
+func TestRegisterDoesNotFallBackOnA5xxValidationEnvelope3603(t *testing.T) {
+	body := `STATUS 503 {"errors":[{"message":"Cannot query field \"refusedWorkers\" on type \"HostRegistration\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	s, ops := regServer2091(t, map[string]string{"RegisterHostWithRefused": body})
+	for i := 0; i < 2; i++ {
+		if _, err := s.Register(context.Background(), hostpoller.Registration{Label: "box1", PollIntervalSeconds: 30}); err == nil {
+			t.Fatal("a 5xx is an error")
+		}
+	}
+	if got := strings.Join(ops(), ","); got != "RegisterHostWithRefused,RegisterHostWithRefused" {
+		t.Fatalf("calls = %v: no plain retry on a 5xx, and nothing pinned", ops())
+	}
+}

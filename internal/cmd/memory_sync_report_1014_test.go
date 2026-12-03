@@ -426,6 +426,7 @@ func TestMemoryGetUnknownVocabulary1775(t *testing.T) {
 		"kind":            `{"kind":"FUTURE_KIND","loc":"DO_NOT_PRINT","code":"PROTECTED_LOC"}`,
 		"code":            `{"kind":"protected","loc":"DO_NOT_PRINT","code":"FUTURE_CODE"}`,
 		"wrong-kind-code": `{"kind":"deferred","loc":"DO_NOT_PRINT","code":"PROTECTED_LOC"}`,
+		"legacy-decision": `{"kind":"protected","loc":"DO_NOT_PRINT","code":"PROTECTED_DECISION"}`, // cli#3629: no alias
 		"v1-attestation":  `{"kind":"attestation_refused","loc":"DO_NOT_PRINT","code":"AUTHORING_ATTESTATION_MISSING"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -445,7 +446,7 @@ func TestMemoryGetUnknownVocabulary1775(t *testing.T) {
 
 func TestMemoryGetClosedV1Vocabulary1775(t *testing.T) {
 	for kind, codes := range map[string][]string{
-		"protected":            {"PROTECTED_LOC", "PROTECTED_COMMENT", "PROTECTED_BOOT_PROMPT", "PROTECTED_DECISION"},
+		"protected":            {"PROTECTED_LOC", "PROTECTED_COMMENT", "PROTECTED_BOOT_PROMPT", "PROTECTED_QUESTION"},
 		"object_type_rejected": {"OBJECT_TYPE_REJECTED"},
 		"undeclared_role":      {"ROLE_NOT_DECLARED"},
 		"invalid_include":      {"INVALID_INCLUDE", "INCLUDE_CYCLE", "INCLUDE_TARGET_UNAVAILABLE"},
