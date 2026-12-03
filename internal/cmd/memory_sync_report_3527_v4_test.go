@@ -28,10 +28,13 @@ func wantV4Report(t *testing.T, dto map[string]any, partial bool) {
 	if dto["syncReportStatus"] != "recorded" || rep["version"] != float64(4) {
 		t.Fatalf("json = %v", dto)
 	}
-	entries, _ := rep["entries"].([]any)
+	entries, isArray := rep["entries"].([]any)
+	if !isArray {
+		t.Fatalf("entries must be a JSON array: %v", rep)
+	}
 	if partial {
 		e, _ := firstEntry(entries)
-		if rep["outcome"] != "partial" || len(entries) != 1 || e["kind"] != "reserved_key" || e["loc"] != "cfg:settings" || e["code"] != "JSON_KEY_RESERVED" {
+		if rep["outcome"] != "partial" || rep["code"] != nil || len(entries) != 1 || e["kind"] != "reserved_key" || e["loc"] != "cfg:settings" || e["code"] != "JSON_KEY_RESERVED" {
 			t.Fatalf("partial report = %v", rep)
 		}
 		return
