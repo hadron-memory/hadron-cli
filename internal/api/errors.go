@@ -272,6 +272,12 @@ func cleaned(err error) error {
 // that reaches `hadron: %s` — and the `--json` error envelope, which renders
 // the same string — is what the server said, with none of genqlient's
 // document-location scaffolding around it.
+// FederatedRefsNotSupported is the CLI's own text for FEDERATION_NOT_SUPPORTED
+// (cor:urn:010:02, cli#3615): a complete URN ending in @<instance> names
+// another Hadron server, which no server serves yet. Fixed here, never the
+// server's wording; the client-side App-ref pre-check (cli#3636) reuses it.
+const FederatedRefsNotSupported = "references to another Hadron server (federated refs, a URN ending in @<instance>) are not supported yet; use a reference to this server"
+
 func MapError(err error) error {
 	mapped := mapError(err)
 	// Conceal only the presentation after the established transport/code
