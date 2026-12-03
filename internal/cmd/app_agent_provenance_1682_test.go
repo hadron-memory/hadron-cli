@@ -143,7 +143,7 @@ func TestAppAgentProvenanceSchemaSkew1682(t *testing.T) {
 					t.Fatalf("success output on refusal: %s", out)
 				}
 				want := "the server rejected a query this `hadron` build sends — the CLI and server schema versions are out of sync. " +
-					"Update whichever is behind: upgrade the CLI (e.g. `brew upgrade hadron`), or the server if it is self-hosted. " +
+					"Update whichever is behind: upgrade the CLI (`hadron upgrade` shows how), or the server if it is self-hosted. " +
 					"`hadron version` shows the CLI build. (server said: Cannot query field \"installMethod\" on type \"AppAgent\".)"
 				if !asJSON {
 					want = "hadron: " + want + "\n"
