@@ -25,7 +25,7 @@ func TestTemplate913ListJSON(t *testing.T) {
 	if err = json.Unmarshal([]byte(out), &rows); err != nil || len(rows) != 1 {
 		t.Fatalf("%v %s", err, out)
 	}
-	if len(rows[0]) != 12 || rows[0]["tickCode"] != "heartbeat" || rows[0]["revision"] != float64(3) {
+	if len(rows[0]) != 13 || rows[0]["tickCode"] != "heartbeat" || rows[0]["revision"] != float64(3) {
 		t.Fatal(rows)
 	}
 	got := stopCalls(calls, "AgentTickerTemplates")

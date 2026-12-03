@@ -31,11 +31,16 @@ func unreadableCount3505(t *testing.T, raw string) int {
 	if !ok {
 		t.Fatalf("leaveAloneUnreadableCount must always be present:\n%s", raw)
 	}
-	var n int
+	// A *int: json.Unmarshal leaves a plain int untouched on null, so a null
+	// count would read as 0 and pass the count-0 pins (cli#3560 F1).
+	var n *int
 	if err := json.Unmarshal(v, &n); err != nil {
 		t.Fatalf("leaveAloneUnreadableCount must be an integer, got %s", v)
 	}
-	return n
+	if n == nil {
+		t.Fatalf("leaveAloneUnreadableCount must be an integer, got null:\n%s", raw)
+	}
+	return *n
 }
 
 // summaryLines3505 returns every human line about unreadable markers, so a
@@ -127,12 +132,17 @@ func TestHostStatusCountsMarkersTheDeadlineCut3505(t *testing.T) {
 		fmt.Fprintf(&extra, "  slow%02d:\n    family: codex\n    launch: [x]\n    worktrees: [repo/slow%02d]\n", i, i)
 	}
 	cfg := writeHostConfig(t, extra.String())
-	srv, _ := statusServer3509(t, 20*time.Second, func(ref string) string {
+	// One server per run (cli#3560 F2): the two runs go concurrently, so a
+	// shared request log would mix their reads and either run's could satisfy
+	// or break the bounds below. Same 20 s hold, same answers.
+	answer := func(ref string) string {
 		if ref == "iris" {
 			return `{"data":{"worker":{"id":"w1","leaveAlone":true}}}`
 		}
 		return ""
-	})
+	}
+	humanSrv, _ := statusServer3509(t, 20*time.Second, answer)
+	jsonSrv, jsonCalls := statusServer3509(t, 20*time.Second, answer)
 	var (
 		d      statusDoc3509
 		raw    string
@@ -146,10 +156,10 @@ func TestHostStatusCountsMarkersTheDeadlineCut3505(t *testing.T) {
 	// deadline, not two.
 	go func() {
 		defer close(hDone)
-		_, human, hErr = runStatus3509(t, context.Background(), cfg, srv.URL)
+		_, human, hErr = runStatus3509(t, context.Background(), cfg, humanSrv.URL)
 	}()
 	elapsed := runBounded3509(t, 12*time.Second, func() {
-		d, raw, jErr = runStatus3509(t, context.Background(), cfg, srv.URL, "--json")
+		d, raw, jErr = runStatus3509(t, context.Background(), cfg, jsonSrv.URL, "--json")
 	})
 	select {
 	case <-hDone:
@@ -182,6 +192,24 @@ func TestHostStatusCountsMarkersTheDeadlineCut3505(t *testing.T) {
 		t.Errorf("leaveAloneUnreadableCount = %d, want %d (the number unknown)", n, held)
 	}
 	checkSummary3505(t, human, held)
+
+	// Coverage of both cut kinds, on the --json run's own log. Marker reads
+	// are the calls that are not HostRegistrations. At least 16: a full pool
+	// round was dispatched, so reads were cut in flight (a pool lowered to one
+	// slot sends about 2). Fewer than 40: held workers were never started (a
+	// pool raised to every worker sends all 41). One run alone gives about 17.
+	reads := 0
+	for _, c := range jsonCalls() {
+		if c.op != "HostRegistrations" {
+			reads++
+		}
+	}
+	if reads < 16 {
+		t.Errorf("marker reads = %d, want at least 16: a full pool round must be cut in flight", reads)
+	}
+	if reads >= held {
+		t.Errorf("marker reads = %d, want fewer than %d: held workers must go unstarted", reads, held)
+	}
 }
 
 // Case 4: with a worker session available, every marker read goes out with the
