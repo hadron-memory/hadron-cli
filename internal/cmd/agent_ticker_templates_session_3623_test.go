@@ -61,7 +61,7 @@ func TestTemplateWritesSendTheBoundWorkerSession3623(t *testing.T) {
 				t.Fatalf("%s from a bound worktree must carry the binding's session s-new: %+v", w.op, got)
 			}
 			if len(*calls) != 1 {
-				t.Fatalf("only the mutation is sent (no lookup of the CLI's own): %v", opsOf2631(calls))
+				t.Fatalf("only the mutation is counted here (attnServer answers #914's status read uncounted; TestTemplateWritesSessionStatusReadIsNotATargetLookup3623 pins it): %v", opsOf2631(calls))
 			}
 		})
 	}
@@ -301,5 +301,83 @@ func TestTemplateDeleteRefusesABindingThatAppearedDuringThePrompt3623(t *testing
 	}
 	if !strings.Contains(err.Error(), "nothing was sent") {
 		t.Fatalf("the refusal must say nothing was sent: %v", err)
+	}
+}
+
+// Xylon's gate clarification on QA F1 (9e9522c8): a bound write may send the
+// existing #914 session-end read before its mutation, but that read names only
+// the bound session, decides nothing about the target, and a failed read never
+// drops the binding or turns into a person retry. These pins record EVERY
+// request (attnServer hides the #914 read), so they tell the status read
+// apart from the one mutation.
+func TestTemplateWritesSessionStatusReadIsNotATargetLookup3623(t *testing.T) {
+	answers := map[string]string{
+		"open":   `{"data":{"session":{"id":"s-new","endedAt":null,"endReason":null}}}`,
+		"failed": `{"errors":[{"message":"unavailable","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`,
+	}
+	for status, answer := range answers {
+		for _, w := range templateWrites3623() {
+			t.Run(status+"/"+w.name, func(t *testing.T) {
+				dir := teamGitDir(t)
+				responses := templateResponses913()
+				srv, calls := snapshotServer1614(t, func(c snapshotCall1614) string {
+					if c.OperationName == "GetBoundSessionEnd" {
+						return answer
+					}
+					return responses[c.OperationName]
+				})
+				writeTeamBindingIn(t, dir, srv.URL)
+				f, _ := testFactory(t)
+				root := NewRootCmd(f)
+				root.SetArgs(append([]string{"--server", srv.URL}, templateArgv3623(w, "--json")...))
+				if err := root.Execute(); err != nil {
+					t.Fatalf("the write's own result must stand whatever the status read says: %v", err)
+				}
+				mutations, statusReads := 0, 0
+				for _, c := range *calls {
+					switch c.OperationName {
+					case w.op:
+						mutations++
+						if c.Session != "s-new" {
+							t.Fatalf("the mutation must carry the bound session: %+v", c)
+						}
+					case "GetBoundSessionEnd":
+						statusReads++
+						if len(c.Variables) != 1 || c.Variables["id"] != "s-new" {
+							t.Fatalf("the status read names only the bound session: %+v", c.Variables)
+						}
+					default:
+						t.Fatalf("no other request (no Agent/template lookup): %+v", c)
+					}
+				}
+				if mutations != 1 || statusReads != 1 || len(*calls) != 2 {
+					t.Fatalf("one #914 status read, then one mutation: %+v", *calls)
+				}
+				if (*calls)[1].OperationName != w.op {
+					t.Fatalf("the status read precedes the mutation: %+v", *calls)
+				}
+			})
+		}
+	}
+}
+
+// Unbound, nothing is read about a session at all: the one request is the
+// mutation, without a session.
+func TestTemplateWritesUnboundSendOnlyTheMutation3623(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		t.Run(w.name, func(t *testing.T) {
+			teamGitDir(t)
+			responses := templateResponses913()
+			srv, calls := snapshotServer1614(t, func(c snapshotCall1614) string { return responses[c.OperationName] })
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs(append([]string{"--server", srv.URL}, templateArgv3623(w, "--json")...))
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if len(*calls) != 1 || (*calls)[0].OperationName != w.op || (*calls)[0].Session != "" {
+				t.Fatalf("unbound: exactly the mutation, no session: %+v", *calls)
+			}
+		})
 	}
 }
