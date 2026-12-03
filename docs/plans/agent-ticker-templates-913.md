@@ -16,7 +16,11 @@ tickCode, requested cadence, JSON quietHours, lower-kebab reasons, nullable
 updatedAt. Lists and reasons are arrays including the empty case. Human cells
 are guarded. Creation/update return one object, delete {id,deleted:true}.
 Template limits and revision mismatches map to conflict exit5. Writes never join
-the authored worker-session mutation allowlist.
+the authored worker-session mutation allowlist. Since cli#3623 (cor:agt:080:35)
+they opt in per call instead: from a bound worktree, create, update and delete
+send the worker session through WorkerSessionIfBound (a bad binding refuses with
+nothing sent; no person fallback), and the server's
+AGENT_MANAGEMENT_WORKER_SESSION_REFUSED exits 8. List sends no session.
 
 Help follows the server contract: Agent managers write; App managers gain no
 implied Agent edit rights; changes affect future casts only; requested cadence
