@@ -81,8 +81,8 @@ const (
 // own when it is not, and an error (exit 2, no mutation sent) when the binding cannot be trusted.
 // It is the ticker-template writes' resolver (agentWriteSession) called at the moment of sending:
 // for delete that is AFTER the confirmation, because the resolver may send its read of the bound
-// session's end (#914) and the gate allows no request before the prompt is answered. The identity
-// is therefore the worktree's at send time, whatever it was while the prompt waited.
+// session's end (#914) and the gate allows no request before the prompt is answered; delete guards
+// the gap with a request-free binding snapshot taken before the prompt and compared after it.
 func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory) (context.Context, error) {
 	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
 	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
@@ -251,8 +251,23 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 				return err
 			}
 			name := args[1]
+			// A request-free snapshot of the binding BEFORE the prompt, compared after it: the
+			// resolver below may send a request, which the gate allows only once the prompt is
+			// answered, yet a binding removed, created or replaced while it waited must not turn
+			// a worker's delete into the person's (or the reverse).
+			before, err := f.TakeBindingSnapshot(cmd.Context())
+			if err != nil {
+				return err
+			}
 			if err := cmdutil.ConfirmDeletion(f.IOStreams, yes, fmt.Sprintf("model group %q of agent %s", name, ref)); err != nil {
 				return err
+			}
+			after, err := f.TakeBindingSnapshot(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if after != before {
+				return exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the confirmation waited, so the delete was not sent; nothing was sent. Run it again")
 			}
 			client, err := f.GraphQLClient()
 			if err != nil {

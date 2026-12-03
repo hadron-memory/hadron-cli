@@ -131,20 +131,26 @@ func TestModelGroupWritesStillWorkUnbound3624(t *testing.T) {
 	}
 }
 
-// 3. The refusal is the server's: exit 8, its code shown, one call, no retry as the person.
+// 3. The refusal is the server's: exit 8, its code kept, no retry as the person. The recorder
+// counts EVERY request, so the whole sequence is pinned: the resolver's one read of the bound
+// session's end, then the single mutation carrying the session.
 func TestModelGroupWriteRefusalExits8WithoutFallback3624(t *testing.T) {
 	for _, w := range mg3624Writes() {
 		t.Run(w.name, func(t *testing.T) {
-			calls, stderr, code, err := mg3624Run(t, "ok", map[string]string{w.op: mg3624Err("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED")}, w.args...)
-			if code != exitcode.Forbidden {
-				t.Fatalf("exit %d, want %d (Forbidden); stderr: %s", code, exitcode.Forbidden, stderr)
+			url, calls := mgHeaderServer1503(t, map[string]string{w.op: mg3624Err("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED")})
+			writeTeamBinding(t)
+			setTeamBindingServer(t, url)
+			_, err := mgRun(t, url, w.args...)
+			if code := exitCodeFor(err); code != exitcode.Forbidden {
+				t.Fatalf("exit %d, want %d (Forbidden): %v", code, exitcode.Forbidden, err)
 			}
 			var coded interface{ ServerCode() string }
 			if !errors.As(err, &coded) || coded.ServerCode() != "AGENT_MANAGEMENT_WORKER_SESSION_REFUSED" {
 				t.Fatalf("the refusal code must survive for the --json envelope: %v", err)
 			}
-			if len(calls) != 1 {
-				t.Fatalf("want exactly one request (no retry as the person), got %v", calls)
+			got := calls()
+			if len(got) != 2 || got[0].op != "GetBoundSessionEnd" || got[1].op != w.op || got[1].session != "s-new" {
+				t.Fatalf("request sequence = %+v, want the session-end read then one %s carrying s-new, no retry", got, w.op)
 			}
 		})
 	}
@@ -312,18 +318,19 @@ func (r *swapOnRead3624) Read(p []byte) (int, error) {
 	return copy(p, "y\n"), nil
 }
 
-// 5b. The binding is resolved AFTER the prompt (so nothing is requested before it), which makes
-// the identity the worktree's at SEND time: a binding rewritten, or created, while the prompt
-// waited is the one the mutation carries. Never the stale one, never the person's from what is now
-// a worker's worktree.
-func TestModelGroupDeleteSendsAsTheWorktreeIsWhenSent3624(t *testing.T) {
+// 5b. The binding is resolved AFTER the prompt (nothing is requested before the answer), so a
+// request-free snapshot taken before the prompt is compared after it: a binding removed, created
+// or replaced while the prompt waited refuses the delete and sends NOTHING, in either direction,
+// so the actor never changes between worker and person.
+func TestModelGroupDeleteRefusesABindingThatChangedDuringThePrompt3624(t *testing.T) {
 	del := mg3624Writes()[1]
-	run := func(t *testing.T, bound bool, swap func(dir, server string)) []mgCall1503 {
+	file := func(dir string) string { return filepath.Join(dir, "hadron-team-session.json") }
+	run := func(t *testing.T, bound bool, swap func(dir, server string)) ([]mgCall1503, error) {
 		t.Helper()
 		url, calls := mgHeaderServer1503(t, map[string]string{del.op: del.ok})
 		dir := teamGitDir(t)
 		if bound {
-			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
+			if err := os.WriteFile(file(dir), []byte(bindingWithTeamFixture), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			setTeamBindingServer(t, url)
@@ -332,41 +339,52 @@ func TestModelGroupDeleteSendsAsTheWorktreeIsWhenSent3624(t *testing.T) {
 		f.IOStreams.In = &swapOnRead3624{swap: func() { swap(dir, url) }}
 		root := NewRootCmd(f)
 		root.SetArgs([]string{"agent", "model-group", "delete", mg3624Agent, "g1", "--server", url})
-		if err := root.Execute(); err != nil {
-			t.Fatal(err)
-		}
-		return calls()
+		// Execute first: the recorder must be read AFTER the command ran.
+		err := root.Execute()
+		return calls(), err
 	}
-	last := func(c []mgCall1503) mgCall1503 { return c[len(c)-1] }
-	t.Run("rebound during the prompt", func(t *testing.T) {
-		got := run(t, true, func(dir, _ string) {
-			b, err := os.ReadFile(filepath.Join(dir, "hadron-team-session.json"))
-			if err != nil || !strings.Contains(string(b), `"s-new"`) {
-				t.Fatalf("fixture: cannot swap the session id: %v", err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(strings.Replace(string(b), `"s-new"`, `"s-other"`, 1)), 0o600); err != nil {
-				t.Fatal(err)
+	refused := func(t *testing.T, calls []mgCall1503, err error) {
+		t.Helper()
+		if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "nothing was sent") {
+			t.Fatalf("want a usage refusal saying nothing was sent, got %v", err)
+		}
+		if len(calls) != 0 {
+			t.Fatalf("requests sent after a changed binding: %+v", calls)
+		}
+	}
+	t.Run("removed during the prompt", func(t *testing.T) {
+		calls, err := run(t, true, func(dir, _ string) {
+			if rmErr := os.Remove(file(dir)); rmErr != nil {
+				t.Fatalf("fixture: %v", rmErr)
 			}
 		})
-		if c := last(got); c.op != del.op || c.session != "s-other" {
-			t.Fatalf("the mutation = %+v, want %s carrying the CURRENT binding s-other", c, del.op)
-		}
+		refused(t, calls, err)
 	})
-	t.Run("bound during the prompt", func(t *testing.T) {
-		got := run(t, false, func(dir, server string) {
-			if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
-				t.Fatal(err)
+	t.Run("replaced during the prompt", func(t *testing.T) {
+		calls, err := run(t, true, func(dir, _ string) {
+			b, rdErr := os.ReadFile(file(dir))
+			if rdErr != nil || !strings.Contains(string(b), `"s-new"`) {
+				t.Fatalf("fixture: cannot swap the session id: %v", rdErr)
+			}
+			if wrErr := os.WriteFile(file(dir), []byte(strings.Replace(string(b), `"s-new"`, `"s-other"`, 1)), 0o600); wrErr != nil {
+				t.Fatal(wrErr)
+			}
+		})
+		refused(t, calls, err)
+	})
+	t.Run("created during the prompt", func(t *testing.T) {
+		calls, err := run(t, false, func(dir, server string) {
+			if wrErr := os.WriteFile(file(dir), []byte(bindingWithTeamFixture), 0o600); wrErr != nil {
+				t.Fatal(wrErr)
 			}
 			setTeamBindingServer(t, server)
 		})
-		if c := last(got); c.op != del.op || c.session != "s-new" {
-			t.Fatalf("the mutation = %+v, want %s carrying the new binding s-new, not the person's", c, del.op)
-		}
+		refused(t, calls, err)
 	})
 	t.Run("unbound throughout", func(t *testing.T) {
-		got := run(t, false, func(string, string) {})
-		if len(got) != 1 || got[0].op != del.op || got[0].session != "" {
-			t.Fatalf("calls = %+v, want one %s with no session", got, del.op)
+		calls, err := run(t, false, func(string, string) {})
+		if err != nil || len(calls) != 1 || calls[0].op != del.op || calls[0].session != "" {
+			t.Fatalf("calls = %+v, err = %v, want one %s with no session", calls, err, del.op)
 		}
 	})
 }

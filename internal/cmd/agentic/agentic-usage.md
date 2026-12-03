@@ -6917,8 +6917,9 @@ Groups resolve live.
   stops with exit 2 and no mutation sent (the resolver's one read of the bound
   session's end, #914, may precede it); it never falls back to the person.
   `delete` confirms BEFORE any request, the resolver's read included, and
-  resolves the binding afterwards, so the identity is the worktree's at send
-  time. `SESSION_NOT_LIVE` exits 5. The resolver is the ticker-template writes'
+  resolves the binding afterwards, after a request-free snapshot taken before the
+  prompt is compared with the binding after it: a binding removed, created or
+  replaced while the prompt waited refuses (exit 2, nothing sent). `SESSION_NOT_LIVE` exits 5. The resolver is the ticker-template writes'
   (cli#3623). `list` and every `app model-group` command send no session.
 - **`set` replaces the whole list** (no merge). Repeat `--pattern` once per
   glob; a value is never split on commas. No `--pattern` sends `patterns: []`
