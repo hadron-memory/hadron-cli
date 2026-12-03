@@ -2,7 +2,11 @@ package cmd
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -132,5 +136,131 @@ func TestTeamEventsOtherFailuresNeverFallBack1894(t *testing.T) {
 		if n := urnOpCalls(*calls, urnOpFallback); n != 0 {
 			t.Errorf("%s: the fallback ran %d times; only a validation refusal naming urn may trigger it", name, n)
 		}
+	}
+}
+
+// A 5xx can carry a validation-shaped envelope from a gateway: it is not proof
+// the server refused the field, so it stays an error (LOCAL F1). A plain
+// transport failure never falls back either.
+func TestTeamEventsGatewayAndTransportFailuresNeverFallBack1894(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+	}{
+		"503 with a validation envelope": {http.StatusServiceUnavailable, urnValidationRefusal},
+		"502 without an envelope":        {http.StatusBadGateway, "bad gateway"},
+		"dropped connection":             {0, ""},
+	} {
+		var ops []string
+		var mu sync.Mutex
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				OperationName string `json:"operationName"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if !strings.HasPrefix(body.OperationName, "AgentTeamEventsPage") {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			mu.Lock()
+			ops = append(ops, body.OperationName)
+			mu.Unlock()
+			if body.OperationName != urnOpEvents {
+				_, _ = w.Write([]byte(plainEventsPage()))
+				return
+			}
+			if tc.status == 0 {
+				panic(http.ErrAbortHandler)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(tc.body))
+		}))
+		f, _ := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetArgs([]string{"team", "events", "--app", "hrn:app:acme.com:x", "--server", srv.URL, "--json"})
+		err := root.Execute()
+		srv.Close()
+		if err == nil {
+			t.Errorf("%s: want an error, the command succeeded", name)
+		}
+		for _, op := range ops {
+			if op != urnOpEvents {
+				t.Errorf("%s: the fallback ran (%v)", name, ops)
+			}
+		}
+		if len(ops) == 0 {
+			t.Errorf("%s: the events read never reached the server: %v", name, err)
+		}
+	}
+}
+
+// The retry after a validation refusal must carry the same cursor and filters and keep the page end.
+func TestTeamEventsFallbackKeepsArgumentsAndPageEnd1894(t *testing.T) {
+	r := taskResponses()
+	r[urnOpEvents] = urnValidationRefusal
+	r[urnOpFallback] = strings.Replace(plainEventsPage(), `"hasMore":false,"nextCursor":null`, `"hasMore":true,"nextCursor":"evtNull"`, 1)
+	calls, out, err := runTeamTask(t, r, "team", "events", "--json", "--after", "evt0", "--since", "2026-12-01T00:00:00Z", "--type", "task.created", "--limit", "2", "--code-prefix", "task.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vars := map[string]map[string]any{}
+	for _, c := range *calls {
+		vars[c.Op] = c.Vars
+	}
+	if len(vars[urnOpEvents]) < 5 || !reflect.DeepEqual(vars[urnOpEvents], vars[urnOpFallback]) {
+		t.Fatalf("the retry changed the request:\n%v\n%v", vars[urnOpEvents], vars[urnOpFallback])
+	}
+	if !strings.Contains(out, `"hasMore": true`) || !strings.Contains(out, `"nextCursor": "evtNull"`) {
+		t.Fatalf("page end lost in the fallback:\n%s", out)
+	}
+}
+
+// The URN is server text: the table neutralizes terminal controls, --json keeps
+// the value as sent.
+func TestTeamEventsURNCellIsControlFree1894(t *testing.T) {
+	r := taskResponses()
+	r[urnOpEvents] = urnEventsPage(`hrn:appevent:\u001b[31mx`)
+	_, text, err := runTeamTask(t, r, "team", "events")
+	if err != nil || strings.Contains(text, "\x1b") || !strings.Contains(text, "hrn:appevent:") {
+		t.Fatalf("err=%v text=%q", err, text)
+	}
+	_, out, err := runTeamTask(t, r, "team", "events", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := json.Unmarshal(urnEventRows(t, out)[0]["urn"], &got); err != nil || got != "hrn:appevent:\x1b[31mx" {
+		t.Fatalf("--json must keep the server's value: %q %v", got, err)
+	}
+}
+
+// An older server answers a validation refusal with HTTP 400: still a fallback.
+func TestTeamEventsHTTP400ValidationRefusalFallsBack1894(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			OperationName string `json:"operationName"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		switch body.OperationName {
+		case urnOpEvents:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(urnValidationRefusal))
+		case urnOpFallback:
+			_, _ = w.Write([]byte(plainEventsPage()))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"team", "events", "--app", "hrn:app:acme.com:x", "--server", srv.URL, "--json"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if rows := urnEventRows(t, out.String()); len(rows) != 2 {
+		t.Fatalf("rows: %s", out.String())
 	}
 }
