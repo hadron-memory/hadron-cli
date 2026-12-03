@@ -35,8 +35,12 @@ func TestMustReplaceFailsWhenThePatternIsAbsent2697(t *testing.T) {
 	if !rec.failed {
 		t.Fatal("mustReplace must fail when the pattern is absent")
 	}
-	if got := mustReplace(&recordingT{}, "a b a", "a", "x"); got != "x b a" {
+	ok := &recordingT{}
+	if got := mustReplace(ok, "a b a", "a", "x"); got != "x b a" {
 		t.Fatalf("first occurrence only, got %q", got)
+	}
+	if ok.failed {
+		t.Fatal("mustReplace must not fail when the pattern is present")
 	}
 }
 
@@ -66,6 +70,11 @@ func TestAChangedWorkersProfileAccountProgramIsJudgedThoughTheAccountDidNotChang
 	if err := os.Chmod(loose, 0o777); err != nil {
 		t.Fatal(err)
 	}
+	before, _ := fx.p.config().Worker("oscar")
+	if before.Profile == nil {
+		t.Fatal("oscar has a profile at start")
+	}
+	wantModel := before.Profile.Model
 	fx.edit(mustReplace(t, orcaWithProg, "model: opus", "model: sonnet"))
 	ev := fx.kinds("config-reload-refused")
 	if len(ev) != 1 || !strings.Contains(ev[0].Detail, "writable by group or others") || !strings.Contains(ev[0].Detail, loose) {
@@ -75,8 +84,8 @@ func TestAChangedWorkersProfileAccountProgramIsJudgedThoughTheAccountDidNotChang
 	if !ok {
 		t.Fatal("oscar is configured at start and must still be after the refusal")
 	}
-	if w.Profile != nil && w.Profile.Model == "sonnet" {
-		t.Fatal("a reload judged through a loose account program was applied")
+	if w.Profile == nil || w.Profile.Model != wantModel {
+		t.Fatalf("a refused reload must leave oscar's profile as it was (model %q), got %+v", wantModel, w.Profile)
 	}
 }
 

@@ -50,7 +50,7 @@ func TestQueryDocumentsUseTheQuestionSurfaceNames2465(t *testing.T) {
 var retiredServerName = regexp.MustCompile(
 	`\b(decisionLog|decision|decisions|verifyDecision|createDecisionLog|setDecisionLogDeciders|askDecision|amendDecision|withdrawDecision|purgeUnansweredDecision)\(` +
 		`|\bon Decision\w*\b` +
-		`|:\s*\[?(Decision|(Ask|Amend|Set|Withdraw|Verify|PurgeUnanswered)Decision)\w+!?\]?` +
+		`|:\s*\[?(Decision|(Ask|Amend|Set|Withdraw|Verify|PurgeUnanswered)Decision)\w*\b!?\]?` +
 		`|for:\s*"(Ask|Amend|Set|Withdraw|Verify|PurgeUnanswered)?Decision\w*[."]`)
 
 // leftoverDecisionType matches any retired `type Decision... {` in the schema
@@ -86,6 +86,9 @@ func TestRetiredNameSweepCoversEveryOperationStem2697(t *testing.T) {
 		`query Q($i: WithdrawDecisionInput!) { x }`,
 		`query Q($i: VerifyDecisionInput) { x }`,
 		`query Q($i: PurgeUnansweredDecisionInput!) { x }`,
+		`query Q($i: WithdrawDecision!) { x }`,
+		`query Q($i: [WithdrawDecision!]!) { x }`,
+		`query Q($i: Decision) { x }`,
 		`# @genqlient(for: "SetDecisionLogDecidersInput.deciders")`,
 		`# @genqlient(for: "WithdrawDecisionInput.reason")`,
 		`# @genqlient(for: "VerifyDecisionInput.x")`,
