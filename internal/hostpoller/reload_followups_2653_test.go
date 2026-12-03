@@ -13,6 +13,38 @@ import (
 // program of a changed worker, a Readlink failure on a followed link, and
 // noteRemoved's forgetting of a worker that came back.
 
+// mustReplace is strings.Replace of the first occurrence that fails the test
+// when old is not in s: an edit whose pattern drifted out of the fixture would
+// otherwise change nothing and let the test pass for the wrong reason.
+func mustReplace(t interface {
+	Helper()
+	Fatalf(string, ...any)
+}, s, old, repl string) string {
+	t.Helper()
+	if !strings.Contains(s, old) {
+		t.Fatalf("fixture has no %q to replace", old)
+	}
+	return strings.Replace(s, old, repl, 1)
+}
+
+// A missing pattern fails the edit loudly instead of a silent no-op.
+func TestMustReplaceFailsWhenThePatternIsAbsent2697(t *testing.T) {
+	t.Parallel()
+	rec := &recordingT{}
+	_ = mustReplace(rec, "a b", "zzz", "y")
+	if !rec.failed {
+		t.Fatal("mustReplace must fail when the pattern is absent")
+	}
+	if got := mustReplace(&recordingT{}, "a b a", "a", "x"); got != "x b a" {
+		t.Fatalf("first occurrence only, got %q", got)
+	}
+}
+
+type recordingT struct{ failed bool }
+
+func (*recordingT) Helper()                 {}
+func (r *recordingT) Fatalf(string, ...any) { r.failed = true }
+
 // A worker whose entry changed names its launcher profile's account program
 // even when the account itself did not change: that program is judged, so a
 // reload that would run it is refused while it is writable by others. Pins
@@ -24,7 +56,7 @@ func TestAChangedWorkersProfileAccountProgramIsJudgedThoughTheAccountDidNotChang
 	// the account entry byte-identical: only oscar's own entry changes (its
 	// model), so the refusal, if any, can only come from judging the profile
 	// account's program.
-	orcaWithProg := strings.Replace(reloadBase+reloadOrcaWorker, "bin: claude-holger", "bin: %ROOT%/good", 1)
+	orcaWithProg := mustReplace(t, reloadBase+reloadOrcaWorker, "bin: claude-holger", "bin: %ROOT%/good")
 	fx := newReloadFixtureFrom(t, orcaWithProg)
 	loose := filepath.Join(fx.dir, "good")
 	if err := os.WriteFile(loose, []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -34,15 +66,16 @@ func TestAChangedWorkersProfileAccountProgramIsJudgedThoughTheAccountDidNotChang
 	if err := os.Chmod(loose, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	fx.edit(strings.Replace(orcaWithProg, "model: opus", "model: sonnet", 1))
+	fx.edit(mustReplace(t, orcaWithProg, "model: opus", "model: sonnet"))
 	ev := fx.kinds("config-reload-refused")
 	if len(ev) != 1 || !strings.Contains(ev[0].Detail, "writable by group or others") || !strings.Contains(ev[0].Detail, loose) {
 		t.Fatalf("want a refusal naming the worker's profile account program, got %+v", ev)
 	}
-	if _, ok := fx.p.config().Worker("oscar"); !ok {
-		t.Fatal("oscar is configured at start")
+	w, ok := fx.p.config().Worker("oscar")
+	if !ok {
+		t.Fatal("oscar is configured at start and must still be after the refusal")
 	}
-	if w, ok := fx.p.config().Worker("oscar"); ok && w.Profile != nil && w.Profile.Model == "sonnet" {
+	if w.Profile != nil && w.Profile.Model == "sonnet" {
 		t.Fatal("a reload judged through a loose account program was applied")
 	}
 }
@@ -68,7 +101,7 @@ func TestAReadlinkFailureOnAFollowedLinkRefusesTheReload2653(t *testing.T) {
 	if err := os.Symlink(prog, link); err != nil {
 		t.Fatal(err)
 	}
-	fx.p.trust.readlink = func(name string) (string, error) {
+	fx.p.trust.readlinkFn = func(name string) (string, error) {
 		if name == link {
 			return "", os.ErrInvalid // the link was swapped away between the listing and the read
 		}

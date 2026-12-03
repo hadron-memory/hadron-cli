@@ -1,5 +1,10 @@
 //go:build !windows
 
+// Not built on Windows: the reload trust check these tests drive is not
+// enforced there (hostpoller/reloadtrust_windows.go), and the fixtures lean on
+// /tmp-style Unix temp directories and permission bits, as the two hostpoller
+// files from #2653 do.
+
 package team
 
 import (

@@ -498,7 +498,7 @@ func TestTheWalkRefusesAPathThroughAnotherUsersSymlink2623(t *testing.T) {
 	if err := os.Symlink(prog, link); err != nil {
 		t.Fatal(err)
 	}
-	fx.p.trust.lstatLink = func(name string) (os.FileInfo, error) {
+	fx.p.trust.lstatFn = func(name string) (os.FileInfo, error) {
 		if name == link {
 			return ownedInfo{uint32(os.Geteuid()) + 1, os.ModeSymlink | 0o777}, nil
 		}

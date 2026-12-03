@@ -50,8 +50,8 @@ func TestQueryDocumentsUseTheQuestionSurfaceNames2465(t *testing.T) {
 var retiredServerName = regexp.MustCompile(
 	`\b(decisionLog|decision|decisions|verifyDecision|createDecisionLog|setDecisionLogDeciders|askDecision|amendDecision|withdrawDecision|purgeUnansweredDecision)\(` +
 		`|\bon Decision\w*\b` +
-		`|:\s*\[?(Decision|AskDecision|AmendDecision)\w+!?\]?` +
-		`|for:\s*"(Ask|Amend)?Decision\w*[."]`)
+		`|:\s*\[?(Decision|(Ask|Amend|Set|Withdraw|Verify|PurgeUnanswered)Decision)\w+!?\]?` +
+		`|for:\s*"(Ask|Amend|Set|Withdraw|Verify|PurgeUnanswered)?Decision\w*[."]`)
 
 // leftoverDecisionType matches any retired `type Decision... {` in the schema
 // snapshot, not just `type Decision {`.
@@ -73,6 +73,34 @@ func TestNoRetiredDecisionNamesInAnyQueryDocument2644(t *testing.T) {
 		doc := string(raw)
 		if m := retiredServerName.FindString(doc); m != "" {
 			t.Errorf("%s still names a retired server identifier: %q", f, m)
+		}
+	}
+}
+
+// The sweep's type and `for:` arms recognise every retired operation stem, not
+// only Ask/Amend (cli#2697): a variable typed, or a `for:` directive aimed, at a
+// retired Set/Withdraw/Verify/Purge type must trip it too.
+func TestRetiredNameSweepCoversEveryOperationStem2697(t *testing.T) {
+	for _, doc := range []string{
+		`query Q($i: SetDecisionLogDecidersInput!) { x }`,
+		`query Q($i: WithdrawDecisionInput!) { x }`,
+		`query Q($i: VerifyDecisionInput) { x }`,
+		`query Q($i: PurgeUnansweredDecisionInput!) { x }`,
+		`# @genqlient(for: "SetDecisionLogDecidersInput.deciders")`,
+		`# @genqlient(for: "WithdrawDecisionInput.reason")`,
+		`# @genqlient(for: "VerifyDecisionInput.x")`,
+		`# @genqlient(for: "PurgeUnansweredDecisionInput.x")`,
+	} {
+		if retiredServerName.FindString(doc) == "" {
+			t.Errorf("the sweep misses a retired name in %q", doc)
+		}
+	}
+	for _, doc := range []string{
+		`query Q($i: AskQuestionInput!) { x }`,
+		`# @genqlient(for: "AskQuestionInput.x")`,
+	} {
+		if m := retiredServerName.FindString(doc); m != "" {
+			t.Errorf("the sweep flags a live name in %q: %q", doc, m)
 		}
 	}
 }
