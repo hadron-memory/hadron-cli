@@ -83,14 +83,25 @@ const (
 // for delete that is AFTER the confirmation, because the resolver may send its read of the bound
 // session's end (#914) and the gate allows no request before the prompt is answered; delete guards
 // the gap with a request-free binding snapshot taken before the prompt and compared after it.
-func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory) (context.Context, error) {
+func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory, wasBound *bool) (context.Context, error) {
 	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
 	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
 		"The server refuses a worker this write; "+modelGroupWriteRemedy)
 	if err != nil {
 		return nil, err
 	}
-	return templateWriteContext(ctx, wctx)
+	// The resolver's own read of the binding is the one that selects the actor. When the caller
+	// saw the worktree bound (or unbound) before a prompt, that read must agree: a binding removed
+	// and restored between two snapshots would otherwise let the resolver take a worker's
+	// worktree for an unbound one and send as the person.
+	sendCtx, err := templateWriteContext(ctx, wctx)
+	if err != nil {
+		return nil, err
+	}
+	if wasBound != nil && *wasBound != (api.SessionIn(sendCtx) != "") {
+		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the delete was being prepared, so it was not sent; no mutation was sent. Run it again")
+	}
+	return sendCtx, nil
 }
 
 // modelGroupWriteError maps a write's error: SESSION_NOT_LIVE keeps its conflict mapping and fixed
@@ -207,7 +218,7 @@ the server returns it (lowercased).
 			if err != nil {
 				return err
 			}
-			ctx, err := modelGroupWriteContext(cmd.Context(), f)
+			ctx, err := modelGroupWriteContext(cmd.Context(), f, nil)
 			if err != nil {
 				return err
 			}
@@ -273,7 +284,8 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			if err != nil {
 				return err
 			}
-			ctx, err := modelGroupWriteContext(cmd.Context(), f)
+			wasBound := before != ""
+			ctx, err := modelGroupWriteContext(cmd.Context(), f, &wasBound)
 			if err != nil {
 				return err
 			}

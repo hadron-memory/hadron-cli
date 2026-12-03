@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -340,9 +341,15 @@ func TestModelGroupDeleteRefusesABindingThatChangedDuringThePrompt3624(t *testin
 			setTeamBindingServer(t, url)
 		}
 		f, _, _ := testFactoryTTY(t, "")
-		f.IOStreams.In = &swapOnRead3624{swap: func() { swap(dir, url) }}
+		triggered := false
+		f.IOStreams.In = &swapOnRead3624{swap: func() { triggered = true; swap(dir, url) }}
 		root := NewRootCmd(f)
 		root.SetArgs([]string{"agent", "model-group", "delete", mg3624Agent, "g1", "--server", url})
+		t.Cleanup(func() {
+			if !triggered {
+				t.Error("the binding change never ran: the prompt was not reached, so the case proves nothing")
+			}
+		})
 		// Execute first: the recorder must be read AFTER the command ran.
 		err := root.Execute()
 		return calls(), err
@@ -450,5 +457,28 @@ func TestModelGroupDeleteRefusesABindingRemovedWhileResolving3624(t *testing.T) 
 	}
 	if n := atomic.LoadInt32(&mutations); n != 0 {
 		t.Fatalf("%d mutation(s) sent after the binding was removed during resolution, want none", n)
+	}
+}
+
+// 5d. Remove-and-restore (BLIND delta P2): snapshots taken before the prompt, after it and after
+// the resolver all agree, yet the resolver's own read saw an UNBOUND worktree in between. The
+// snapshots are forced to agree here (Factory.BindingSnapshot is the seam) while the real worktree
+// is unbound: the resolver's answer must be checked against the pre-prompt state, so the delete
+// that began in a bound worktree is not sent as the person.
+func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *testing.T) {
+	del := mg3624Writes()[1]
+	url, calls := mgHeaderServer1503(t, map[string]string{del.op: del.ok})
+	teamGitDir(t) // the worktree is UNBOUND: no binding file
+	f, _ := testFactory(t)
+	f.BindingSnapshot = func(context.Context) (string, error) { return "s-new|wkr1|capp|" + url, nil }
+	root := NewRootCmd(f)
+	f.BindingSnapshot = func(context.Context) (string, error) { return "s-new|wkr1|capp|" + url, nil } // NewRootCmd installs the real one
+	root.SetArgs([]string{"agent", "model-group", "delete", mg3624Agent, "g1", "--yes", "--server", url})
+	err := root.Execute()
+	if err == nil || exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "no mutation was sent") {
+		t.Fatalf("want a usage refusal saying no mutation was sent, got %v", err)
+	}
+	if got := calls(); len(got) != 0 {
+		t.Fatalf("requests sent: %+v", got)
 	}
 }
