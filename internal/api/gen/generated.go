@@ -201924,7 +201924,7 @@ fragment AgentTaskStallScheduleFields on AgentTaskStallSchedule {
 
 // cli#3480: the same read and write plus relaunchAlarmMinutes (hadron-server
 // #5704). Separate documents so a server without the field is still reachable
-// through the three operations above (older-server skew, acceptance 5).
+// through the three operations above (a server without relaunchAlarmMinutes).
 func TeamStallScheduleRelaunch(
 	ctx_ context.Context,
 	client_ graphql.Client,
