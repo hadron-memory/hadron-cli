@@ -20,6 +20,7 @@ builds:
       - -X github.com/hadron-memory/hadron-cli/internal/build.Version={{.Version}}
       - -X github.com/hadron-memory/hadron-cli/internal/build.Commit={{.ShortCommit}}
       - -X github.com/hadron-memory/hadron-cli/internal/build.Date={{.Date}}
+      - -X github.com/hadron-memory/hadron-cli/internal/build.Channel=release
 
 archives:
   - formats: [tar.gz]
