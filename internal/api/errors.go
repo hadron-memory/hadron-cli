@@ -345,7 +345,7 @@ func mapError(err error) error {
 		// newer CLI against an older self-hosted server — recommending only a CLI
 		// upgrade would misdirect the latter.
 		msg := "the server rejected a query this `hadron` build sends — the CLI and server schema versions are out of sync. " +
-			"Update whichever is behind: upgrade the CLI (e.g. `brew upgrade hadron`), or the server if it is self-hosted. " +
+			"Update whichever is behind: upgrade the CLI (`hadron upgrade` shows how), or the server if it is self-hosted. " +
 			"`hadron version` shows the CLI build."
 		if detail := firstGraphQLMessage(err); detail != "" {
 			msg += " (server said: " + detail + ")"

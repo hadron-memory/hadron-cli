@@ -44,7 +44,7 @@ func fakeEnv(version, exe, latest string) Env {
 	}
 }
 
-func run(t *testing.T, env Env, asJSON bool) (string, string) {
+func run(t *testing.T, env Env, asJSON bool) string {
 	t.Helper()
 	io, out, errOut := output.Test()
 	f := &cmdutil.Factory{IOStreams: io, JSON: asJSON}
@@ -54,12 +54,15 @@ func run(t *testing.T, env Env, asJSON bool) (string, string) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("hadron upgrade failed: %v", err)
 	}
-	return out.String(), errOut.String()
+	if errOut.Len() != 0 {
+		t.Errorf("hadron upgrade wrote to stderr: %q", errOut.String())
+	}
+	return out.String()
 }
 
 func runJSON(t *testing.T, env Env) map[string]any {
 	t.Helper()
-	out, _ := run(t, env, true)
+	out := run(t, env, true)
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(out), &doc); err != nil {
 		t.Fatalf("--json is not a document: %v\n%s", err, out)
@@ -93,7 +96,7 @@ func TestEachInstallMethodPrintsItsOwnSteps3434(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out, _ := run(t, c.env, false)
+			out := run(t, c.env, false)
 			for _, w := range c.want {
 				if !strings.Contains(out, w) {
 					t.Errorf("missing %q:\n%s", w, out)
@@ -127,7 +130,7 @@ func TestCannotTellListsEveryOptionAndPicksNone3434(t *testing.T) {
 		"no executable": noPath,
 	} {
 		t.Run(name, func(t *testing.T) {
-			out, _ := run(t, env, false)
+			out := run(t, env, false)
 			for _, w := range []string{"cannot be told", "brew upgrade --cask hadron", "go install github.com/hadron-memory/hadron-cli/cmd/hadron@latest", `curl -fsSLO "$B/$F"`} {
 				if !strings.Contains(out, w) {
 					t.Errorf("missing %q:\n%s", w, out)
@@ -149,7 +152,7 @@ func TestCannotTellListsEveryOptionAndPicksNone3434(t *testing.T) {
 		})
 	}
 	// Without a path the archive commands ask for one instead of guessing.
-	out, _ := run(t, noPath, false)
+	out := run(t, noPath, false)
 	if !strings.Contains(out, `"${HADRON_PATH:?set HADRON_PATH to the hadron binary to replace}"`) {
 		t.Errorf("the archive commands must ask for the path:\n%s", out)
 	}
@@ -162,7 +165,7 @@ func TestDevBuildIsNeverCurrent3434(t *testing.T) {
 	if doc["upToDate"] != nil {
 		t.Fatalf("upToDate = %v for a dev build, want null", doc["upToDate"])
 	}
-	out, _ := run(t, env, false)
+	out := run(t, env, false)
 	if strings.Contains(out, "nothing to upgrade") || !strings.Contains(out, "cannot tell whether it is current") {
 		t.Fatalf("a dev build must not read as current:\n%s", out)
 	}
@@ -171,13 +174,18 @@ func TestDevBuildIsNeverCurrent3434(t *testing.T) {
 func TestCurrentReleaseSaysSoAndPrintsNoSteps3434(t *testing.T) {
 	for _, v := range []string{"0.67.0", "0.68.1"} {
 		env := fakeEnv(v, "/home/u/.local/bin/hadron", "0.67.0")
-		out, _ := run(t, env, false)
+		out := run(t, env, false)
 		if !strings.Contains(out, "nothing to upgrade") || strings.Contains(out, "curl") {
 			t.Errorf("%s vs 0.67.0 must read as current with no steps:\n%s", v, out)
 		}
 		doc := runJSON(t, env)
 		if doc["upToDate"] != true {
 			t.Errorf("%s: upToDate = %v, want true", v, doc["upToDate"])
+		}
+		for _, k := range []string{"commands", "options"} {
+			if list, ok := doc[k].([]any); !ok || len(list) != 0 {
+				t.Errorf("%s: %s = %v, want [] when current", v, k, doc[k])
+			}
 		}
 	}
 	doc := runJSON(t, fakeEnv("0.9.0", "/home/u/.local/bin/hadron", "0.10.0"))
@@ -190,7 +198,7 @@ func TestCurrentReleaseSaysSoAndPrintsNoSteps3434(t *testing.T) {
 // says the latest version is unknown, and the command succeeds.
 func TestFailedLookupStillPrintsTheSteps3434(t *testing.T) {
 	env := fakeEnv("0.66.0", "/home/u/.local/bin/hadron", "")
-	out, _ := run(t, env, false)
+	out := run(t, env, false)
 	for _, w := range []string{"Latest:    unknown (could not reach GitHub)", "https://github.com/hadron-memory/hadron-cli/releases", `curl -fsSLO "$B/$F"`,
 		`V="${V:?set V to the release version from https://github.com/hadron-memory/hadron-cli/releases, for example 1.2.3}"`} {
 		if !strings.Contains(out, w) {
@@ -208,7 +216,7 @@ func TestFailedLookupStillPrintsTheSteps3434(t *testing.T) {
 func TestNonPlainLatestIsAFailedLookup3434(t *testing.T) {
 	for _, bad := range []string{"0.67.0-rc.1", "0.67", "v0.67.0; touch pwned", "0.67.0$(touch pwned)", "0.67.0\n", "01.2.3", " 0.67.0"} {
 		env := fakeEnv("0.66.0", "/home/u/.local/bin/hadron", bad)
-		out, _ := run(t, env, false)
+		out := run(t, env, false)
 		if strings.Contains(out, "pwned") || strings.Contains(out, "rc.1") || strings.Contains(out, "V=0.67") || strings.Contains(out, "V=01") {
 			t.Errorf("%q reached the output:\n%s", bad, out)
 		}
@@ -248,12 +256,12 @@ func TestJSONShape3434(t *testing.T) {
 
 // Acceptance 8: the executable's path is quoted (a space and a quote).
 func TestExecutablePathIsQuoted3434(t *testing.T) {
-	out, _ := run(t, fakeEnv("0.66.0", "/home/u/my bin/it's/hadron", "0.67.0"), false)
+	out := run(t, fakeEnv("0.66.0", "/home/u/my bin/it's/hadron", "0.67.0"), false)
 	if want := `install -m 755 hadron '/home/u/my bin/it'\''s/hadron'`; !strings.Contains(out, want) {
 		t.Fatalf("missing %q:\n%s", want, out)
 	}
 	// A path with a control character is never printed into a command.
-	out, _ = run(t, fakeEnv("0.66.0", "/home/u/bin/\x1b[31mhadron", "0.67.0"), false)
+	out = run(t, fakeEnv("0.66.0", "/home/u/bin/\x1b[31mhadron", "0.67.0"), false)
 	if strings.ContainsRune(out, '\x1b') || !strings.Contains(out, "HADRON_PATH") {
 		t.Fatalf("a control character reached the output:\n%q", out)
 	}
@@ -262,7 +270,7 @@ func TestExecutablePathIsQuoted3434(t *testing.T) {
 func TestWindowsAndDarwinArchiveSteps3434(t *testing.T) {
 	win := fakeEnv("0.66.0", `C:\Users\u\bin\hadron.exe`, "0.67.0")
 	win.GOOS = "windows"
-	out, _ := run(t, win, false)
+	out := run(t, win, false)
 	for _, w := range []string{"F=hadron_${V}_windows_amd64.zip", `unzip -o "$F" hadron.exe`, "cp hadron.exe 'C:/Users/u/bin/hadron.exe'", "Git Bash", "Get-FileHash"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("windows: missing %q:\n%s", w, out)
@@ -270,7 +278,7 @@ func TestWindowsAndDarwinArchiveSteps3434(t *testing.T) {
 	}
 	mac := fakeEnv("0.66.0", "/usr/local/bin/hadron", "0.67.0")
 	mac.GOOS, mac.GOARCH = "darwin", "arm64"
-	out, _ = run(t, mac, false)
+	out = run(t, mac, false)
 	for _, w := range []string{"F=hadron_${V}_darwin_arm64.tar.gz", "shasum -a 256 -c -"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("darwin: missing %q:\n%s", w, out)

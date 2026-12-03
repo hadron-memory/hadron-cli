@@ -38,9 +38,9 @@ without the release stamp prints 'hadron dev (none, unknown)'.
 version, operating system and architecture. Needs no network or sign-in.
 
 The server's version is a different number: see 'hadron server-info'. To
-update the CLI, use the package manager you installed it with (for example
-'brew upgrade --cask hadron'); if you installed from a release archive,
-download the newer one from https://github.com/hadron-memory/hadron-cli/releases.`,
+update the CLI, run 'hadron upgrade': it shows the latest release and prints
+the steps for how this copy was installed (Homebrew, go install or a
+release archive). Releases: https://github.com/hadron-memory/hadron-cli/releases.`,
 		Example: `  hadron version
   hadron version --json`,
 		Args: cobra.NoArgs,

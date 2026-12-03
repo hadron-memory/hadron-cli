@@ -67,6 +67,7 @@ import (
 	telegramcmd "github.com/hadron-memory/hadron-cli/internal/cmd/telegram"
 	tickercmd "github.com/hadron-memory/hadron-cli/internal/cmd/ticker"
 	ticketcmd "github.com/hadron-memory/hadron-cli/internal/cmd/ticket"
+	upgradecmd "github.com/hadron-memory/hadron-cli/internal/cmd/upgrade"
 	usagecmd "github.com/hadron-memory/hadron-cli/internal/cmd/usage"
 	usercmd "github.com/hadron-memory/hadron-cli/internal/cmd/user"
 	versioncmd "github.com/hadron-memory/hadron-cli/internal/cmd/version"
@@ -227,6 +228,7 @@ never ran that command, this does not apply to you.`,
 	root.AddCommand(configcmd.NewCmdConfig(f))
 	root.AddCommand(apicmd.NewCmdAPI(f))
 	root.AddCommand(versioncmd.NewCmdVersion(f))
+	root.AddCommand(upgradecmd.NewCmdUpgrade(f))
 	root.AddCommand(serverinfo.NewCmdServerInfo(f))
 	root.AddCommand(agentic.NewCmdAgenticUsage(f))
 
