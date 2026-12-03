@@ -530,7 +530,7 @@ func mentionsLine(m recoverMentionsDTO) string {
 		if m.Watermark != nil {
 			wmSeq = *m.Watermark
 		}
-		fmt.Fprintf(&b, "\n  read them with `hadron team chat read --mentions-me --since %d` (then its nextSince)", wmSeq)
+		fmt.Fprintf(&b, "\n  read them with `hadron team chat read --mentions-me --since %d --all`", wmSeq)
 	}
 	return b.String()
 }

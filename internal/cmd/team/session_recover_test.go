@@ -105,7 +105,7 @@ func TestRenderRecoverMentionsAreCountAndRangeOnly3584(t *testing.T) {
 	if strings.Contains(out, "SECRET-BODY") {
 		t.Errorf("a mention body was printed:\n%s", out)
 	}
-	for _, want := range []string{"20", "#110", "#129", "hadron team chat read --mentions-me --since 100"} {
+	for _, want := range []string{"20", "#110", "#129", "hadron team chat read --mentions-me --since 100 --all"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("mentions line lacks %q:\n%s", want, out)
 		}
