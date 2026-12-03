@@ -13,6 +13,9 @@ hadron_agent_set_base
 hadron_agent_set_index_refs
 hadron_agent_task_lint
 hadron_agent_tasks
+hadron_agent_ticker_subscription_add
+hadron_agent_ticker_subscription_list
+hadron_agent_ticker_subscription_remove
 hadron_amend_question
 hadron_answer_question
 hadron_ask_question
