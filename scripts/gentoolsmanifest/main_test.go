@@ -303,3 +303,112 @@ func TestGeneratorPinsByteCollation(t *testing.T) {
 		t.Fatalf("byte-collation guard: %v\n%s", err, out)
 	}
 }
+
+// hadron-server#6153 moves src/ into per-module folders, keeping the rest of
+// each path: what was in src/mcp and src/lib/runner/tools is spread over
+// src/composition, src/modules/<name> and src/tools/<name>. movedFixture is
+// fixture(t) after that move, registration for registration.
+func movedFixture(t *testing.T) string {
+	root := t.TempDir()
+	write(t, root, "src/composition/mcp/server.ts", "server.tool(\n  'hadron_get_node',\n  'desc',\n  {},\n  h);\n")
+	write(t, root, "src/modules/proj/mcp/agentDefinitionTools.ts", "export function register(server) {\n  server.tool(\n    'hadron_agent_tasks',\n    'List tasks',\n    {},\n    h);\n}\n")
+	write(t, root, "src/modules/platform/mcp/automationPinTools.ts", "  server.tool('hadron_preview_automation', 'Review', schema, h);\n")
+	write(t, root, "src/modules/core/mcp/signingTools.ts", "export function register(server, enabled) {\n  if (enabled) {\n    server.tool(\n      \"hadron_request_signature\",\n      'Ask',\n      {},\n      h);\n  }\n}\n")
+	write(t, root, "src/tools/gh/mcp/extra/nestedTools.ts", "server.tool('hadron_nested_tool', 'x', {}, h);\n")
+	write(t, root, "src/composition/mcp/server.fixture.test.ts", "server.tool('hadron_only_in_a_test', 'x', {}, h);\n")
+	write(t, root, "src/modules/platform/lib/runner/tools/read.ts", "export const t = { name: 'hadron_read_node' };\n")
+	write(t, root, "src/tools/gh/lib/runner/tools/get.ts", "export const u = { name: 'hadron_get_node' };\n")
+	write(t, root, "src/composition/mcp/disabledTools.ts", "export const offTeamTool = (_server) => (() => {});\n")
+	write(t, root, "src/modules/team/mcp/teamTools.ts", "export function register(server) {\n  const off = offTeamTool(server);\n  off(\n    'hadron_team_disabled',\n    'x', {}, h);\n}\n")
+	return root
+}
+
+// output runs the generator and returns its stdout whole, header included, and
+// its exit code.
+func output(t *testing.T, root string) (string, string, int) {
+	t.Helper()
+	cmd := exec.Command("bash", "../gen-tools-manifest.sh")
+	cmd.Env = append(os.Environ(), "HADRON_SERVER_DIR="+root)
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	code := 0
+	if err := cmd.Run(); err != nil {
+		ee, ok := err.(*exec.ExitError)
+		if !ok {
+			t.Fatal(err)
+		}
+		code = ee.ExitCode()
+	}
+	return stdout.String(), stderr.String(), code
+}
+
+// The move changes no tool, so the manifest of the moved tree is the manifest
+// of the tree before it, byte for byte: neither merge order of the server move
+// and this change reports drift.
+func TestMovedServerLayoutGivesTheSameBytes6153(t *testing.T) {
+	before, _, code := output(t, fixture(t))
+	if code != 0 || !strings.Contains(before, "hadron_get_node") {
+		t.Fatalf("the fixture from before the move did not generate (exit %d):\n%s", code, before)
+	}
+	after, stderr, code := output(t, movedFixture(t))
+	if code != 0 {
+		t.Fatalf("the moved layout did not generate (exit %d):\n%s", code, stderr)
+	}
+	if after != before {
+		t.Errorf("the moved layout changed the manifest:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if d := disabledSet(t, movedFixture(t)); !d["hadron_team_disabled"] || len(d) != 1 {
+		t.Errorf("the disabled set of the moved layout: %v", d)
+	}
+}
+
+// The module folders are found by pattern: a module that gains tools later is
+// read without a change here, and a directory that only looks like one is not
+// (hadron-server keeps a non-test module with server.tool( calls under a
+// test folder).
+func TestMovedServerLayoutFindsModulesByPattern6153(t *testing.T) {
+	root := movedFixture(t)
+	write(t, root, "src/modules/later/mcp/laterTools.ts", "server.tool('hadron_later_mcp', 'd', {}, h);\nconst off = offTeamTool(server);\noff('hadron_later_gone', 'd', {}, h);\n")
+	write(t, root, "src/tools/later/lib/runner/tools/later.ts", "export const l = { name: 'hadron_later_runner' };\n")
+	write(t, root, "src/composition/lib/runner/tools/shared.ts", "export const s = { name: 'hadron_composition_runner' };\n")
+	write(t, root, "src/composition/mcp/sessionTools.ts", "server.tool('hadron_composition_mcp', 'd', {}, h);\n")
+	write(t, root, "src/modules/auth/test/writeSites.ts", "server.tool('hadron_not_a_registry', 'd', {}, h);\n")
+	write(t, root, "src/modules/auth/lib/mcp/helper.ts", "server.tool('hadron_not_a_module_dir', 'd', {}, h);\n")
+	write(t, root, "src/modules/auth/lib/other/runner/tools/x.ts", "export const x = { name: 'hadron_not_a_runner_dir' };\n")
+	set := names(t, root)
+	for _, want := range []string{"hadron_later_mcp", "hadron_later_runner", "hadron_composition_runner", "hadron_composition_mcp", "hadron_get_node"} {
+		if set[want] != 1 {
+			t.Errorf("%s appears %d times, want exactly once: %v", want, set[want], set)
+		}
+	}
+	for _, not := range []string{"hadron_later_gone", "hadron_not_a_registry", "hadron_not_a_module_dir", "hadron_not_a_runner_dir"} {
+		if set[not] != 0 {
+			t.Errorf("%s must not be listed: %v", not, set)
+		}
+	}
+}
+
+// The refusals keep their meaning after the move: a tree without server.ts is
+// not a server checkout (it sits in src/composition/mcp there), and a tree whose
+// modules disable nothing prints no manifest.
+func TestMovedServerLayoutKeepsTheRefusals6153(t *testing.T) {
+	noServer := t.TempDir()
+	write(t, noServer, "src/modules/core/mcp/nodeTools.ts", "const off = offTeamTool(server);\nserver.tool('hadron_get_node', 'd', {}, h);\noff('hadron_gone', 'd', {}, h);\n")
+	stdout, stderr, code := output(t, noServer)
+	if code != 2 || !strings.Contains(stderr, "src/composition/mcp/server.ts") || !strings.Contains(stderr, "src/mcp/server.ts") {
+		t.Errorf("a tree with no server.ts: want exit 2 naming both places it may be, got %d %q", code, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("no manifest may be printed on failure: %s", stdout)
+	}
+	noSwitch := t.TempDir()
+	write(t, noSwitch, "src/composition/mcp/server.ts", "server.tool('hadron_get_node', 'd', {}, h);\n")
+	write(t, noSwitch, "src/modules/team/mcp/teamTools.ts", "const off = offTeamTool(server);\nserver.tool('hadron_team_kept', 'd', {}, h);\n")
+	stdout, stderr, code = output(t, noSwitch)
+	if code != 2 || !strings.Contains(stderr, "offTeamTool") || !strings.Contains(stderr, "src/modules/team/mcp") {
+		t.Errorf("an empty disabled set: want exit 2 naming the helper and the directories read, got %d %q", code, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("no manifest may be printed on failure: %s", stdout)
+	}
+}
