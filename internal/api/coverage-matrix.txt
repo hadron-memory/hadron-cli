@@ -27,7 +27,7 @@
 # reached list query's filter input. A gap here is not a claim of full parity: while any line
 # says gap, the CLI does not cover the platform.
 
-[Query] 255: 225 command, 6 gap, 24 excluded
+[Query] 255: 226 command, 5 gap, 24 excluded
 accountUsageAccounts  command team usage accounts
 accountUsageProjection  command team usage project
 action  command team grant action
@@ -56,7 +56,7 @@ agentTeamEvents  excluded not-a-capability: legacy unpaged spelling; agentTeamEv
 agentTeamEventsPage  command team events
 agentTeamHost  command team host show
 agentTeamHosts  command team host hosts
-agentTickerSubscriptions  gap #3599
+agentTickerSubscriptions  command agent ticker-subscriptions list
 agentTickerTemplates  command agent ticker-templates list
 agentWebhooks  command webhook list
 agents  command agent list
@@ -284,14 +284,14 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 385: 356 command, 11 gap, 18 excluded
+[Mutation] 385: 358 command, 9 gap, 18 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
 acknowledgeWakes  command team wakes ack
 acquireEditorLock  command agent lock acquire
 addAgentTaskBlocker  command team task add-blocker
-addAgentTickerSubscription  gap #3599
+addAgentTickerSubscription  command agent ticker-subscriptions add
 addAgentToApp  excluded deprecated: @deprecated: Use installAgentIntoApp (spec 023-app-shape US1). Returns Payload type with the AppAgent row.
 addAgentToAppWithGrantReport  excluded deprecated: the successor of the deprecated addAgentToApp; `app agent add` reaches installAgentIntoApp, which already returns the grant-request report (cli#3377)
 addMemoryMember  command memory member add
@@ -510,7 +510,7 @@ removeAgentFromApp  excluded deprecated: @deprecated: Use uninstallAgentFromApp 
 removeAgentImport  command agent import rm
 removeAgentTaskBlocker  command team task add-blocker
 removeAgentTeamHost  command team host leave
-removeAgentTickerSubscription  gap #3599
+removeAgentTickerSubscription  command agent ticker-subscriptions remove
 removeAppMember  command app member remove
 removeMemoryFromAgent  command agent memory rm
 removeMemoryMember  command memory member rm
