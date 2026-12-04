@@ -228,6 +228,16 @@ query NodeBatch(
         handle
         urn
       }
+      # hadron-cli#3653: the Worker behind this node's creation; null when no worker was behind it. Selected on BOTH GetNode and NodeBatch so single and batch `node get` cannot disagree.
+      createdByWorker {
+        name
+        urn
+      }
+      # hadron-cli#3653: the Worker behind the last authored edit; null when none was behind it. Same selection rule as createdByWorker.
+      updatedByWorker {
+        name
+        urn
+      }
       # hadron-cli#1481: more chunks than the index cap leaves the rest unembedded; null when fully indexed. Selected on BOTH GetNode reads (one Go type) and NodeBatch so single and batch `node get` cannot disagree.
       indexTruncated {
         omittedChunks
@@ -322,6 +332,16 @@ query GetNode($ref: ID!) {
       handle
       urn
     }
+    # hadron-cli#3653: the Worker behind this node's creation; null when no worker was behind it. Selected on BOTH GetNode and NodeBatch so single and batch `node get` cannot disagree.
+    createdByWorker {
+      name
+      urn
+    }
+    # hadron-cli#3653: the Worker behind the last authored edit; null when none was behind it. Same selection rule as createdByWorker.
+    updatedByWorker {
+      name
+      urn
+    }
     # hadron-cli#1481: more chunks than the index cap leaves the rest unembedded; null when fully indexed. Selected on BOTH GetNode reads (one Go type) and NodeBatch so single and batch `node get` cannot disagree.
     indexTruncated {
       omittedChunks
@@ -405,6 +425,14 @@ query GetNodeRaw($ref: ID!) {
     # hadron-cli#1513: the provider's {handle, urn} projection or null, passed through verbatim (never a raw id). Selected on BOTH GetNode reads (one Go type) and NodeBatch so `node get <ref>` and `node get <ref> <ref>` cannot disagree.
     createdByUser {
       handle
+      urn
+    }
+    createdByWorker {
+      name
+      urn
+    }
+    updatedByWorker {
+      name
       urn
     }
     # hadron-cli#1481: more chunks than the index cap leaves the rest unembedded; null when fully indexed. Selected on BOTH GetNode reads (one Go type) and NodeBatch so single and batch `node get` cannot disagree.

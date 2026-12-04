@@ -219,6 +219,12 @@ func batchDetailDTO(n *batchNode) nodeDetailDTO {
 	if u := n.CreatedByUser; u != nil {
 		dto.CreatedByUser = cmdutil.NewAttribution(u.Handle, u.Urn)
 	}
+	if u := n.CreatedByWorker; u != nil {
+		dto.CreatedByWorker = &workerRefDTO{Name: u.Name, URN: u.Urn}
+	}
+	if u := n.UpdatedByWorker; u != nil {
+		dto.UpdatedByWorker = &workerRefDTO{Name: u.Name, URN: u.Urn}
+	}
 	if m := n.IndexTruncated; m != nil {
 		dto.IndexTruncated = &indexTruncatedDTO{OmittedChunks: m.OmittedChunks}
 	}
