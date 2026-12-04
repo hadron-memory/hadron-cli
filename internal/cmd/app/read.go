@@ -80,11 +80,11 @@ whether the value is unset or withheld. The server decides access.`,
 			if a == nil {
 				return exitcode.Newf(exitcode.NotFound, "no App found (the App ref given is not shown)")
 			}
-			pinID, err := readChatbotPin(cmd.Context(), client, ref, true)
+			pinID, pinWithheld, err := readChatbotPin(cmd.Context(), client, ref, true)
 			if err != nil {
 				return err
 			}
-			pin := resolveChatbotPin(cmd.Context(), f, client, ref, pinID)
+			pin := resolveChatbotPin(cmd.Context(), f, client, ref, pinID, pinWithheld)
 			dto := appGetDTO{ID: a.Id, URN: a.Urn, Name: a.Name, AppType: string(a.AppType), Description: a.Description,
 				ChatbotAiConfigID: pin.ID, ChatbotAiConfigName: pin.Name, ChatbotAiConfigListed: pin.Listed}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {

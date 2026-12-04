@@ -59,6 +59,7 @@ query IntakeTasksByExternalIds(
 # @genqlient(for: "AgentTaskRequirementsInput.modelGroupIn", omitempty: true)
 # @genqlient(for: "AgentTaskRequirementsInput.modelGroupNotIn", omitempty: true)
 # @genqlient(for: "AgentTaskRequirementsInput.role", omitempty: true, bind: "encoding/json.RawMessage")
+# @genqlient(for: "CreateAgentTaskInput.endConditions", omitempty: true)
 mutation IntakeClaimTask(
   $input: CreateAgentTaskInput!
 ) {

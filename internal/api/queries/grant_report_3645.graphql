@@ -1,0 +1,222 @@
+# cli#3645 (hadron-server#5525, merged as #6037): the grant-request report the
+# successor mutations (`<op>WithGrantReport`) return beside the entity they
+# wrote. One fragment so every successor shares ONE generated report type.
+# appId is the App in which the request was evaluated. The report covers only
+# Apps the caller manages (cor:acl:140:01), so an empty report is never proof
+# that nothing was written.
+fragment GrantReportFields on InstallGrantRequestsReport {
+  written {
+    grantId
+    requestNodeId
+    appId
+  }
+  alreadyPending {
+    grantId
+    requestNodeId
+    appId
+  }
+  skipped {
+    reason
+    requestNodeId
+    appId
+  }
+}
+
+# cli#3645: the successor documents. Each is the legacy operation's twin with the
+# same arguments, answering the entity under its own key plus grantRequests. The
+# legacy documents stay: they are the fallback for a server that predates the
+# successors, and only an unknown-operation validation error may select them.
+mutation CreateAppWithGrantReport(
+  # spec 047: omit orgRef to create a user-owned (personal) App under the
+  # caller's @handle. omitempty so a nil pointer is omitted, not sent as null.
+  # @genqlient(omitempty: true)
+  $orgRef: ID
+  $agentRef: ID!
+  $name: String!
+  # @genqlient(omitempty: true)
+  $urn: String
+  # @genqlient(omitempty: true)
+  $appType: AppType
+  # @genqlient(omitempty: true)
+  $description: String
+) {
+  createAppWithGrantReport(
+    orgRef: $orgRef
+    agentRef: $agentRef
+    name: $name
+    urn: $urn
+    appType: $appType
+    description: $description
+  ) {
+    app {
+      id
+      urn
+      name
+      appType
+      agentId
+      # @genqlient(pointer: true)
+      memberCount
+      createdAt
+    }
+    grantRequests {
+      ...GrantReportFields
+    }
+  }
+}
+
+mutation CreateAppSettingsWithGrantReport(
+  # @genqlient(omitempty: true)
+  $orgRef: ID
+  $agentRef: ID!
+  $name: String!
+  # @genqlient(omitempty: true)
+  $urn: String
+  # @genqlient(omitempty: true)
+  $appType: AppType
+  # @genqlient(omitempty: true)
+  $description: String
+  # @genqlient(omitempty: true)
+  $sessionTimeoutSeconds: Int
+  # @genqlient(omitempty: true)
+  $expiresAt: String
+  # @genqlient(omitempty: true)
+  $createUserPermission: CreateUserPermission
+  # @genqlient(omitempty: true)
+  $identifyUserMethod: IdentifyUserMethod
+  # @genqlient(omitempty: true)
+  $anonymousTtlDays: Int
+  # @genqlient(omitempty: true)
+  $trainingMode: Boolean
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $agentTools: [String!]
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $surfaces: [String!]
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $installOptional: [ID!]
+) {
+  createAppWithGrantReport(orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn, appType: $appType, description: $description, sessionTimeoutSeconds: $sessionTimeoutSeconds, expiresAt: $expiresAt, createUserPermission: $createUserPermission, identifyUserMethod: $identifyUserMethod, anonymousTtlDays: $anonymousTtlDays, trainingMode: $trainingMode, agentTools: $agentTools, surfaces: $surfaces, installOptional: $installOptional) {
+    app {
+      id
+      urn
+      name
+      appType
+      agentId
+      # @genqlient(pointer: true)
+      memberCount
+      createdAt
+    }
+    grantRequests {
+      ...GrantReportFields
+    }
+  }
+}
+
+mutation CreateAppSettingsPolicyWithGrantReport(
+  # @genqlient(omitempty: true)
+  $orgRef: ID
+  $agentRef: ID!
+  $name: String!
+  # @genqlient(omitempty: true)
+  $urn: String
+  # @genqlient(omitempty: true)
+  $appType: AppType
+  # @genqlient(omitempty: true)
+  $description: String
+  # @genqlient(omitempty: true)
+  $sessionTimeoutSeconds: Int
+  # @genqlient(omitempty: true)
+  $expiresAt: String
+  # @genqlient(omitempty: true)
+  $createUserPermission: CreateUserPermission
+  # @genqlient(omitempty: true)
+  $identifyUserMethod: IdentifyUserMethod
+  # @genqlient(omitempty: true)
+  $anonymousTtlDays: Int
+  # @genqlient(omitempty: true)
+  $trainingMode: Boolean
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $agentTools: [String!]
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $surfaces: [String!]
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $installOptional: [ID!]
+  # @genqlient(omitempty: true, bind: "encoding/json.RawMessage")
+  $policy: JSON
+) {
+  createAppWithGrantReport(orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn, appType: $appType, description: $description, sessionTimeoutSeconds: $sessionTimeoutSeconds, expiresAt: $expiresAt, createUserPermission: $createUserPermission, identifyUserMethod: $identifyUserMethod, anonymousTtlDays: $anonymousTtlDays, trainingMode: $trainingMode, agentTools: $agentTools, surfaces: $surfaces, installOptional: $installOptional, policy: $policy) {
+    app {
+      id
+      urn
+      name
+      appType
+      agentId
+      # @genqlient(pointer: true)
+      memberCount
+      createdAt
+    }
+    grantRequests {
+      ...GrantReportFields
+    }
+  }
+}
+
+mutation CloneAgentWithGrantReport(
+  $source: ID!
+  $target: ID!
+  # @genqlient(omitempty: true)
+  $name: String
+  # @genqlient(omitempty: true)
+  $slug: String
+) {
+  cloneAgentWithGrantReport(source: $source, target: $target, name: $name, slug: $slug) {
+    agent {
+      ...AgentFields
+    }
+    grantRequests {
+      ...GrantReportFields
+    }
+  }
+}
+
+mutation PublishAgentImportWithGrantReport(
+  $parentAgentRef: ID!
+  $importedAgentRef: ID!
+  $position: Int!
+  # @genqlient(omitempty: true)
+  $required: Boolean
+) {
+  publishAgentImportWithGrantReport(
+    parentAgentRef: $parentAgentRef
+    importedAgentRef: $importedAgentRef
+    position: $position
+    required: $required
+  ) {
+    agentImport {
+      parentAgentId
+      importedAgentId
+      position
+      required
+      createdAt
+    }
+    grantRequests {
+      ...GrantReportFields
+    }
+  }
+}
+
+mutation SubscribeOrgToAgentWithGrantReport($agentRef: ID!, $orgRef: ID!) {
+  createAgentOrgGrantWithGrantReport(agentRef: $agentRef, orgRef: $orgRef) {
+    agentOrgGrant {
+      agentId
+      orgId
+      isActive
+      createdAt
+      activatedAt
+      expiresAt
+      revokedAt
+    }
+    grantRequests {
+      ...GrantReportFields
+    }
+  }
+}

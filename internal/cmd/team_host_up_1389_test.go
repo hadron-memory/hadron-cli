@@ -82,7 +82,9 @@ type hostUpFixture1389 struct {
 	sweepMode  string
 	sweepErr   string
 	sweepNoApp bool // the read answers {"app":null}
-	sweepReads int
+	// cli#3481: the read answers sweepMode:null, withheld from a plain member.
+	sweepWithheld bool
+	sweepReads    int
 }
 
 func (fx *hostUpFixture1389) dir(name string) string {
@@ -229,7 +231,11 @@ func newHostUpFixture1389(t *testing.T) *hostUpFixture1389 {
 				_, _ = w.Write([]byte(`{"data":{"app":null}}`))
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"app": map[string]any{"sweepMode": fx.sweepMode}}})
+			var mode any = fx.sweepMode
+			if fx.sweepWithheld {
+				mode = nil
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"app": map[string]any{"sweepMode": mode}}})
 		case "HostUpWorkerRepair":
 			if fx.repairHold > 0 {
 				select {

@@ -11,8 +11,8 @@ written by hadron-server#5154) is version 2 plus:
   owner's `nodes` limit (`sync: last sync failed (OWNER_LIMIT_REACHED)`).
 
 Both are closed to version 3: a version 1 or 2 report carrying either is
-unavailable, as is version 4 (hadron-cli#3527) or later. An unknown version,
-kind, code, or kind/code pairing still makes the whole report unavailable.
+unavailable, as is version 5 or later (version 4 is read since hadron-cli#3527).
+An unknown version, kind, code, or kind/code pairing still makes the whole report unavailable.
 Before this change both version 3 reports read as `report unavailable`; exit
 behaviour is unchanged (a failed report still exits 1 on `sync pull`). This note
 records CLI acceptance, not a claim about a deployment, and does not publish a

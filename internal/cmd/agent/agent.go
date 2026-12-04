@@ -71,6 +71,9 @@ type agentDTO struct {
 	// ContextCap (#2162) is present only when the server reported it: a write
 	// that sent a cap flag. A number, or null when the Agent has no cap.
 	ContextCap json.RawMessage `json:"contextCap,omitempty"`
+	// OpenTaskLimit (#3564) is present only when the server reported it: a write
+	// that sent --open-task-limit. A whole number from 1 to 100.
+	OpenTaskLimit *int `json:"openTaskLimit,omitempty"`
 	// DefaultChatHome (#3335) is present only when the server reported it: a write
 	// that sent a default-chat-home flag. A string, or null when the Agent has none.
 	DefaultChatHome json.RawMessage `json:"defaultChatHome,omitempty"`
@@ -197,6 +200,7 @@ func NewCmdAgent(f *cmdutil.Factory) *cobra.Command {
 	cmd.AddCommand(newCmdAgentTasks(f))
 	cmd.AddCommand(newCmdAgentInstructions(f))
 	cmd.AddCommand(newCmdAgentTickerTemplates(f))
+	cmd.AddCommand(newCmdAgentTickerSubscriptions(f))
 	cmd.AddCommand(newCmdAgentProcesses(f))
 	cmd.AddCommand(newCmdAgentRevision(f), newCmdAgentLock(f))
 	cmd.AddCommand(newCmdAgentMemory(f))
@@ -450,6 +454,9 @@ type agentGetDTO struct {
 	// ContextCap (#2162) is a number or null when the server reports it, and
 	// ABSENT when it cannot (it predates hadron-server#4258).
 	ContextCap json.RawMessage `json:"contextCap,omitempty"`
+	// OpenTaskLimit (#3564) is a number when the server reports it, and ABSENT
+	// when it cannot (it predates hadron-server#5769).
+	OpenTaskLimit *int `json:"openTaskLimit,omitempty"`
 	agentBaseDTO
 	ClonedFromAgentRef *string `json:"clonedFromAgentRef"`
 	// cor:dmo:050:19: null when the caller does not manage the Agent (cor:dmo:050:13); null is never read as ready.
@@ -525,6 +532,15 @@ every other field still works. Any other read failure is an error.`,
 				dto.ContextCap = contextCapRaw(capResp.Agent.ContextCap)
 			}
 
+			limitResp, limitErr := gen.GetAgentOpenTaskLimit(cmd.Context(), client, resp.Agent.Id)
+			if limitErr != nil && !api.IsFrameworkValidationOnlyFor(limitErr, "openTaskLimit") {
+				return api.MapError(limitErr)
+			}
+			if limitErr == nil && limitResp != nil && limitResp.Agent != nil {
+				limit := limitResp.Agent.OpenTaskLimit
+				dto.OpenTaskLimit = &limit
+			}
+
 			// Read through the normal memory gate using the same client/credential.
 			// Never compose a URN from Agent metadata: unreadable and nonexistent
 			// must have the same id-only output. Even partial data with an error
@@ -560,6 +576,11 @@ every other field still works. Any other read failure is an error.`,
 					capLabel = contextCapLabel(dto.ContextCap)
 				}
 				fmt.Fprintf(w, "  context cap: %s\n", capLabel)
+				limitLabel := "unknown (server before #5769)"
+				if dto.OpenTaskLimit != nil {
+					limitLabel = strconv.Itoa(*dto.OpenTaskLimit)
+				}
+				fmt.Fprintf(w, "  open task limit: %s\n", limitLabel)
 				fmt.Fprintf(w, "  listed on marketplace: %t\n", dto.ListedOnMarketplace)
 				if dto.RegisterDefaults != nil {
 					fmt.Fprintf(w, "  register mention only: %t\n", dto.RegisterDefaults.MentionOnly)
@@ -600,7 +621,7 @@ func newCmdCreate(f *cmdutil.Factory) *cobra.Command {
 	var personaRole, installInto, lifecycle, slug string
 	var surfaces, memberRoles []string
 	var ownerMe, createUsesTasks, createReset bool
-	var createContextCap int
+	var createContextCap, createOpenTaskLimit int
 	cmd := &cobra.Command{
 		Use:   "create --name <n> [--org <id> | --owner-me] [--install-into <app>]",
 		Short: "Create an agent (org-owned, or user-owned with --owner-me)",
@@ -762,7 +783,31 @@ upgrade that server first, including self-hosted or staging ones.`,
 			// duplicate name creates under a suffixed slug on a server with S3,
 			// where it used to be refused as AGENT_URN_TAKEN.
 			withSlug := slug != ""
+			var limitValue *int
+			limitArg := openTaskLimitArg(cmd, createOpenTaskLimit)
 			switch {
+			case limitArg != nil:
+				// #3564: the limit rides in its own document, which also carries
+				// the slug, lifecycle and cap, so the flags combine.
+				resp, err := gen.CreateAgentWithOpenTaskLimit(cmd.Context(), client, name, optStr(slug), lifecycleArg, optStr(org),
+					optStr(description), at, av, optStr(systemMemory), surfaces,
+					optStr(personaRole), rolesArg, usesTasksArg, resetArg, capArg, limitArg)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp.CreateAgent == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no agent")
+				}
+				createdFields = &resp.CreateAgent.AgentFields
+				if lifecycleArg != nil {
+					value := string(resp.CreateAgent.Lifecycle)
+					lifecycleValue = &value
+				}
+				if capArg != nil {
+					capValue = contextCapRaw(resp.CreateAgent.ContextCap)
+				}
+				limit := resp.CreateAgent.OpenTaskLimit
+				limitValue = &limit
 			case capArg != nil && withSlug:
 				resp, err := gen.CreateAgentWithContextCapSlug(cmd.Context(), client, name, slug, lifecycleArg, optStr(org),
 					optStr(description), at, av, optStr(systemMemory), surfaces,
@@ -850,6 +895,7 @@ upgrade that server first, including self-hosted or staging ones.`,
 			created := agentCreateDTO{agentDTO: agentDTOFromFields(*createdFields)}
 			created.Lifecycle = lifecycleValue
 			created.ContextCap = capValue
+			created.OpenTaskLimit = limitValue
 
 			// Reaching here with an empty installInto now means ONE thing — the
 			// flag was not passed. "Asked for nothing" was refused above, so do
@@ -888,6 +934,7 @@ upgrade that server first, including self-hosted or staging ones.`,
 	cmd.Flags().StringVar(&slug, "slug", "", "the Agent's URN slug (bare, e.g. support-bot), chosen instead of derived from --name; a taken or reserved slug is refused (needs a server from 2026-11-26 or later)")
 	cmd.Flags().BoolVar(&createUsesTasks, "uses-tasks", false, "Whether workers from this Agent use assigned tasks (server default true when left out; =false is sent as false)")
 	cmd.Flags().IntVar(&createContextCap, "context-cap", 0, contextCapFlagUsage)
+	cmd.Flags().IntVar(&createOpenTaskLimit, "open-task-limit", 0, openTaskLimitFlagUsage)
 	cmd.Flags().BoolVar(&createReset, "reset-context-after-task", false, "Record that this Agent's workers should get a fresh context after each task (server default false when left out). Recorded only: it takes effect where the workers' host supports it")
 	registerRetiredPersonaPromptFlags(cmd)
 	_ = cmd.MarkFlagRequired("name")
@@ -914,7 +961,7 @@ func newCmdUpdate(f *cmdutil.Factory) *cobra.Command {
 	var personaRole, lifecycle string
 	var usesTasks, resetContextAfterTask, listedOnMarketplace, registerMentionOnly, clearRegisterDefaults bool
 	var tasksIndex, processesIndex string
-	var updateContextCap int
+	var updateContextCap, updateOpenTaskLimit int
 	var noContextCap bool
 	var defaultChatHome string
 	var clearDefaultChatHome, homeWritten bool
@@ -1013,7 +1060,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 				!changed("lifecycle") && !changed("persona-role") && !changed("uses-tasks") && !changed("reset-context-after-task") &&
 				!changed("tasks-index") && !changed("processes-index") && !changed("member-roles") &&
 				!changed("listed-on-marketplace") && !changed("register-mention-only") && !changed("clear-register-defaults") &&
-				!changed("context-cap") && !changed("no-context-cap") &&
+				!changed("context-cap") && !changed("no-context-cap") && !changed("open-task-limit") &&
 				!changed("default-chat-home") && !changed("clear-default-chat-home") {
 				return exitcode.Newf(exitcode.Usage, "nothing to update — pass at least one field flag")
 			}
@@ -1060,6 +1107,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 			var updated *gen.AgentFields
 			var lifecycleValue *string
 			var capValue, homeValue json.RawMessage
+			var limitValue *int
 			// The default chat home is its own request, sent before the rest so a
 			// server that predates the field refuses before anything else is written.
 			if homeArg != nil {
@@ -1077,7 +1125,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 			if changed("name") || changed("description") || changed("type") || changed("visibility") ||
 				changed("system-memory") || changed("surface") || changed("urn") ||
 				changed("lifecycle") || changed("persona-role") || changed("uses-tasks") || changed("reset-context-after-task") || changed("member-roles") ||
-				changed("listed-on-marketplace") || registerArg != nil || capArg != nil {
+				changed("listed-on-marketplace") || registerArg != nil || capArg != nil || changed("open-task-limit") {
 				var usesTasksArg, resetArg, listedArg *bool
 				if changed("uses-tasks") {
 					usesTasksArg = &usesTasks
@@ -1088,7 +1136,31 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 				if changed("listed-on-marketplace") {
 					listedArg = &listedOnMarketplace
 				}
-				if capArg != nil {
+				if limitArg := openTaskLimitArg(cmd, updateOpenTaskLimit); limitArg != nil {
+					// #3564: the limit rides in its own document, which also carries
+					// the lifecycle and cap, so the flags combine.
+					resp, err := gen.UpdateAgentWithOpenTaskLimit(cmd.Context(), client, args[0], lifecycleArg,
+						changedStr(cmd, "name", name), changedStr(cmd, "description", description),
+						at, av,
+						changedStr(cmd, "system-memory", systemMemory), surfacesArg, changedStr(cmd, "urn", urn),
+						changedStr(cmd, "persona-role", personaRole), usesTasksArg, resetArg, rolesArg, listedArg, registerArg, capArg, limitArg)
+					if err != nil {
+						return api.MapError(err)
+					}
+					if resp.UpdateAgent == nil {
+						return exitcode.Newf(exitcode.Error, "server returned no agent")
+					}
+					updated = &resp.UpdateAgent.AgentFields
+					if lifecycleArg != nil {
+						value := string(resp.UpdateAgent.Lifecycle)
+						lifecycleValue = &value
+					}
+					if capArg != nil {
+						capValue = contextCapRaw(resp.UpdateAgent.ContextCap)
+					}
+					limit := resp.UpdateAgent.OpenTaskLimit
+					limitValue = &limit
+				} else if capArg != nil {
 					resp, err := gen.UpdateAgentWithContextCap(cmd.Context(), client, args[0], lifecycleArg,
 						changedStr(cmd, "name", name), changedStr(cmd, "description", description),
 						at, av,
@@ -1152,6 +1224,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 			dto := agentDTOFromFields(*fields)
 			dto.Lifecycle = lifecycleValue
 			dto.ContextCap = capValue
+			dto.OpenTaskLimit = limitValue
 			dto.DefaultChatHome = homeValue
 			return emitAgent(f, dto, "✓ updated")
 		},
@@ -1182,6 +1255,7 @@ as a schema mismatch (exit 2) and every other agent command is unaffected.`,
 	cmd.Flags().BoolVar(&usesTasks, "uses-tasks", false, "Whether workers from this Agent use assigned tasks; false keeps them expected to check the team channel without a task (omitted preserves)")
 	cmd.Flags().BoolVar(&resetContextAfterTask, "reset-context-after-task", false, "Record that this Agent's workers should get a fresh context after each task (default false; =false clears it; omitted keeps the current value). Recorded only: it takes effect where the workers' host supports it")
 	cmd.Flags().IntVar(&updateContextCap, "context-cap", 0, contextCapFlagUsage+" (omitted keeps the current cap)")
+	cmd.Flags().IntVar(&updateOpenTaskLimit, "open-task-limit", 0, openTaskLimitFlagUsage)
 	cmd.Flags().StringVar(&defaultChatHome, "default-chat-home", "", "default home for new chats: APP_SHARED, PERSONAL or PRIVATE (omitted keeps the current default; needs a newer server). Not with --clear-default-chat-home")
 	cmd.Flags().BoolVar(&clearDefaultChatHome, "clear-default-chat-home", false, "remove the Agent's default home for new chats (omitted keeps the current default). Not with --default-chat-home")
 	cmd.Flags().BoolVar(&noContextCap, "no-context-cap", false, "remove the Agent's context cap (no cap; omitted keeps the current cap). Not with --context-cap")
@@ -1282,8 +1356,32 @@ func emitAgent(f *cmdutil.Factory, dto agentDTO, verb string) error {
 		if err := writeContextCapLine(w, dto.ContextCap); err != nil {
 			return err
 		}
+		if err := writeOpenTaskLimitLine(w, dto.OpenTaskLimit); err != nil {
+			return err
+		}
 		return writeDefaultChatHomeLine(w, dto.DefaultChatHome)
 	})
+}
+
+// writeOpenTaskLimitLine confirms the limit the SERVER returned for a write that
+// sent --open-task-limit. A write that did not send it prints nothing (#3564).
+func writeOpenTaskLimitLine(w io.Writer, limit *int) error {
+	if limit == nil {
+		return nil
+	}
+	_, err := fmt.Fprintf(w, "  open task limit: %d\n", *limit)
+	return err
+}
+
+// openTaskLimitArg is --open-task-limit on the wire: nil (omitted) when the flag
+// was not passed, else the value as given. No client-side range check: 0, a
+// negative or a number above 100 is sent and the server's BAD_USER_INPUT is the
+// refusal (cor:agt:060:05; an explicit 0 is a value, never "unset").
+func openTaskLimitArg(cmd *cobra.Command, limit int) *int {
+	if !cmd.Flags().Changed("open-task-limit") {
+		return nil
+	}
+	return &limit
 }
 
 // writeLifecycleLine confirms the lifecycle the SERVER returned for a write that
@@ -1297,6 +1395,8 @@ func writeLifecycleLine(w io.Writer, lifecycle *string) error {
 	_, err := fmt.Fprintf(w, "  lifecycle: %s\n", output.SafeCell(*lifecycle))
 	return err
 }
+
+const openTaskLimitFlagUsage = "how many open tasks the platform's matcher lets one worker of this Agent hold at once, a whole number from 1 to 100 (server default 1 on create; omitted keeps the current limit on update); the server refuses anything else. It bounds the matcher only: an assigner may still assign a task directly to a worker that holds others."
 
 const contextCapFlagUsage = "context size in tokens, a whole number from 1, above which a long-lived worker of this Agent that its host reports idle at an empty prompt is reset (at most once an hour per worker)"
 
@@ -1475,6 +1575,9 @@ func emitCreatedAgent(f *cmdutil.Factory, dto agentCreateDTO) error {
 		if err := writeContextCapLine(w, dto.ContextCap); err != nil {
 			return err
 		}
+		if err := writeOpenTaskLimitLine(w, dto.OpenTaskLimit); err != nil {
+			return err
+		}
 		if dto.Install == nil || dto.Install.Status != "installed" {
 			// A failed or unknown install is reported by the returned error, which
 			// carries the remedy; repeating it here would say it twice.
@@ -1597,7 +1700,7 @@ func newCmdAgentTasksList(f *cmdutil.Factory) *cobra.Command {
 		Short:   "List the tasks the Agent's workers see (own list plus inherited)",
 		Long: `List the tasks the Agent's workers see: the tasks the Agent lists itself plus
 the ones it inherits from its base Agents (the Agents it extends, a chain of up
-to four; see "hadron agent set-base"), with duplicates removed by the server.
+to 10; see "hadron agent set-base"), with duplicates removed by the server.
 The Agent lists its own tasks in its tasks index, a node in its system memory
 that you point it at with "hadron agent update --tasks-index".
 
@@ -1854,7 +1957,7 @@ func newCmdAgentSetBase(f *cmdutil.Factory) *cobra.Command {
 		Long: `Set the base this Agent extends, or clear it with --clear. The base's
 system memory is inherited: its tasks and processes lists, and the nodes its
 workers read, come through the chain (deduped by the server), and a chain may
-hold at most four Agents. Setting a base needs a license to it — a PUBLIC
+hold at most 10 Agents. Setting a base needs a license to it — a PUBLIC
 base needs an active subscription, an org-owned one an org grant. Whoever
 manages the Agent may set its base.`,
 		Args: cobra.RangeArgs(1, 2),

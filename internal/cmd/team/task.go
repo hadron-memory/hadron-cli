@@ -240,7 +240,7 @@ type taskCreateScheduleDTO struct {
 func newCmdTeamTaskCreate(f *cmdutil.Factory) *cobra.Command {
 	var runFlags taskRunSettingsFlags
 	var description, owner, assignee, parent, source, externalID, startBy, finishBy, status string
-	var tags, blockedBy, refs []string
+	var tags, blockedBy, refs, endConditions []string
 	var priority int
 	var familyIn, familyNotIn, modelGroupIn, modelGroupNotIn, minTier, properties, teamLead string
 	var requireRoles []string
@@ -360,6 +360,9 @@ default, set per App, and declining the request does not prevent that.
 the choice later; to set it up front, when the assignee's session should end
 with the task, pass --close-session at create, or on the assign that first
 names the assignee of a queued task.
+
+End conditions: ` + endConditionHelp + `
+` + "`task update`" + ` and ` + "`task clone`" + ` change or clear them later.
 
 Owner: --owner defaults to you (the bound worker, or you as a person when no session
 is bound); a root task's creator may name any other participating worker or
@@ -588,6 +591,12 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 				FinishBy:      optStr(finishBy),
 				Status:        createStatus,
 				Tags:          tags,
+			}
+			// cli#3612: nil without a flag, so the key is omitted (the server default: none).
+			if len(endConditions) > 0 {
+				if input.EndConditions, err = parseEndConditions(endConditions); err != nil {
+					return err
+				}
 			}
 			// cli#2206: the run settings, create-only; nil without a flag.
 			if input.RunSettings, err = runFlags.build(cmd); err != nil {
@@ -852,6 +861,7 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 	runFlags.register(cmd)
 	cmd.Flags().StringVar(&externalID, "external-id", "", "the outside item this task claims, such as its issue URL; one ACTIVE task per App holds a value (finished and cancelled tasks keep it); set once, never edited")
 	cmd.Flags().StringSliceVar(&tags, "tag", nil, "tag (repeatable)")
+	addEndConditionFlags(cmd, &endConditions, nil, "an end condition, PR_FROZEN or SEATS_STARTED (any case), repeatable; each must hold before the assignee may finish the task")
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, "typed reference <kind>=<target>[|<label>], repeatable, kept in order; kind is "+taskRefKindsDoc+taskRefCapsFlagDoc)
 	cmd.Flags().StringVar(&minTier, "min-tier", "", "minimum model tier: low, mid or high (lowest sufficient preferred; unknown ineligible)")
 	cmd.Flags().StringArrayVar(&requireRoles, "require-role", nil, "eligible role, comma-separated or repeatable; any one suffices")
@@ -1291,7 +1301,9 @@ Refusals: a PENDING task exits 5 ("start it first"): run ` + "`task start`" + `,
 then finish. A review-seat task with no verdict recorded exits 5
 (SEAT_VERDICT_REQUIRED): record it with ` + "`team pr verdict`" + ` while the task is
 started, then finish (a seat never bound, a superseded one, and outcome failed or
-cancelled are exempt). Someone else's task exits 8; an ended task exits 5. Open child
+cancelled are exempt). A task with an end condition (` + "`task create --end-condition`" + `)
+that does not hold exits 5 (TASK_END_CONDITION_UNMET), naming only the unmet
+conditions; cancel and hand-back are not gated. Someone else's task exits 8; an ended task exits 5. Open child
 tasks do not stop it: the server adds the warning task.finish.open-children
 and the children stay open. If the task was created with --close-session,
 finishing asks the assignee to end its worker session (see ` + "`task create --help`" + `);

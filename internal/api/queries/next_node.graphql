@@ -56,6 +56,14 @@ query NextNode(
       handle
       urn
     }
+    createdByWorker {
+      name
+      urn
+    }
+    updatedByWorker {
+      name
+      urn
+    }
     # hadron-cli#1481: same selection as GetNode (one shared Go type).
     indexTruncated {
       omittedChunks

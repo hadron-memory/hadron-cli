@@ -95,6 +95,14 @@ make build        # produces bin/hadron, version-stamped
 
 Requires Go (see `go.mod` for the version).
 
+### Upgrading
+
+`hadron upgrade` prints the steps for how your copy was installed (Homebrew,
+`go install` or a release archive) and the latest release. It only prints:
+nothing is downloaded or replaced. For a release archive it prints commands
+that check the checksum before replacing the binary; verify the signature with
+the cosign step above.
+
 ## Quick start
 
 ```sh

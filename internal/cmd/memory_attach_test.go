@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -273,5 +275,41 @@ func TestMemoryAttachDecidesNothingLocally3185(t *testing.T) {
 	}
 	if len(captured) != 1 {
 		t.Errorf("attach must make exactly one call, made %d: %v", len(captured), captured)
+	}
+}
+
+// cli#3603: the "pass --agent" hint is for schema skew. The same
+// validation-shaped answer at a 5xx is the server failing: exit 1, the server's
+// own message, no hint about an older server.
+func TestMemoryAttach5xxValidationEnvelopeGetsNoAgentHint3603(t *testing.T) {
+	const reply = `{"errors":[{"message":"Cannot query field \"x\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	for _, tc := range []struct {
+		status   int
+		wantHint bool
+		wantExit int
+	}{{503, false, exitcode.Error}, {400, true, exitcode.Usage}} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet && r.URL.Path == "/capabilities" {
+				_, _ = w.Write([]byte(`{"capabilities":[]}`))
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(reply))
+		}))
+		f, _ := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetArgs(append(attachArgs(), "--server", srv.URL))
+		err := root.Execute()
+		srv.Close()
+		if err == nil {
+			t.Fatalf("%d: want an error", tc.status)
+		}
+		if hint := strings.Contains(err.Error(), "pass --agent"); hint != tc.wantHint {
+			t.Errorf("%d: --agent hint = %v, want %v: %v", tc.status, hint, tc.wantHint, err)
+		}
+		if got := exitCodeFor(err); got != tc.wantExit {
+			t.Errorf("%d: exit = %d, want %d: %v", tc.status, got, tc.wantExit, err)
+		}
 	}
 }

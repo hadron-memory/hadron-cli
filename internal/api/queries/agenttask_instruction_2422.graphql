@@ -29,6 +29,7 @@
 # @genqlient(for: "AgentTaskRequirementsInput.modelGroupIn", omitempty: true)
 # @genqlient(for: "AgentTaskRequirementsInput.modelGroupNotIn", omitempty: true)
 # @genqlient(for: "AgentTaskRequirementsInput.role", omitempty: true, bind: "encoding/json.RawMessage")
+# @genqlient(for: "CreateAgentTaskInput.endConditions", omitempty: true)
 mutation AgentTaskCreateInstructed(
   $input: CreateAgentTaskInput!
   $instruction: ActInstructionInput!
@@ -50,6 +51,8 @@ mutation AgentTaskCreateInstructed(
 # @genqlient(for: "UpdateAgentTaskInput.finishBy", omitempty: true, bind: "encoding/json.RawMessage")
 # @genqlient(for: "UpdateAgentTaskInput.references", omitempty: true, bind: "encoding/json.RawMessage")
 # @genqlient(for: "UpdateAgentTaskInput.properties", omitempty: true, bind: "encoding/json.RawMessage")
+# cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
+# @genqlient(for: "UpdateAgentTaskInput.endConditions", omitempty: true, bind: "encoding/json.RawMessage")
 mutation AgentTaskUpdateInstructed(
   $taskId: ID!
   $input: UpdateAgentTaskInput!

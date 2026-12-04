@@ -54,7 +54,8 @@ The link is one review.defect-linked event on the build task. It never changes
 a verdict, a seat, readiness or the task. Linking the same defect and task
 again writes nothing, prints the existing link as "already linked" and exits 0.
 
-Who may link: a bound worker whose role is qa-engineer or coordinator, or a
+Who may link: a bound worker whose role the App's defect-link role list names
+(see 'hadron team role-lists get'; when the App lists none, a lead worker), or a
 person who manages the App; with --instruction, a worker whose holder manages
 the App may also link. The App's key and a run may not.
 

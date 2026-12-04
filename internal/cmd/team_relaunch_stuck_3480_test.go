@@ -127,9 +127,22 @@ func TestStallScheduleRelaunchGetAndSet3480(t *testing.T) {
 
 const skewBody3480 = `{"errors":[{"message":"Cannot query field \"relaunchAlarmMinutes\" on type \"AgentTaskStallSchedule\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
 
-func oldStallResponses3480() map[string]string {
-	r := stallResponses()
+// legacyStallJSON3480 is a schedule a server without relaunchAlarmMinutes
+// returns. It fails the test if the fixture edit changed nothing, so a drifted
+// fragment cannot leave the field in and make the legacy tests vacuous.
+func legacyStallJSON3480(t testing.TB) string {
+	t.Helper()
 	legacy := strings.Replace(stallScheduleJSON, `"relaunchAlarmMinutes":60,`, "", 1)
+	if legacy == stallScheduleJSON {
+		t.Fatal("fixture edit changed nothing: stallScheduleJSON no longer carries relaunchAlarmMinutes:60")
+	}
+	return legacy
+}
+
+func oldStallResponses3480(t testing.TB) map[string]string {
+	t.Helper()
+	r := stallResponses()
+	legacy := legacyStallJSON3480(t)
 	r["TeamStallScheduleRelaunch"] = skewBody3480
 	r["TeamStallScheduleSetRelaunch"] = skewBody3480
 	r["TeamStallScheduleSetInstructedRelaunch"] = skewBody3480
@@ -140,16 +153,16 @@ func oldStallResponses3480() map[string]string {
 
 // Acceptance 5: an older server.
 func TestStallScheduleRelaunchOlderServer3480(t *testing.T) {
-	_, out, err := runTeamTask(t, oldStallResponses3480(), "team", "stall-schedule", "get", "--json")
+	_, out, err := runTeamTask(t, oldStallResponses3480(t), "team", "stall-schedule", "get", "--json")
 	if err != nil || !strings.Contains(out, `"relaunchAlarmMinutes": null`) || !strings.Contains(out, `"assignmentMinutes": 30`) {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	_, out, err = runTeamTask(t, oldStallResponses3480(), "team", "stall-schedule", "get")
+	_, out, err = runTeamTask(t, oldStallResponses3480(t), "team", "stall-schedule", "get")
 	if err != nil || !strings.Contains(out, "not available") || !strings.Contains(out, "30 min") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	// set with the new flag: schema skew, nothing written.
-	calls, _, err := runTeamTask(t, oldStallResponses3480(), "team", "stall-schedule", "set", "--relaunch-alarm-minutes", "90")
+	calls, _, err := runTeamTask(t, oldStallResponses3480(t), "team", "stall-schedule", "set", "--relaunch-alarm-minutes", "90")
 	if err == nil || exitCodeFor(err) != exitcode.Unavailable {
 		t.Fatalf("want unavailable, got %v", err)
 	}
@@ -159,7 +172,7 @@ func TestStallScheduleRelaunchOlderServer3480(t *testing.T) {
 		}
 	}
 	// the other flags still work.
-	calls, _, err = runStallSetWith3480(t, oldStallResponses3480(), "--assignment-minutes", "30")
+	calls, _, err = runStallSetWith3480(t, oldStallResponses3480(t), "--assignment-minutes", "30")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,26 +201,28 @@ func stallSetInputOp3480(t *testing.T, calls *[]attnCall, op string) map[string]
 // Blind F1 (#3575): the --instruction branches of set take the same skew rules.
 func TestStallScheduleRelaunchInstructedOlderServer3480(t *testing.T) {
 	const claim = "live-chat:opaque"
-	// the new flag: unavailable, and neither instructed variant writes.
-	calls, _, err := runTeamTask(t, oldStallResponses3480(), "team", "stall-schedule", "set", "--relaunch-alarm-minutes", "90", "--instruction", claim)
-	if err == nil || exitCodeFor(err) != exitcode.Unavailable {
-		t.Fatalf("want unavailable, got %v", err)
-	}
-	for _, c := range *calls {
-		if c.Op == "TeamStallScheduleSetInstructed" {
-			t.Fatalf("nothing may be written: %v", c.Vars)
+	t.Run("relaunch flag: unavailable, no legacy write", func(t *testing.T) {
+		calls, _, err := runTeamTask(t, oldStallResponses3480(t), "team", "stall-schedule", "set", "--relaunch-alarm-minutes", "90", "--instruction", claim)
+		if err == nil || exitCodeFor(err) != exitcode.Unavailable {
+			t.Fatalf("want unavailable, got %v", err)
 		}
-	}
-	// another flag: falls back to the old instructed mutation.
-	r := oldStallResponses3480()
-	r["TeamStallScheduleSetInstructed"] = `{"data":{"setAgentTaskStallSchedule":` + strings.Replace(stallScheduleJSON, `"relaunchAlarmMinutes":60,`, "", 1) + `}}`
-	calls, _, err = runTeamTask(t, r, "team", "stall-schedule", "set", "--assignment-minutes", "30", "--instruction", claim)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if in := stallSetInputOp3480(t, calls, "TeamStallScheduleSetInstructed"); in["assignmentMinutes"] != float64(30) {
-		t.Fatalf("input %v", in)
-	}
+		for _, c := range *calls {
+			if c.Op == "TeamStallScheduleSetInstructed" {
+				t.Fatalf("nothing may be written: %v", c.Vars)
+			}
+		}
+	})
+	t.Run("other flag: legacy instructed write", func(t *testing.T) {
+		r := oldStallResponses3480(t)
+		r["TeamStallScheduleSetInstructed"] = `{"data":{"setAgentTaskStallSchedule":` + legacyStallJSON3480(t) + `}}`
+		calls, _, err := runTeamTask(t, r, "team", "stall-schedule", "set", "--assignment-minutes", "30", "--instruction", claim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if in := stallSetInputOp3480(t, calls, "TeamStallScheduleSetInstructed"); in["assignmentMinutes"] != float64(30) {
+			t.Fatalf("input %v", in)
+		}
+	})
 }
 
 // A non-skew refusal from the new document is passed through, not retried.
@@ -218,9 +233,16 @@ func TestStallScheduleRelaunchServerRefusalNotRetried3480(t *testing.T) {
 	if err == nil || exitCodeFor(err) != exitcode.Usage {
 		t.Fatalf("want usage, got %v", err)
 	}
+	sets := 0
 	for _, c := range *calls {
 		if c.Op == "TeamStallScheduleSet" {
 			t.Fatalf("a refusal must not be retried on the old document: %v", c.Vars)
 		}
+		if c.Op == "TeamStallScheduleSetRelaunch" || c.Op == "TeamStallScheduleSetInstructedRelaunch" {
+			sets++
+		}
+	}
+	if sets != 1 {
+		t.Fatalf("want exactly one set mutation, got %d", sets)
 	}
 }

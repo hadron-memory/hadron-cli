@@ -97,31 +97,29 @@ func newCmdTeamStallScheduleGet(f *cmdutil.Factory) *cobra.Command {
 				return err
 			}
 			var dto stallScheduleDTO
-			resp, err := gen.TeamStallScheduleRelaunch(ctx, client, scope.Ref)
+			resp, legacy, usedLegacy, err := callWithSkewFallback(
+				func() (*gen.TeamStallScheduleRelaunchResponse, error) {
+					return gen.TeamStallScheduleRelaunch(ctx, client, scope.Ref)
+				},
+				func() (*gen.TeamStallScheduleResponse, error) {
+					return gen.TeamStallSchedule(ctx, client, scope.Ref)
+				},
+				false, api.MapError)
+			if err != nil {
+				return err
+			}
+			// A success answer can still carry a null selected read (cli#2537,
+			// the class of cli#2477): a command error, never a panic.
 			switch {
-			case err == nil:
-				// A success answer can still carry a null selected read (cli#2537,
-				// the class of cli#2477): a command error, never a panic.
-				if resp.AgentTaskStallSchedule == nil {
-					return exitcode.Newf(exitcode.Error, "the server returned no stall schedule and no error; the read cannot be trusted")
-				}
+			case !usedLegacy && resp.AgentTaskStallSchedule != nil:
 				dto = stallScheduleDTOFrom(&resp.AgentTaskStallSchedule.AgentTaskStallScheduleFields)
 				v := resp.AgentTaskStallSchedule.RelaunchAlarmMinutes
 				dto.RelaunchAlarmMinutes = &v
-			case api.IsSchemaSkew(err):
-				// #3480: a server without relaunchAlarmMinutes (#5704) rejected
-				// the field, not the read. Ask again without it; the value stays
-				// null / "not available".
-				legacy, lerr := gen.TeamStallSchedule(ctx, client, scope.Ref)
-				if lerr != nil {
-					return api.MapError(lerr)
-				}
-				if legacy.AgentTaskStallSchedule == nil {
-					return exitcode.Newf(exitcode.Error, "the server returned no stall schedule and no error; the read cannot be trusted")
-				}
+			case usedLegacy && legacy.AgentTaskStallSchedule != nil:
+				// The value stays null / "not available".
 				dto = stallScheduleDTOFrom(&legacy.AgentTaskStallSchedule.AgentTaskStallScheduleFields)
 			default:
-				return api.MapError(err)
+				return exitcode.Newf(exitcode.Error, "the server returned no stall schedule and no error; the read cannot be trusted")
 			}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				if _, err := fmt.Fprintf(w, "app: %s\n", appLabel()); err != nil {
@@ -198,6 +196,7 @@ the relaunch alarm limit (how long a host may report a worker it cannot bring
 back before alarm.relaunch-stuck is raised) is 1 to 10080 minutes, the host
 report timeout 5 to 1440 minutes and the session-end grace 1 to 1440 minutes. Those last two are checked here, before anything is sent, so a
 set with any value out of its range changes nothing.
+The CLI does not check the relaunch alarm limit's range; the server does.
 Only whoever manages the App may set it (APP_MANAGER_REQUIRED otherwise).
 
 Without --instruction the write is the signed-in person's, including from a
@@ -252,20 +251,18 @@ one it fails and changes nothing (the other flags still work there).
 			var fields gen.AgentTaskStallScheduleFields
 			var relaunch *int
 			if claim == nil {
-				resp, callErr := gen.TeamStallScheduleSetRelaunch(ctx, client, scope.Ref, &input)
+				resp, legacy, usedLegacy, callErr := callWithSkewFallback(
+					func() (*gen.TeamStallScheduleSetRelaunchResponse, error) {
+						return gen.TeamStallScheduleSetRelaunch(ctx, client, scope.Ref, &input)
+					},
+					func() (*gen.TeamStallScheduleSetResponse, error) {
+						return gen.TeamStallScheduleSet(ctx, client, scope.Ref, &input)
+					},
+					input.RelaunchAlarmMinutes != nil, api.MapError)
 				if callErr != nil {
-					if !api.IsSchemaSkew(callErr) {
-						return api.MapError(callErr)
-					}
-					if input.RelaunchAlarmMinutes != nil {
-						return relaunchSkewError()
-					}
-					// Validation failed before anything ran: the same write
-					// without the field is safe.
-					legacy, lerr := gen.TeamStallScheduleSet(ctx, client, scope.Ref, &input)
-					if lerr != nil {
-						return api.MapError(lerr)
-					}
+					return callErr
+				}
+				if usedLegacy {
 					if legacy.SetAgentTaskStallSchedule == nil {
 						return nullMutationResult("setAgentTaskStallSchedule", "stall schedule", stallScheduleInspectHint)
 					}
@@ -290,18 +287,18 @@ one it fails and changes nothing (the other flags still work there).
 				if err != nil {
 					return err
 				}
-				resp, callErr := gen.TeamStallScheduleSetInstructedRelaunch(ctx, client, scope.Ref, &input, claim)
+				resp, legacy, usedLegacy, callErr := callWithSkewFallback(
+					func() (*gen.TeamStallScheduleSetInstructedRelaunchResponse, error) {
+						return gen.TeamStallScheduleSetInstructedRelaunch(ctx, client, scope.Ref, &input, claim)
+					},
+					func() (*gen.TeamStallScheduleSetInstructedResponse, error) {
+						return gen.TeamStallScheduleSetInstructed(ctx, client, scope.Ref, &input, claim)
+					},
+					input.RelaunchAlarmMinutes != nil, api.MapErrorKeepingCode)
 				if callErr != nil {
-					if !api.IsSchemaSkew(callErr) {
-						return api.MapErrorKeepingCode(callErr)
-					}
-					if input.RelaunchAlarmMinutes != nil {
-						return relaunchSkewError()
-					}
-					legacy, lerr := gen.TeamStallScheduleSetInstructed(ctx, client, scope.Ref, &input, claim)
-					if lerr != nil {
-						return api.MapErrorKeepingCode(lerr)
-					}
+					return callErr
+				}
+				if usedLegacy {
 					if legacy.SetAgentTaskStallSchedule == nil {
 						return nullMutationResult("setAgentTaskStallSchedule", "stall schedule", stallScheduleInspectHint)
 					}
@@ -358,4 +355,29 @@ func renderStallSchedule(w io.Writer, dto stallScheduleDTO) error {
 // it, so nothing was written.
 func relaunchSkewError() error {
 	return exitcode.Newf(exitcode.Unavailable, "this server does not have the relaunch alarm limit (--relaunch-alarm-minutes), so nothing was changed: upgrade the server, or leave the flag out")
+}
+
+// callWithSkewFallback runs newCall; when the server rejects its document as
+// schema skew (#3480: a server without relaunchAlarmMinutes, #5704) it runs
+// legacyCall instead and reports usedLegacy. refuseFallback is true for a write
+// that carries relaunchAlarmMinutes: the legacy document would silently drop
+// the value, so the skew is returned as relaunchSkewError and nothing is
+// retried. Only api.IsSchemaSkew falls back; every other error, and a legacy
+// call's own error, goes through mapErr.
+func callWithSkewFallback[N, L any](newCall func() (N, error), legacyCall func() (L, error), refuseFallback bool, mapErr func(error) error) (n N, l L, usedLegacy bool, err error) {
+	n, err = newCall()
+	if err == nil {
+		return n, l, false, nil
+	}
+	if !api.IsSchemaSkew(err) {
+		return n, l, false, mapErr(err)
+	}
+	if refuseFallback {
+		return n, l, false, relaunchSkewError()
+	}
+	l, err = legacyCall()
+	if err != nil {
+		return n, l, true, mapErr(err)
+	}
+	return n, l, true, nil
 }

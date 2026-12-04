@@ -39,6 +39,8 @@ func newGrants2788(t *testing.T, replies map[string][]grants2788Reply) (*httptes
 			Variables     map[string]any `json:"variables"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
+		var reshape func(string) string
+		body.OperationName, reshape = grantReportAsLegacy(body.OperationName, nil) // cli#3645
 		fk.mu.Lock()
 		n := fk.calls[body.OperationName]
 		fk.calls[body.OperationName]++
@@ -54,7 +56,7 @@ func newGrants2788(t *testing.T, replies map[string][]grants2788Reply) (*httptes
 			panic(http.ErrAbortHandler)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(seq[n].body))
+		_, _ = w.Write([]byte(reshape(seq[n].body)))
 	}))
 	t.Cleanup(srv.Close)
 	return srv, fk

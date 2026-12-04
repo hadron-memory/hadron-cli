@@ -149,6 +149,7 @@ fragment AgentTaskFields on AgentTask {
 # create answer ONLY. It is returned, never stored: the server answers it on a
 # createAgentTask(match: true) that failed, and null everywhere else, so no
 # read document selects it. Needs provider be731afd (0.0.1879) or later.
+# @genqlient(for: "CreateAgentTaskInput.endConditions", omitempty: true)
 mutation AgentTaskCreate(
   $input: CreateAgentTaskInput!
 ) {
@@ -246,7 +247,21 @@ mutation AgentTaskReady($taskId: ID!) {
 # not the shared AgentTaskFields projection, so only `get` needs a provider that
 # has them.
 
+# cli#3612: endConditions (hadron-server#5971) rides here beside finishWithChild,
+# not in the shared fragment, so only `get` needs a server that has it.
 query AgentTaskGet($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
+  agentTask(ref: $id) {
+    ...AgentTaskFields
+    finishWithChild
+    endConditions
+    clonedFrom { ...AgentTaskDependencyFields }
+    clones(limit: $clonesLimit, offset: $clonesOffset) { total hasMore items { ...AgentTaskDependencyFields } }
+  }
+}
+
+# cli#3612: a server that has finishWithChild but not endConditions (hadron-server#5971)
+# keeps the finish-with-child choice through this middle document.
+query AgentTaskGetNoEndConditions($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
   agentTask(ref: $id) {
     ...AgentTaskFields
     finishWithChild
@@ -290,6 +305,8 @@ query AgentTaskGetLegacy($id: ID!, $clonesLimit: Int!, $clonesOffset: Int!) {
 # @genqlient(for: "CloneAgentTaskInput.status", omitempty: true)
 # @genqlient(for: "CloneAgentTaskInput.tags", omitempty: true, bind: "encoding/json.RawMessage")
 # @genqlient(for: "CloneAgentTaskInput.title", omitempty: true)
+# cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
+# @genqlient(for: "CloneAgentTaskInput.endConditions", omitempty: true, bind: "encoding/json.RawMessage")
 mutation AgentTaskClone(
   $taskId: ID!
   $input: CloneAgentTaskInput!
@@ -488,6 +505,57 @@ query AgentTeamEventsPage(
   ) {
     events {
       ...AgentTeamEventFields
+    }
+    hasMore
+    nextCursor
+  }
+}
+
+# `team events` only (cli#1894, server#3941): the same page with each event's
+# server-computed appevent address (urn, null when the server could not
+# compose it). A server that predates AgentTeamEvent.urn refuses this whole
+# document in validation, so the command falls back to AgentTeamEventsPage
+# above, and only for a refusal that names `urn`. Every other reader of the
+# stream (alarms, task tree) keeps the plain document, which any server accepts.
+query AgentTeamEventsPageUrn(
+  $appRef: ID!
+  # @genqlient(omitempty: true)
+  $after: ID
+  # @genqlient(omitempty: true)
+  $before: ID
+  # @genqlient(omitempty: true)
+  $newestFirst: Boolean
+  # @genqlient(omitempty: true)
+  $codePrefix: String
+  # @genqlient(omitempty: true)
+  $alarmsOnly: Boolean
+  # @genqlient(omitempty: true)
+  $alarmsInEffect: Boolean
+  # @genqlient(omitempty: true)
+  $limit: Int
+  # @genqlient(omitempty: true)
+  $since: DateTime
+  # @genqlient(omitempty: true)
+  $taskId: ID
+  # @genqlient(omitempty: true)
+  $types: [String!]
+) {
+  agentTeamEventsPage(
+    appRef: $appRef
+    after: $after
+    before: $before
+    newestFirst: $newestFirst
+    codePrefix: $codePrefix
+    alarmsOnly: $alarmsOnly
+    alarmsInEffect: $alarmsInEffect
+    limit: $limit
+    since: $since
+    taskRef: $taskId
+    types: $types
+  ) {
+    events {
+      ...AgentTeamEventFields
+      urn
     }
     hasMore
     nextCursor
@@ -821,6 +889,8 @@ query AgentTaskListFiltered(
 # global JSON binding is a slice, so without omitempty a nil value would be sent
 # as null and clear the task's properties on every unrelated update (#1331).
 # @genqlient(for: "UpdateAgentTaskInput.properties", omitempty: true, bind: "encoding/json.RawMessage")
+# cli#3612: update/clone read an omitted list as "preserve"/"keep" and [] as "clear"/"set none", so the list is a RawMessage (nil omits the key, [] is sent).
+# @genqlient(for: "UpdateAgentTaskInput.endConditions", omitempty: true, bind: "encoding/json.RawMessage")
 mutation AgentTaskUpdate(
   $taskId: ID!
   $input: UpdateAgentTaskInput!
@@ -1219,7 +1289,7 @@ fragment TeamMetricsProjectFields on TeamMetricsProject {
 
 # cli#3480: the same read and write plus relaunchAlarmMinutes (hadron-server
 # #5704). Separate documents so a server without the field is still reachable
-# through the three operations above (older-server skew, acceptance 5).
+# through the three operations above (a server without relaunchAlarmMinutes).
 query TeamStallScheduleRelaunch($appRef: ID!) {
   agentTaskStallSchedule(appRef: $appRef) {
     ...AgentTaskStallScheduleFields

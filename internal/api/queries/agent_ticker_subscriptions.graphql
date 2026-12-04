@@ -1,0 +1,24 @@
+# cli#3599: a role Agent's own ticker names. The writes carry a bound worktree's
+# worker session so the server can refuse it (cor:agt:080:35); the list does not.
+query AgentTickerSubscriptions($agentRef: String!) {
+  agentTickerSubscriptions(agentRef: $agentRef) {
+    id
+    name
+  }
+}
+mutation AddAgentTickerSubscription($agentRef: String!, $name: String!) {
+  addAgentTickerSubscription(agentRef: $agentRef, name: $name) {
+    # @genqlient(pointer: true)
+    changed
+    # @genqlient(pointer: true)
+    announcementFailed
+  }
+}
+mutation RemoveAgentTickerSubscription($agentRef: String!, $name: String!) {
+  removeAgentTickerSubscription(agentRef: $agentRef, name: $name) {
+    # @genqlient(pointer: true)
+    changed
+    # @genqlient(pointer: true)
+    announcementFailed
+  }
+}

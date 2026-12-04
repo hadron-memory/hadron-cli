@@ -105,15 +105,27 @@ func parseSyncReport(raw *string) (*syncReportDTO, string) {
 		if e.Kind == nil || e.Loc == nil || e.Code == nil || !vocab.entryCodes[*e.Kind][*e.Code] {
 			return nil, syncReportUnavailable
 		}
-		rep.Entries = append(rep.Entries, syncReportEntryDTO{Kind: *e.Kind, Loc: *e.Loc, FromLoc: e.FromLoc, Code: *e.Code})
+		entry := syncReportEntryDTO{Kind: *e.Kind, Loc: *e.Loc, FromLoc: e.FromLoc, Code: *e.Code}
+		// A reserved_key entry is its loc and code only (cor:int:010:01 version 4):
+		// a move field it does not have is not carried or printed (hadron-cli#3527).
+		if entry.Kind == "reserved_key" {
+			entry.FromLoc = nil
+		}
+		rep.Entries = append(rep.Entries, entry)
 	}
 	return rep, syncReportRecorded
 }
 
-// Human labels and closed per-kind vocabulary (cor:int:010:01). Each version
+// Human labels and closed per-kind vocabulary (cor:int:010:01). The protected
+// codes are PROTECTED_LOC, PROTECTED_COMMENT, PROTECTED_BOOT_PROMPT and
+// PROTECTED_QUESTION; PROTECTED_DECISION was renamed with the Questions epic
+// (hadron-server#4425, clean break, no alias; hadron-cli#3629), so a report that
+// still carries it reads unavailable, never clean, until the next sync. Each version
 // is the previous one plus its additions: version 2 adds the reviewed
 // attestation kind (hadron-server#3612); version 3 adds the `oversize` kind
-// and the OWNER_LIMIT_REACHED report code (hadron-server#5154). The label map
+// and the OWNER_LIMIT_REACHED report code (hadron-server#5154); version 4 adds
+// the `reserved_key` kind (code JSON_KEY_RESERVED, hadron-server#5753) and
+// no report code, and failed reports are unchanged. The label map
 // is shared: an earlier version can never carry a later kind or code, because
 // its table refuses it.
 var (
@@ -126,9 +138,10 @@ var (
 		"held_move":            "move held",
 		"attestation_refused":  "attestation refused",
 		"oversize":             "too large",
+		"reserved_key":         "reserved key",
 	}
 	syncEntryCodesV1 = map[string]map[string]bool{
-		"protected":            {"PROTECTED_LOC": true, "PROTECTED_COMMENT": true, "PROTECTED_BOOT_PROMPT": true, "PROTECTED_DECISION": true},
+		"protected":            {"PROTECTED_LOC": true, "PROTECTED_COMMENT": true, "PROTECTED_BOOT_PROMPT": true, "PROTECTED_QUESTION": true},
 		"object_type_rejected": {"OBJECT_TYPE_REJECTED": true},
 		"undeclared_role":      {"ROLE_NOT_DECLARED": true},
 		"invalid_include":      {"INVALID_INCLUDE": true, "INCLUDE_CYCLE": true, "INCLUDE_TARGET_UNAVAILABLE": true},
@@ -146,6 +159,9 @@ var (
 	syncEntryCodesV3 = mergeEntryCodes(syncEntryCodesV2, map[string]map[string]bool{
 		"oversize": {"NODE_CONTENT_TOO_LARGE": true},
 	})
+	syncEntryCodesV4 = mergeEntryCodes(syncEntryCodesV3, map[string]map[string]bool{
+		"reserved_key": {"JSON_KEY_RESERVED": true},
+	})
 	// syncReportCodesBase is the report-level code set of versions 1 and 2.
 	syncReportCodesBase = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true}
 	syncReportCodesV3   = map[string]bool{"SYNC_FAILED": true, "BAD_USER_INPUT": true, "OWNER_LIMIT_REACHED": true}
@@ -155,11 +171,13 @@ var (
 	syncFailedOnlyReportCodes = map[string]bool{"OWNER_LIMIT_REACHED": true}
 
 	// syncVocabularies is the closed set of versions the CLI reads; any other
-	// version is unavailable. Version 4 is hadron-cli#3527.
+	// version is unavailable. Version 4 reads a failed report like version 3
+	// (the producer never writes one; that is reader tolerance, hadron-cli#3527).
 	syncVocabularies = map[int]syncVocabulary{
 		1: {entryCodes: syncEntryCodesV1, reportCodes: syncReportCodesBase},
 		2: {entryCodes: syncEntryCodesV2, reportCodes: syncReportCodesBase},
 		3: {entryCodes: syncEntryCodesV3, reportCodes: syncReportCodesV3},
+		4: {entryCodes: syncEntryCodesV4, reportCodes: syncReportCodesV3},
 	}
 )
 

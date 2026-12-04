@@ -38,8 +38,9 @@ a pull request), register-pick (the role route of the register pick) and
 review-withdraw (who may withdraw a negative review verdict besides the reviewer who
 recorded it). The App names the roles; the platform names none. A purpose whose
 list is empty uses the platform's default: an empty list means the default for that
-purpose. Today the server only stores the lists: no door reads them yet, so setting
-one changes nothing until the doors read it (its answer says what it stored).`
+purpose. The server reads the defect-link and review-withdraw lists at their doors;
+register-pick is stored and not read yet, so setting
+it changes nothing until that door reads it (its answer says what it stored).`
 
 // roleListPurposes maps the command's spelling of a purpose to the server's enum, in the order they print.
 var roleListPurposes = []struct {

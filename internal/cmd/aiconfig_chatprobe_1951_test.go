@@ -36,7 +36,7 @@ func runAiTest1951(t *testing.T, responses map[string]string, args ...string) (s
 }
 
 func TestAiConfig1951ChatProbeIsSentAndRenderedForEveryStatus(t *testing.T) {
-	for _, status := range []string{"PASS", "FAIL_TEXT_ONLY", "FAIL_OTHER_TOOL", "FAIL_MULTIPLE_CALLS", "FAIL_MALFORMED", "FAIL_PROVIDER_UNAVAILABLE", "UNSUPPORTED_PROVIDER", "FAIL_SOME_FUTURE_VALUE"} {
+	for _, status := range []string{"PASS", "FAIL_TEXT_ONLY", "FAIL_OTHER_TOOL", "FAIL_MULTIPLE_CALLS", "FAIL_MALFORMED", "FAIL_TRUNCATED", "FAIL_PROVIDER_UNAVAILABLE", "UNSUPPORTED_PROVIDER", "FAIL_SOME_FUTURE_VALUE"} {
 		t.Run(status, func(t *testing.T) {
 			resp := map[string]string{"TestAiServiceConfigWithChatProbe": `{"data":{"testAiServiceConfig":` + aiTestWithChat1951(status) + `}}`}
 			out, captured, calls, err := runAiTest1951(t, resp, "--chat-probe", "--json")

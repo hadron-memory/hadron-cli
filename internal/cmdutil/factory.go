@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -71,6 +72,11 @@ type Factory struct {
 	// WorkerWriteContext and the caller sends without a session. Once a binding
 	// exists the strict rules apply.
 	WorkerSessionIfBound func(ctx context.Context, targetApps ...string) (WorkerWriteContext, error)
+
+	// BindingSnapshot is installed by the root (cli#3624): a local-only, request-free look at this
+	// worktree's worker-session binding ("" when there is none), for a write that must prove the
+	// binding did not change while a confirmation prompt waited.
+	BindingSnapshot func(ctx context.Context) (string, error)
 
 	// NoteApprovingAsPerson is installed by the root (cli#1843). An approval on
 	// the default path calls it just before its mutation: from a worktree bound
@@ -339,6 +345,38 @@ func (f *Factory) ResolveWorkerSessionIfBound(ctx context.Context, targetApps ..
 	return f.WorkerSessionIfBound(ctx, targetApps...)
 }
 
+// ResolveWorkerSessionIfBoundFor is ResolveWorkerSessionIfBound for a write
+// that has no --as-worker flag (cli#3623): subject names the write in the
+// resolver's refusals, and remedy says how to make it as yourself instead.
+// Only the wording differs; the rules are the same.
+func (f *Factory) ResolveWorkerSessionIfBoundFor(ctx context.Context, subject, remedy string, targetApps ...string) (WorkerWriteContext, error) {
+	ctx = context.WithValue(ctx, workerWriteDiagnosticFlagKey{}, subject)
+	ctx = context.WithValue(ctx, workerWriteRemedyKey{}, remedy)
+	return f.ResolveWorkerSessionIfBound(ctx, targetApps...)
+}
+
+// BindingSnapshotOf builds a binding snapshot string; BindingSnapshotSession reads the session id
+// back out of one ("" for the empty, unbound snapshot). One definition, so the writer
+// (team.BindingSnapshot) and a reader that must compare the resolver's actual session with the
+// approved snapshot (cli#3624) cannot drift apart.
+func BindingSnapshotOf(session, worker, app, server string) string {
+	return session + "|" + worker + "|" + app + "|" + server
+}
+
+func BindingSnapshotSession(snapshot string) string {
+	session, _, _ := strings.Cut(snapshot, "|")
+	return session
+}
+
+// TakeBindingSnapshot returns the worktree's binding snapshot; "" when the factory has no
+// resolver installed (a bare test factory), which compares equal to itself.
+func (f *Factory) TakeBindingSnapshot(ctx context.Context) (string, error) {
+	if f.BindingSnapshot == nil {
+		return "", nil
+	}
+	return f.BindingSnapshot(ctx)
+}
+
 func (f *Factory) ResolveWorkerWrite(ctx context.Context, targetApps ...string) (WorkerWriteContext, error) {
 	if f.WorkerWriteSession == nil {
 		return nil, exitcode.Newf(exitcode.Usage, "%s is unavailable here (no worker-session resolver); nothing was sent", WorkerWriteDiagnosticFlag(ctx))
@@ -358,8 +396,26 @@ func (f *Factory) ResolveWorkerWriteForFlag(ctx context.Context, flag string, ta
 // WorkerWriteDiagnosticFlag is captured by the strict resolver for its errors.
 // Existing --as-worker callers retain their exact default wording.
 func WorkerWriteDiagnosticFlag(ctx context.Context) string {
-	if flag, ok := ctx.Value(workerWriteDiagnosticFlagKey{}).(string); ok && flag != "" {
+	if flag, ok := WorkerWriteSubject(ctx); ok {
 		return flag
 	}
 	return "--as-worker"
+}
+
+// WorkerWriteSubject is the wording a caller set for the write, if any.
+func WorkerWriteSubject(ctx context.Context) (string, bool) {
+	flag, ok := ctx.Value(workerWriteDiagnosticFlagKey{}).(string)
+	return flag, ok && flag != ""
+}
+
+// workerWriteRemedyKey carries display wording only, never authority.
+type workerWriteRemedyKey struct{}
+
+// WorkerWriteRemedy is how the resolver's refusals tell the caller to act as
+// themselves: dropping the flag, unless the caller named another way.
+func WorkerWriteRemedy(ctx context.Context) string {
+	if remedy, ok := ctx.Value(workerWriteRemedyKey{}).(string); ok && remedy != "" {
+		return remedy
+	}
+	return "drop " + WorkerWriteDiagnosticFlag(ctx) + " to act as yourself"
 }

@@ -39,6 +39,8 @@ func fakeGraphQL(t *testing.T, responses map[string]string) *httptest.Server {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		body.OperationName = legacyChatReadOperation(body.OperationName)
+		var reshape func(string) string
+		body.OperationName, reshape = grantReportAsLegacy(body.OperationName, func(op string) bool { _, ok := responses[op]; return ok })
 		resp, ok := responses[body.OperationName]
 		if !ok && body.OperationName == "NodeBatchContent" {
 			resp, ok = responses["NodeBatch"]
@@ -58,7 +60,7 @@ func fakeGraphQL(t *testing.T, responses map[string]string) *httptest.Server {
 			resp = `{"errors":[{"message":"unexpected operation"}]}`
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(translateFindNodes(body.OperationName, pageBeyondFirst(body.OperationName, body.Variables, resp))))
+		_, _ = w.Write([]byte(reshape(translateFindNodes(body.OperationName, pageBeyondFirst(body.OperationName, body.Variables, resp)))))
 	}))
 	t.Cleanup(server.Close)
 	return server
@@ -152,6 +154,9 @@ func unstubbedDefault(op string) (string, bool) {
 	// #2162: an unstubbed legacy server has no Agent.contextCap (#4258).
 	case "GetAgentContextCap":
 		return missingFieldJSON("contextCap"), true
+	// #3564: an unstubbed legacy server has no Agent.openTaskLimit (#5769).
+	case "GetAgentOpenTaskLimit":
+		return missingFieldJSON("openTaskLimit"), true
 	// cli#1655 defaults model ONLY the synthetic exact missing-capability
 	// policy. They are not a stock pre-2708 provider (its missing
 	// installMethod/importer produce mixed errors). Modern preview/provenance
@@ -556,4 +561,57 @@ func offsetOfVars(vars json.RawMessage) *int {
 	}
 	_ = json.Unmarshal(vars, &v)
 	return v.Offset
+}
+
+// cli#3645: the four commands that show a grant-request report now call a
+// <op>WithGrantReport successor. The fixtures of their older tests are keyed by
+// the LEGACY operation and answer the legacy shape, and those tests are about
+// everything except the report (refs, wire variables, refusals, one call). So
+// the shared fakes answer a successor with the legacy fixture, reshaped into
+// the successor's payload with an empty report, and record the call under the
+// legacy name the test keys by. A test of the successor itself stubs the
+// successor's own name, which this does not touch; a test of the fallback
+// stubs the framework's unknown-field refusal for it.
+var grantReportSuccessors = map[string]struct{ legacyOp, legacyField, field, entity string }{
+	"CreateAppWithGrantReport":               {"CreateApp", "createApp", "createAppWithGrantReport", "app"},
+	"CreateAppSettingsWithGrantReport":       {"CreateAppSettings", "createApp", "createAppWithGrantReport", "app"},
+	"CreateAppSettingsPolicyWithGrantReport": {"CreateAppSettingsPolicy", "createApp", "createAppWithGrantReport", "app"},
+	"CloneAgentWithGrantReport":              {"CloneAgent", "cloneAgent", "cloneAgentWithGrantReport", "agent"},
+	"PublishAgentImportWithGrantReport":      {"PublishAgentImport", "publishAgentImport", "publishAgentImportWithGrantReport", "agentImport"},
+	"SubscribeOrgToAgentWithGrantReport":     {"SubscribeOrgToAgent", "createAgentOrgGrant", "createAgentOrgGrantWithGrantReport", "agentOrgGrant"},
+}
+
+// grantReportAsLegacy returns the operation name a fixture is keyed by and the
+// reshaping of its answer. has reports whether the test stubbed op itself.
+func grantReportAsLegacy(op string, has func(string) bool) (string, func(string) string) {
+	m, ok := grantReportSuccessors[op]
+	if !ok || (has != nil && has(op)) {
+		return op, func(r string) string { return r }
+	}
+	return m.legacyOp, func(r string) string {
+		var env map[string]json.RawMessage
+		if json.Unmarshal([]byte(r), &env) != nil {
+			return r
+		}
+		var data map[string]json.RawMessage
+		if json.Unmarshal(env["data"], &data) != nil {
+			return r
+		}
+		entity, present := data[m.legacyField]
+		if !present {
+			return r
+		}
+		delete(data, m.legacyField)
+		if string(entity) == "null" {
+			data[m.field] = entity
+		} else {
+			data[m.field], _ = json.Marshal(map[string]json.RawMessage{
+				m.entity:        entity,
+				"grantRequests": json.RawMessage(`{"written":[],"alreadyPending":[],"skipped":[]}`),
+			})
+		}
+		env["data"], _ = json.Marshal(data)
+		out, _ := json.Marshal(env)
+		return string(out)
+	}
 }

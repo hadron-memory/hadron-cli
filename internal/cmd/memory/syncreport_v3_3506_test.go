@@ -11,8 +11,9 @@ import (
 // hadron-cli#3506: Git-sync report version 3 (cor:int:010:01, built by
 // hadron-server#5154). Version 3 is version 2 plus the `oversize` entry kind
 // (code NODE_CONTENT_TOO_LARGE) and the FAILED report code
-// OWNER_LIMIT_REACHED; both are admitted only in version 3. Version 4
-// (hadron-cli#3527) and anything later stay unavailable.
+// OWNER_LIMIT_REACHED; both are admitted only in version 3 and later. Version 4
+// is read since hadron-cli#3527 (syncreport_v4_3527_test.go); version 5 and
+// anything later stay unavailable.
 
 const v3RecordedAt = "2026-12-01T10:00:00.000Z"
 
@@ -156,12 +157,12 @@ func TestSyncReportV1V2Unchanged3506(t *testing.T) {
 	}
 }
 
-// Version 4 (until hadron-cli#3527) and version 5 are unavailable, even when
-// their content is valid version 3 vocabulary.
-func TestSyncReportV4V5Unavailable3506(t *testing.T) {
-	for _, v := range []int{4, 5} {
+// Version 5 and later are unavailable, even when their content is valid
+// version 3 vocabulary (version 4 is read since hadron-cli#3527).
+func TestSyncReportV5Unavailable3506(t *testing.T) {
+	for _, v := range []int{5, 6} {
 		wantUnavailable(t, v3Report(v, "partial", `{"kind":"oversize","loc":"DO_NOT_PRINT","code":"NODE_CONTENT_TOO_LARGE"}`, ""))
-		wantUnavailable(t, v3Report(v, "partial", `{"kind":"reserved_key","loc":"DO_NOT_PRINT","code":"RESERVED_KEY"}`, ""))
+		wantUnavailable(t, v3Report(v, "partial", `{"kind":"reserved_key","loc":"DO_NOT_PRINT","code":"JSON_KEY_RESERVED"}`, ""))
 		wantUnavailable(t, v3Report(v, "failed", "", "OWNER_LIMIT_REACHED"))
 	}
 }
@@ -176,7 +177,7 @@ func TestSyncReportV3UnknownVocabulary3506(t *testing.T) {
 		"unknown code on oversize":  v3Report(3, "partial", prefix+`{"kind":"oversize","loc":"DO_NOT_PRINT","code":"FUTURE_CODE"}`, ""),
 		"oversize code wrong kind":  v3Report(3, "partial", prefix+`{"kind":"protected","loc":"DO_NOT_PRINT","code":"NODE_CONTENT_TOO_LARGE"}`, ""),
 		"v1 code on oversize":       v3Report(3, "partial", prefix+`{"kind":"oversize","loc":"DO_NOT_PRINT","code":"PROTECTED_LOC"}`, ""),
-		"v4 kind in v3":             v3Report(3, "partial", prefix+`{"kind":"reserved_key","loc":"DO_NOT_PRINT","code":"RESERVED_KEY"}`, ""),
+		"v4 kind in v3":             v3Report(3, "partial", prefix+`{"kind":"reserved_key","loc":"DO_NOT_PRINT","code":"JSON_KEY_RESERVED"}`, ""),
 		"unknown report code in v3": v3Report(3, "failed", "", "FUTURE_CODE"),
 	} {
 		t.Run(name, func(t *testing.T) { wantUnavailable(t, raw) })

@@ -272,6 +272,12 @@ func cleaned(err error) error {
 // that reaches `hadron: %s` — and the `--json` error envelope, which renders
 // the same string — is what the server said, with none of genqlient's
 // document-location scaffolding around it.
+// FederatedRefsNotSupported is the CLI's own text for FEDERATION_NOT_SUPPORTED
+// (cor:urn:010:02, cli#3615): a complete URN ending in @<instance> names
+// another Hadron server, which no server serves yet. Fixed here, never the
+// server's wording; the client-side App-ref pre-check (cli#3636) reuses it.
+const FederatedRefsNotSupported = "references to another Hadron server (federated refs, a URN ending in @<instance>) are not supported yet; use a reference to this server"
+
 func MapError(err error) error {
 	mapped := mapError(err)
 	// Conceal only the presentation after the established transport/code
@@ -292,6 +298,17 @@ func mapError(err error) error {
 	if errors.As(err, &coded) {
 		return err
 	}
+	// cli#3603: a validation-shaped 5xx is the server failing, not the
+	// caller's input. This precedes every caller-blaming mapping below (a typed
+	// code in the same envelope must not turn it into a Usage error or a
+	// "fix your input" hint): exit 1 with the server's own message. An
+	// internal fault keeps its own class (#898), also ahead of those mappings.
+	if FromNon200Envelope(err) && validationShaped(err) {
+		if id, ok := classifyInternalFault(err); ok {
+			return NewInternalFaultError(id, err)
+		}
+		return exitcode.New(exitcode.Error, cleaned(err))
+	}
 	// S11: ticker subscription is incompatible with the worker's lifecycle,
 	// not a permission or transport failure. Keep the original error chain so
 	// JSON metadata and callers can still identify the server refusal.
@@ -300,6 +317,14 @@ func mapError(err error) error {
 			msg: "a short-lived worker is woken by its tasks, not by tickers",
 			err: err,
 		})
+	}
+
+	// cli#3615 (cor:urn:010:02, hadron-server#5993): a ref to another Hadron
+	// server. A usage error like URN_NOT_QUALIFIED, shown in the CLI's fixed
+	// words (the code name is Proposed, the server's sentence may change), and
+	// the code kept on the error so every command's --json carries serverCode.
+	if HasErrorCode(err, "FEDERATION_NOT_SUPPORTED") {
+		return WithCode(exitcode.New(codeForExtension("FEDERATION_NOT_SUPPORTED"), &serverError{msg: FederatedRefsNotSupported, err: err}), "FEDERATION_NOT_SUPPORTED")
 	}
 
 	// cli#2206: a task's run settings the server refused. The reason names
@@ -331,7 +356,7 @@ func mapError(err error) error {
 		// newer CLI against an older self-hosted server — recommending only a CLI
 		// upgrade would misdirect the latter.
 		msg := "the server rejected a query this `hadron` build sends — the CLI and server schema versions are out of sync. " +
-			"Update whichever is behind: upgrade the CLI (e.g. `brew upgrade hadron`), or the server if it is self-hosted. " +
+			"Update whichever is behind: upgrade the CLI (`hadron upgrade` shows how), or the server if it is self-hosted. " +
 			"`hadron version` shows the CLI build."
 		if detail := firstGraphQLMessage(err); detail != "" {
 			msg += " (server said: " + detail + ")"
@@ -400,7 +425,8 @@ func mapError(err error) error {
 		// path, while `hadron api`'s raw path already asks the envelope first
 		// regardless of status. The status switch is the fallback for a body
 		// with no code (a proxy's HTML 404, an unparsed envelope). Schema-skew
-		// and transport (5xx) are handled above, so they never reach here.
+		// and transport failures are handled above. A 5xx whose envelope parsed can
+		// still reach here (FromNon200Envelope is true for status >= 500).
 		for _, e := range graphQLErrors(err) {
 			if code := extensionCode(e); code != "" {
 				return exitcode.New(codeForExtension(code), cleaned(err))
@@ -798,6 +824,47 @@ func IsFrameworkValidationOnlyFor(err error, names ...string) bool {
 	return true
 }
 
+// IsFrameworkValidationRejectingSuccessor reports whether err is the framework
+// rejecting a document that selects a mutation field newer than the server: an
+// envelope in which EVERY error is a GRAPHQL_VALIDATION_FAILED refusal, each one
+// either of a selected field in fields (read from the rejected-field position)
+// or `Unknown type "<T>"` for a T in types, and at least one of them rejects
+// requireField itself. Validation is the whole document's, before anything
+// runs, so a server that lacks the new field usually lacks the newer sub-fields
+// and types the same document selects too (an older server answers all of them
+// in one envelope): such an envelope is one refusal, not a mix. An error of any
+// other kind, or a rejection of a name not listed, is not this (cli#3645).
+func IsFrameworkValidationRejectingSuccessor(err error, requireField string, fields, types []string) bool {
+	list := graphQLErrors(err)
+	if len(list) == 0 {
+		return false
+	}
+	sawRequired := false
+	for _, e := range list {
+		// A validation refusal happens before execution and names no path; an
+		// error with a path came from a resolver that ran, possibly after a write
+		// (local F1 at 67f0cce1).
+		if e == nil || len(e.Path) > 0 || extensionCode(e) != "GRAPHQL_VALIDATION_FAILED" {
+			return false
+		}
+		if m := rejectedFieldRE.FindStringSubmatch(e.Message); m != nil {
+			if m[1] == requireField {
+				sawRequired = true
+			} else if !slices.Contains(fields, m[1]) {
+				return false
+			}
+			continue
+		}
+		if m := unknownTypeRE.FindStringSubmatch(e.Message); m != nil && slices.Contains(types, m[1]) {
+			continue
+		}
+		return false
+	}
+	return sawRequired
+}
+
+var unknownTypeRE = regexp.MustCompile(`^Unknown type "([^"]+)"`)
+
 // rejectedFieldRE reads the field a validation error rejects: the first quoted
 // token of `Cannot query field "<field>" on type "<type>"`.
 var rejectedFieldRE = regexp.MustCompile(`^Cannot query field "([^"]+)" on type "`)
@@ -930,6 +997,16 @@ func IsSchemaSkew(err error) bool { return isSchemaSkew(err) }
 // isSchemaSkew reports whether err is a GraphQL validation failure — the server
 // rejecting a query that references a field/operation it doesn't have.
 func isSchemaSkew(err error) bool {
+	// cli#3603: a 5xx is never schema skew. A gateway or a crashing server can
+	// answer with a validation-shaped envelope, and blaming the CLI/server
+	// versions for that misleads; mapError reports it as a server failure.
+	return !FromNon200Envelope(err) && validationShaped(err)
+}
+
+// validationShaped reports whether err carries the GRAPHQL_VALIDATION_FAILED
+// code or a "Cannot query field" message, at any HTTP status. Skew is this
+// shape on a non-5xx answer (isSchemaSkew).
+func validationShaped(err error) bool {
 	for _, e := range graphQLErrors(err) {
 		if e != nil && (extensionCode(e) == "GRAPHQL_VALIDATION_FAILED" || strings.Contains(e.Message, "Cannot query field")) {
 			return true
@@ -1518,6 +1595,14 @@ func codeForExtension(code string) int {
 	// permitted for this write, like the pointer's, so 8.
 	case code == "BOOT_PROMPT_APPROVAL_FORBIDDEN" || code == "BOOT_PROMPT_WORKER_SESSION_REFUSED":
 		return exitcode.Forbidden
+	// Agent management through a worker session (cli#3623, cor:agt:080:35,
+	// Holger's V19): the worker is judged, not the person behind the session,
+	// and a worker may not manage an Agent. The server also answers it for a
+	// missing or unreadable target (its concealment), so the CLI adds nothing
+	// and checks nothing of its own: a credential not permitted for this write,
+	// like the boot-prompt refusals, so 8.
+	case code == "AGENT_MANAGEMENT_WORKER_SESSION_REFUSED":
+		return exitcode.Forbidden
 	// An include tag the write adds or changes whose target is missing,
 	// deleted or unreadable by the writer (hadron-server#2226, cor:dmo:150:04).
 	// The server gives the three one answer naming only the authored tag, so
@@ -1555,7 +1640,7 @@ func codeForExtension(code string) int {
 	case code == "DOOR_RETIRED":
 		return exitcode.Usage
 	// Bulk template target cap is caller-correctable input, never truncation (#1701).
-	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" ||
+	case code == "BULK_TARGETS_TOO_MANY" || code == "BAD_USER_INPUT" || code == "GRAPHQL_VALIDATION_FAILED" || code == "URN_NOT_QUALIFIED" || code == "FEDERATION_NOT_SUPPORTED" ||
 		code == "AiConfigValidationError" || code == "UnknownAiProviderError" ||
 		code == "UNSUPPORTED_MEMORY_CLASS" || code == "MEMORY_TRANSFER_MEMBER_RESET_INVALID" ||
 		code == "MEMORY_TRANSFER_USER_TARGET_UNSUPPORTED" || code == "MEMORY_TRANSFER_SAME_OWNER":
@@ -1912,7 +1997,10 @@ func codeForExtension(code string) int {
 	// already-assigned task, starting a finished one, acknowledging an alarm
 	// whose first acknowledgement already stands. The state must change
 	// before the same call can succeed, like every other Conflict here.
-	case code == "TASK_INVALID_TRANSITION" || code == "TASK_ENDED" ||
+	// cli#3612 (cor:agt:050:08): a finish refused while a stated end condition does
+	// not hold is the task's state, which can change (freeze the head, start the
+	// seats), so a Conflict like the others here.
+	case code == "TASK_INVALID_TRANSITION" || code == "TASK_ENDED" || code == TaskEndConditionUnmet ||
 		code == "TASK_BLOCKER_CYCLE" || code == "TASK_BLOCKED" ||
 		code == "ALARM_ALREADY_ACKNOWLEDGED":
 		return exitcode.Conflict

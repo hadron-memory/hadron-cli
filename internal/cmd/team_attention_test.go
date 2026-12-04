@@ -74,6 +74,19 @@ func attnServerHook(t *testing.T, responses map[string]string, onOp func(op stri
 		_ = json.Unmarshal(raw, &rawBody)
 		rawOp := body.OperationName
 		body.OperationName = legacyChatReadOperation(body.OperationName)
+		// cli#1894: `team events` reads the URN-selecting document first. A test
+		// that stages only AgentTeamEventsPage means "the server's answer to the
+		// events read", so the unstaged URN operation is served and recorded as
+		// that one (RawOp keeps the real name). Tests of the URN path itself
+		// stage AgentTeamEventsPageUrn and see both operations as they are.
+		if body.OperationName == "AgentTeamEventsPageUrn" {
+			attnRespMu.RLock()
+			_, staged := responses["AgentTeamEventsPageUrn"]
+			attnRespMu.RUnlock()
+			if !staged {
+				body.OperationName = "AgentTeamEventsPage"
+			}
+		}
 		// #914's ended-binding read is answered (open) but not recorded: these
 		// tests pin their command's own request order, and the notice's read
 		// is pinned by team_ended_binding_test.go.
@@ -102,7 +115,7 @@ func attnServerHook(t *testing.T, responses map[string]string, onOp func(op stri
 			resp, ok = teamReadHeadFixture(responses["TeamChatMessages"]), true
 		}
 		attnRespMu.RUnlock()
-		if !ok && (body.OperationName == "GetAgentLifecycle" || body.OperationName == "GetAgentContextCap" || body.OperationName == "ChannelReadState" || body.OperationName == "GetBoundSessionEnd" || body.OperationName == "GetWorkerProfile" || body.OperationName == "GetWorkerTerminal" || body.OperationName == "GetWorkerModelGroups" || body.OperationName == "GetWorkerRendered" || body.OperationName == "GetWorkerSignatureLint" || body.OperationName == "GetWorkerPromptLint" || body.OperationName == "WorkerServedPromptLint" || body.OperationName == "GetWorkerAvailability" || body.OperationName == "GetWorkerBootPromptServe" || body.OperationName == "AppAgentEffectiveRoster" || body.OperationName == "GetWorkerRetireAdvisory") {
+		if !ok && (body.OperationName == "GetAgentLifecycle" || body.OperationName == "GetAgentContextCap" || body.OperationName == "GetAgentOpenTaskLimit" || body.OperationName == "ChannelReadState" || body.OperationName == "GetBoundSessionEnd" || body.OperationName == "GetWorkerProfile" || body.OperationName == "GetWorkerTerminal" || body.OperationName == "GetWorkerModelGroups" || body.OperationName == "GetWorkerRendered" || body.OperationName == "GetWorkerSignatureLint" || body.OperationName == "GetWorkerPromptLint" || body.OperationName == "WorkerServedPromptLint" || body.OperationName == "GetWorkerAvailability" || body.OperationName == "GetWorkerBootPromptServe" || body.OperationName == "AppAgentEffectiveRoster" || body.OperationName == "GetWorkerRetireAdvisory") {
 			resp, ok = unstubbedDefault(body.OperationName)
 		}
 		if !ok {

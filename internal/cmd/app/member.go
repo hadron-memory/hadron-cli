@@ -133,8 +133,10 @@ func newCmdMemberList(f *cmdutil.Factory) *cobra.Command {
 		Short:   "List the members of an App that you can see",
 		Long: `List the members of the App (--app, else the active App) that you can see.
 
-An empty list means "no members visible to you", never "no members": the server
-returns [] when the App's member list is not readable by you.`,
+Two different answers, not one: an empty list means no members visible to you
+(not that the App has none); null (--json "members") means the server withheld the
+list from you, as it does for an outside member of an organization's App; text
+prints "members: withheld".`,
 		Example: `  hadron app member list
   hadron app member list --app hrn:app:acme.com:eng-team --json`,
 		Args: cobra.NoArgs,
@@ -155,6 +157,13 @@ returns [] when the App's member list is not readable by you.`,
 				return exitcode.Newf(exitcode.NotFound, "app not found, or not visible to you (the ref given is not shown)")
 			}
 			dto := appMemberListDTO{AppID: resp.App.Id, AppURN: resp.App.Urn, Members: []appMemberRowDTO{}}
+			// members: null is "withheld from this caller" (an outside member of an
+			// organization's App, hadron-server#5952): never an empty list. JSON
+			// carries null; the text says withheld.
+			withheld := resp.App.Members == nil
+			if withheld {
+				dto.Members = nil
+			}
 			for _, m := range resp.App.Members {
 				if m == nil || m.User == nil {
 					return exitcode.Newf(exitcode.Error, "server returned a malformed member row for the App (the ref given is not shown)")
@@ -167,6 +176,10 @@ returns [] when the App's member list is not readable by you.`,
 			}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				if _, err := fmt.Fprintf(w, "app: %s (%s)\n", memberText(dto.AppURN), source); err != nil {
+					return err
+				}
+				if withheld {
+					_, err := fmt.Fprintln(w, "members: "+output.Withheld)
 					return err
 				}
 				if len(dto.Members) == 0 {
@@ -195,8 +208,9 @@ the values "hadron app member add --role" accepts. To change what an Agent
 offers, use "hadron agent update <ref> --member-roles …".
 
 Prints one role per line, or "no member roles offered" when there are none;
---json is an array of role strings. An App that does not exist or that you may
-not see exits 4.`,
+--json is an array of role strings. A plain member is not shown the list: the
+server answers null, so text prints "withheld" and --json prints null. An App
+that does not exist or that you may not see exits 4.`,
 		Example: `  hadron app member roles
   hadron app member roles --app hrn:app:acme.com:eng-team --json`,
 		Args: cobra.NoArgs,
@@ -216,8 +230,18 @@ not see exits 4.`,
 			if resp == nil || resp.App == nil {
 				return exitcode.Newf(exitcode.NotFound, "app not found, or not visible to you (the ref given is not shown)")
 			}
-			roles := append([]string{}, resp.App.AvailableMemberRoles...)
+			// availableMemberRoles: null is "withheld from this caller" (a plain
+			// member, hadron-server#5661), never "no roles": JSON carries null.
+			withheld := resp.App.AvailableMemberRoles == nil
+			var roles []string
+			if !withheld {
+				roles = append([]string{}, resp.App.AvailableMemberRoles...)
+			}
 			return output.Write(f.IOStreams, f.JSON, roles, func(w io.Writer) error {
+				if withheld {
+					_, err := fmt.Fprintln(w, output.Withheld)
+					return err
+				}
 				if len(roles) == 0 {
 					_, err := fmt.Fprintln(w, "no member roles offered")
 					return err

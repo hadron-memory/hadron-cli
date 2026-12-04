@@ -15,6 +15,13 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
+// installedApp is `app install`'s --json shape: the App as before, plus the
+// grant-request report beside it (cli#3645; additive fields).
+type installedApp struct {
+	appDTO
+	cmdutil.GrantReportOutcome
+}
+
 func newCmdInstall(f *cmdutil.Factory) *cobra.Command {
 	var settings settingsFlags
 	var yes bool
@@ -37,6 +44,12 @@ organization (you must be an ADMIN of it), or --owner-me to create a personal Ap
 in your own handle's namespace. A personal App can install a PUBLIC (marketplace)
 Agent or your own user-owned Agent. To add an Agent to an App you already have,
 use "hadron app agent add" instead.
+
+It also prints the Agent's grant-request report: what the install did
+with the Agent's grant requests, covering only the Apps you manage, so an empty
+report does not mean nothing was written. A server that predates the report
+answers with the older call, and the output says "no report from this server";
+a failed call is never retried or repeated with the older one.
 
 Only passed settings are sent. Omitted surfaces use the provider default ['chat'];
 --surface and --agent-tool are repeatable whole-list inputs. Surfaces describe
@@ -129,43 +142,106 @@ memberCount stays present as null when withheld, distinct from a known 0.`,
 			// optional(org) is nil for --owner-me (org == "") — the server reads an
 			// omitted orgId as the personal-create signal (an empty string is
 			// rejected), so nil-omitted is exactly right.
-			var dto appDTO
-			if policyJSON != nil {
-				resp, err := gen.CreateAppSettingsPolicy(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description), prepared.timeout, prepared.expires, prepared.permission, prepared.identify, prepared.ttl, prepared.training, prepared.tools, prepared.surfaces, prepared.optional, policyJSON)
-				if err != nil {
-					return api.MapError(err)
-				}
-				if resp.CreateApp == nil {
-					return exitcode.Newf(exitcode.Error, "server returned no App for the install")
-				}
-				a := resp.CreateApp
-				dto = appDTO{ID: a.Id, URN: a.Urn, Name: a.Name, AppType: string(a.AppType), AgentID: a.AgentId, MemberCount: a.MemberCount, CreatedAt: a.CreatedAt}
-			} else if len(prepared.changed) > 0 {
-				resp, err := gen.CreateAppSettings(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description), prepared.timeout, prepared.expires, prepared.permission, prepared.identify, prepared.ttl, prepared.training, prepared.tools, prepared.surfaces, prepared.optional)
-				if err != nil {
-					return api.MapError(err)
-				}
-				if resp.CreateApp == nil {
-					return exitcode.Newf(exitcode.Error, "server returned no App for the install")
-				}
-				a := resp.CreateApp
-				dto = appDTO{ID: a.Id, URN: a.Urn, Name: a.Name, AppType: string(a.AppType), AgentID: a.AgentId, MemberCount: a.MemberCount, CreatedAt: a.CreatedAt}
-			} else {
-				resp, err := gen.CreateApp(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description))
-				if err != nil {
-					return api.MapError(err)
-				}
-				if resp.CreateApp == nil {
-					return exitcode.Newf(exitcode.Error, "server returned no App for the install")
-				}
-				a := resp.CreateApp
-				dto = appDTO{ID: a.Id, URN: a.Urn, Name: a.Name, AppType: string(a.AppType), AgentID: a.AgentId, MemberCount: a.MemberCount, CreatedAt: a.CreatedAt}
+			// cli#3645: every createApp variant goes through its
+			// <op>WithGrantReport successor and shows the grant-request report. A
+			// server that predates the successors is served by the legacy
+			// mutation, selected ONLY by the unknown-operation validation error;
+			// an execution error is never retried (a second createApp would
+			// duplicate the App).
+			noApp := func() (*installedApp, error) {
+				return nil, exitcode.Newf(exitcode.Error, "server returned no App for the install")
 			}
+			toDTO := func(id, urn, name string, appType gen.AppType, agentID *string, members *int, createdAt string) appDTO {
+				return appDTO{ID: id, URN: urn, Name: name, AppType: string(appType), AgentID: agentID, MemberCount: members, CreatedAt: createdAt}
+			}
+			var successor, legacy func() (*installedApp, error)
+			switch {
+			case policyJSON != nil:
+				successor = func() (*installedApp, error) {
+					resp, err := gen.CreateAppSettingsPolicyWithGrantReport(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description), prepared.timeout, prepared.expires, prepared.permission, prepared.identify, prepared.ttl, prepared.training, prepared.tools, prepared.surfaces, prepared.optional, policyJSON)
+					if err != nil {
+						return nil, err
+					}
+					p := resp.CreateAppWithGrantReport
+					if p == nil || p.App == nil {
+						return noApp()
+					}
+					a := p.App
+					return &installedApp{toDTO(a.Id, a.Urn, a.Name, a.AppType, a.AgentId, a.MemberCount, a.CreatedAt), cmdutil.GrantReportFrom(p.GrantRequests)}, nil
+				}
+				legacy = func() (*installedApp, error) {
+					resp, err := gen.CreateAppSettingsPolicy(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description), prepared.timeout, prepared.expires, prepared.permission, prepared.identify, prepared.ttl, prepared.training, prepared.tools, prepared.surfaces, prepared.optional, policyJSON)
+					if err != nil {
+						return nil, err
+					}
+					if resp.CreateApp == nil {
+						return noApp()
+					}
+					a := resp.CreateApp
+					return &installedApp{toDTO(a.Id, a.Urn, a.Name, a.AppType, a.AgentId, a.MemberCount, a.CreatedAt), cmdutil.GrantReportUnavailableOutcome()}, nil
+				}
+			case len(prepared.changed) > 0:
+				successor = func() (*installedApp, error) {
+					resp, err := gen.CreateAppSettingsWithGrantReport(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description), prepared.timeout, prepared.expires, prepared.permission, prepared.identify, prepared.ttl, prepared.training, prepared.tools, prepared.surfaces, prepared.optional)
+					if err != nil {
+						return nil, err
+					}
+					p := resp.CreateAppWithGrantReport
+					if p == nil || p.App == nil {
+						return noApp()
+					}
+					a := p.App
+					return &installedApp{toDTO(a.Id, a.Urn, a.Name, a.AppType, a.AgentId, a.MemberCount, a.CreatedAt), cmdutil.GrantReportFrom(p.GrantRequests)}, nil
+				}
+				legacy = func() (*installedApp, error) {
+					resp, err := gen.CreateAppSettings(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description), prepared.timeout, prepared.expires, prepared.permission, prepared.identify, prepared.ttl, prepared.training, prepared.tools, prepared.surfaces, prepared.optional)
+					if err != nil {
+						return nil, err
+					}
+					if resp.CreateApp == nil {
+						return noApp()
+					}
+					a := resp.CreateApp
+					return &installedApp{toDTO(a.Id, a.Urn, a.Name, a.AppType, a.AgentId, a.MemberCount, a.CreatedAt), cmdutil.GrantReportUnavailableOutcome()}, nil
+				}
+			default:
+				successor = func() (*installedApp, error) {
+					resp, err := gen.CreateAppWithGrantReport(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description))
+					if err != nil {
+						return nil, err
+					}
+					p := resp.CreateAppWithGrantReport
+					if p == nil || p.App == nil {
+						return noApp()
+					}
+					a := p.App
+					return &installedApp{toDTO(a.Id, a.Urn, a.Name, a.AppType, a.AgentId, a.MemberCount, a.CreatedAt), cmdutil.GrantReportFrom(p.GrantRequests)}, nil
+				}
+				legacy = func() (*installedApp, error) {
+					resp, err := gen.CreateApp(cmd.Context(), client, optional(org), agent, name, optional(urn), typeArg, optional(description))
+					if err != nil {
+						return nil, err
+					}
+					if resp.CreateApp == nil {
+						return noApp()
+					}
+					a := resp.CreateApp
+					return &installedApp{toDTO(a.Id, a.Urn, a.Name, a.AppType, a.AgentId, a.MemberCount, a.CreatedAt), cmdutil.GrantReportUnavailableOutcome()}, nil
+				}
+			}
+			made, _, err := cmdutil.WithGrantReportFallback("createAppWithGrantReport", successor, legacy)
+			if err != nil {
+				return api.MapError(err)
+			}
+			dto := made
 
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				t := output.NewTable(w)
 				t.Row("✓ installed", output.SafeCell(dto.Name), output.SafeCell(dto.URN))
-				return t.Flush()
+				if err := t.Flush(); err != nil {
+					return err
+				}
+				return cmdutil.WriteGrantReportOutcome(w, dto.GrantReportOutcome)
 			})
 		},
 	}
