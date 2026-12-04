@@ -84,6 +84,13 @@ const (
 // session's end (#914) and the gate allows no request before the prompt is answered; delete guards
 // the gap with a request-free binding snapshot taken before the prompt and compared after it.
 func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory, approved *string) (context.Context, error) {
+	// A non-empty snapshot with a blank session id is an incomplete binding, which the resolver
+	// refuses. Were it removed while the resolver read, the resolver would take the worktree for
+	// unbound and "" would equal the snapshot's blank session: refuse it before the resolver reads
+	// anything (cli#3641).
+	if approved != nil && *approved != "" && cmdutil.BindingSnapshotSession(*approved) == "" {
+		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding is incomplete (no session id), so the delete was not sent; no mutation was sent. Run `hadron team session whoami` and fix the binding")
+	}
 	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
 	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
 		"The server refuses a worker this write; "+modelGroupWriteRemedy)
@@ -99,12 +106,6 @@ func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory, approved *s
 	// unbound snapshot): a binding removed, replaced or restored between two local snapshots
 	// cannot then change who the delete is sent as, in any direction (bound to unbound, unbound
 	// to bound, or bound to a different session).
-	// A non-empty snapshot with a blank session id is an incomplete binding, which the resolver
-	// refuses. Were it removed while the resolver read, the resolver would take the worktree for
-	// unbound and "" would equal the snapshot's blank session: refuse it here (cli#3641).
-	if approved != nil && *approved != "" && cmdutil.BindingSnapshotSession(*approved) == "" {
-		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding is incomplete (no session id), so the delete was not sent; no mutation was sent. Run `hadron team session whoami` and fix the binding")
-	}
 	if approved != nil && api.SessionIn(sendCtx) != cmdutil.BindingSnapshotSession(*approved) {
 		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the delete was being prepared, so it was not sent; no mutation was sent. Run it again")
 	}
