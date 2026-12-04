@@ -13,12 +13,15 @@ type locRun1744 struct {
 	out, stderr string
 	err         error
 	vars        []map[string]json.RawMessage
+	ops         []string // operation names, in call order (cli#3328)
+	queries     []string // the GraphQL documents sent (cli#3328)
 }
 
 func runLoc1744(t *testing.T, body string, args ...string) locRun1744 {
 	t.Helper()
 	var mu sync.Mutex
 	calls := []map[string]json.RawMessage{}
+	var ops, queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			_, _ = w.Write([]byte(`{"capabilities":[]}`))
@@ -26,17 +29,20 @@ func runLoc1744(t *testing.T, body string, args ...string) locRun1744 {
 		}
 		var q struct {
 			OperationName string                     `json:"operationName"`
+			Query         string                     `json:"query"`
 			Variables     map[string]json.RawMessage `json:"variables"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			t.Error(err)
 			return
 		}
-		if q.OperationName != "MemoryLocSegments" {
+		if q.OperationName != "MemoryLocSegments" && q.OperationName != "MemoryLocSegmentsTypes" {
 			t.Errorf("unexpected operation %s", q.OperationName)
 		}
 		mu.Lock()
 		calls = append(calls, q.Variables)
+		ops = append(ops, q.OperationName)
+		queries = append(queries, q.Query)
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(body))
@@ -48,7 +54,7 @@ func runLoc1744(t *testing.T, body string, args ...string) locRun1744 {
 	err := root.Execute()
 	mu.Lock()
 	defer mu.Unlock()
-	return locRun1744{out.String(), f.IOStreams.ErrOut.(*strings.Builder).String(), err, calls}
+	return locRun1744{out.String(), f.IOStreams.ErrOut.(*strings.Builder).String(), err, calls, ops, queries}
 }
 
 const locPage1744 = `{"data":{"memoryLocSegments":{"items":[{"segment":"z","hasNode":false,"memoryId":"inherited"},{"segment":"z","hasNode":true,"memoryId":"other"}],"hasMore":true,"endCursor":"opaque+/:="}}}`

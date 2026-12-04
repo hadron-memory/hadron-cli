@@ -170,9 +170,9 @@ left out unless you name one with -m or pass --memory-class system.
 Node types: a search leaves out system and chat-message nodes unless you ask
 for them, so listing the children of a system folder can print nothing.
 --types names other types (--types system,info, repeatable or comma-separated);
---all-types includes every type. Use one or the other, not with --type or
---types: the server refuses the combination, and the CLI sends it unchanged.
-Omit both and the request is unchanged. memory loc-segments differs: it shows
+--all-types includes every type. It changes only this node-type filter. The
+server rejects --all-types combined with --type or --types, and the CLI sends
+the combination unchanged. Omit both and the request is unchanged. memory loc-segments differs: it shows
 every node type by default.
 
 Unresolved feedback: --has-unresolved-comments keeps nodes with a live open

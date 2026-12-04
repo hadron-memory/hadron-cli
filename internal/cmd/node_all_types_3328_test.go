@@ -30,11 +30,14 @@ func TestNodeListAllTypesWire3328(t *testing.T) {
 				t.Fatalf("exit %d", code)
 			}
 			filter, has := vars["filter"].(map[string]any)
-			if tc.wantNil {
-				if has && filter != nil {
-					t.Fatalf("filter object must be omitted: %v", vars)
+			if _, present := vars["filter"]; tc.wantNil {
+				if present {
+					t.Fatalf("filter key must be absent for a bare list: %v", vars)
 				}
 				return
+			}
+			if !has {
+				t.Fatalf("filter must be an object: %v", vars)
 			}
 			raw, ok := filter["allNodeTypes"]
 			if tc.want == "" {
@@ -55,11 +58,16 @@ func TestNodeListAllTypesWire3328(t *testing.T) {
 // (BAD_USER_INPUT, naming the fields). The CLI passes all three through and
 // lets the server answer, as it does for --type with --types (cli#1528).
 func TestNodeListAllTypesWithTypePassesThrough3328(t *testing.T) {
-	for _, args := range [][]string{
-		{"--all-types", "--type", "task"},
-		{"--all-types", "--types", "data,task"},
-		{"--all-types", "--types", ""},
+	for _, tc := range []struct {
+		args      []string
+		field     string
+		wantField string
+	}{
+		{[]string{"--all-types", "--type", "task"}, "nodeType", `"task"`},
+		{[]string{"--all-types", "--types", "data,task"}, "nodeTypes", `["data","task"]`},
+		{[]string{"--all-types", "--types", ""}, "nodeTypes", `[]`},
 	} {
+		args := tc.args
 		srv, calls := captureGraphQL(t, map[string]string{"FindNodes": `{"errors":[{"message":"allNodeTypes conflicts with nodeType","extensions":{"code":"BAD_USER_INPUT"}}]}`})
 		f, _ := testFactory(t)
 		root := NewRootCmd(f)
@@ -81,20 +89,34 @@ func TestNodeListAllTypesWithTypePassesThrough3328(t *testing.T) {
 		if string(vars.Filter["allNodeTypes"]) != "true" {
 			t.Fatalf("%v: allNodeTypes not sent: %s", args, raw)
 		}
+		if got := string(vars.Filter[tc.field]); got != tc.wantField {
+			t.Fatalf("%v: %s = %s, want %s (the CLI must not drop or rewrite the companion): %s", args, tc.field, got, tc.wantField, raw)
+		}
 	}
 }
 
 // The omitempty directive is per operation file: a NodeFilter caller that lacks
 // it would send allNodeTypes: null when unset. Every operation that builds a
 // NodeFilter from flags must stay silent on it.
-func TestNodeListAllTypesAbsentOnSearchPath3328(t *testing.T) {
+func TestNodeListAllTypesOnSearchPath3328(t *testing.T) {
 	vars, code := nodeLsChildrenRun(t, "--search", "term", "--types", "data")
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	filter, _ := vars["filter"].(map[string]any)
+	filter, ok := vars["filter"].(map[string]any)
+	if !ok || filter["nodeTypes"] == nil {
+		t.Fatalf("search path must send a filter carrying nodeTypes: %v", vars)
+	}
 	if _, ok := filter["allNodeTypes"]; ok {
 		t.Fatalf("allNodeTypes must be omitted: %v", vars)
+	}
+	vars, code = nodeLsChildrenRun(t, "--search", "term", "--all-types")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	filter, ok = vars["filter"].(map[string]any)
+	if !ok || filter["allNodeTypes"] != true {
+		t.Fatalf("--search --all-types must forward allNodeTypes: %v", vars)
 	}
 }
 
@@ -129,6 +151,44 @@ func TestMemoryLocSegmentsTypesWire3328(t *testing.T) {
 	}
 }
 
+// An argument written in a GraphQL document is validated even when its variable
+// is omitted, so a server older than hadron-server#5639 rejects every document
+// that names nodeTypes. The unfiltered call must therefore use a document that
+// never mentions it; only --types switches to the one that does.
+func TestMemoryLocSegmentsOperationChoice3328(t *testing.T) {
+	empty := `{"data":{"memoryLocSegments":{"items":[],"hasMore":false,"endCursor":null}}}`
+	r := runLoc1744(t, empty, "--memory", "m", "--json")
+	if r.err != nil || len(r.ops) != 1 {
+		t.Fatalf("err %v ops %v", r.err, r.ops)
+	}
+	if r.ops[0] != "MemoryLocSegments" || strings.Contains(r.queries[0], "nodeTypes") {
+		t.Fatalf("unfiltered call must send the original document without nodeTypes: %s %q", r.ops[0], r.queries[0])
+	}
+	r = runLoc1744(t, empty, "--memory", "m", "--types", "system", "--json")
+	if r.err != nil || len(r.ops) != 1 {
+		t.Fatalf("err %v ops %v", r.err, r.ops)
+	}
+	if r.ops[0] != "MemoryLocSegmentsTypes" || !strings.Contains(r.queries[0], "nodeTypes") {
+		t.Fatalf("--types must send the document that names nodeTypes: %s", r.ops[0])
+	}
+}
+
+// --types "" is sent as [] and the server's refusal reaches the user as a usage
+// error (exit 2), not a silent empty page.
+func TestMemoryLocSegmentsTypesRefusal3328(t *testing.T) {
+	r := runLoc1744(t, `{"errors":[{"message":"nodeTypes must not be empty","extensions":{"code":"BAD_USER_INPUT"}}]}`, "--memory", "m", "--types", "", "--json")
+	if r.err == nil {
+		t.Fatal("want the server's refusal")
+	}
+	f, _ := testFactory(t)
+	if code := renderError(f, r.err); code != 2 {
+		t.Fatalf("exit %d, want 2: %v", code, r.err)
+	}
+	if len(r.vars) != 1 || string(r.vars[0]["nodeTypes"]) != `[]` {
+		t.Fatalf("must reach the server with []: %v", r.vars)
+	}
+}
+
 func TestMemoryLocSegmentsTypesJSONUnchanged3328(t *testing.T) {
 	r := runLoc1744(t, locPage1744, "--memory", "m", "--types", "system", "--json")
 	if r.err != nil {
@@ -156,7 +216,7 @@ func TestAllTypesHelp3328(t *testing.T) {
 		"leaves out system and chat-message nodes",
 		"--types names other types",
 		"--all-types includes every type",
-		"not with --type or --types",
+		"The server rejects --all-types combined with --type or --types",
 	} {
 		if !strings.Contains(long, want) {
 			t.Errorf("node list help lacks %q", want)

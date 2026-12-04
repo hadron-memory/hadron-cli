@@ -792,10 +792,28 @@ query MemoryLocSegments(
   $limit: Int
   # @genqlient(omitempty: true)
   $after: String
-  # cli#3328: nil omitted, a pointer to [] sends [] (the server refuses it); a
-  # plain []string with omitempty would drop both.
-  # @genqlient(omitempty: true, bind: "github.com/hadron-memory/hadron-cli/internal/api/gqltypes.NodeTypeList")
-  $nodeTypes: [String!]
+) {
+  memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after) {
+    items { segment hasNode memoryId }
+    hasMore
+    endCursor
+  }
+}
+
+# cli#3328: the same read with the node-types list (hadron-server#5639). A
+# SEPARATE operation, used only when --types is passed: an argument written in
+# the document is validated even when its variable is omitted, so putting
+# nodeTypes in MemoryLocSegments would break every unfiltered call against a
+# server older than #5639. $nodeTypes is required here (the flag is present, so
+# [] must be sent and refused by the server, never dropped).
+query MemoryLocSegmentsTypes(
+  $memoryIds: [ID!]!
+  $parentLoc: String!
+  # @genqlient(omitempty: true)
+  $limit: Int
+  # @genqlient(omitempty: true)
+  $after: String
+  $nodeTypes: [String!]!
 ) {
   memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after, nodeTypes: $nodeTypes) {
     items { segment hasNode memoryId }
