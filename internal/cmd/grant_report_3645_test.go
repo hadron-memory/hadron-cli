@@ -202,6 +202,43 @@ func TestGrantReportFallbackOnUnknownOperationOnly3645(t *testing.T) {
 	}
 }
 
+// A server older than the successor often lacks the report's newer pieces too
+// (appId, the report types), and the framework answers the whole document in one
+// validation envelope: that is still the one unknown-field refusal, so the
+// legacy mutation runs (blind F1 at 67f0cce1). The successor field must be among
+// the rejections; appId alone, or an unlisted field beside it, is not that.
+func TestGrantReportFallbackOnMultiErrorValidationEnvelope3645(t *testing.T) {
+	for _, d := range grantDoors3645() {
+		field := `{"message":"Cannot query field \"` + d.field + `\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}`
+		appID := `{"message":"Cannot query field \"appId\" on type \"InstallGrantWritten\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}`
+		typ := `{"message":"Unknown type \"InstallGrantRequestsReport\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}`
+		other := `{"message":"Cannot query field \"somethingElse\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}`
+		wrap := func(errs ...string) string { return `{"errors":[` + strings.Join(errs, ",") + `]}` }
+		for name, tc := range map[string]struct {
+			resp     string
+			fallback bool
+		}{
+			"field and appId":          {wrap(field, appID, appID), true},
+			"field, appId and type":    {wrap(typ, field, appID), true},
+			"appId without the field":  {wrap(appID), false},
+			"unlisted field beside it": {wrap(field, other), false},
+		} {
+			t.Run(d.name+"/"+name, func(t *testing.T) {
+				_, ops, err := d.run(t, map[string]string{d.successor: tc.resp, d.legacy: d.legacyBody()}, false)
+				if tc.fallback {
+					if err != nil || strings.Join(ops, ",") != d.successor+","+d.legacy {
+						t.Fatalf("err=%v ops=%v", err, ops)
+					}
+					return
+				}
+				if err == nil || len(ops) != 1 {
+					t.Fatalf("err=%v ops=%v, want the failure and one call", err, ops)
+				}
+			})
+		}
+	}
+}
+
 // After any other failure of the successor there is NO fallback and no retry:
 // the write may have committed, so a second one would duplicate it. The mutant
 // that retries (or falls back on a quoted name, a mixed envelope or a typed
@@ -209,11 +246,12 @@ func TestGrantReportFallbackOnUnknownOperationOnly3645(t *testing.T) {
 func TestGrantReportNoFallbackAfterExecutionError3645(t *testing.T) {
 	for _, d := range grantDoors3645() {
 		cases := map[string]string{
-			"typed refusal":    `{"errors":[{"message":"refused","extensions":{"code":"FORBIDDEN"}}],"data":null}`,
-			"internal error":   `{"errors":[{"message":"boom","path":["` + d.field + `"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}],"data":null}`,
-			"name only quoted": `{"errors":[{"message":"Cannot query field \"other\" on type \"Mutation\". Did you mean \"` + d.field + `\"?","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`,
-			"mixed envelope":   `{"errors":[{"message":"Cannot query field \"` + d.field + `\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},{"message":"refused","extensions":{"code":"FORBIDDEN"}}]}`,
-			"no code":          `{"errors":[{"message":"Cannot query field \"` + d.field + `\" on type \"Mutation\"."}]}`,
+			"typed refusal":                      `{"errors":[{"message":"refused","extensions":{"code":"FORBIDDEN"}}],"data":null}`,
+			"internal error":                     `{"errors":[{"message":"boom","path":["` + d.field + `"],"extensions":{"code":"INTERNAL_SERVER_ERROR"}}],"data":null}`,
+			"name only quoted":                   `{"errors":[{"message":"Cannot query field \"other\" on type \"Mutation\". Did you mean \"` + d.field + `\"?","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`,
+			"mixed envelope":                     `{"errors":[{"message":"Cannot query field \"` + d.field + `\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},{"message":"refused","extensions":{"code":"FORBIDDEN"}}]}`,
+			"validation-coded error with a path": `{"errors":[{"message":"Cannot query field \"` + d.field + `\" on type \"Mutation\".","path":["` + d.field + `"],"extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`,
+			"no code":                            `{"errors":[{"message":"Cannot query field \"` + d.field + `\" on type \"Mutation\"."}]}`,
 		}
 		for name, resp := range cases {
 			t.Run(d.name+"/"+name, func(t *testing.T) {

@@ -28,6 +28,7 @@ uses `installAgentIntoApp`), so its successor is not used.
    `GRAPHQL_VALIDATION_FAILED`, the name read from the rejected-field position,
    every error in the envelope). Nothing ran, so it cannot double-create. Every
    other failure is returned as is, never retried: the write may have committed.
+   The same envelope may also reject the report fragment's newer pieces (`appId`, the report types) on a server older than the successor; those names, and only those, are tolerated beside the successor's own rejection (`api.IsFrameworkValidationRejectingSuccessor`, blind F1).
    On fallback the text says "no report from this server".
 
 ## Decisions beyond the FIT

@@ -107,7 +107,12 @@ func WithGrantReportFallback[T any](successorField string, successor, legacy fun
 	if err == nil {
 		return res, false, nil
 	}
-	if !api.IsFrameworkValidationOnlyFor(err, successorField) {
+	// The document also selects the report fragment, whose appId (hadron-server
+	// #6037) and report type (#5526) a server older than the successor may lack
+	// too: the framework answers all of it in one validation envelope, still
+	// before anything ran. Only those names widen the predicate, and the
+	// successor itself must be among the rejected fields.
+	if !api.IsFrameworkValidationRejectingSuccessor(err, successorField, []string{"appId"}, []string{"InstallGrantRequestsReport", "InstallGrantWritten", "InstallGrantSkipped"}) {
 		return res, false, err
 	}
 	res, err = legacy()
