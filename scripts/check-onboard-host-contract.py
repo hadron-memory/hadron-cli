@@ -17,8 +17,15 @@ revision = subprocess.check_output(
     ["git", "-C", args.server_repo, "rev-parse", "--verify", args.server_ref + "^{commit}"], text=True
 ).strip()
 print(f"onboard host contract: {args.server_repo} @ {revision}")
+# hadron-server#6153 moved src/ into per-module folders: the file is read at the path the revision has
+# (ls-tree reads the commit's tree, so a path it lacks is no error and no blob is fetched for it).
+PATHS = ["src/modules/team/lib/hostOperations/types.ts", "src/lib/hostOperations/types.ts"]
+present = subprocess.check_output(
+    ["git", "-C", args.server_repo, "ls-tree", "--name-only", revision, "--", *PATHS], text=True
+).splitlines()
+path = next((p for p in PATHS if p in present), PATHS[-1])
 source = subprocess.check_output(
-    ["git", "-C", args.server_repo, "show", revision + ":src/lib/hostOperations/types.ts"], text=True
+    ["git", "-C", args.server_repo, "show", revision + ":" + path], text=True
 )
 fixture = json.loads((Path(__file__).resolve().parents[1] / "internal/cmd/team/testdata/onboard-host-contract.json").read_text())
 for operation, expected in fixture["operations"].items():

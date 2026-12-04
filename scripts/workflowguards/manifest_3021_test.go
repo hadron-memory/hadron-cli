@@ -46,6 +46,16 @@ func TestSDLSparseList3021(t *testing.T) {
 		{"a bare dot would check out everything", ".\n", own, 2, ""},
 		{"dot slash would check out everything", "./\n", own, 2, ""},
 		{"an indented comment is a comment", "  # note\nscripts/a.mjs\n", nil, 0, "scripts/a.mjs\n"},
+		// hadron-server#6153: the CLI's own entries may name a directory each server module may have. The
+		// manifest, another repository's file, still may not.
+		{"an own entry may hold a whole-segment star", "scripts/a.mjs\n", []string{"src/modules/*/mcp", "src/tools/*/lib/runner/tools"}, 0,
+			"scripts/a.mjs\nsrc/modules/*/mcp\nsrc/tools/*/lib/runner/tools\n"},
+		{"the same pattern in the manifest is refused", "src/modules/*/mcp\n", own, 2, ""},
+		{"an own star inside a segment", "scripts/a.mjs\n", []string{"src/mod*/mcp"}, 2, ""},
+		{"an own trailing star", "scripts/a.mjs\n", []string{"src/*"}, 2, ""},
+		{"an own bare star", "scripts/a.mjs\n", []string{"*"}, 2, ""},
+		{"an own negation", "scripts/a.mjs\n", []string{"!src/modules/*/mcp"}, 2, ""},
+		{"an own parent segment", "scripts/a.mjs\n", []string{"src/../*/mcp"}, 2, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := filepath.Join(t.TempDir(), "manifest")
@@ -222,6 +232,21 @@ func TestSDLSparseListRequiresTheExportEntryPoints3021(t *testing.T) {
 	}
 	if out, code := run(t, "", nil, "bash", script, write("scripts/a.mjs\r\nscripts/b.mjs\r\n")); code != 2 || !strings.Contains(out, "CRLF") {
 		t.Errorf("a CRLF manifest is refused and the message says CRLF: %d %q", code, out)
+	}
+	// hadron-server#6153: a required file may have one path before the server's folder move and another
+	// after it. `a|b` is satisfied by either and refused, naming both, when the manifest has neither.
+	either := []string{script, "--require", "scripts/export-graphql-sdl.mjs", "--require", "src/api/graphql/schema/typeDefs.ts|src/composition/api/graphql/schema/typeDefs.ts"}
+	for name, body := range map[string]string{
+		"the path before the move": "scripts/export-graphql-sdl.mjs\nsrc/api/graphql/schema/typeDefs.ts\n",
+		"the path after the move":  "scripts/export-graphql-sdl.mjs\nsrc/composition/api/graphql/schema/typeDefs.ts\n",
+	} {
+		if out, code := run(t, "", nil, "bash", append(either, write(body))...); code != 0 {
+			t.Errorf("%s satisfies the requirement: %d %q", name, code, out)
+		}
+	}
+	out, code := run(t, "", nil, "bash", append(either, write("scripts/export-graphql-sdl.mjs\nsrc/other/typeDefs.ts\n"))...)
+	if code != 2 || !strings.Contains(out, "does not name") || !strings.Contains(out, "src/api/graphql/schema/typeDefs.ts") || !strings.Contains(out, "src/composition/api/graphql/schema/typeDefs.ts") {
+		t.Errorf("a manifest with neither path: want exit 2 naming both, got %d %q", code, out)
 	}
 }
 

@@ -22,13 +22,24 @@ SDL_EXPORT ?= pnpm -s tsx scripts/export-graphql-sdl.mjs
 # scripts/sibling-source.sh reports uncommitted changes to THESE only: a shared
 # checkout is dirty somewhere most of the time, and a guard that fires on the
 # happy path only teaches people to bypass it.
-SDL_SOURCES   ?= src/api/graphql/schema/typeDefs.ts scripts/export-graphql-sdl.mjs
+#
+# Each list names the path in BOTH server layouts: hadron-server#6153 moved
+# src/ into per-module folders (src/composition, src/modules/<name>,
+# src/tools/<name>), keeping the rest of each path. A path the checkout does
+# not have matches nothing and reports nothing.
+SDL_SOURCES   ?= src/api/graphql/schema/typeDefs.ts src/composition/api/graphql/schema/typeDefs.ts scripts/export-graphql-sdl.mjs
 # BOTH registries gen-tools-manifest.sh reads: the MCP server.tool() calls in
 # every module under src/mcp (registration is split across modules, #901) and
 # the RunToolDef names under the runner-tools directory. Listing only part of
 # the generator's real inputs let uncommitted tools slip past the gate (PR #517
 # review, Codex P2 + Copilot; the same gap for split MCP modules, #901).
-TOOLS_SOURCES ?= src/mcp src/lib/runner/tools
+# After #6153 both registries are split across the module folders, which the
+# generator finds by pattern. The same patterns here are git pathspecs, QUOTED
+# because of their parentheses: a bare src/modules/*/mcp would match no file
+# beneath the directory, and :(glob) keeps * inside one path segment.
+TOOLS_SOURCES ?= src/mcp src/lib/runner/tools \
+  src/composition/mcp ':(glob)src/modules/*/mcp/**' ':(glob)src/tools/*/mcp/**' \
+  src/composition/lib/runner/tools ':(glob)src/modules/*/lib/runner/tools/**' ':(glob)src/tools/*/lib/runner/tools/**'
 
 .PHONY: build cross-build cross-test-build cross-vet test lint fmt generate schema schema-check tools-manifest tools-manifest-check help-inventory help-inventory-check help-inventory-revert-check conflict-markers-check premerge-pin-check coverage-matrix coverage-matrix-check unbound-ops unbound-ops-check clean
 

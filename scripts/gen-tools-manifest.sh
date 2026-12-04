@@ -9,6 +9,13 @@
 #                    MINUS the tools hadron-server DISABLES (see below).
 #   2. Runner tools: RunToolDef { name: 'hadron_*' } in src/lib/runner/tools/*.ts
 #
+# Both server layouts are read (hadron-server#6153 moved src/ into per-module
+# folders, keeping the rest of each path): the two directories above on a tree
+# from before the move, and after it the same two under src/composition, each
+# src/modules/<name> and each src/tools/<name>. The module directories are found
+# by pattern, so a module that gains tools needs no change here. A directory
+# that is not there is skipped; the union over those that are is the registry.
+#
 # The disabled-tool switch (hadron-server#3082, plan D1a, cli#1511): a disabled
 # agent-team tool is registered through the helper DISABLE_HELPER, never
 # server.tool(), so the SDK never lists it. The generator keys on that helper BY
@@ -34,17 +41,30 @@
 set -euo pipefail
 
 # The server's disabled-tool helper (hadron-server src/mcp/disabledTools.ts,
-# #3082). A constant, not an env var: the manifest must be reproducible.
+# src/composition/mcp/disabledTools.ts since hadron-server#6153; #3082). A
+# constant, not an env var: the manifest must be reproducible.
 DISABLE_HELPER="offTeamTool"
 
 DIR="${HADRON_SERVER_DIR:-../hadron-server}"
-mcp="$DIR/src/mcp"
-runner="$DIR/src/lib/runner/tools"
 
-if [ ! -f "$mcp/server.ts" ]; then
-  echo "gen-tools-manifest: $mcp/server.ts not found — set HADRON_SERVER_DIR to a hadron-server checkout" >&2
+# server.ts is in src/mcp before hadron-server#6153 and in src/composition/mcp
+# after it. A tree with neither is not a server checkout the generator can read.
+if [ ! -f "$DIR/src/mcp/server.ts" ] && [ ! -f "$DIR/src/composition/mcp/server.ts" ]; then
+  echo "gen-tools-manifest: neither $DIR/src/mcp/server.ts nor $DIR/src/composition/mcp/server.ts found — set HADRON_SERVER_DIR to a hadron-server checkout" >&2
   exit 2
 fi
+
+# The directories of each registry that exist in this checkout. $DIR is quoted,
+# so only the module segment is a pattern; one that matches nothing stays as
+# written and fails the -d test.
+mcp=()
+for d in "$DIR"/src/mcp "$DIR"/src/composition/mcp "$DIR"/src/modules/*/mcp "$DIR"/src/tools/*/mcp; do
+  if [ -d "$d" ]; then mcp+=("$d"); fi
+done
+runner=()
+for d in "$DIR"/src/lib/runner/tools "$DIR"/src/composition/lib/runner/tools "$DIR"/src/modules/*/lib/runner/tools "$DIR"/src/tools/*/lib/runner/tools; do
+  if [ -d "$d" ]; then runner+=("$d"); fi
+done
 
 # disabled_in_file prints the tool names a module registers through the
 # disabled-tool helper: the first quoted hadron_* name at or after each call
@@ -89,12 +109,12 @@ disabled_set() {
   local f
   while IFS= read -r -d '' f; do
     disabled_in_file "$f"
-  done < <(find "$mcp" -type f -name '*.ts' ! -name '*.test.ts' -print0) | LC_ALL=C sort -u
+  done < <(find "${mcp[@]}" -type f -name '*.ts' ! -name '*.test.ts' -print0) | LC_ALL=C sort -u
 }
 
 disabled="$(disabled_set)"
 if [ -z "$disabled" ]; then
-  echo "gen-tools-manifest: no tool is registered through ${DISABLE_HELPER} under $mcp — the disabled-tool switch (hadron-server#3082) was not found or disables nothing. Refusing to print a manifest that would list disabled tools as live; update DISABLE_HELPER if the server renamed it" >&2
+  echo "gen-tools-manifest: no tool is registered through ${DISABLE_HELPER} under ${mcp[*]} — the disabled-tool switch (hadron-server#3082) was not found or disables nothing. Refusing to print a manifest that would list disabled tools as live; update DISABLE_HELPER if the server renamed it" >&2
   exit 2
 fi
 if [ -n "${GEN_TOOLS_PRINT_DISABLED:-}" ]; then
@@ -119,13 +139,13 @@ HEADER
 {
   # MCP tools: the name is the first argument to server.tool(, on the line that
   # immediately follows the call opener (or on the same line). Every non-test
-  # module under src/mcp/ is read, nested ones included, because registration
-  # is split across modules (hadron-cli#901). Test files register fixtures, not
+  # module under the MCP directories is read, nested ones included, because
+  # registration is split across modules (hadron-cli#901). Test files register fixtures, not
   # tools. Accept single or double quotes and digits in the name; `|| :` so a
   # zero-match grep doesn't abort under `set -o pipefail` (an actually-empty
   # result is caught downstream — the embed-sanity test and the drift diff both
   # fail loudly on an empty manifest).
-  find "$mcp" -type f -name '*.ts' ! -name '*.test.ts' -print0 \
+  find "${mcp[@]}" -type f -name '*.ts' ! -name '*.test.ts' -print0 \
     | xargs -0 grep -h -A1 -E 'server\.tool\(' \
     | grep -oE "['\"]hadron_[a-z0-9_]+['\"]" | tr -d "'\"" \
     | LC_ALL=C sort -u | LC_ALL=C comm -23 - <(printf '%s\n' "$disabled") || :
@@ -133,7 +153,7 @@ HEADER
   # Runner tools: the RunToolDef.name field. (Non-hadron_ runner/integration
   # tools — e.g. ha__*, twilio_* — are out of scope: a spec can only drift on a
   # hadron_* token.)
-  if [ -d "$runner" ]; then
-    grep -rhoE "name:[[:space:]]*['\"]hadron_[a-z0-9_]+['\"]" "$runner" | grep -oE "hadron_[a-z0-9_]+" || :
+  if [ "${#runner[@]}" -gt 0 ]; then
+    grep -rhoE "name:[[:space:]]*['\"]hadron_[a-z0-9_]+['\"]" "${runner[@]}" | grep -oE "hadron_[a-z0-9_]+" || :
   fi
 } | LC_ALL=C sort -u

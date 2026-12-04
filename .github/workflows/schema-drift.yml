@@ -107,9 +107,16 @@ jobs:
           fi
           # The CLI's own entries: what spec-check-tools and the onboard fixture check read.
           # The two files the export step runs must be in the manifest; the script refuses one that omits either.
+          # hadron-server#6153 moves src/ into per-module folders, so typeDefs.ts is required at its path
+          # before OR after the move, and each own entry is listed for both layouts (a pattern that matches
+          # nothing checks out nothing; `*` is one module folder, found by pattern as the generator finds it).
           sparse=$(bash scripts/sdl-sparse-list.sh \
-            --require scripts/export-graphql-sdl.mjs --require src/api/graphql/schema/typeDefs.ts \
-            "$manifest" src/mcp src/lib/runner/tools src/lib/hostOperations/types.ts) || {
+            --require scripts/export-graphql-sdl.mjs \
+            --require 'src/api/graphql/schema/typeDefs.ts|src/composition/api/graphql/schema/typeDefs.ts' \
+            "$manifest" src/mcp src/lib/runner/tools src/lib/hostOperations/types.ts \
+            src/composition/mcp 'src/modules/*/mcp' 'src/tools/*/mcp' \
+            src/composition/lib/runner/tools 'src/modules/*/lib/runner/tools' 'src/tools/*/lib/runner/tools' \
+            src/modules/team/lib/hostOperations/types.ts) || {
             echo "::error::the SDL-export manifest at hadron-server@$sha is not usable; there is no hand-kept fallback"
             exit 1
           }
@@ -190,7 +197,8 @@ jobs:
 
       # Same cross-repo checkout, second drift axis: the registered-tool manifest
       # `hadron spec check-tools` embeds. Pure grep over the tool-source files (every module
-      # under src/mcp, since registration is split across them, plus the runner tools) —
+      # under src/mcp, since registration is split across them, plus the runner tools; in the
+      # per-module folders after hadron-server#6153) —
       # no server install needed. continue-on-error so both checks always run and
       # the gate below reports either.
       - name: Check for tool-manifest drift
@@ -346,6 +354,9 @@ jobs:
           ref: ${{ steps.pins.outputs.sha }}
           path: .hadron-server
           persist-credentials: false
+          # server_sha may be a commit from before or after hadron-server#6153 (src/ moved into
+          # per-module folders): the two files the export imports are listed at both paths, and
+          # a path that commit does not have checks out nothing.
           sparse-checkout: |
             scripts/export-graphql-sdl.mjs
             src/api/graphql/schema/typeDefs.ts
@@ -353,6 +364,8 @@ jobs:
             src/lib/runner/tools
             src/lib/hostOperations/types.ts
             src/lib/agentTasks/teamMetricsCaps.ts
+            src/composition/api/graphql/schema/typeDefs.ts
+            src/modules/team/lib/agentTasks/teamMetricsCaps.ts
           sparse-checkout-cone-mode: false
       - name: Export at that commit
         if: steps.gate.outputs.enabled == 'true'
