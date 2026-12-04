@@ -29,9 +29,9 @@ func cb1913Choices(rows ...string) string {
 
 func cb1913Pinned(id string) string {
 	if id == "" {
-		return `{"data":{"app":{"id":"app1","chatbotAiConfigId":null}}}`
+		return `{"data":{"app":{"id":"app1","chatbotAiConfigId":null,"availableMemberRoles":[]}}}`
 	}
-	return `{"data":{"app":{"id":"app1","chatbotAiConfigId":"` + id + `"}}}`
+	return `{"data":{"app":{"id":"app1","chatbotAiConfigId":"` + id + `","availableMemberRoles":[]}}}`
 }
 
 func cb1913Set(id string) string {

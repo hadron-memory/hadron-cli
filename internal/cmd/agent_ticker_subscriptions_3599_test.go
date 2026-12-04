@@ -235,8 +235,8 @@ func TestAgentTickerSubscriptionsWorkerSession3599(t *testing.T) {
 	}
 }
 
-// Every unusable binding: exit 2, nothing sent, and no advice naming a flag
-// these commands do not have.
+// Every unusable binding: exit 2, nothing sent, no advice naming a flag these
+// commands do not have, and the way to act as yourself where the resolver gives one.
 func TestAgentTickerSubscriptionsUnusableBinding3599(t *testing.T) {
 	for name, content := range map[string]string{
 		"another server": strings.Replace(bindingFixture, `"startedAt"`, `"server":"https://elsewhere.example","startedAt"`, 1),
@@ -256,7 +256,7 @@ func TestAgentTickerSubscriptionsUnusableBinding3599(t *testing.T) {
 			if err == nil || exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 || out.String() != "" {
 				t.Fatalf("%s %s: %v %+v", name, op, err, *calls)
 			}
-			if s := err.Error(); strings.Contains(s, "--as-worker") || strings.Contains(s, "reveal") || strings.Contains(s, "Run it against") {
+			if s := err.Error(); strings.Contains(s, "--as-worker") || strings.Contains(s, "reveal") || !strings.Contains(s, "outside the bound worktree") && name != "unreadable" {
 				t.Fatalf("%s: wrong command's wording: %s", name, s)
 			}
 		}
@@ -347,5 +347,15 @@ func TestAgentTickerSubscriptionsIncompleteAnswer3599(t *testing.T) {
 	r := do3599(t, false, map[string]string{"AgentTickerSubscriptions": `{"data":{"agentTickerSubscriptions":[{"id":"s1"}]}}`}, "list", "a1")
 	if r.err == nil || exitCodeFor(r.err) != exitcode.Error || r.stdout != "" {
 		t.Fatal(r.err, r.stdout)
+	}
+}
+
+// A bound session that is no longer live: nothing is retried without it.
+func TestAgentTickerSubscriptionsSessionNotLive3599(t *testing.T) {
+	for op, args := range writes3599() {
+		r := do3599(t, true, map[string]string{op: `{"errors":[{"message":"the session is not live","extensions":{"code":"SESSION_NOT_LIVE"}}]}`}, args...)
+		if r.err == nil || exitCodeFor(r.err) != exitcode.Conflict || r.stdout != "" || len(*r.calls) != 1 || (*r.calls)[0].Session == "" {
+			t.Fatalf("%s: %v %+v", op, r.err, *r.calls)
+		}
 	}
 }

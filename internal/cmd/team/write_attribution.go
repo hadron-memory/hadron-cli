@@ -234,6 +234,10 @@ func authoredWriteField(field string) bool {
 		// cli#2189: a qa-engineer or coordinator worker links through its session.
 		"linkDefectToPullRequest",
 		"recordReviewVerdict", "recordReadyCall",
+		// cli#3653: the ask is the one question write that records its actor
+		// (Question.askedBy names the worker behind it); answer and retract
+		// stay without a session, as the server's decider gates admit people.
+		"askQuestion",
 		// setModelFamilyAvailability is deliberately absent for no-flag calls
 		// (#868), like setAgentTaskStallSchedule (#866). Explicit availability
 		// instructions attach their verified session in the command (#2450),

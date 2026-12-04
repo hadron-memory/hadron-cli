@@ -284,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 380: 354 command, 9 gap, 17 excluded
+[Mutation] 385: 358 command, 9 gap, 18 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -293,6 +293,7 @@ acquireEditorLock  command agent lock acquire
 addAgentTaskBlocker  command team task add-blocker
 addAgentTickerSubscription  command agent ticker-subscriptions add
 addAgentToApp  excluded deprecated: @deprecated: Use installAgentIntoApp (spec 023-app-shape US1). Returns Payload type with the AppAgent row.
+addAgentToAppWithGrantReport  excluded deprecated: the successor of the deprecated addAgentToApp; `app agent add` reaches installAgentIntoApp, which already returns the grant-request report (cli#3377)
 addMemoryMember  command memory member add
 addMemoryToAgent  command agent memory add
 addOrgMember  command org member add
@@ -332,6 +333,7 @@ clearNodeHistory  command node revision clear
 clearOwnerLimits  command billing limits clear
 cloneAgent  command agent clone
 cloneAgentTask  command team task clone
+cloneAgentWithGrantReport  command agent clone
 cloneMemory  command memory clone
 cloneNode  command node clone
 collectHostOperations  command team host run
@@ -342,6 +344,7 @@ completeAssetUpload  command asset upload
 correctUsageCosts  command billing correct-costs
 createAgent  command agent create
 createAgentOrgGrant  command agent subscription add
+createAgentOrgGrantWithGrantReport  command agent subscription add
 createAgentSchedule  command schedule create
 createAgentTask  command team task create
 createAgentTasks  command team task create
@@ -352,6 +355,7 @@ createApp  command app install
 createAppKey  command app key create
 createAppMemory  command memory set
 createAppUser  command app user create
+createAppWithGrantReport  command app install
 createAssetReferenceNode  command asset link
 createChannel  command channel create
 createChannelMessage  command channel post
@@ -479,6 +483,7 @@ parkAgentTask  command team task park
 planNodeMove  command node move
 processChatResponse  gap #64
 publishAgentImport  command agent import publish
+publishAgentImportWithGrantReport  command agent import publish
 publishRevision  command agent revision publish
 purgeUnansweredQuestion  command question purge
 pushMemoryToGit  command memory sync push
@@ -666,12 +671,16 @@ withdrawReviewVerdict  command team pr withdraw
 withdrawSecretChangeRequest  command secret change withdraw
 withdrawSigningRequest  command node signing-request withdraw
 
-[Arguments] 17: 3 gap, 14 excluded
+[Arguments] 21: 3 gap, 18 excluded
 Mutation.createApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createApp(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createApp(aiProvider)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createApp(role)  excluded deprecated: the App's own role was removed (cli#2515, ruled in cli#2497); the server still accepts and ignores it until its notice period ends, so the CLI refuses the flag locally (exit 2, cli#2515) and never puts a role on the wire
 Mutation.createAppUser(email)  excluded not-a-capability: accepts only empty values (SDL); an address is established through verified sign-in; cor:api:240:02 (argument that changes nothing); Proposed class unruled under #1334 (33-row review)
+Mutation.createAppWithGrantReport(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
+Mutation.createAppWithGrantReport(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
+Mutation.createAppWithGrantReport(aiProvider)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
+Mutation.createAppWithGrantReport(role)  excluded deprecated: @deprecated: Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.
 Mutation.createMemory(draftCorpus)  excluded deprecated: @deprecated: Accepted and ignored since #1591: a memory's draft or minted state is derived from its nodes.
 Mutation.mergeUsers(input.consentProof)  gap #1304
 Mutation.reportExternalTasks(instruction)  gap #3039: no --instruction flag; the gate scopes the command to a thin client with no holder claim

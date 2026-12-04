@@ -55,15 +55,11 @@ func checkReloadTrust(w trustWalk, c, next *Config, path string, info os.FileInf
 
 // trustedChain judges the path itself and every directory above it.
 func trustedChain(w trustWalk, path, what string) error {
-	if err := trustedPath(path, what); err != nil {
+	if err := trustedPath(w, path, what); err != nil {
 		return err
 	}
 	return trustedAncestors(w, path, what)
 }
-
-// statPath reads a path's metadata following symlinks, as the kernel does; a
-// variable so a test can show what happens when a path cannot be stat'ed.
-var statPath = os.Stat
 
 // unresolved reports a lookup error for a path that is not all there: it is
 // missing, or a component of it is a regular file (ENOTDIR). Neither names a
@@ -82,8 +78,8 @@ func cannotJudge(what, path string, err error) error {
 	return fmt.Errorf("%s (%s) cannot be judged: %v; a reload runs what it names on the next poll, so restart the poller to apply the change", what, path, err)
 }
 
-func trustedPath(path, what string) error {
-	info, err := statPath(path)
+func trustedPath(w trustWalk, path, what string) error {
+	info, err := w.stat(path)
 	if err != nil {
 		if unresolved(err) {
 			return nil
@@ -108,7 +104,7 @@ func trustedAncestors(w trustWalk, path, what string) error {
 		return cannotJudge(what, path, err)
 	}
 	for _, d := range dirs {
-		info, err := statPath(d)
+		info, err := w.stat(d)
 		if err != nil {
 			if unresolved(err) {
 				continue

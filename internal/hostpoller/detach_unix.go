@@ -209,8 +209,8 @@ type credentialFlagValue struct {
 // is not tokenised here — it renders as one quoted argument, and only its
 // URL-shaped userinfo is stripped (stripURLUserinfo) — bundled short flags
 // (curl -su user:pass) are not unclustered into their letters, and curl's
-// unambiguous long- option abbreviations (--proxy-use for --proxy-user) are
-// not expanded: only exact spellings and their '='-attached values are
+// unambiguous long-option abbreviations (--proxy-use for --proxy-user)
+// are not expanded: only exact spellings and their '='-attached values are
 // matched.
 var credentialFlagBinaries = map[string]map[string]credentialFlagValue{
 	"curl": {

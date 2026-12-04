@@ -69,8 +69,9 @@ func TestTemplate913CreateAndUpdatePresence(t *testing.T) {
 		if string(want) != string(wire) {
 			t.Fatalf("want%s got%s", want, wire)
 		}
-		if got[0].Session != "" {
-			t.Fatal("template write carried bound session", got[0])
+		// cli#3623 (cor:agt:080:35): a write from a bound worktree is the worker's.
+		if got[0].Session != "s-new" {
+			t.Fatal("template write from a bound worktree must carry its session", got[0])
 		}
 	}
 }
@@ -95,7 +96,7 @@ func TestTemplate913UsageAndDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := stopCalls(calls, "DeleteAgentTickerTemplate")
-	if len(got) != 1 || got[0].Vars["id"] != "tpl1" || got[0].Vars["expectedRevision"] != float64(3) || got[0].Session != "" {
+	if len(got) != 1 || got[0].Vars["id"] != "tpl1" || got[0].Vars["expectedRevision"] != float64(3) || got[0].Session != "s-new" { // cli#3623: bound, so the worker's
 		t.Fatal(got)
 	}
 	if !strings.Contains(out, `"deleted": true`) {

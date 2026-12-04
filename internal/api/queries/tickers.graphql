@@ -8,6 +8,10 @@ fragment TickerFields on Ticker {
 fragment TickerSubscriptionFields on TickerSubscription {
  id worker { id name urn } createdBy { id name urn } viaGrant createdAt endedAt endedReason
 }
+# cli#3613: the live opt-out a worker's own self-end records (SubscribeResult.exclusion).
+fragment WorkerTickerExclusionFields on WorkerTickerExclusion {
+ id ticker { id } worker { id name urn } createdAt endedAt endedReason
+}
 query ListTickers($appRef: String!) {
  tickers(appRef: $appRef) { ...TickerFields }
 }
@@ -63,10 +67,10 @@ mutation UpdateTicker(
 mutation DeleteTicker($ref: String!) {
  deleteTicker(ref: $ref) }
 mutation SubscribeTicker($tickerRef: String!, $workerRef: String!) {
- subscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef) { subscription { ...TickerSubscriptionFields } announcement }
+ subscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef) { subscription { ...TickerSubscriptionFields } exclusion { ...WorkerTickerExclusionFields } announcement }
 }
 mutation UnsubscribeTicker($tickerRef: String!, $workerRef: String!) {
- unsubscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef) { subscription { ...TickerSubscriptionFields } announcement }
+ unsubscribeWorker(tickerRef: $tickerRef, workerRef: $workerRef) { subscription { ...TickerSubscriptionFields } exclusion { ...WorkerTickerExclusionFields } announcement }
 }
 # #2096 repair (cli#1291): create the Agent's template tickers one worker is missing.
 mutation ApplyAgentTickerTemplates($workerRef: String!) {

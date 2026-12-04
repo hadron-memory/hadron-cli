@@ -198,13 +198,15 @@ func TestTickerPlainDocumentsUnchanged2773(t *testing.T) {
 	}
 }
 
-// Captured from the generated plain operations on origin/main before the
+// cli#3613 moved the SubscribeTicker and UnsubscribeTicker hashes: both now
+// select SubscribeResult.exclusion (an addition only). Captured from the
+// generated plain operations on origin/main before the
 // instructed operations were added: the SHA-256 of each gen.<Op>_Operation text.
 var tk2773PlainHashes = map[string]string{
 	"UpdateTicker":              "8e0020d4fff2d218a6a2c85c9a43238e4a83378f9a2d06b7ef43645657427d34",
 	"DeleteTicker":              "7db3562fa284bd2cb49e825f58b8ab78dce7d16e60a834ebcd4fd8e3d5b6eb27",
-	"SubscribeTicker":           "44d63a7ea2660a798251368a00bc5abc8e1389851be1473e713baf92ef4efb7d",
-	"UnsubscribeTicker":         "4fa43b22e79d04540eb100969cc8c5cfcdf8e44a566a3c7f9549766ff0fd1617",
+	"SubscribeTicker":           "76d5d6692ed276a2ccee3b839f0511217d682fee9b9fa5c5533e7d47a993ef88",
+	"UnsubscribeTicker":         "1a27b0501029265655c4f7db2f8ab3d02ce3a5244826ac56e9a684445ef630b1",
 	"ApplyAgentTickerTemplates": "56de54be4ed65bf9bab90f2376803bcbc49dda28f449f9c1a446f9fc1a537aa7",
 }
 

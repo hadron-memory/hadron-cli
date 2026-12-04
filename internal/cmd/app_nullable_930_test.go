@@ -35,6 +35,8 @@ func runNullable930(t *testing.T, responses map[string]string, args ...string) (
 			t.Error(err)
 			return
 		}
+		var reshape func(string) string
+		req.Operation, reshape = grantReportAsLegacy(req.Operation, nil) // cli#3645
 		mu.Lock()
 		calls = append(calls, req.Operation)
 		mu.Unlock()
@@ -45,7 +47,7 @@ func runNullable930(t *testing.T, responses map[string]string, args ...string) (
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, body)
+		fmt.Fprint(w, reshape(body))
 	}))
 	defer srv.Close()
 	f, out := testFactory(t)

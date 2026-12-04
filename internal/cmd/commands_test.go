@@ -39,6 +39,8 @@ func captureGraphQL(t *testing.T, responses map[string]string) (*httptest.Server
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		body.OperationName = legacyChatReadOperation(body.OperationName)
+		var reshape func(string) string
+		body.OperationName, reshape = grantReportAsLegacy(body.OperationName, func(op string) bool { _, ok := responses[op]; return ok })
 		capturedMu.Lock()
 		captured[body.OperationName] = body.Variables
 		capturedMu.Unlock()
@@ -72,7 +74,7 @@ func captureGraphQL(t *testing.T, responses map[string]string) (*httptest.Server
 			resp = `{"errors":[{"message":"unexpected operation"}]}`
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(translateFindNodes(body.OperationName, pageBeyondFirst(body.OperationName, body.Variables, resp))))
+		_, _ = w.Write([]byte(reshape(translateFindNodes(body.OperationName, pageBeyondFirst(body.OperationName, body.Variables, resp)))))
 	}))
 	t.Cleanup(server.Close)
 	return server, captured
@@ -101,6 +103,8 @@ func captureGraphQLFunc(t *testing.T, respond func(op string) string) (*httptest
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		body.OperationName = legacyChatReadOperation(body.OperationName)
+		var reshape func(string) string
+		body.OperationName, reshape = grantReportAsLegacy(body.OperationName, nil)
 		capturedMu.Lock()
 		captured[body.OperationName] = body.Variables
 		capturedMu.Unlock()
@@ -113,7 +117,7 @@ func captureGraphQLFunc(t *testing.T, respond func(op string) string) (*httptest
 			resp = `{"errors":[{"message":"unexpected operation"}]}`
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(resp))
+		_, _ = w.Write([]byte(reshape(resp)))
 	}))
 	t.Cleanup(server.Close)
 	return server, captured

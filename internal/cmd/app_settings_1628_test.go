@@ -36,6 +36,11 @@ func appSettingsServer(t *testing.T) (*httptest.Server, *[]appSettingsCall) {
 			return
 		}
 		if strings.HasPrefix(c.Operation, "CreateApp") {
+			// cli#3645: the install calls the <op>WithGrantReport successor.
+			if strings.HasSuffix(c.Operation, "WithGrantReport") {
+				_, _ = w.Write([]byte(`{"data":{"createAppWithGrantReport":{"app":{"id":"capp1","urn":"hrn:app:acme.com:support","name":"Support","appType":"AGENT","agentId":"a1","memberCount":1,"createdAt":"2026-01-01T00:00:00Z"},"grantRequests":{"written":[],"alreadyPending":[],"skipped":[]}}}}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"data":{"createApp":{"id":"capp1","urn":"hrn:app:acme.com:support","name":"Support","appType":"AGENT","agentId":"a1","memberCount":1,"createdAt":"2026-01-01T00:00:00Z"}}}`))
 			return
 		}
@@ -153,6 +158,9 @@ func TestAppSettings1628WireEachFlag(t *testing.T) {
 					}
 				} else if tc.flag == "--session-timeout-seconds" {
 					expectedOperation = "UpdateApp"
+				}
+				if mode == "install" {
+					expectedOperation += "WithGrantReport" // cli#3645
 				}
 				if call.Operation != expectedOperation {
 					t.Fatalf("operation=%s want %s", call.Operation, expectedOperation)
@@ -302,7 +310,11 @@ func TestAppSettings1628MixedAndLegacyInstall(t *testing.T) {
 				t.Fatal(err)
 			}
 			call := appSettingsMutation(t, *calls)
-			if len(*calls) != 1 || call.Operation != tc.operation {
+			wantOp := tc.operation
+			if tc.mode == "install" {
+				wantOp += "WithGrantReport" // cli#3645
+			}
+			if len(*calls) != 1 || call.Operation != wantOp {
 				t.Fatalf("calls=%+v expected %s", *calls, tc.operation)
 			}
 			var expected map[string]json.RawMessage
@@ -346,7 +358,7 @@ func TestAppSettings1628InstallDeclineAndPersonal(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := appSettingsMutation(t, *calls)
-	if len(*calls) != 1 || call.Operation != "CreateAppSettings" || keys1058(call.Vars) != "agentRef,name,trainingMode" {
+	if len(*calls) != 1 || call.Operation != "CreateAppSettingsWithGrantReport" || keys1058(call.Vars) != "agentRef,name,trainingMode" {
 		t.Fatalf("personal install wire=%+v", *calls)
 	}
 }

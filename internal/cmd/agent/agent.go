@@ -1396,7 +1396,7 @@ func writeLifecycleLine(w io.Writer, lifecycle *string) error {
 	return err
 }
 
-const openTaskLimitFlagUsage = "how many open tasks a worker of this Agent may hold at once, a whole number from 1 to 100 (server default 1 on create; omitted keeps the current limit on update); the server refuses anything else"
+const openTaskLimitFlagUsage = "how many open tasks the platform's matcher lets one worker of this Agent hold at once, a whole number from 1 to 100 (server default 1 on create; omitted keeps the current limit on update); the server refuses anything else. It bounds the matcher only: an assigner may still assign a task directly to a worker that holds others."
 
 const contextCapFlagUsage = "context size in tokens, a whole number from 1, above which a long-lived worker of this Agent that its host reports idle at an empty prompt is reset (at most once an hour per worker)"
 

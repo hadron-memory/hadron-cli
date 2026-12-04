@@ -25,9 +25,6 @@ import (
 func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cmdutil.WorkerWriteContext, error) {
 	return func(ctx context.Context, targetApps ...string) (cmdutil.WorkerWriteContext, error) {
 		flag := cmdutil.WorkerWriteDiagnosticFlag(ctx)
-		if cmdutil.ImplicitWorkerSession(ctx) {
-			flag = "this command"
-		}
 		b, _, err := readBindingFile(ctx)
 		switch {
 		case errors.Is(err, errNoWorktree):
@@ -38,16 +35,9 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worker-session binding and this worktree has none; nothing was sent. Start a session here, or drop %s to act as yourself", flag, flag)
 		}
 		refuse := func(why string) error {
-			// An implicit write is refused by the server from any worker
-			// session, so pointing it at the binding's server would not help.
-			if cmdutil.ImplicitWorkerSession(ctx) {
-				return exitcode.Newf(exitcode.Usage,
-					"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it outside the bound worktree to act as yourself",
-					b.SessionID, why, flag)
-			}
 			return exitcode.Newf(exitcode.Usage,
-				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or drop %s to act as yourself",
-				b.SessionID, why, flag, flag)
+				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or %s",
+				b.SessionID, why, flag, cmdutil.WorkerWriteRemedy(ctx))
 		}
 		if b.SessionID == "" || b.WorkerID == "" || b.AppID == "" || b.Server == "" {
 			return nil, refuse("the binding is incomplete")
@@ -154,6 +144,8 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 // says so. Once there IS a binding the strict resolver decides: an incomplete
 // binding, one for another server, or another --app is refused (exit 2, nothing
 // sent), and the returned function re-verifies the binding right before the call.
+// The Agent ticker-template writes use it too (cli#3623, cor:agt:080:35): from a
+// bound worktree the write is the worker's, and a person runs it unbound.
 func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (cmdutil.WorkerWriteContext, error) {
 	strict := WorkerWriteSession(f)
 	return func(ctx context.Context, targetApps ...string) (cmdutil.WorkerWriteContext, error) {
@@ -161,10 +153,12 @@ func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (
 		switch {
 		case errors.Is(err, errNoWorktree):
 			return nil, nil
-		case err != nil && cmdutil.ImplicitWorkerSession(ctx):
-			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so this command cannot tell whether it is a worker's; nothing was sent", err)
 		case err != nil:
-			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so the reveal cannot tell whether it is a worker's; nothing was sent", err)
+			subject := "the reveal"
+			if s, ok := cmdutil.WorkerWriteSubject(ctx); ok {
+				subject = s
+			}
+			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so %s cannot tell whether it is a worker's; nothing was sent", err, subject)
 		case b == nil:
 			return nil, nil
 		}

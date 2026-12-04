@@ -23,8 +23,10 @@ type workerLeaveAloneDTO struct {
 }
 
 type appSweepModeDTO struct {
-	AppRef    string `json:"appRef"`
-	SweepMode string `json:"sweepMode"`
+	AppRef string `json:"appRef"`
+	// SweepMode is null when the server withheld it from this caller (a plain
+	// member of the App); text output prints "withheld".
+	SweepMode *string `json:"sweepMode"`
 }
 
 const s3InstructionHelp = `Without --instruction the write goes out as the signed-in person, even in
@@ -228,7 +230,10 @@ set the mode.
 				if r == nil || r.App == nil {
 					return exitcode.Newf(exitcode.NotFound, "App not found")
 				}
-				d.SweepMode = string(r.App.SweepMode)
+				if r.App.SweepMode != nil {
+					m := string(*r.App.SweepMode)
+					d.SweepMode = &m
+				}
 			} else {
 				if claim != nil {
 					ctx, _, err = instructed(ctx, "", scope.Ref)
@@ -243,10 +248,11 @@ set the mode.
 				if r == nil || r.SetAppSweepMode == nil {
 					return exitcode.Newf(exitcode.Error, "server returned no sweep-mode result; verify the App before retrying")
 				}
-				d.SweepMode = string(r.SetAppSweepMode.SweepMode)
+				m := string(r.SetAppSweepMode.SweepMode)
+				d.SweepMode = &m
 			}
 			return output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
-				_, err := fmt.Fprintf(w, "app: %s\nsweep mode: %s\n", lazyAppLabel(cmd.Context(), f, scope)(), output.SafeCell(d.SweepMode))
+				_, err := fmt.Fprintf(w, "app: %s\nsweep mode: %s\n", lazyAppLabel(cmd.Context(), f, scope)(), output.SafeCell(output.StringOrWithheld(d.SweepMode)))
 				return err
 			})
 		},

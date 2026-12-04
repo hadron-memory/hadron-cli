@@ -205,7 +205,7 @@ func TestPickerHelpKeyPhrases2607(t *testing.T) {
 		verb string
 		want []string
 	}{
-		{"pick", []string{"stops at the first match", "the worker you name with --worker", "the one least recently assigned", "one holder of the coordinator role", "the App's managers", "nearest first"}},
+		{"pick", []string{"stops at the first match", "the worker you name with --worker", "the one least recently assigned", "a fallback holder the server chooses", "the App's managers", "nearest first"}},
 		{"candidates", []string{"equally near", "a worker's own Agent is depth 0 and each base link adds one", "all readable workers tied at the nearest depth"}},
 	} {
 		cmd, _, err := root.Find([]string{"team", "register", c.verb})

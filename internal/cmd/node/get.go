@@ -386,6 +386,13 @@ func renderNodeDetail(w io.Writer, dto nodeDetailDTO) error {
 	if by := dto.CreatedByUser.Display(256); by != "" {
 		fmt.Fprintf(w, "  created by: %s\n", by)
 	}
+	// hadron-cli#3653: the worker behind the write, when there was one.
+	if wk := dto.CreatedByWorker.display(256); wk != "" {
+		fmt.Fprintf(w, "  created by worker: %s\n", wk)
+	}
+	if wk := dto.UpdatedByWorker.display(256); wk != "" {
+		fmt.Fprintf(w, "  updated by worker: %s\n", wk)
+	}
 	// hadron-cli#1481: only a truncated node prints; fully indexed prints nothing.
 	if m := dto.IndexTruncated; m != nil {
 		unit := "chunks"
@@ -532,6 +539,12 @@ func detailDTO(n *gen.GetNodeNode) nodeDetailDTO {
 	}
 	if u := n.CreatedByUser; u != nil {
 		dto.CreatedByUser = cmdutil.NewAttribution(u.Handle, u.Urn)
+	}
+	if u := n.CreatedByWorker; u != nil {
+		dto.CreatedByWorker = &workerRefDTO{Name: u.Name, URN: u.Urn}
+	}
+	if u := n.UpdatedByWorker; u != nil {
+		dto.UpdatedByWorker = &workerRefDTO{Name: u.Name, URN: u.Urn}
 	}
 	if m := n.IndexTruncated; m != nil {
 		dto.IndexTruncated = &indexTruncatedDTO{OmittedChunks: m.OmittedChunks}

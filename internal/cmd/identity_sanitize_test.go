@@ -122,8 +122,10 @@ func TestAppInstallSanitizesCellsInText(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	// One row, no header (output.NewTable with no headers).
-	assertSafeTableText(t, out.String(), 0, 1)
+	// One row, no header (output.NewTable with no headers); the grant-request
+	// line the install now prints (cli#3645) is its own line below the row.
+	row, _, _ := strings.Cut(out.String(), "grant requests:")
+	assertSafeTableText(t, row, 0, 1)
 	if !strings.Contains(out.String(), "✓ installed") {
 		t.Errorf("the static status label must survive:\n%s", out)
 	}

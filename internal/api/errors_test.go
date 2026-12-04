@@ -228,6 +228,8 @@ func TestMapError(t *testing.T) {
 		// permitted for this write, like the pointer's, so 8 (was 1 by default).
 		{"boot prompt approval forbidden", gqlErr("BOOT_PROMPT_APPROVAL_FORBIDDEN"), exitcode.Forbidden},
 		{"boot prompt worker session refused", gqlErr("BOOT_PROMPT_WORKER_SESSION_REFUSED"), exitcode.Forbidden},
+		// A worker session managing an Agent (cor:agt:080:35, V19): not permitted for this write.
+		{"agent management worker session refused", gqlErr("AGENT_MANAGEMENT_WORKER_SESSION_REFUSED"), exitcode.Forbidden},
 		// Include write refusals (cli#916 C5a, hadron-server#2226 / #2165).
 		{"include target unavailable", gqlErr("INCLUDE_TARGET_UNAVAILABLE"), exitcode.NotFound},
 		{"include cycle", gqlErr("INCLUDE_CYCLE"), exitcode.Usage},
@@ -279,7 +281,8 @@ func TestMapError(t *testing.T) {
 		// client should never meet, but must not misclassify when it does.
 		{"malformed operation key", gqlErr("BAD_UNLOCK_INPUT"), exitcode.Usage},
 		{"wrong operation key", gqlErr("WRONG_KEY"), exitcode.Usage},
-		{"urn not qualified", gqlErr("URN_NOT_QUALIFIED"), exitcode.Usage}, // spec 022, #540
+		{"urn not qualified", gqlErr("URN_NOT_QUALIFIED"), exitcode.Usage},    // spec 022, #540
+		{"federated ref", gqlErr("FEDERATION_NOT_SUPPORTED"), exitcode.Usage}, // cor:urn:010:02, cli#3615
 		{"validation", gqlErr("GRAPHQL_VALIDATION_FAILED"), exitcode.Usage},
 		{"ai endpoint validation", gqlErr("AiConfigValidationError"), exitcode.Usage},
 		{"unknown ai provider", gqlErr("UnknownAiProviderError"), exitcode.Usage},
@@ -1334,5 +1337,28 @@ func TestErrorDetails(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// cli#3615 (cor:urn:010:02, hadron-server#5993): a complete URN ending in
+// @<instance> names another Hadron server, which the server refuses with
+// FEDERATION_NOT_SUPPORTED. It is a usage error like URN_NOT_QUALIFIED, the
+// text is the CLI's own (whatever the server said), and the code stays on the
+// error for --json.
+func TestFederationNotSupportedIsAUsageErrorWithTheCLIsText3615(t *testing.T) {
+	raw := gqlerror.List{{Message: "server wording that may change", Extensions: map[string]any{"code": "FEDERATION_NOT_SUPPORTED"}}}
+	got := MapError(raw)
+	if exitcode.FromError(got) != exitcode.Usage {
+		t.Fatalf("exit %d, want %d: %v", exitcode.FromError(got), exitcode.Usage, got)
+	}
+	if got.Error() != FederatedRefsNotSupported {
+		t.Fatalf("text %q, want the CLI's own %q", got.Error(), FederatedRefsNotSupported)
+	}
+	if !strings.Contains(FederatedRefsNotSupported, "not supported yet") || !strings.Contains(FederatedRefsNotSupported, "federated") {
+		t.Fatalf("the text must say federated refs are not supported yet: %q", FederatedRefsNotSupported)
+	}
+	var coded interface{ ServerCode() string }
+	if !errors.As(got, &coded) || coded.ServerCode() != "FEDERATION_NOT_SUPPORTED" {
+		t.Fatalf("the server code must stay on the error: %#v", got)
 	}
 }

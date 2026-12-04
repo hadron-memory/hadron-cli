@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -43,8 +42,14 @@ add and remove send that session and the server refuses it. A manager runs them
 outside the bound worktree.
 
 Exit codes: 2 for bad input or an unusable worktree binding, 4 when the Agent
-is missing or not readable, 8 when you may not manage it or the write comes
-from a worker session.`
+is missing or not readable, 5 when the bound session is not live, 8 when you
+may not manage it or the write comes from a worker session.`
+
+// The wording of the shared Agent-management write guard's refusals.
+const (
+	tickerSubscriptionSubject = "this ticker-name write"
+	tickerSubscriptionRemedy  = "run it outside the bound worktree to act as yourself"
+)
 
 func newCmdAgentTickerSubscriptions(f *cmdutil.Factory) *cobra.Command {
 	group := &cobra.Command{
@@ -157,7 +162,8 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 		}
 		// Resolved before the prompt, so an unusable binding refuses without
 		// asking and a change during the prompt is seen.
-		session, err := f.ResolveImplicitWorkerSession(cmd.Context())
+		session, err := agentWriteSession(cmd.Context(), f, tickerSubscriptionSubject, tickerSubscriptionRemedy,
+			"The server refuses that write from a worker session; "+tickerSubscriptionRemedy+".")
 		if err != nil {
 			return err
 		}
@@ -170,7 +176,7 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 		if err != nil {
 			return err
 		}
-		ctx, err := tickerSubscriptionWriteContext(cmd.Context(), f, session)
+		ctx, err := templateWriteContext(cmd.Context(), session)
 		if err != nil {
 			return err
 		}
@@ -178,7 +184,7 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 		if remove {
 			resp, err := gen.RemoveAgentTickerSubscription(ctx, client, agentRef, name)
 			if err != nil {
-				return api.MapError(err)
+				return templateWriteError(err)
 			}
 			if resp == nil || resp.RemoveAgentTickerSubscription == nil || resp.RemoveAgentTickerSubscription.Changed == nil || resp.RemoveAgentTickerSubscription.AnnouncementFailed == nil {
 				return exitcode.Newf(exitcode.Error, "server returned no complete result; list the names to see whether it was removed")
@@ -187,7 +193,7 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 		} else {
 			resp, err := gen.AddAgentTickerSubscription(ctx, client, agentRef, name)
 			if err != nil {
-				return api.MapError(err)
+				return templateWriteError(err)
 			}
 			if resp == nil || resp.AddAgentTickerSubscription == nil || resp.AddAgentTickerSubscription.Changed == nil || resp.AddAgentTickerSubscription.AnnouncementFailed == nil {
 				return exitcode.Newf(exitcode.Error, "server returned no complete result; list the names to see whether it was added")
@@ -203,25 +209,6 @@ See "hadron agent ticker-subscriptions --help" for shared rules.`
 		})
 	}
 	return cmd
-}
-
-// tickerSubscriptionWriteContext runs immediately before the mutation. It is a
-// check at that moment, not a lock: a binding made between it and the send is
-// not seen. A bound
-// worktree's session is re-verified; an unbound one is looked at again, so a
-// binding made during the prompt is never written past as the person.
-func tickerSubscriptionWriteContext(ctx context.Context, f *cmdutil.Factory, session cmdutil.WorkerWriteContext) (context.Context, error) {
-	if session != nil {
-		return session(ctx)
-	}
-	now, err := f.ResolveImplicitWorkerSession(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if now != nil {
-		return nil, exitcode.Newf(exitcode.Usage, "this worktree was bound to a worker session during the run; nothing was sent")
-	}
-	return ctx, nil
 }
 
 func tickerSubscriptionChangeLine(remove, changed bool, agentRef, name string) string {

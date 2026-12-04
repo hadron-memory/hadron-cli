@@ -13,6 +13,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// clonedAgent is `agent clone`'s --json shape: the Agent fields as before plus
+// the grant-request report beside them (cli#3645; additive fields).
+type clonedAgent struct {
+	agentDTO
+	cmdutil.GrantReportOutcome
+}
+
 func newCmdClone(f *cmdutil.Factory) *cobra.Command {
 	var target, name, slug string
 	cmd := &cobra.Command{
@@ -27,13 +34,20 @@ organization. Optional name and slug overrides are decided by the server.
 Prints the new Agent URN returned by the server; --json returns the normal
 Agent fields.
 
-One clone mutation only: no install, manual-copy fallback or automatic retry.
+One clone mutation is sent (cloneAgentWithGrantReport). Only if the server rejects that
+field as unknown (nothing ran) does the older cloneAgent run instead. Otherwise:
+no install, no manual-copy fallback and no automatic retry.
 A typed refusal means nothing was created: fix the cause and rerun. A
 source-changed conflict may be marked retryable by the server, but is never
 retried for you. If the connection is lost, or the server answers without the
 new Agent, the outcome is unknown (exit 7) and the clone may exist: run
 'hadron agent list --org <org> --visibility PERSONAL' before cloning again.
-Without --name the clone carries the source's name.`,
+Without --name the clone carries the source's name.
+
+It also prints the Agent's grant-request report, covering only the
+Apps you manage, so an empty report does not mean nothing was written; a server
+that predates it gets the older call and the output says "no report from this
+server". A failed call is never retried or repeated with the older one.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(args[0]) == "" || strings.TrimSpace(target) == "" {
@@ -50,15 +64,41 @@ Without --name the clone carries the source's name.`,
 			if err != nil {
 				return err
 			}
-			resp, err := gen.CloneAgent(cmd.Context(), client, args[0], target, nameArg, slugArg)
+			// cli#3645: the successor mutation answers the clone plus the grant
+			// request report. Only the framework's unknown-field refusal of the
+			// successor (nothing ran) selects the legacy cloneAgent; any other
+			// failure is returned as it is, never retried: the clone may exist.
+			made, _, err := cmdutil.WithGrantReportFallback("cloneAgentWithGrantReport",
+				func() (*clonedAgent, error) {
+					resp, err := gen.CloneAgentWithGrantReport(cmd.Context(), client, args[0], target, nameArg, slugArg)
+					if err != nil {
+						return nil, err
+					}
+					p := resp.CloneAgentWithGrantReport
+					if p == nil || p.Agent == nil {
+						return nil, api.CloneOutcomeUnknownError("the server answered without the cloned Agent")
+					}
+					return &clonedAgent{agentDTOFromFields(p.Agent.AgentFields), cmdutil.GrantReportFrom(p.GrantRequests)}, nil
+				},
+				func() (*clonedAgent, error) {
+					resp, err := gen.CloneAgent(cmd.Context(), client, args[0], target, nameArg, slugArg)
+					if err != nil {
+						return nil, err
+					}
+					if resp == nil || resp.CloneAgent == nil {
+						return nil, api.CloneOutcomeUnknownError("the server answered without the cloned Agent")
+					}
+					return &clonedAgent{agentDTOFromFields(resp.CloneAgent.AgentFields), cmdutil.GrantReportUnavailableOutcome()}, nil
+				})
 			if err != nil {
 				return api.MapCloneAgentError(err)
 			}
-			if resp == nil || resp.CloneAgent == nil {
-				return api.CloneOutcomeUnknownError("the server answered without the cloned Agent")
-			}
-			dto := agentDTOFromFields(resp.CloneAgent.AgentFields)
-			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error { _, err := fmt.Fprintln(w, dto.URN); return err })
+			return output.Write(f.IOStreams, f.JSON, made, func(w io.Writer) error {
+				if _, err := fmt.Fprintln(w, made.URN); err != nil {
+					return err
+				}
+				return cmdutil.WriteGrantReportOutcome(w, made.GrantReportOutcome)
+			})
 		},
 	}
 	cmd.Flags().StringVar(&target, "to", "", "destination organization id or URN (required)")

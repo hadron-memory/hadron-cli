@@ -46,26 +46,36 @@ type chatbotPinDTO struct {
 	ID     *string
 	Name   *string
 	Listed *bool
+	// Withheld: the server withheld the pin from this caller (a plain member's
+	// projection, hadron-server#5661/#5952), which is not "no pin". Text says
+	// withheld; JSON carries null for id, name and listed.
+	Withheld bool
 }
 
 // readChatbotPin reads App.chatbotAiConfigId in its own operation so a server
 // that predates #3957 still serves `app get`: with tolerateOldServer only that
-// documented capability absence (every error a validation error on the field)
+// documented capability absence (every error a validation error on chatbotAiConfigId or on
+// the availableMemberRoles projection probe, which a server that lacks the one also lacks;
+// the rejected-field position only, so a `Did you mean "availableMemberRoles"?` suggestion on an unrelated rejection is not read as one, cli#3635)
 // comes back as nil. The explicit `chatbot-ai-config get` passes false: it must
 // not claim a selection is unset when the capability was never read. A null App
 // is NotFound for both, never an unset pin.
-func readChatbotPin(ctx context.Context, client graphql.Client, ref string, tolerateOldServer bool) (*string, error) {
+//
+// The second result is "withheld": chatbotAiConfigId is null both for a
+// manager's real "no pin" and for a caller it is withheld from, so the null is
+// read together with availableMemberRoles, which is null only when withheld.
+func readChatbotPin(ctx context.Context, client graphql.Client, ref string, tolerateOldServer bool) (*string, bool, error) {
 	resp, err := gen.GetAppChatbotAiConfig(ctx, client, ref)
 	if err != nil {
-		if tolerateOldServer && api.IsGraphQLValidationOnlyFor(err, "chatbotAiConfigId") {
-			return nil, nil
+		if tolerateOldServer && api.IsFrameworkValidationOnlyFor(err, "chatbotAiConfigId", "availableMemberRoles") {
+			return nil, false, nil
 		}
-		return nil, api.MapErrorKeepingCode(err)
+		return nil, false, api.MapErrorKeepingCode(err)
 	}
 	if resp.App == nil {
-		return nil, exitcode.Newf(exitcode.NotFound, "no App found (the ref given is not shown)")
+		return nil, false, exitcode.Newf(exitcode.NotFound, "no App found (the ref given is not shown)")
 	}
-	return resp.App.ChatbotAiConfigId, nil
+	return resp.App.ChatbotAiConfigId, resp.App.AvailableMemberRoles == nil, nil
 }
 
 func readChatbotChoices(ctx context.Context, client graphql.Client, ref string) ([]chatbotChoiceDTO, error) {
@@ -86,7 +96,10 @@ func readChatbotChoices(ctx context.Context, client graphql.Client, ref string) 
 // resolveChatbotPin names a pin from the choices list. A failed choices read
 // leaves the name and Listed unknown (nil, with a note on stderr) rather than
 // failing a read whose pin was already answered.
-func resolveChatbotPin(ctx context.Context, f *cmdutil.Factory, client graphql.Client, ref string, id *string) chatbotPinDTO {
+func resolveChatbotPin(ctx context.Context, f *cmdutil.Factory, client graphql.Client, ref string, id *string, withheld bool) chatbotPinDTO {
+	if withheld {
+		return chatbotPinDTO{Withheld: true}
+	}
 	pin := chatbotPinDTO{ID: id}
 	f0 := false
 	if id == nil {
@@ -112,6 +125,8 @@ func resolveChatbotPin(ctx context.Context, f *cmdutil.Factory, client graphql.C
 // chatbotPinText is the one text line of a pin.
 func chatbotPinText(p chatbotPinDTO) string {
 	switch {
+	case p.Withheld:
+		return output.Withheld
 	case p.ID == nil:
 		return "-"
 	case p.Listed == nil:
@@ -180,11 +195,11 @@ choices could not be read, so membership is unknown.
 			if err != nil {
 				return err
 			}
-			id, err := readChatbotPin(cmd.Context(), client, ref, false)
+			id, withheld, err := readChatbotPin(cmd.Context(), client, ref, false)
 			if err != nil {
 				return err
 			}
-			pin := resolveChatbotPin(cmd.Context(), f, client, ref, id)
+			pin := resolveChatbotPin(cmd.Context(), f, client, ref, id, withheld)
 			dto := chatbotAiConfigDTO{App: ref, ID: pin.ID, Name: pin.Name, Listed: pin.Listed}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				_, err := fmt.Fprintf(w, "chatbot AI config: %s\n", chatbotPinText(pin))

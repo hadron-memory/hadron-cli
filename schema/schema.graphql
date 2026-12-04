@@ -358,6 +358,11 @@ type ActorRef {
   urn: String
 }
 
+type AddAgentToAppWithGrantReportPayload {
+  app: App!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 type AddMemoryMemberPayload {
   memoryMember: MemoryMember!
 }
@@ -2502,6 +2507,9 @@ type AiSpendSummary {
 #4426 — a change to the question. An omitted field is unchanged; for background, whyNow, assignee, neededBy and defaultAction an explicit null clears it. Answers never change here.
 """
 input AmendQuestionInput {
+  """
+  #5887 — a user id or an hrn:user: URN, as on askQuestion; null clears it.
+  """
   assignee: ID
   background: String
   blocks: [QuestionRefInput!]
@@ -3638,7 +3646,7 @@ type AppsPage {
 """
 input AskQuestionInput {
   """
-  Who the question is routed to; must be one of its deciders (QUESTION_ASSIGNEE_NOT_DECIDER).
+  Who the question is routed to: a user id or an hrn:user: URN (anything else is URN_NOT_QUALIFIED); must be one of its deciders (QUESTION_ASSIGNEE_NOT_DECIDER, which names no user).
   """
   assignee: ID
   authorizes: Boolean
@@ -4884,6 +4892,11 @@ input CloneAgentTaskInput {
   title: String
 }
 
+type CloneAgentWithGrantReportPayload {
+  agent: Agent!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 """
 #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 `comment` in its target's memory, readable by exactly who can read that
@@ -5388,6 +5401,11 @@ type CorrectUsageCostsResult {
   remaining: Int!
 }
 
+type CreateAgentOrgGrantWithGrantReportPayload {
+  agentOrgGrant: AgentOrgGrant!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 input CreateAgentScheduleInput {
   """Agent — ref: PK or URN; must be installed in the App."""
   agentRef: String
@@ -5604,6 +5622,11 @@ input CreateAgentWebhookInput {
   Spec 049 (D-2026-09-13-004): the scope this webhook's runs carry — a scope id, or a name resolved in the App's context. Snapshotted onto each run at mint; omitted ⇒ 'app'.
   """
   scopeRef: ID
+}
+
+type CreateAppWithGrantReportPayload {
+  app: App!
+  grantRequests: InstallGrantRequestsReport!
 }
 
 """
@@ -7992,6 +8015,8 @@ enum InstallGrantSkipReason {
 A request that got no grant, and why. The request node stays as it was.
 """
 type InstallGrantSkipped {
+  """The App in which this request was evaluated."""
+  appId: ID!
   reason: InstallGrantSkipReason!
   requestNodeId: ID!
 }
@@ -8000,6 +8025,8 @@ type InstallGrantSkipped {
 A request node and the pending grant it produced (or found already pending).
 """
 type InstallGrantWritten {
+  """The App in which this request was evaluated."""
+  appId: ID!
   grantId: ID!
   requestNodeId: ID!
 }
@@ -9429,6 +9456,9 @@ type Mutation {
   """
   addAgentToApp(agentRef: ID!, appRef: ID!, trainingMode: Boolean): App! @deprecated(reason: "Use installAgentIntoApp (spec 023-app-shape US1). Returns Payload type with the AppAgent row.")
 
+  """Install an Agent and report visible install grant requests (#5525)."""
+  addAgentToAppWithGrantReport(agentRef: ID!, appRef: ID!, trainingMode: Boolean): AddAgentToAppWithGrantReportPayload!
+
   """
   023-app-shape US4 — add a team member to a group-class Memory.
   Idempotent on the (memoryId, userId) PK: re-calling with a
@@ -9930,7 +9960,7 @@ type Mutation {
   clearNodeHistory(nodeRef: ID!): Int!
 
   """
-  Delete an owner's limits, so the deployment default applies again (hadron-server issue 5009). PLATFORM ADMIN ONLY. Returns the owner's limits after the change.
+  Delete an owner's limits, so the deployment default applies again (hadron-server issue 5009). PLATFORM ADMIN, or the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114). Returns the owner's limits after the change.
   """
   clearOwnerLimits(input: ClearOwnerLimitsInput!): [OwnerLimitUsage!]!
 
@@ -9970,6 +10000,9 @@ type Mutation {
   TASK_NOT_OWNER (a priority you name and may not set), TASK_ENDED (a named parent that has ended).
   """
   cloneAgentTask(input: CloneAgentTaskInput, taskRef: ID!): AgentTask!
+
+  """Clone an Agent and report visible install grant requests (#5525)."""
+  cloneAgentWithGrantReport(name: String, slug: String, source: ID!, target: ID!): CloneAgentWithGrantReportPayload!
 
   """
   Clone a Memory into a new Memory at `targetUrn`.
@@ -10124,6 +10157,11 @@ type Mutation {
   Accepts the entity's ID or URN.
   """
   createAgentOrgGrant(agentRef: ID!, orgRef: ID!): AgentOrgGrant!
+
+  """
+  Subscribe an organization and report visible install grant requests (#5525).
+  """
+  createAgentOrgGrantWithGrantReport(agentRef: ID!, orgRef: ID!): CreateAgentOrgGrantWithGrantReportPayload!
   createAgentSchedule(input: CreateAgentScheduleInput!): AgentSchedule!
 
   """
@@ -10368,6 +10406,69 @@ type Mutation {
   are established through verified sign-in.
   """
   createAppUser(email: String, externalId: String!, handle: String, name: String): User!
+
+  """
+  Create an App and return the grant requests visible to its caller (#5525).
+  """
+  createAppWithGrantReport(
+    """
+    The initial Agent installed into this new App. Required as of
+    009-install-agent-flow: every new App starts with an installed Agent.
+    For an org-owned App, the server auto-provisions a grant only for an
+    Agent owned by that org; any cross-org Agent needs an existing active
+    AgentOrgGrant. A personal App accepts only
+    a PUBLIC Agent or one owned by the caller, and licenses a foreign PUBLIC
+    Agent through the owner's AgentSubscription.
+    """
+    agentRef: ID!
+    agentTools: [String!]
+
+    """
+    036 legacy shim over the App's 'default' AI config; held to createAiServiceConfig's key rule (#1389).
+    """
+    aiApiKey: String
+    aiModel: String
+    aiProvider: String
+    anonymousTtlDays: Int
+    appType: AppType
+    createUserPermission: CreateUserPermission
+    description: String
+    expiresAt: String
+    identifyUserMethod: IdentifyUserMethod
+
+    """
+    008-agent-installation: optional dep Agent ids to cascade-install.
+    Required imports of the parent Agent always cascade; optional imports
+    install only when their id appears here. Pass [] (or omit) to skip
+    all optional deps. v1 accepts ID or URN.
+    """
+    installOptional: [ID!]
+    name: String!
+
+    """
+    Provide to create an ORG-owned App (requires org ADMIN). OMIT to create a
+    USER-OWNED App owned by the caller — rooted on the caller's bare handle
+    (hrn:app:<handle>:<slug>, grammar v2 — no @ sigil), owner-only. Accepts the
+    org's ID or URN.
+    """
+    orgRef: ID
+
+    """
+    App-layer action-policy link (hrn:node:hadronmemory.com:specs:cor:acl:040:02, #510). Null or omitted = no restriction.
+    """
+    policy: JSON
+    role: AppMembershipRole @deprecated(reason: "Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.")
+    sessionTimeoutSeconds: Int
+    surfaces: [String!]
+    trainingMode: Boolean
+
+    """
+    #5203: the App's slug, when the caller chose one; a taken one is refused CONFLICT. Omitted: the slug is derived
+    from name and never refuses the create: it skips a reserved word and any taken slug, a deleted holder's included, and an address a URN alias still forwards (#5609),
+    as base, base-2, base-3 (an empty or blank name is BAD_USER_INPUT; a name that yields no slug uses the base untitled).
+    """
+    urn: String
+  ): CreateAppWithGrantReportPayload!
   createAssetReferenceNode(input: CreateAssetReferenceNodeInput!): Node!
 
   """
@@ -12077,6 +12178,9 @@ type Mutation {
   """
   publishAgentImport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): AgentImport!
 
+  """Publish an import and report visible install grant requests (#5525)."""
+  publishAgentImportWithGrantReport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): PublishAgentImportWithGrantReportPayload!
+
   """
   Publish a revision and pin the Agent to it.
   
@@ -13072,7 +13176,7 @@ type Mutation {
   setOrgBootPromptSigning(orgRef: ID!, previewToken: String, required: Boolean!): OrgBootPromptSigning!
 
   """
-  Set an owner's limits (hadron-server issue 5009). PLATFORM ADMIN ONLY. Returns the owner's limits after the change.
+  Set an owner's limits (hadron-server issue 5009). PLATFORM ADMIN, or the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114). Returns the owner's limits after the change.
   """
   setOwnerLimits(input: SetOwnerLimitsInput!): [OwnerLimitUsage!]!
 
@@ -13360,9 +13464,11 @@ type Mutation {
 
   """
   #1747 — subscribe a worker to a ticker (hrn:node:hadronmemory.com:specs:cor:agt:080:20, :25). Its holder and whoever manages
-  the App, to any ticker; the worker itself only at or slower than the App self-subscription cadence
-  (SUBSCRIBE_CADENCE_NEEDS_HOLDER); a worker holding the may-subscribe-workers grant, with a person
-  behind the call, for OTHER workers only. Idempotent for a live subscription. A grant use is announced
+  the App, to any ticker; the worker itself, to any ticker of its own App with no cadence limit (#5899: the App's
+  wake-rate ceiling and daily budget are the brake; a worker nobody holds is still subscribed only by a manager or the grant);
+  a worker holding the may-subscribe-workers grant, with a person
+  behind the call, for OTHER workers only. Idempotent for a live subscription.
+  #5899: a successful subscribe also clears the worker's opt-out from the ticker (exclusion null; the ended opt-out stays as history). A grant use is announced
   to the team chat, best-effort: announcement says POSTED or FAILED, and the subscription stands either way.
   #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
   #4234: a worker of a SHORT_LIVED Agent is refused TICKER_ON_SHORT_LIVED, after authorization and before anything is
@@ -13472,7 +13578,14 @@ type Mutation {
   unlockNodeRoleRule(expectedRevision: Int, ref: ID!): NodeRoleRulePayload!
 
   """
-  #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always. #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
+  #1747 — end a worker subscription. The same callers as subscribeWorker, and the worker itself, always.
+  #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker ending its OWN subscription also opts itself out of the ticker
+  (the result names the exclusion), whether the subscription was its own row, its role Agent's list (the call needs no individual row then;
+  it is refused SUBSCRIPTION_NOT_FOUND only when neither the worker nor the list subscribes it) or both. The opt-out suppresses
+  both sources for that worker alone, in its own App, and survives a list refresh and a session restart; subscribing again
+  clears it. A holder, a manager or the grant ending a worker's subscription ends that row only and makes no opt-out.
+  Ending again is answered with the same subscription and changes nothing.
+  #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
   """
   unsubscribeWorker(instruction: ActInstructionInput, tickerRef: String!, workerRef: String!): SubscribeResult!
 
@@ -16121,6 +16234,11 @@ type PublicResourceRefsPage {
   total: Int!
 }
 
+type PublishAgentImportWithGrantReportPayload {
+  agentImport: AgentImport!
+  grantRequests: InstallGrantRequestsReport!
+}
+
 """
 #3448 — readiness ignores opaque properties (hrn:node:hadronmemory.com:specs:cor:agt:050:28).
 """
@@ -18330,7 +18448,7 @@ type Query {
   organizations(filter: OrganizationFilter, limit: Int, offset: Int): OrganizationsPage!
 
   """
-  The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any.
+  The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any, and so does the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114, hrn:node:hadronmemory.com:specs:cor:acl:150:06).
   """
   ownerLimits(orgRef: String, userRef: ID): [OwnerLimitUsage!]!
 
@@ -18441,7 +18559,7 @@ type Query {
     askedByWorkerRef: ID
 
     """
-    #4428 — the question's effective assignee is this user (an account merged into theirs matches). #5280: a user id or hrn:user:<handle>; one that names nothing matches no question.
+    #4428 — the question's effective assignee is this user (an account merged into theirs matches). #5280: a user id or hrn:user:<handle>; one that names nothing matches no question. #5887: a bare handle or any other non-user ref is URN_NOT_QUALIFIED.
     """
     assigneeRef: ID
     authorizes: Boolean
@@ -18505,7 +18623,7 @@ type Query {
   registerRoleCandidates(appRef: ID!, code: String!, limit: Int = 20, offset: Int = 0): RegisterRoleCandidatePage!
 
   """
-  Experimental: the routed pick for a register code: the named worker, else one role holder (matcher least-recently-assigned), else one coordinator-role holder, else the App's managers (shown only to a manager). Empty when nothing matches. Never assigns or delivers.
+  Experimental: the routed pick for a register code: the named worker, else one role holder (matcher least-recently-assigned), else one worker whose role Agent subscribes to the code (least-recently-assigned), else the App's managers (shown only to a manager). Empty when nothing matches. Never assigns or delivers.
   """
   registerRolePick(appRef: ID!, code: String!, workerRef: ID): RegisterRolePick!
 
@@ -22893,7 +23011,16 @@ type SubscribeResult {
   Set only when the call used the grant: whether the team-chat post went out.
   """
   announcement: GrantAnnouncement
-  subscription: TickerSubscription!
+
+  """
+  #5899 (hrn:node:hadronmemory.com:specs:cor:agt:080:20): the worker's live opt-out from this ticker after a self-end; null after any subscribe and after another caller's end.
+  """
+  exclusion: WorkerTickerExclusion
+
+  """
+  The individual subscription the call returned. Null only when a worker ended its OWN role-list-only subscription (or repeated that end): no individual row exists then, and none is invented (#5899).
+  """
+  subscription: TickerSubscription
 }
 
 enum SubscriptionType {
@@ -25630,6 +25757,18 @@ enum WorkerTerminalState {
   dark
   idle
   locked
+}
+
+"""
+#5899 — a worker's own opt-out from a ticker. An ended one stays as history.
+"""
+type WorkerTickerExclusion {
+  createdAt: DateTime!
+  endedAt: DateTime
+  endedReason: String
+  id: ID!
+  ticker: Ticker!
+  worker: Worker!
 }
 
 """
