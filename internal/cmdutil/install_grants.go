@@ -15,8 +15,9 @@ import (
 // loses the Agent's requested capabilities — the report is why both
 // installAgentIntoApp call sites (`app agent add` and `agent create
 // --install-into`) render it, and why the OTHER install paths (createApp,
-// imports; hadron-server#5525) deliberately print nothing about grants: no
-// output there may suggest a missing report means "no requests".
+// imports; hadron-server#5525) printed nothing about grants until cli#3645:
+// they now use the successor mutations (grant_report.go), and no output there
+// may suggest a missing or empty report means "no requests".
 
 // installGrantReport aliases the generated report type (the name genqlient
 // composes is unusable at call sites).
@@ -27,6 +28,9 @@ type installGrantReport = gen.InstallAgentIntoAppInstallAgentIntoAppInstallAgent
 type InstallGrantWrittenDTO struct {
 	GrantID       string `json:"grantId"`
 	RequestNodeID string `json:"requestNodeId"`
+	// AppID is the App the request was evaluated in; set by the successor
+	// mutations' reports (cli#3645), absent from the install path's.
+	AppID string `json:"appId,omitempty"`
 }
 
 // InstallGrantSkippedDTO is one request that got no grant, and why: the
@@ -34,6 +38,7 @@ type InstallGrantWrittenDTO struct {
 type InstallGrantSkippedDTO struct {
 	Reason        string `json:"reason"`
 	RequestNodeID string `json:"requestNodeId"`
+	AppID         string `json:"appId,omitempty"`
 }
 
 // InstallGrantRequestsDTO is the stable --json shape of the report: three

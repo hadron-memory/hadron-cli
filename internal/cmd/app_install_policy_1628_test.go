@@ -43,7 +43,9 @@ func TestAppInstallPolicyFileSendsThePolicy1628(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &dto); err != nil {
 		t.Fatal(err)
 	}
-	wantReceipt := map[string]any{"id": "capp1", "urn": "hrn:app:acme.com:support", "name": "Support", "appType": "AGENT", "agentId": "a1", "memberCount": float64(1), "createdAt": "2026-01-01T00:00:00Z"}
+	wantReceipt := map[string]any{"id": "capp1", "urn": "hrn:app:acme.com:support", "name": "Support", "appType": "AGENT", "agentId": "a1", "memberCount": float64(1), "createdAt": "2026-01-01T00:00:00Z",
+		// cli#3645: the install's receipt carries the grant-request report beside the App.
+		"grantRequestsStatus": "reported", "grantRequests": map[string]any{"written": []any{}, "alreadyPending": []any{}, "skipped": []any{}}}
 	if !reflect.DeepEqual(dto, wantReceipt) {
 		t.Fatalf("receipt = %v, want %v", dto, wantReceipt)
 	}
@@ -54,7 +56,8 @@ func installServer1628(t *testing.T, createApp string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"data":{"createApp":` + createApp + `}}`))
+		// Both payloads: the install calls the <op>WithGrantReport successor (cli#3645).
+		_, _ = w.Write([]byte(`{"data":{"createApp":` + createApp + `,"createAppWithGrantReport":{"app":` + createApp + `,"grantRequests":{"written":[],"alreadyPending":[],"skipped":[]}}}}`))
 	}))
 	t.Cleanup(srv.Close)
 	return srv

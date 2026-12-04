@@ -39310,6 +39310,350 @@ func (v *CloneAgentTaskInput) GetTags() json.RawMessage { return v.Tags }
 // GetTitle returns CloneAgentTaskInput.Title, and is useful for accessing the field via an interface.
 func (v *CloneAgentTaskInput) GetTitle() *string { return v.Title }
 
+// CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload includes the requested fields of the GraphQL type CloneAgentWithGrantReportPayload.
+type CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload struct {
+	Agent         *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent                                   `json:"agent"`
+	GrantRequests *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
+}
+
+// GetAgent returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload.Agent, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload) GetAgent() *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent {
+	return v.Agent
+}
+
+// GetGrantRequests returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload) GetGrantRequests() *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
+}
+
+// CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent includes the requested fields of the GraphQL type Agent.
+// The GraphQL type's documentation follows.
+//
+// The reusable definition a Builder creates and the marketplace can list.
+// Agents are installed into runtime Apps through the AppAgent N:M join: an App
+// may install many Agents, and an Agent may be installed in many Apps. The App,
+// not the Agent, is the org- or user-owned caller identity and deployment.
+type CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent struct {
+	AgentFields `json:"-"`
+}
+
+// GetId returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Id, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetId() string {
+	return v.AgentFields.Id
+}
+
+// GetUrn returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Urn, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetUrn() string {
+	return v.AgentFields.Urn
+}
+
+// GetName returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Name, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetName() string {
+	return v.AgentFields.Name
+}
+
+// GetDescription returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Description, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetDescription() *string {
+	return v.AgentFields.Description
+}
+
+// GetType returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Type, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetType() AgentType {
+	return v.AgentFields.Type
+}
+
+// GetVisibility returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Visibility, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetVisibility() AgentVisibility {
+	return v.AgentFields.Visibility
+}
+
+// GetOrganizationId returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.OrganizationId, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetOrganizationId() *string {
+	return v.AgentFields.OrganizationId
+}
+
+// GetSurfaces returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.Surfaces, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetSurfaces() []string {
+	return v.AgentFields.Surfaces
+}
+
+// GetSystemMemoryId returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.SystemMemoryId, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetSystemMemoryId() *string {
+	return v.AgentFields.SystemMemoryId
+}
+
+// GetTasksIndexRef returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.TasksIndexRef, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetTasksIndexRef() *string {
+	return v.AgentFields.TasksIndexRef
+}
+
+// GetProcessesIndexRef returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.ProcessesIndexRef, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetProcessesIndexRef() *string {
+	return v.AgentFields.ProcessesIndexRef
+}
+
+// GetExtendsAgentId returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.ExtendsAgentId, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetExtendsAgentId() *string {
+	return v.AgentFields.ExtendsAgentId
+}
+
+// GetBootPromptRef returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.BootPromptRef, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetBootPromptRef() *string {
+	return v.AgentFields.BootPromptRef
+}
+
+// GetBootPromptTargetDeleted returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.BootPromptTargetDeleted, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetBootPromptTargetDeleted() *bool {
+	return v.AgentFields.BootPromptTargetDeleted
+}
+
+// GetAiProvider returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.AiProvider, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetAiProvider() *string {
+	return v.AgentFields.AiProvider
+}
+
+// GetAiModel returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.AiModel, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetAiModel() *string {
+	return v.AgentFields.AiModel
+}
+
+// GetHasAiApiKey returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.HasAiApiKey, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetHasAiApiKey() bool {
+	return v.AgentFields.HasAiApiKey
+}
+
+// GetPersonaRole returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.PersonaRole, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetPersonaRole() *string {
+	return v.AgentFields.PersonaRole
+}
+
+// GetUsesTasks returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.UsesTasks, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetUsesTasks() bool {
+	return v.AgentFields.UsesTasks
+}
+
+// GetResetContextAfterTask returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.ResetContextAfterTask, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetResetContextAfterTask() bool {
+	return v.AgentFields.ResetContextAfterTask
+}
+
+// GetListedOnMarketplace returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.ListedOnMarketplace, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetListedOnMarketplace() bool {
+	return v.AgentFields.ListedOnMarketplace
+}
+
+// GetRegisterDefaults returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.RegisterDefaults, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetRegisterDefaults() *AgentFieldsRegisterDefaults {
+	return v.AgentFields.RegisterDefaults
+}
+
+// GetInstallationPolicy returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.InstallationPolicy, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetInstallationPolicy() *AgentFieldsInstallationPolicy {
+	return v.AgentFields.InstallationPolicy
+}
+
+// GetCreatedAt returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent.CreatedAt, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) GetCreatedAt() string {
+	return v.AgentFields.CreatedAt
+}
+
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent struct {
+	Id string `json:"id"`
+
+	Urn string `json:"urn"`
+
+	Name string `json:"name"`
+
+	Description *string `json:"description"`
+
+	Type AgentType `json:"type"`
+
+	Visibility AgentVisibility `json:"visibility"`
+
+	OrganizationId *string `json:"organizationId"`
+
+	Surfaces []string `json:"surfaces"`
+
+	SystemMemoryId *string `json:"systemMemoryId"`
+
+	TasksIndexRef *string `json:"tasksIndexRef"`
+
+	ProcessesIndexRef *string `json:"processesIndexRef"`
+
+	ExtendsAgentId *string `json:"extendsAgentId"`
+
+	BootPromptRef *string `json:"bootPromptRef"`
+
+	BootPromptTargetDeleted *bool `json:"bootPromptTargetDeleted"`
+
+	AiProvider *string `json:"aiProvider"`
+
+	AiModel *string `json:"aiModel"`
+
+	HasAiApiKey bool `json:"hasAiApiKey"`
+
+	PersonaRole *string `json:"personaRole"`
+
+	UsesTasks bool `json:"usesTasks"`
+
+	ResetContextAfterTask bool `json:"resetContextAfterTask"`
+
+	ListedOnMarketplace bool `json:"listedOnMarketplace"`
+
+	RegisterDefaults *AgentFieldsRegisterDefaults `json:"registerDefaults"`
+
+	InstallationPolicy *AgentFieldsInstallationPolicy `json:"installationPolicy"`
+
+	CreatedAt string `json:"createdAt"`
+}
+
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent) __premarshalJSON() (*__premarshalCloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent, error) {
+	var retval __premarshalCloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadAgent
+
+	retval.Id = v.AgentFields.Id
+	retval.Urn = v.AgentFields.Urn
+	retval.Name = v.AgentFields.Name
+	retval.Description = v.AgentFields.Description
+	retval.Type = v.AgentFields.Type
+	retval.Visibility = v.AgentFields.Visibility
+	retval.OrganizationId = v.AgentFields.OrganizationId
+	retval.Surfaces = v.AgentFields.Surfaces
+	retval.SystemMemoryId = v.AgentFields.SystemMemoryId
+	retval.TasksIndexRef = v.AgentFields.TasksIndexRef
+	retval.ProcessesIndexRef = v.AgentFields.ProcessesIndexRef
+	retval.ExtendsAgentId = v.AgentFields.ExtendsAgentId
+	retval.BootPromptRef = v.AgentFields.BootPromptRef
+	retval.BootPromptTargetDeleted = v.AgentFields.BootPromptTargetDeleted
+	retval.AiProvider = v.AgentFields.AiProvider
+	retval.AiModel = v.AgentFields.AiModel
+	retval.HasAiApiKey = v.AgentFields.HasAiApiKey
+	retval.PersonaRole = v.AgentFields.PersonaRole
+	retval.UsesTasks = v.AgentFields.UsesTasks
+	retval.ResetContextAfterTask = v.AgentFields.ResetContextAfterTask
+	retval.ListedOnMarketplace = v.AgentFields.ListedOnMarketplace
+	retval.RegisterDefaults = v.AgentFields.RegisterDefaults
+	retval.InstallationPolicy = v.AgentFields.InstallationPolicy
+	retval.CreatedAt = v.AgentFields.CreatedAt
+	return &retval, nil
+}
+
+// CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	GrantReportFields `json:"-"`
+}
+
+// GetWritten returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.GrantReportFields.Written
+}
+
+// GetAlreadyPending returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.GrantReportFields.AlreadyPending
+}
+
+// GetSkipped returns CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.GrantReportFields.Skipped
+}
+
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.GrantReportFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written []*GrantReportFieldsWrittenInstallGrantWritten `json:"written"`
+
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+
+	Skipped []*GrantReportFieldsSkippedInstallGrantSkipped `json:"skipped"`
+}
+
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) __premarshalJSON() (*__premarshalCloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport, error) {
+	var retval __premarshalCloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+
+	retval.Written = v.GrantReportFields.Written
+	retval.AlreadyPending = v.GrantReportFields.AlreadyPending
+	retval.Skipped = v.GrantReportFields.Skipped
+	return &retval, nil
+}
+
+// CloneAgentWithGrantReportResponse is returned by CloneAgentWithGrantReport on success.
+type CloneAgentWithGrantReportResponse struct {
+	// Clone an Agent and report visible install grant requests (#5525).
+	CloneAgentWithGrantReport *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload `json:"cloneAgentWithGrantReport"`
+}
+
+// GetCloneAgentWithGrantReport returns CloneAgentWithGrantReportResponse.CloneAgentWithGrantReport, and is useful for accessing the field via an interface.
+func (v *CloneAgentWithGrantReportResponse) GetCloneAgentWithGrantReport() *CloneAgentWithGrantReportCloneAgentWithGrantReportCloneAgentWithGrantReportPayload {
+	return v.CloneAgentWithGrantReport
+}
+
 // CloneMemoryCloneMemory includes the requested fields of the GraphQL type Memory.
 // The GraphQL type's documentation follows.
 //
@@ -46033,6 +46377,183 @@ func (v *CreateAppSettingsPolicyResponse) GetCreateApp() *CreateAppSettingsPolic
 	return v.CreateApp
 }
 
+// CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload includes the requested fields of the GraphQL type CreateAppWithGrantReportPayload.
+type CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload struct {
+	App           *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp                                     `json:"app"`
+	GrantRequests *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
+}
+
+// GetApp returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload.App, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload) GetApp() *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp {
+	return v.App
+}
+
+// GetGrantRequests returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload) GetGrantRequests() *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
+}
+
+// CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp includes the requested fields of the GraphQL type App.
+// The GraphQL type's documentation follows.
+//
+// A runtime caller identity owned by exactly one Organization or User. It owns
+// long-lived App Keys and installs Agents through the AppAgent N:M join: one
+// App may install many Agents, and one Agent may be installed in many Apps.
+// The singular agentId / agent fields below are soft-deprecated convenience
+// reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
+type CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp struct {
+	Id      string  `json:"id"`
+	Urn     string  `json:"urn"`
+	Name    string  `json:"name"`
+	AppType AppType `json:"appType"`
+	// SOFT-DEPRECATED convenience read: the FIRST installed Agent. An App
+	// installs MANY Agents through the `AppAgent` join (023-app-shape Phase 2b,
+	// which DROPPED the direct FK that 008-agent-installation had introduced) —
+	// see `appAgents` below for the real cardinality. Kept so single-Agent
+	// clients keep working; do not build new multi-Agent logic on it.
+	//
+	// `agentId` and `agent` name the PRIMARY install's Agent and answer as that
+	// Agent's own read does: both are null when the caller may not read it, even
+	// when a later install is readable. Null is not proof that nothing is
+	// installed; `appAgents` lists every install, an entry whose `agent` is null
+	// being an installed Agent withheld from this caller.
+	//
+	// null can also mean WITHHELD from this caller (#2089): an impersonated caller, or a
+	// caller who reaches the App only by another route. A current owner-role member of a
+	// user-owned App reads them as the owning user does (ruling 0260, #3765).
+	AgentId *string `json:"agentId"`
+	// Member count. null means WITHHELD from this caller (#2089), never zero; the real count (a real 0 included) for callers who may see the roster, a current owner-role member of a user-owned App among them (ruling 0260, #3765).
+	MemberCount *int   `json:"memberCount"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// GetId returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Id, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetId() string {
+	return v.Id
+}
+
+// GetUrn returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Urn, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetUrn() string {
+	return v.Urn
+}
+
+// GetName returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Name, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetName() string {
+	return v.Name
+}
+
+// GetAppType returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.AppType, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetAppType() AppType {
+	return v.AppType
+}
+
+// GetAgentId returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.AgentId, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetAgentId() *string {
+	return v.AgentId
+}
+
+// GetMemberCount returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.MemberCount, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetMemberCount() *int {
+	return v.MemberCount
+}
+
+// GetCreatedAt returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.CreatedAt, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	GrantReportFields `json:"-"`
+}
+
+// GetWritten returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.GrantReportFields.Written
+}
+
+// GetAlreadyPending returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.GrantReportFields.AlreadyPending
+}
+
+// GetSkipped returns CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.GrantReportFields.Skipped
+}
+
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.GrantReportFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written []*GrantReportFieldsWrittenInstallGrantWritten `json:"written"`
+
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+
+	Skipped []*GrantReportFieldsSkippedInstallGrantSkipped `json:"skipped"`
+}
+
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) __premarshalJSON() (*__premarshalCreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport, error) {
+	var retval __premarshalCreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+
+	retval.Written = v.GrantReportFields.Written
+	retval.AlreadyPending = v.GrantReportFields.AlreadyPending
+	retval.Skipped = v.GrantReportFields.Skipped
+	return &retval, nil
+}
+
+// CreateAppSettingsPolicyWithGrantReportResponse is returned by CreateAppSettingsPolicyWithGrantReport on success.
+type CreateAppSettingsPolicyWithGrantReportResponse struct {
+	// Create an App and return the grant requests visible to its caller (#5525).
+	CreateAppWithGrantReport *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload `json:"createAppWithGrantReport"`
+}
+
+// GetCreateAppWithGrantReport returns CreateAppSettingsPolicyWithGrantReportResponse.CreateAppWithGrantReport, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsPolicyWithGrantReportResponse) GetCreateAppWithGrantReport() *CreateAppSettingsPolicyWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload {
+	return v.CreateAppWithGrantReport
+}
+
 // CreateAppSettingsResponse is returned by CreateAppSettings on success.
 type CreateAppSettingsResponse struct {
 	// Create an App and install its initial Agent. With orgRef, the App is owned
@@ -46057,6 +46578,183 @@ type CreateAppSettingsResponse struct {
 
 // GetCreateApp returns CreateAppSettingsResponse.CreateApp, and is useful for accessing the field via an interface.
 func (v *CreateAppSettingsResponse) GetCreateApp() *CreateAppSettingsCreateApp { return v.CreateApp }
+
+// CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload includes the requested fields of the GraphQL type CreateAppWithGrantReportPayload.
+type CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload struct {
+	App           *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp                                     `json:"app"`
+	GrantRequests *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
+}
+
+// GetApp returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload.App, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload) GetApp() *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp {
+	return v.App
+}
+
+// GetGrantRequests returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload) GetGrantRequests() *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
+}
+
+// CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp includes the requested fields of the GraphQL type App.
+// The GraphQL type's documentation follows.
+//
+// A runtime caller identity owned by exactly one Organization or User. It owns
+// long-lived App Keys and installs Agents through the AppAgent N:M join: one
+// App may install many Agents, and one Agent may be installed in many Apps.
+// The singular agentId / agent fields below are soft-deprecated convenience
+// reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
+type CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp struct {
+	Id      string  `json:"id"`
+	Urn     string  `json:"urn"`
+	Name    string  `json:"name"`
+	AppType AppType `json:"appType"`
+	// SOFT-DEPRECATED convenience read: the FIRST installed Agent. An App
+	// installs MANY Agents through the `AppAgent` join (023-app-shape Phase 2b,
+	// which DROPPED the direct FK that 008-agent-installation had introduced) —
+	// see `appAgents` below for the real cardinality. Kept so single-Agent
+	// clients keep working; do not build new multi-Agent logic on it.
+	//
+	// `agentId` and `agent` name the PRIMARY install's Agent and answer as that
+	// Agent's own read does: both are null when the caller may not read it, even
+	// when a later install is readable. Null is not proof that nothing is
+	// installed; `appAgents` lists every install, an entry whose `agent` is null
+	// being an installed Agent withheld from this caller.
+	//
+	// null can also mean WITHHELD from this caller (#2089): an impersonated caller, or a
+	// caller who reaches the App only by another route. A current owner-role member of a
+	// user-owned App reads them as the owning user does (ruling 0260, #3765).
+	AgentId *string `json:"agentId"`
+	// Member count. null means WITHHELD from this caller (#2089), never zero; the real count (a real 0 included) for callers who may see the roster, a current owner-role member of a user-owned App among them (ruling 0260, #3765).
+	MemberCount *int   `json:"memberCount"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// GetId returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Id, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetId() string {
+	return v.Id
+}
+
+// GetUrn returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Urn, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetUrn() string {
+	return v.Urn
+}
+
+// GetName returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Name, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetName() string {
+	return v.Name
+}
+
+// GetAppType returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.AppType, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetAppType() AppType {
+	return v.AppType
+}
+
+// GetAgentId returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.AgentId, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetAgentId() *string {
+	return v.AgentId
+}
+
+// GetMemberCount returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.MemberCount, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetMemberCount() *int {
+	return v.MemberCount
+}
+
+// GetCreatedAt returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.CreatedAt, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	GrantReportFields `json:"-"`
+}
+
+// GetWritten returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.GrantReportFields.Written
+}
+
+// GetAlreadyPending returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.GrantReportFields.AlreadyPending
+}
+
+// GetSkipped returns CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.GrantReportFields.Skipped
+}
+
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.GrantReportFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written []*GrantReportFieldsWrittenInstallGrantWritten `json:"written"`
+
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+
+	Skipped []*GrantReportFieldsSkippedInstallGrantSkipped `json:"skipped"`
+}
+
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) __premarshalJSON() (*__premarshalCreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport, error) {
+	var retval __premarshalCreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+
+	retval.Written = v.GrantReportFields.Written
+	retval.AlreadyPending = v.GrantReportFields.AlreadyPending
+	retval.Skipped = v.GrantReportFields.Skipped
+	return &retval, nil
+}
+
+// CreateAppSettingsWithGrantReportResponse is returned by CreateAppSettingsWithGrantReport on success.
+type CreateAppSettingsWithGrantReportResponse struct {
+	// Create an App and return the grant requests visible to its caller (#5525).
+	CreateAppWithGrantReport *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload `json:"createAppWithGrantReport"`
+}
+
+// GetCreateAppWithGrantReport returns CreateAppSettingsWithGrantReportResponse.CreateAppWithGrantReport, and is useful for accessing the field via an interface.
+func (v *CreateAppSettingsWithGrantReportResponse) GetCreateAppWithGrantReport() *CreateAppSettingsWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload {
+	return v.CreateAppWithGrantReport
+}
 
 // CreateAppUserCreateAppUser includes the requested fields of the GraphQL type User.
 type CreateAppUserCreateAppUser struct {
@@ -46098,6 +46796,183 @@ type CreateAppUserResponse struct {
 // GetCreateAppUser returns CreateAppUserResponse.CreateAppUser, and is useful for accessing the field via an interface.
 func (v *CreateAppUserResponse) GetCreateAppUser() *CreateAppUserCreateAppUser {
 	return v.CreateAppUser
+}
+
+// CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload includes the requested fields of the GraphQL type CreateAppWithGrantReportPayload.
+type CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload struct {
+	App           *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp                                     `json:"app"`
+	GrantRequests *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
+}
+
+// GetApp returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload.App, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload) GetApp() *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp {
+	return v.App
+}
+
+// GetGrantRequests returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload) GetGrantRequests() *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
+}
+
+// CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp includes the requested fields of the GraphQL type App.
+// The GraphQL type's documentation follows.
+//
+// A runtime caller identity owned by exactly one Organization or User. It owns
+// long-lived App Keys and installs Agents through the AppAgent N:M join: one
+// App may install many Agents, and one Agent may be installed in many Apps.
+// The singular agentId / agent fields below are soft-deprecated convenience
+// reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
+type CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp struct {
+	Id      string  `json:"id"`
+	Urn     string  `json:"urn"`
+	Name    string  `json:"name"`
+	AppType AppType `json:"appType"`
+	// SOFT-DEPRECATED convenience read: the FIRST installed Agent. An App
+	// installs MANY Agents through the `AppAgent` join (023-app-shape Phase 2b,
+	// which DROPPED the direct FK that 008-agent-installation had introduced) —
+	// see `appAgents` below for the real cardinality. Kept so single-Agent
+	// clients keep working; do not build new multi-Agent logic on it.
+	//
+	// `agentId` and `agent` name the PRIMARY install's Agent and answer as that
+	// Agent's own read does: both are null when the caller may not read it, even
+	// when a later install is readable. Null is not proof that nothing is
+	// installed; `appAgents` lists every install, an entry whose `agent` is null
+	// being an installed Agent withheld from this caller.
+	//
+	// null can also mean WITHHELD from this caller (#2089): an impersonated caller, or a
+	// caller who reaches the App only by another route. A current owner-role member of a
+	// user-owned App reads them as the owning user does (ruling 0260, #3765).
+	AgentId *string `json:"agentId"`
+	// Member count. null means WITHHELD from this caller (#2089), never zero; the real count (a real 0 included) for callers who may see the roster, a current owner-role member of a user-owned App among them (ruling 0260, #3765).
+	MemberCount *int   `json:"memberCount"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// GetId returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Id, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetId() string {
+	return v.Id
+}
+
+// GetUrn returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Urn, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetUrn() string {
+	return v.Urn
+}
+
+// GetName returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.Name, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetName() string {
+	return v.Name
+}
+
+// GetAppType returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.AppType, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetAppType() AppType {
+	return v.AppType
+}
+
+// GetAgentId returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.AgentId, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetAgentId() *string {
+	return v.AgentId
+}
+
+// GetMemberCount returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.MemberCount, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetMemberCount() *int {
+	return v.MemberCount
+}
+
+// GetCreatedAt returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp.CreatedAt, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadApp) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	GrantReportFields `json:"-"`
+}
+
+// GetWritten returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.GrantReportFields.Written
+}
+
+// GetAlreadyPending returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.GrantReportFields.AlreadyPending
+}
+
+// GetSkipped returns CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.GrantReportFields.Skipped
+}
+
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.GrantReportFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalCreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written []*GrantReportFieldsWrittenInstallGrantWritten `json:"written"`
+
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+
+	Skipped []*GrantReportFieldsSkippedInstallGrantSkipped `json:"skipped"`
+}
+
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) __premarshalJSON() (*__premarshalCreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport, error) {
+	var retval __premarshalCreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+
+	retval.Written = v.GrantReportFields.Written
+	retval.AlreadyPending = v.GrantReportFields.AlreadyPending
+	retval.Skipped = v.GrantReportFields.Skipped
+	return &retval, nil
+}
+
+// CreateAppWithGrantReportResponse is returned by CreateAppWithGrantReport on success.
+type CreateAppWithGrantReportResponse struct {
+	// Create an App and return the grant requests visible to its caller (#5525).
+	CreateAppWithGrantReport *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload `json:"createAppWithGrantReport"`
+}
+
+// GetCreateAppWithGrantReport returns CreateAppWithGrantReportResponse.CreateAppWithGrantReport, and is useful for accessing the field via an interface.
+func (v *CreateAppWithGrantReportResponse) GetCreateAppWithGrantReport() *CreateAppWithGrantReportCreateAppWithGrantReportCreateAppWithGrantReportPayload {
+	return v.CreateAppWithGrantReport
 }
 
 // CreateAssetReferenceNodeCreateAssetReferenceNode includes the requested fields of the GraphQL type Node.
@@ -64468,6 +65343,101 @@ func (v *GrantManagerFields) GetAllows() bool { return v.Allows }
 
 // GetState returns GrantManagerFields.State, and is useful for accessing the field via an interface.
 func (v *GrantManagerFields) GetState() GrantState { return v.State }
+
+// cli#3645 (hadron-server#5525, merged as #6037): the grant-request report the
+// successor mutations (`<op>WithGrantReport`) return beside the entity they
+// wrote. One fragment so every successor shares ONE generated report type.
+// appId is the App in which the request was evaluated. The report covers only
+// Apps the caller manages (cor:acl:140:01), so an empty report is never proof
+// that nothing was written.
+type GrantReportFields struct {
+	Written        []*GrantReportFieldsWrittenInstallGrantWritten        `json:"written"`
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+	Skipped        []*GrantReportFieldsSkippedInstallGrantSkipped        `json:"skipped"`
+}
+
+// GetWritten returns GrantReportFields.Written, and is useful for accessing the field via an interface.
+func (v *GrantReportFields) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.Written
+}
+
+// GetAlreadyPending returns GrantReportFields.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *GrantReportFields) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.AlreadyPending
+}
+
+// GetSkipped returns GrantReportFields.Skipped, and is useful for accessing the field via an interface.
+func (v *GrantReportFields) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.Skipped
+}
+
+// GrantReportFieldsAlreadyPendingInstallGrantWritten includes the requested fields of the GraphQL type InstallGrantWritten.
+// The GraphQL type's documentation follows.
+//
+// A request node and the pending grant it produced (or found already pending).
+type GrantReportFieldsAlreadyPendingInstallGrantWritten struct {
+	GrantId       string `json:"grantId"`
+	RequestNodeId string `json:"requestNodeId"`
+	// The App in which this request was evaluated.
+	AppId string `json:"appId"`
+}
+
+// GetGrantId returns GrantReportFieldsAlreadyPendingInstallGrantWritten.GrantId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsAlreadyPendingInstallGrantWritten) GetGrantId() string { return v.GrantId }
+
+// GetRequestNodeId returns GrantReportFieldsAlreadyPendingInstallGrantWritten.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsAlreadyPendingInstallGrantWritten) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// GetAppId returns GrantReportFieldsAlreadyPendingInstallGrantWritten.AppId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsAlreadyPendingInstallGrantWritten) GetAppId() string { return v.AppId }
+
+// GrantReportFieldsSkippedInstallGrantSkipped includes the requested fields of the GraphQL type InstallGrantSkipped.
+// The GraphQL type's documentation follows.
+//
+// A request that got no grant, and why. The request node stays as it was.
+type GrantReportFieldsSkippedInstallGrantSkipped struct {
+	Reason        InstallGrantSkipReason `json:"reason"`
+	RequestNodeId string                 `json:"requestNodeId"`
+	// The App in which this request was evaluated.
+	AppId string `json:"appId"`
+}
+
+// GetReason returns GrantReportFieldsSkippedInstallGrantSkipped.Reason, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsSkippedInstallGrantSkipped) GetReason() InstallGrantSkipReason {
+	return v.Reason
+}
+
+// GetRequestNodeId returns GrantReportFieldsSkippedInstallGrantSkipped.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsSkippedInstallGrantSkipped) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// GetAppId returns GrantReportFieldsSkippedInstallGrantSkipped.AppId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsSkippedInstallGrantSkipped) GetAppId() string { return v.AppId }
+
+// GrantReportFieldsWrittenInstallGrantWritten includes the requested fields of the GraphQL type InstallGrantWritten.
+// The GraphQL type's documentation follows.
+//
+// A request node and the pending grant it produced (or found already pending).
+type GrantReportFieldsWrittenInstallGrantWritten struct {
+	GrantId       string `json:"grantId"`
+	RequestNodeId string `json:"requestNodeId"`
+	// The App in which this request was evaluated.
+	AppId string `json:"appId"`
+}
+
+// GetGrantId returns GrantReportFieldsWrittenInstallGrantWritten.GrantId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsWrittenInstallGrantWritten) GetGrantId() string { return v.GrantId }
+
+// GetRequestNodeId returns GrantReportFieldsWrittenInstallGrantWritten.RequestNodeId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsWrittenInstallGrantWritten) GetRequestNodeId() string {
+	return v.RequestNodeId
+}
+
+// GetAppId returns GrantReportFieldsWrittenInstallGrantWritten.AppId, and is useful for accessing the field via an interface.
+func (v *GrantReportFieldsWrittenInstallGrantWritten) GetAppId() string { return v.AppId }
 
 // #3649 slice D (hrn:node:hadronmemory.com:specs:cor:acl:140:07; hrn:node:hadronmemory.com:specs:cor:dmo:130:04 mirrored) — a grant signature's state, derived on every read and never stored. A record that does not verify is never a signature: it is counted in GrantSignatureStatus.integrityProblems instead. This is the signature's state, not the grant's: whether the grant allows anything is Grant.allows.
 type GrantSignatureState string
@@ -86086,6 +87056,144 @@ type PublishAgentImportResponse struct {
 // GetPublishAgentImport returns PublishAgentImportResponse.PublishAgentImport, and is useful for accessing the field via an interface.
 func (v *PublishAgentImportResponse) GetPublishAgentImport() *PublishAgentImportPublishAgentImport {
 	return v.PublishAgentImport
+}
+
+// PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload includes the requested fields of the GraphQL type PublishAgentImportWithGrantReportPayload.
+type PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload struct {
+	AgentImport   *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport                             `json:"agentImport"`
+	GrantRequests *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
+}
+
+// GetAgentImport returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload.AgentImport, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload) GetAgentImport() *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport {
+	return v.AgentImport
+}
+
+// GetGrantRequests returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload) GetGrantRequests() *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
+}
+
+// PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport includes the requested fields of the GraphQL type AgentImport.
+// The GraphQL type's documentation follows.
+//
+// 008-agent-installation: Agent dependency edge ("Suite imports Calendar").
+// v1 enforces 1-level imports only.
+type PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport struct {
+	ParentAgentId   string `json:"parentAgentId"`
+	ImportedAgentId string `json:"importedAgentId"`
+	Position        int    `json:"position"`
+	Required        bool   `json:"required"`
+	CreatedAt       string `json:"createdAt"`
+}
+
+// GetParentAgentId returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport.ParentAgentId, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport) GetParentAgentId() string {
+	return v.ParentAgentId
+}
+
+// GetImportedAgentId returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport.ImportedAgentId, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport) GetImportedAgentId() string {
+	return v.ImportedAgentId
+}
+
+// GetPosition returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport.Position, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport) GetPosition() int {
+	return v.Position
+}
+
+// GetRequired returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport.Required, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport) GetRequired() bool {
+	return v.Required
+}
+
+// GetCreatedAt returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport.CreatedAt, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadAgentImport) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	GrantReportFields `json:"-"`
+}
+
+// GetWritten returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.GrantReportFields.Written
+}
+
+// GetAlreadyPending returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.GrantReportFields.AlreadyPending
+}
+
+// GetSkipped returns PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.GrantReportFields.Skipped
+}
+
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.GrantReportFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written []*GrantReportFieldsWrittenInstallGrantWritten `json:"written"`
+
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+
+	Skipped []*GrantReportFieldsSkippedInstallGrantSkipped `json:"skipped"`
+}
+
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) __premarshalJSON() (*__premarshalPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport, error) {
+	var retval __premarshalPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+
+	retval.Written = v.GrantReportFields.Written
+	retval.AlreadyPending = v.GrantReportFields.AlreadyPending
+	retval.Skipped = v.GrantReportFields.Skipped
+	return &retval, nil
+}
+
+// PublishAgentImportWithGrantReportResponse is returned by PublishAgentImportWithGrantReport on success.
+type PublishAgentImportWithGrantReportResponse struct {
+	// Publish an import and report visible install grant requests (#5525).
+	PublishAgentImportWithGrantReport *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload `json:"publishAgentImportWithGrantReport"`
+}
+
+// GetPublishAgentImportWithGrantReport returns PublishAgentImportWithGrantReportResponse.PublishAgentImportWithGrantReport, and is useful for accessing the field via an interface.
+func (v *PublishAgentImportWithGrantReportResponse) GetPublishAgentImportWithGrantReport() *PublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPublishAgentImportWithGrantReportPayload {
+	return v.PublishAgentImportWithGrantReport
 }
 
 // PublishRevisionPublishRevisionRevisionResult includes the requested fields of the GraphQL type RevisionResult.
@@ -109189,6 +110297,157 @@ type SubscribeOrgToAgentResponse struct {
 // GetCreateAgentOrgGrant returns SubscribeOrgToAgentResponse.CreateAgentOrgGrant, and is useful for accessing the field via an interface.
 func (v *SubscribeOrgToAgentResponse) GetCreateAgentOrgGrant() *SubscribeOrgToAgentCreateAgentOrgGrant {
 	return v.CreateAgentOrgGrant
+}
+
+// SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload includes the requested fields of the GraphQL type CreateAgentOrgGrantWithGrantReportPayload.
+type SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload struct {
+	AgentOrgGrant *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant                           `json:"agentOrgGrant"`
+	GrantRequests *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport `json:"grantRequests"`
+}
+
+// GetAgentOrgGrant returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload.AgentOrgGrant, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload) GetAgentOrgGrant() *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant {
+	return v.AgentOrgGrant
+}
+
+// GetGrantRequests returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload.GrantRequests, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload) GetGrantRequests() *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport {
+	return v.GrantRequests
+}
+
+// SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant includes the requested fields of the GraphQL type AgentOrgGrant.
+// The GraphQL type's documentation follows.
+//
+// 008-agent-installation: Org↔Agent license. Authorizes (a) creating an App
+// in this Org that uses this Agent, and (b) bundling this Agent in an
+// AgentImport edge of an Agent the Org owns. Sibling to AgentSubscription.
+type SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant struct {
+	AgentId     string  `json:"agentId"`
+	OrgId       string  `json:"orgId"`
+	IsActive    bool    `json:"isActive"`
+	CreatedAt   string  `json:"createdAt"`
+	ActivatedAt *string `json:"activatedAt"`
+	ExpiresAt   *string `json:"expiresAt"`
+	RevokedAt   *string `json:"revokedAt"`
+}
+
+// GetAgentId returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.AgentId, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetAgentId() string {
+	return v.AgentId
+}
+
+// GetOrgId returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.OrgId, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetOrgId() string {
+	return v.OrgId
+}
+
+// GetIsActive returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.IsActive, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetIsActive() bool {
+	return v.IsActive
+}
+
+// GetCreatedAt returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.CreatedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetCreatedAt() string {
+	return v.CreatedAt
+}
+
+// GetActivatedAt returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.ActivatedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetActivatedAt() *string {
+	return v.ActivatedAt
+}
+
+// GetExpiresAt returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.ExpiresAt, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetExpiresAt() *string {
+	return v.ExpiresAt
+}
+
+// GetRevokedAt returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant.RevokedAt, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadAgentOrgGrant) GetRevokedAt() *string {
+	return v.RevokedAt
+}
+
+// SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport includes the requested fields of the GraphQL type InstallGrantRequestsReport.
+// The GraphQL type's documentation follows.
+//
+// The result of an install's grant requests (hrn:node:hadronmemory.com:specs:cor:acl:140:01). A request allows nothing; the grants written are pending and need a fresh signature.
+type SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	GrantReportFields `json:"-"`
+}
+
+// GetWritten returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Written, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetWritten() []*GrantReportFieldsWrittenInstallGrantWritten {
+	return v.GrantReportFields.Written
+}
+
+// GetAlreadyPending returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.AlreadyPending, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetAlreadyPending() []*GrantReportFieldsAlreadyPendingInstallGrantWritten {
+	return v.GrantReportFields.AlreadyPending
+}
+
+// GetSkipped returns SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport.Skipped, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) GetSkipped() []*GrantReportFieldsSkippedInstallGrantSkipped {
+	return v.GrantReportFields.Skipped
+}
+
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.GrantReportFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalSubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport struct {
+	Written []*GrantReportFieldsWrittenInstallGrantWritten `json:"written"`
+
+	AlreadyPending []*GrantReportFieldsAlreadyPendingInstallGrantWritten `json:"alreadyPending"`
+
+	Skipped []*GrantReportFieldsSkippedInstallGrantSkipped `json:"skipped"`
+}
+
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport) __premarshalJSON() (*__premarshalSubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport, error) {
+	var retval __premarshalSubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayloadGrantRequestsInstallGrantRequestsReport
+
+	retval.Written = v.GrantReportFields.Written
+	retval.AlreadyPending = v.GrantReportFields.AlreadyPending
+	retval.Skipped = v.GrantReportFields.Skipped
+	return &retval, nil
+}
+
+// SubscribeOrgToAgentWithGrantReportResponse is returned by SubscribeOrgToAgentWithGrantReport on success.
+type SubscribeOrgToAgentWithGrantReportResponse struct {
+	// Subscribe an organization and report visible install grant requests (#5525).
+	CreateAgentOrgGrantWithGrantReport *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload `json:"createAgentOrgGrantWithGrantReport"`
+}
+
+// GetCreateAgentOrgGrantWithGrantReport returns SubscribeOrgToAgentWithGrantReportResponse.CreateAgentOrgGrantWithGrantReport, and is useful for accessing the field via an interface.
+func (v *SubscribeOrgToAgentWithGrantReportResponse) GetCreateAgentOrgGrantWithGrantReport() *SubscribeOrgToAgentWithGrantReportCreateAgentOrgGrantWithGrantReportCreateAgentOrgGrantWithGrantReportPayload {
+	return v.CreateAgentOrgGrantWithGrantReport
 }
 
 // SubscribeTickerInstructedResponse is returned by SubscribeTickerInstructed on success.
@@ -145473,6 +146732,26 @@ func (v *__CloneAgentInput) GetName() *string { return v.Name }
 // GetSlug returns __CloneAgentInput.Slug, and is useful for accessing the field via an interface.
 func (v *__CloneAgentInput) GetSlug() *string { return v.Slug }
 
+// __CloneAgentWithGrantReportInput is used internally by genqlient
+type __CloneAgentWithGrantReportInput struct {
+	Source string  `json:"source"`
+	Target string  `json:"target"`
+	Name   *string `json:"name,omitempty"`
+	Slug   *string `json:"slug,omitempty"`
+}
+
+// GetSource returns __CloneAgentWithGrantReportInput.Source, and is useful for accessing the field via an interface.
+func (v *__CloneAgentWithGrantReportInput) GetSource() string { return v.Source }
+
+// GetTarget returns __CloneAgentWithGrantReportInput.Target, and is useful for accessing the field via an interface.
+func (v *__CloneAgentWithGrantReportInput) GetTarget() string { return v.Target }
+
+// GetName returns __CloneAgentWithGrantReportInput.Name, and is useful for accessing the field via an interface.
+func (v *__CloneAgentWithGrantReportInput) GetName() *string { return v.Name }
+
+// GetSlug returns __CloneAgentWithGrantReportInput.Slug, and is useful for accessing the field via an interface.
+func (v *__CloneAgentWithGrantReportInput) GetSlug() *string { return v.Slug }
+
 // __CloneMemoryInput is used internally by genqlient
 type __CloneMemoryInput struct {
 	Ref       string `json:"ref"`
@@ -146441,6 +147720,168 @@ func (v *__CreateAppSettingsPolicyInput) GetInstallOptional() json.RawMessage {
 // GetPolicy returns __CreateAppSettingsPolicyInput.Policy, and is useful for accessing the field via an interface.
 func (v *__CreateAppSettingsPolicyInput) GetPolicy() json.RawMessage { return v.Policy }
 
+// __CreateAppSettingsPolicyWithGrantReportInput is used internally by genqlient
+type __CreateAppSettingsPolicyWithGrantReportInput struct {
+	OrgRef                *string               `json:"orgRef,omitempty"`
+	AgentRef              string                `json:"agentRef"`
+	Name                  string                `json:"name"`
+	Urn                   *string               `json:"urn,omitempty"`
+	AppType               *AppType              `json:"appType,omitempty"`
+	Description           *string               `json:"description,omitempty"`
+	SessionTimeoutSeconds *int                  `json:"sessionTimeoutSeconds,omitempty"`
+	ExpiresAt             *string               `json:"expiresAt,omitempty"`
+	CreateUserPermission  *CreateUserPermission `json:"createUserPermission,omitempty"`
+	IdentifyUserMethod    *IdentifyUserMethod   `json:"identifyUserMethod,omitempty"`
+	AnonymousTtlDays      *int                  `json:"anonymousTtlDays,omitempty"`
+	TrainingMode          *bool                 `json:"trainingMode,omitempty"`
+	AgentTools            json.RawMessage       `json:"agentTools,omitempty"`
+	Surfaces              json.RawMessage       `json:"surfaces,omitempty"`
+	InstallOptional       json.RawMessage       `json:"installOptional,omitempty"`
+	Policy                json.RawMessage       `json:"policy,omitempty"`
+}
+
+// GetOrgRef returns __CreateAppSettingsPolicyWithGrantReportInput.OrgRef, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetOrgRef() *string { return v.OrgRef }
+
+// GetAgentRef returns __CreateAppSettingsPolicyWithGrantReportInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetAgentRef() string { return v.AgentRef }
+
+// GetName returns __CreateAppSettingsPolicyWithGrantReportInput.Name, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetName() string { return v.Name }
+
+// GetUrn returns __CreateAppSettingsPolicyWithGrantReportInput.Urn, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetUrn() *string { return v.Urn }
+
+// GetAppType returns __CreateAppSettingsPolicyWithGrantReportInput.AppType, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetAppType() *AppType { return v.AppType }
+
+// GetDescription returns __CreateAppSettingsPolicyWithGrantReportInput.Description, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetDescription() *string {
+	return v.Description
+}
+
+// GetSessionTimeoutSeconds returns __CreateAppSettingsPolicyWithGrantReportInput.SessionTimeoutSeconds, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetSessionTimeoutSeconds() *int {
+	return v.SessionTimeoutSeconds
+}
+
+// GetExpiresAt returns __CreateAppSettingsPolicyWithGrantReportInput.ExpiresAt, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetExpiresAt() *string { return v.ExpiresAt }
+
+// GetCreateUserPermission returns __CreateAppSettingsPolicyWithGrantReportInput.CreateUserPermission, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetCreateUserPermission() *CreateUserPermission {
+	return v.CreateUserPermission
+}
+
+// GetIdentifyUserMethod returns __CreateAppSettingsPolicyWithGrantReportInput.IdentifyUserMethod, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetIdentifyUserMethod() *IdentifyUserMethod {
+	return v.IdentifyUserMethod
+}
+
+// GetAnonymousTtlDays returns __CreateAppSettingsPolicyWithGrantReportInput.AnonymousTtlDays, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetAnonymousTtlDays() *int {
+	return v.AnonymousTtlDays
+}
+
+// GetTrainingMode returns __CreateAppSettingsPolicyWithGrantReportInput.TrainingMode, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetTrainingMode() *bool {
+	return v.TrainingMode
+}
+
+// GetAgentTools returns __CreateAppSettingsPolicyWithGrantReportInput.AgentTools, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetAgentTools() json.RawMessage {
+	return v.AgentTools
+}
+
+// GetSurfaces returns __CreateAppSettingsPolicyWithGrantReportInput.Surfaces, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetSurfaces() json.RawMessage {
+	return v.Surfaces
+}
+
+// GetInstallOptional returns __CreateAppSettingsPolicyWithGrantReportInput.InstallOptional, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetInstallOptional() json.RawMessage {
+	return v.InstallOptional
+}
+
+// GetPolicy returns __CreateAppSettingsPolicyWithGrantReportInput.Policy, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsPolicyWithGrantReportInput) GetPolicy() json.RawMessage { return v.Policy }
+
+// __CreateAppSettingsWithGrantReportInput is used internally by genqlient
+type __CreateAppSettingsWithGrantReportInput struct {
+	OrgRef                *string               `json:"orgRef,omitempty"`
+	AgentRef              string                `json:"agentRef"`
+	Name                  string                `json:"name"`
+	Urn                   *string               `json:"urn,omitempty"`
+	AppType               *AppType              `json:"appType,omitempty"`
+	Description           *string               `json:"description,omitempty"`
+	SessionTimeoutSeconds *int                  `json:"sessionTimeoutSeconds,omitempty"`
+	ExpiresAt             *string               `json:"expiresAt,omitempty"`
+	CreateUserPermission  *CreateUserPermission `json:"createUserPermission,omitempty"`
+	IdentifyUserMethod    *IdentifyUserMethod   `json:"identifyUserMethod,omitempty"`
+	AnonymousTtlDays      *int                  `json:"anonymousTtlDays,omitempty"`
+	TrainingMode          *bool                 `json:"trainingMode,omitempty"`
+	AgentTools            json.RawMessage       `json:"agentTools,omitempty"`
+	Surfaces              json.RawMessage       `json:"surfaces,omitempty"`
+	InstallOptional       json.RawMessage       `json:"installOptional,omitempty"`
+}
+
+// GetOrgRef returns __CreateAppSettingsWithGrantReportInput.OrgRef, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetOrgRef() *string { return v.OrgRef }
+
+// GetAgentRef returns __CreateAppSettingsWithGrantReportInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetAgentRef() string { return v.AgentRef }
+
+// GetName returns __CreateAppSettingsWithGrantReportInput.Name, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetName() string { return v.Name }
+
+// GetUrn returns __CreateAppSettingsWithGrantReportInput.Urn, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetUrn() *string { return v.Urn }
+
+// GetAppType returns __CreateAppSettingsWithGrantReportInput.AppType, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetAppType() *AppType { return v.AppType }
+
+// GetDescription returns __CreateAppSettingsWithGrantReportInput.Description, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetDescription() *string { return v.Description }
+
+// GetSessionTimeoutSeconds returns __CreateAppSettingsWithGrantReportInput.SessionTimeoutSeconds, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetSessionTimeoutSeconds() *int {
+	return v.SessionTimeoutSeconds
+}
+
+// GetExpiresAt returns __CreateAppSettingsWithGrantReportInput.ExpiresAt, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetExpiresAt() *string { return v.ExpiresAt }
+
+// GetCreateUserPermission returns __CreateAppSettingsWithGrantReportInput.CreateUserPermission, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetCreateUserPermission() *CreateUserPermission {
+	return v.CreateUserPermission
+}
+
+// GetIdentifyUserMethod returns __CreateAppSettingsWithGrantReportInput.IdentifyUserMethod, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetIdentifyUserMethod() *IdentifyUserMethod {
+	return v.IdentifyUserMethod
+}
+
+// GetAnonymousTtlDays returns __CreateAppSettingsWithGrantReportInput.AnonymousTtlDays, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetAnonymousTtlDays() *int {
+	return v.AnonymousTtlDays
+}
+
+// GetTrainingMode returns __CreateAppSettingsWithGrantReportInput.TrainingMode, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetTrainingMode() *bool { return v.TrainingMode }
+
+// GetAgentTools returns __CreateAppSettingsWithGrantReportInput.AgentTools, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetAgentTools() json.RawMessage {
+	return v.AgentTools
+}
+
+// GetSurfaces returns __CreateAppSettingsWithGrantReportInput.Surfaces, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetSurfaces() json.RawMessage { return v.Surfaces }
+
+// GetInstallOptional returns __CreateAppSettingsWithGrantReportInput.InstallOptional, and is useful for accessing the field via an interface.
+func (v *__CreateAppSettingsWithGrantReportInput) GetInstallOptional() json.RawMessage {
+	return v.InstallOptional
+}
+
 // __CreateAppUserInput is used internally by genqlient
 type __CreateAppUserInput struct {
 	ExternalId string  `json:"externalId"`
@@ -146456,6 +147897,34 @@ func (v *__CreateAppUserInput) GetHandle() *string { return v.Handle }
 
 // GetName returns __CreateAppUserInput.Name, and is useful for accessing the field via an interface.
 func (v *__CreateAppUserInput) GetName() *string { return v.Name }
+
+// __CreateAppWithGrantReportInput is used internally by genqlient
+type __CreateAppWithGrantReportInput struct {
+	OrgRef      *string  `json:"orgRef,omitempty"`
+	AgentRef    string   `json:"agentRef"`
+	Name        string   `json:"name"`
+	Urn         *string  `json:"urn,omitempty"`
+	AppType     *AppType `json:"appType,omitempty"`
+	Description *string  `json:"description,omitempty"`
+}
+
+// GetOrgRef returns __CreateAppWithGrantReportInput.OrgRef, and is useful for accessing the field via an interface.
+func (v *__CreateAppWithGrantReportInput) GetOrgRef() *string { return v.OrgRef }
+
+// GetAgentRef returns __CreateAppWithGrantReportInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__CreateAppWithGrantReportInput) GetAgentRef() string { return v.AgentRef }
+
+// GetName returns __CreateAppWithGrantReportInput.Name, and is useful for accessing the field via an interface.
+func (v *__CreateAppWithGrantReportInput) GetName() string { return v.Name }
+
+// GetUrn returns __CreateAppWithGrantReportInput.Urn, and is useful for accessing the field via an interface.
+func (v *__CreateAppWithGrantReportInput) GetUrn() *string { return v.Urn }
+
+// GetAppType returns __CreateAppWithGrantReportInput.AppType, and is useful for accessing the field via an interface.
+func (v *__CreateAppWithGrantReportInput) GetAppType() *AppType { return v.AppType }
+
+// GetDescription returns __CreateAppWithGrantReportInput.Description, and is useful for accessing the field via an interface.
+func (v *__CreateAppWithGrantReportInput) GetDescription() *string { return v.Description }
 
 // __CreateAssetReferenceNodeInput is used internally by genqlient
 type __CreateAssetReferenceNodeInput struct {
@@ -150857,6 +152326,30 @@ func (v *__PublishAgentImportInput) GetPosition() int { return v.Position }
 // GetRequired returns __PublishAgentImportInput.Required, and is useful for accessing the field via an interface.
 func (v *__PublishAgentImportInput) GetRequired() *bool { return v.Required }
 
+// __PublishAgentImportWithGrantReportInput is used internally by genqlient
+type __PublishAgentImportWithGrantReportInput struct {
+	ParentAgentRef   string `json:"parentAgentRef"`
+	ImportedAgentRef string `json:"importedAgentRef"`
+	Position         int    `json:"position"`
+	Required         *bool  `json:"required,omitempty"`
+}
+
+// GetParentAgentRef returns __PublishAgentImportWithGrantReportInput.ParentAgentRef, and is useful for accessing the field via an interface.
+func (v *__PublishAgentImportWithGrantReportInput) GetParentAgentRef() string {
+	return v.ParentAgentRef
+}
+
+// GetImportedAgentRef returns __PublishAgentImportWithGrantReportInput.ImportedAgentRef, and is useful for accessing the field via an interface.
+func (v *__PublishAgentImportWithGrantReportInput) GetImportedAgentRef() string {
+	return v.ImportedAgentRef
+}
+
+// GetPosition returns __PublishAgentImportWithGrantReportInput.Position, and is useful for accessing the field via an interface.
+func (v *__PublishAgentImportWithGrantReportInput) GetPosition() int { return v.Position }
+
+// GetRequired returns __PublishAgentImportWithGrantReportInput.Required, and is useful for accessing the field via an interface.
+func (v *__PublishAgentImportWithGrantReportInput) GetRequired() *bool { return v.Required }
+
 // __PublishRevisionInput is used internally by genqlient
 type __PublishRevisionInput struct {
 	AgentRef     string  `json:"agentRef"`
@@ -152942,6 +154435,18 @@ func (v *__SubscribeOrgToAgentInput) GetAgentRef() string { return v.AgentRef }
 
 // GetOrgRef returns __SubscribeOrgToAgentInput.OrgRef, and is useful for accessing the field via an interface.
 func (v *__SubscribeOrgToAgentInput) GetOrgRef() string { return v.OrgRef }
+
+// __SubscribeOrgToAgentWithGrantReportInput is used internally by genqlient
+type __SubscribeOrgToAgentWithGrantReportInput struct {
+	AgentRef string `json:"agentRef"`
+	OrgRef   string `json:"orgRef"`
+}
+
+// GetAgentRef returns __SubscribeOrgToAgentWithGrantReportInput.AgentRef, and is useful for accessing the field via an interface.
+func (v *__SubscribeOrgToAgentWithGrantReportInput) GetAgentRef() string { return v.AgentRef }
+
+// GetOrgRef returns __SubscribeOrgToAgentWithGrantReportInput.OrgRef, and is useful for accessing the field via an interface.
+func (v *__SubscribeOrgToAgentWithGrantReportInput) GetOrgRef() string { return v.OrgRef }
 
 // __SubscribeTickerInput is used internally by genqlient
 type __SubscribeTickerInput struct {
@@ -171449,6 +172954,98 @@ func CloneAgent(
 	return data_, err_
 }
 
+// The mutation executed by CloneAgentWithGrantReport.
+const CloneAgentWithGrantReport_Operation = `
+mutation CloneAgentWithGrantReport ($source: ID!, $target: ID!, $name: String, $slug: String) {
+	cloneAgentWithGrantReport(source: $source, target: $target, name: $name, slug: $slug) {
+		agent {
+			... AgentFields
+		}
+		grantRequests {
+			... GrantReportFields
+		}
+	}
+}
+fragment AgentFields on Agent {
+	id
+	urn
+	name
+	description
+	type
+	visibility
+	organizationId
+	surfaces
+	systemMemoryId
+	tasksIndexRef
+	processesIndexRef
+	extendsAgentId
+	bootPromptRef
+	bootPromptTargetDeleted
+	aiProvider
+	aiModel
+	hasAiApiKey
+	personaRole
+	usesTasks
+	resetContextAfterTask
+	listedOnMarketplace
+	registerDefaults {
+		mentionOnly
+	}
+	installationPolicy {
+		memberRoles
+	}
+	createdAt
+}
+fragment GrantReportFields on InstallGrantRequestsReport {
+	written {
+		grantId
+		requestNodeId
+		appId
+	}
+	alreadyPending {
+		grantId
+		requestNodeId
+		appId
+	}
+	skipped {
+		reason
+		requestNodeId
+		appId
+	}
+}
+`
+
+func CloneAgentWithGrantReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	source string,
+	target string,
+	name *string,
+	slug *string,
+) (data_ *CloneAgentWithGrantReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CloneAgentWithGrantReport",
+		Query:  CloneAgentWithGrantReport_Operation,
+		Variables: &__CloneAgentWithGrantReportInput{
+			Source: source,
+			Target: target,
+			Name:   name,
+			Slug:   slug,
+		},
+	}
+
+	data_ = &CloneAgentWithGrantReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by CloneMemory.
 const CloneMemory_Operation = `
 mutation CloneMemory ($ref: ID!, $targetUrn: String!) {
@@ -173599,6 +175196,188 @@ func CreateAppSettingsPolicy(
 	return data_, err_
 }
 
+// The mutation executed by CreateAppSettingsPolicyWithGrantReport.
+const CreateAppSettingsPolicyWithGrantReport_Operation = `
+mutation CreateAppSettingsPolicyWithGrantReport ($orgRef: ID, $agentRef: ID!, $name: String!, $urn: String, $appType: AppType, $description: String, $sessionTimeoutSeconds: Int, $expiresAt: String, $createUserPermission: CreateUserPermission, $identifyUserMethod: IdentifyUserMethod, $anonymousTtlDays: Int, $trainingMode: Boolean, $agentTools: [String!], $surfaces: [String!], $installOptional: [ID!], $policy: JSON) {
+	createAppWithGrantReport(orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn, appType: $appType, description: $description, sessionTimeoutSeconds: $sessionTimeoutSeconds, expiresAt: $expiresAt, createUserPermission: $createUserPermission, identifyUserMethod: $identifyUserMethod, anonymousTtlDays: $anonymousTtlDays, trainingMode: $trainingMode, agentTools: $agentTools, surfaces: $surfaces, installOptional: $installOptional, policy: $policy) {
+		app {
+			id
+			urn
+			name
+			appType
+			agentId
+			memberCount
+			createdAt
+		}
+		grantRequests {
+			... GrantReportFields
+		}
+	}
+}
+fragment GrantReportFields on InstallGrantRequestsReport {
+	written {
+		grantId
+		requestNodeId
+		appId
+	}
+	alreadyPending {
+		grantId
+		requestNodeId
+		appId
+	}
+	skipped {
+		reason
+		requestNodeId
+		appId
+	}
+}
+`
+
+func CreateAppSettingsPolicyWithGrantReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	orgRef *string,
+	agentRef string,
+	name string,
+	urn *string,
+	appType *AppType,
+	description *string,
+	sessionTimeoutSeconds *int,
+	expiresAt *string,
+	createUserPermission *CreateUserPermission,
+	identifyUserMethod *IdentifyUserMethod,
+	anonymousTtlDays *int,
+	trainingMode *bool,
+	agentTools json.RawMessage,
+	surfaces json.RawMessage,
+	installOptional json.RawMessage,
+	policy json.RawMessage,
+) (data_ *CreateAppSettingsPolicyWithGrantReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CreateAppSettingsPolicyWithGrantReport",
+		Query:  CreateAppSettingsPolicyWithGrantReport_Operation,
+		Variables: &__CreateAppSettingsPolicyWithGrantReportInput{
+			OrgRef:                orgRef,
+			AgentRef:              agentRef,
+			Name:                  name,
+			Urn:                   urn,
+			AppType:               appType,
+			Description:           description,
+			SessionTimeoutSeconds: sessionTimeoutSeconds,
+			ExpiresAt:             expiresAt,
+			CreateUserPermission:  createUserPermission,
+			IdentifyUserMethod:    identifyUserMethod,
+			AnonymousTtlDays:      anonymousTtlDays,
+			TrainingMode:          trainingMode,
+			AgentTools:            agentTools,
+			Surfaces:              surfaces,
+			InstallOptional:       installOptional,
+			Policy:                policy,
+		},
+	}
+
+	data_ = &CreateAppSettingsPolicyWithGrantReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by CreateAppSettingsWithGrantReport.
+const CreateAppSettingsWithGrantReport_Operation = `
+mutation CreateAppSettingsWithGrantReport ($orgRef: ID, $agentRef: ID!, $name: String!, $urn: String, $appType: AppType, $description: String, $sessionTimeoutSeconds: Int, $expiresAt: String, $createUserPermission: CreateUserPermission, $identifyUserMethod: IdentifyUserMethod, $anonymousTtlDays: Int, $trainingMode: Boolean, $agentTools: [String!], $surfaces: [String!], $installOptional: [ID!]) {
+	createAppWithGrantReport(orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn, appType: $appType, description: $description, sessionTimeoutSeconds: $sessionTimeoutSeconds, expiresAt: $expiresAt, createUserPermission: $createUserPermission, identifyUserMethod: $identifyUserMethod, anonymousTtlDays: $anonymousTtlDays, trainingMode: $trainingMode, agentTools: $agentTools, surfaces: $surfaces, installOptional: $installOptional) {
+		app {
+			id
+			urn
+			name
+			appType
+			agentId
+			memberCount
+			createdAt
+		}
+		grantRequests {
+			... GrantReportFields
+		}
+	}
+}
+fragment GrantReportFields on InstallGrantRequestsReport {
+	written {
+		grantId
+		requestNodeId
+		appId
+	}
+	alreadyPending {
+		grantId
+		requestNodeId
+		appId
+	}
+	skipped {
+		reason
+		requestNodeId
+		appId
+	}
+}
+`
+
+func CreateAppSettingsWithGrantReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	orgRef *string,
+	agentRef string,
+	name string,
+	urn *string,
+	appType *AppType,
+	description *string,
+	sessionTimeoutSeconds *int,
+	expiresAt *string,
+	createUserPermission *CreateUserPermission,
+	identifyUserMethod *IdentifyUserMethod,
+	anonymousTtlDays *int,
+	trainingMode *bool,
+	agentTools json.RawMessage,
+	surfaces json.RawMessage,
+	installOptional json.RawMessage,
+) (data_ *CreateAppSettingsWithGrantReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CreateAppSettingsWithGrantReport",
+		Query:  CreateAppSettingsWithGrantReport_Operation,
+		Variables: &__CreateAppSettingsWithGrantReportInput{
+			OrgRef:                orgRef,
+			AgentRef:              agentRef,
+			Name:                  name,
+			Urn:                   urn,
+			AppType:               appType,
+			Description:           description,
+			SessionTimeoutSeconds: sessionTimeoutSeconds,
+			ExpiresAt:             expiresAt,
+			CreateUserPermission:  createUserPermission,
+			IdentifyUserMethod:    identifyUserMethod,
+			AnonymousTtlDays:      anonymousTtlDays,
+			TrainingMode:          trainingMode,
+			AgentTools:            agentTools,
+			Surfaces:              surfaces,
+			InstallOptional:       installOptional,
+		},
+	}
+
+	data_ = &CreateAppSettingsWithGrantReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by CreateAppUser.
 const CreateAppUser_Operation = `
 mutation CreateAppUser ($externalId: String!, $handle: String, $name: String) {
@@ -173636,6 +175415,82 @@ func CreateAppUser(
 	}
 
 	data_ = &CreateAppUserResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by CreateAppWithGrantReport.
+const CreateAppWithGrantReport_Operation = `
+mutation CreateAppWithGrantReport ($orgRef: ID, $agentRef: ID!, $name: String!, $urn: String, $appType: AppType, $description: String) {
+	createAppWithGrantReport(orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn, appType: $appType, description: $description) {
+		app {
+			id
+			urn
+			name
+			appType
+			agentId
+			memberCount
+			createdAt
+		}
+		grantRequests {
+			... GrantReportFields
+		}
+	}
+}
+fragment GrantReportFields on InstallGrantRequestsReport {
+	written {
+		grantId
+		requestNodeId
+		appId
+	}
+	alreadyPending {
+		grantId
+		requestNodeId
+		appId
+	}
+	skipped {
+		reason
+		requestNodeId
+		appId
+	}
+}
+`
+
+// cli#3645: the successor documents. Each is the legacy operation's twin with the
+// same arguments, answering the entity under its own key plus grantRequests. The
+// legacy documents stay: they are the fallback for a server that predates the
+// successors, and only an unknown-operation validation error may select them.
+func CreateAppWithGrantReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	orgRef *string,
+	agentRef string,
+	name string,
+	urn *string,
+	appType *AppType,
+	description *string,
+) (data_ *CreateAppWithGrantReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "CreateAppWithGrantReport",
+		Query:  CreateAppWithGrantReport_Operation,
+		Variables: &__CreateAppWithGrantReportInput{
+			OrgRef:      orgRef,
+			AgentRef:    agentRef,
+			Name:        name,
+			Urn:         urn,
+			AppType:     appType,
+			Description: description,
+		},
+	}
+
+	data_ = &CreateAppWithGrantReportResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -190408,6 +192263,72 @@ func PublishAgentImport(
 	return data_, err_
 }
 
+// The mutation executed by PublishAgentImportWithGrantReport.
+const PublishAgentImportWithGrantReport_Operation = `
+mutation PublishAgentImportWithGrantReport ($parentAgentRef: ID!, $importedAgentRef: ID!, $position: Int!, $required: Boolean) {
+	publishAgentImportWithGrantReport(parentAgentRef: $parentAgentRef, importedAgentRef: $importedAgentRef, position: $position, required: $required) {
+		agentImport {
+			parentAgentId
+			importedAgentId
+			position
+			required
+			createdAt
+		}
+		grantRequests {
+			... GrantReportFields
+		}
+	}
+}
+fragment GrantReportFields on InstallGrantRequestsReport {
+	written {
+		grantId
+		requestNodeId
+		appId
+	}
+	alreadyPending {
+		grantId
+		requestNodeId
+		appId
+	}
+	skipped {
+		reason
+		requestNodeId
+		appId
+	}
+}
+`
+
+func PublishAgentImportWithGrantReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	parentAgentRef string,
+	importedAgentRef string,
+	position int,
+	required *bool,
+) (data_ *PublishAgentImportWithGrantReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "PublishAgentImportWithGrantReport",
+		Query:  PublishAgentImportWithGrantReport_Operation,
+		Variables: &__PublishAgentImportWithGrantReportInput{
+			ParentAgentRef:   parentAgentRef,
+			ImportedAgentRef: importedAgentRef,
+			Position:         position,
+			Required:         required,
+		},
+	}
+
+	data_ = &PublishAgentImportWithGrantReportResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by PublishRevision.
 const PublishRevision_Operation = `
 mutation PublishRevision ($agentRef: ID!, $revisionLoc: String!, $versionLabel: String) {
@@ -198904,6 +200825,70 @@ func SubscribeOrgToAgent(
 	}
 
 	data_ = &SubscribeOrgToAgentResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by SubscribeOrgToAgentWithGrantReport.
+const SubscribeOrgToAgentWithGrantReport_Operation = `
+mutation SubscribeOrgToAgentWithGrantReport ($agentRef: ID!, $orgRef: ID!) {
+	createAgentOrgGrantWithGrantReport(agentRef: $agentRef, orgRef: $orgRef) {
+		agentOrgGrant {
+			agentId
+			orgId
+			isActive
+			createdAt
+			activatedAt
+			expiresAt
+			revokedAt
+		}
+		grantRequests {
+			... GrantReportFields
+		}
+	}
+}
+fragment GrantReportFields on InstallGrantRequestsReport {
+	written {
+		grantId
+		requestNodeId
+		appId
+	}
+	alreadyPending {
+		grantId
+		requestNodeId
+		appId
+	}
+	skipped {
+		reason
+		requestNodeId
+		appId
+	}
+}
+`
+
+func SubscribeOrgToAgentWithGrantReport(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	agentRef string,
+	orgRef string,
+) (data_ *SubscribeOrgToAgentWithGrantReportResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SubscribeOrgToAgentWithGrantReport",
+		Query:  SubscribeOrgToAgentWithGrantReport_Operation,
+		Variables: &__SubscribeOrgToAgentWithGrantReportInput{
+			AgentRef: agentRef,
+			OrgRef:   orgRef,
+		},
+	}
+
+	data_ = &SubscribeOrgToAgentWithGrantReportResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

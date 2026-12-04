@@ -824,6 +824,47 @@ func IsFrameworkValidationOnlyFor(err error, names ...string) bool {
 	return true
 }
 
+// IsFrameworkValidationRejectingSuccessor reports whether err is the framework
+// rejecting a document that selects a mutation field newer than the server: an
+// envelope in which EVERY error is a GRAPHQL_VALIDATION_FAILED refusal, each one
+// either of a selected field in fields (read from the rejected-field position)
+// or `Unknown type "<T>"` for a T in types, and at least one of them rejects
+// requireField itself. Validation is the whole document's, before anything
+// runs, so a server that lacks the new field usually lacks the newer sub-fields
+// and types the same document selects too (an older server answers all of them
+// in one envelope): such an envelope is one refusal, not a mix. An error of any
+// other kind, or a rejection of a name not listed, is not this (cli#3645).
+func IsFrameworkValidationRejectingSuccessor(err error, requireField string, fields, types []string) bool {
+	list := graphQLErrors(err)
+	if len(list) == 0 {
+		return false
+	}
+	sawRequired := false
+	for _, e := range list {
+		// A validation refusal happens before execution and names no path; an
+		// error with a path came from a resolver that ran, possibly after a write
+		// (local F1 at 67f0cce1).
+		if e == nil || len(e.Path) > 0 || extensionCode(e) != "GRAPHQL_VALIDATION_FAILED" {
+			return false
+		}
+		if m := rejectedFieldRE.FindStringSubmatch(e.Message); m != nil {
+			if m[1] == requireField {
+				sawRequired = true
+			} else if !slices.Contains(fields, m[1]) {
+				return false
+			}
+			continue
+		}
+		if m := unknownTypeRE.FindStringSubmatch(e.Message); m != nil && slices.Contains(types, m[1]) {
+			continue
+		}
+		return false
+	}
+	return sawRequired
+}
+
+var unknownTypeRE = regexp.MustCompile(`^Unknown type "([^"]+)"`)
+
 // rejectedFieldRE reads the field a validation error rejects: the first quoted
 // token of `Cannot query field "<field>" on type "<type>"`.
 var rejectedFieldRE = regexp.MustCompile(`^Cannot query field "([^"]+)" on type "`)
