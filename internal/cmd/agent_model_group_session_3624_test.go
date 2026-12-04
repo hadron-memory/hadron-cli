@@ -472,16 +472,28 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 		name     string
 		snapshot func(server string) string // what every snapshot reports
 		real     func(t *testing.T, dir, server string)
-		wantOps  string // the COMPLETE request log: the resolver's one read of the bound session's end, never the delete
+		wantOps  string // the COMPLETE request log: either nothing, or only the resolver's read of the bound session's end; never the delete
+		wantErr  string // a fragment the refusal must carry, when the case names one
 	}{
 		{"bound in the snapshot, unbound for real",
 			func(server string) string { return cmdutil.BindingSnapshotOf("s-new", "wkr1", "capp", server) },
-			func(*testing.T, string, string) {}, ""},
+			func(*testing.T, string, string) {}, "", ""},
 		// cli#3641 (SEC10 F2): an incomplete binding (no session id) in the approved snapshot, removed
 		// while the resolver read, would take the empty session for an unbound send.
 		{"blank session in the snapshot, unbound for real",
 			func(server string) string { return cmdutil.BindingSnapshotOf("", "wkr1", "capp", server) },
-			func(*testing.T, string, string) {}, ""},
+			func(*testing.T, string, string) {}, "", "incomplete"},
+		// The same incomplete snapshot with a complete binding for real: the resolver would read the
+		// bound session and choose "s-new", which is not the snapshot's blank session. The blank check
+		// refuses it before that read, so the log is empty.
+		{"blank session in the snapshot, complete binding for real",
+			func(server string) string { return cmdutil.BindingSnapshotOf("", "wkr1", "capp", server) },
+			func(t *testing.T, dir, server string) {
+				if err := os.WriteFile(filepath.Join(dir, "hadron-team-session.json"), []byte(bindingWithTeamFixture), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				setTeamBindingServer(t, server)
+			}, "", "incomplete"},
 		{"bound in the snapshot, another session for real",
 			func(server string) string { return cmdutil.BindingSnapshotOf("s-new", "wkr1", "capp", server) },
 			func(t *testing.T, dir, server string) {
@@ -493,7 +505,7 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 					t.Fatal(err)
 				}
 				setTeamBindingServer(t, server)
-			}, "GetBoundSessionEnd"},
+			}, "GetBoundSessionEnd", ""},
 		{"unbound in the snapshot, bound for real",
 			func(string) string { return "" },
 			func(t *testing.T, dir, server string) {
@@ -501,7 +513,7 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 					t.Fatal(err)
 				}
 				setTeamBindingServer(t, server)
-			}, "GetBoundSessionEnd"},
+			}, "GetBoundSessionEnd", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			url, calls := mgHeaderServer1503(t, map[string]string{del.op: del.ok})
@@ -518,6 +530,9 @@ func TestModelGroupDeleteRefusesWhenTheResolverDisagreesWithTheSnapshot3624(t *t
 			var ops []string
 			for _, c := range calls() {
 				ops = append(ops, c.op)
+			}
+			if tc.wantErr != "" && !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("refusal = %v, want it to mention %q", err, tc.wantErr)
 			}
 			if got := strings.Join(ops, ","); got != tc.wantOps {
 				t.Fatalf("request log = %q, want %q (nothing but the resolver's read; never the delete)", got, tc.wantOps)
