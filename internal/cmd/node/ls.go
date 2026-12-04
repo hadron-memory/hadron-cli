@@ -167,6 +167,14 @@ adds soft-deleted nodes; --memory-class (repeatable: app, group, knowledge,
 personal, private, system) keeps those classes of memory. System memories are
 left out unless you name one with -m or pass --memory-class system.
 
+Node types: a search leaves out system and chat-message nodes unless you ask
+for them, so listing the children of a system folder can print nothing.
+--types names other types (--types system,info, repeatable or comma-separated);
+--all-types includes every type. It changes only this node-type filter. The
+server rejects --all-types combined with --type or --types, and the CLI sends
+the combination unchanged. Omit both and the request is unchanged. memory loc-segments differs: it shows
+every node type by default.
+
 Unresolved feedback: --has-unresolved-comments keeps nodes with a live open
 thread; =false keeps nodes with none. Omit it for the existing listing. The
 filter runs on the server before each page, including search, install and seq
@@ -645,6 +653,7 @@ type nodeListFilters struct {
 	createdBy, role             string
 	updatedAfter, updatedBefore string
 	includeDeleted              bool
+	allTypes                    bool
 	memoryClasses               []string
 	classes                     []gen.MemoryClass
 	set                         map[string]bool
@@ -656,12 +665,13 @@ func (l *nodeListFilters) register(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&l.updatedAfter, "updated-after", "", "only nodes updated after this RFC 3339 time")
 	cmd.Flags().StringVar(&l.updatedBefore, "updated-before", "", "only nodes updated before this RFC 3339 time")
 	cmd.Flags().BoolVar(&l.includeDeleted, "include-deleted", false, "include soft-deleted nodes")
+	cmd.Flags().BoolVar(&l.allTypes, "all-types", false, "include every node type, system and chat-message too (the server refuses it with --type or --types)")
 	cmd.Flags().StringArrayVar(&l.memoryClasses, "memory-class", nil, "only nodes in memories of this class (repeatable; naming system includes system memories)")
 }
 
 func (l *nodeListFilters) validate(cmd *cobra.Command) error {
 	l.set = map[string]bool{}
-	for _, name := range []string{"created-by", "role", "updated-after", "updated-before", "include-deleted", "memory-class"} {
+	for _, name := range []string{"created-by", "role", "updated-after", "updated-before", "include-deleted", "all-types", "memory-class"} {
 		l.set[name] = cmd.Flags().Changed(name)
 	}
 	for name, v := range map[string]string{"created-by": l.createdBy, "role": l.role, "updated-after": l.updatedAfter, "updated-before": l.updatedBefore} {
@@ -704,6 +714,11 @@ func (l *nodeListFilters) apply(f *gen.NodeFilter) bool {
 	if l.set["include-deleted"] {
 		v := l.includeDeleted
 		f.IncludeDeleted = &v
+		setAny = true
+	}
+	if l.set["all-types"] {
+		v := l.allTypes
+		f.AllNodeTypes = &v
 		setAny = true
 	}
 	if len(l.classes) > 0 {

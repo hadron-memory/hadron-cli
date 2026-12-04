@@ -24,12 +24,25 @@ type locSegmentsPageDTO struct {
 	EndCursor *string         `json:"endCursor"`
 }
 
+// locPage and locItem are the page both loc-segments operations are read into.
+type locItem struct {
+	Segment  string
+	HasNode  bool
+	MemoryId string
+}
+type locPage struct {
+	Items     []*locItem
+	HasMore   bool
+	EndCursor *string
+}
+
 func newCmdLocSegments(f *cmdutil.Factory) *cobra.Command {
 	var memories []string
 	var parent, after string
+	var nodeTypes []string
 	var limit int
 	cmd := &cobra.Command{
-		Use:   "loc-segments --memory <id-or-URN> [--memory <id-or-URN> ...] [--parent <loc>] [--limit <n>] [--after <cursor>]",
+		Use:   "loc-segments --memory <id-or-URN> [--memory <id-or-URN> ...] [--parent <loc>] [--types <type,...>] [--limit <n>] [--after <cursor>]",
 		Short: "Browse one page of next loc segments, including node-less branches",
 		Long: `List the next colon-separated loc segments under a parent, one level at a
 time. Omit --parent for the root. A branch with only deeper nodes still appears:
@@ -39,6 +52,10 @@ Name each memory explicitly with repeatable --memory (no -m shorthand). Values
 and --parent go to the server unchanged; there is no ambient-memory fallback or
 existence lookup. Unreadable, unresolvable and empty memories give the same empty
 page. Inherited rows name their source memory, which may differ from your input.
+It shows every node type by default (unlike node list, which leaves out system
+and chat-message nodes); --types narrows the branches to those node types, for
+example --types info. Repeat it or comma-separate the values; an empty value is
+sent and the server refuses it.
 Rows keep server sibling order; equal segment names in different memories remain
 separate. This is not a recursive tree or a cross-request snapshot.
 
@@ -50,6 +67,7 @@ page is refused before any rows or continuation are printed; no fallback query
 is made. Old-provider schema errors use the existing CLI/server-skew refusal.`,
 		Example: `  hadron memory loc-segments --memory hrn:mem:acme.com:kb
   hadron memory loc-segments --memory hrn:mem:acme.com:kb --parent findings --limit 1 --json
+  hadron memory loc-segments --memory hrn:mem:acme.com:kb --types info
   hadron memory loc-segments --memory hrn:mem:acme.com:kb --parent findings --limit 1 --after 'returned-cursor'`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -75,18 +93,55 @@ is made. Old-provider schema errors use the existing CLI/server-skew refusal.`,
 				}
 				cursor = &after
 			}
+			// --types picks the operation (cli#3328): the plain one never names
+			// the nodeTypes argument, so an unfiltered call keeps working against a
+			// server older than hadron-server#5639, which rejects an unknown
+			// argument even when its variable is omitted. --types "" is present,
+			// so it sends [] and the server refuses it.
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
 			}
-			resp, err := gen.MemoryLocSegments(cmd.Context(), client, memories, parent, pageLimit, cursor)
-			if err != nil {
-				return api.MapError(err)
+			var p *locPage
+			if cmd.Flags().Changed("types") {
+				resp, err := gen.MemoryLocSegmentsTypes(cmd.Context(), client, memories, parent, pageLimit, cursor, nodeTypes)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no loc-segment page")
+				}
+				if q := resp.MemoryLocSegments; q != nil {
+					p = &locPage{HasMore: q.HasMore, EndCursor: q.EndCursor}
+					if q.Items != nil {
+						p.Items = make([]*locItem, len(q.Items))
+						for i, it := range q.Items {
+							if it != nil {
+								p.Items[i] = &locItem{Segment: it.Segment, HasNode: it.HasNode, MemoryId: it.MemoryId}
+							}
+						}
+					}
+				}
+			} else {
+				resp, err := gen.MemoryLocSegments(cmd.Context(), client, memories, parent, pageLimit, cursor)
+				if err != nil {
+					return api.MapError(err)
+				}
+				if resp == nil {
+					return exitcode.Newf(exitcode.Error, "server returned no loc-segment page")
+				}
+				if q := resp.MemoryLocSegments; q != nil {
+					p = &locPage{HasMore: q.HasMore, EndCursor: q.EndCursor}
+					if q.Items != nil {
+						p.Items = make([]*locItem, len(q.Items))
+						for i, it := range q.Items {
+							if it != nil {
+								p.Items[i] = &locItem{Segment: it.Segment, HasNode: it.HasNode, MemoryId: it.MemoryId}
+							}
+						}
+					}
+				}
 			}
-			if resp == nil {
-				return exitcode.Newf(exitcode.Error, "server returned no loc-segment page")
-			}
-			p := resp.MemoryLocSegments
 			if p == nil || p.Items == nil {
 				return exitcode.Newf(exitcode.Error, "server returned a loc-segment page without items")
 			}
@@ -122,6 +177,7 @@ is made. Old-provider schema errors use the existing CLI/server-skew refusal.`,
 	cmd.Flags().StringArrayVar(&memories, "memory", nil, "memory ID or URN; repeat for multiple memories (never comma-split)")
 	cmd.Flags().StringVar(&parent, "parent", "", "parent loc; omit for the root")
 	cmd.Flags().IntVar(&limit, "limit", 0, "positive page size; server defaults to 20 and caps at 200")
+	cmd.Flags().StringSliceVar(&nodeTypes, "types", nil, "narrow to these node types (repeatable or comma-separated; exact values); omit to show every type")
 	cmd.Flags().StringVar(&after, "after", "", "opaque continuation from the previous page")
 	return cmd
 }

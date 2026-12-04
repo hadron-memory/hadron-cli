@@ -75893,6 +75893,84 @@ func (v *MemoryLocSegmentsResponse) GetMemoryLocSegments() *MemoryLocSegmentsMem
 	return v.MemoryLocSegments
 }
 
+// MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage includes the requested fields of the GraphQL type LocSegmentsPage.
+// The GraphQL type's documentation follows.
+//
+// #3456 - one page of memoryLocSegments.
+type MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage struct {
+	Items   []*MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment `json:"items"`
+	HasMore bool                                                                     `json:"hasMore"`
+	// Opaque. Null when hasMore is false.
+	EndCursor *string `json:"endCursor"`
+}
+
+// GetItems returns MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage.Items, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage) GetItems() []*MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment {
+	return v.Items
+}
+
+// GetHasMore returns MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage.HasMore, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage) GetHasMore() bool { return v.HasMore }
+
+// GetEndCursor returns MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage.EndCursor, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage) GetEndCursor() *string {
+	return v.EndCursor
+}
+
+// MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment includes the requested fields of the GraphQL type LocSegment.
+// The GraphQL type's documentation follows.
+//
+// #3456 - one row of memoryLocSegments: a next loc segment under the parent, and the memory it comes from.
+type MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment struct {
+	// The next segment name (no colon).
+	Segment string `json:"segment"`
+	// True when an eligible node sits at exactly <parent>:<segment> in this memory; false for a branch that only has nodes below it.
+	HasNode bool `json:"hasNode"`
+	// The memory the row comes from (an inherited system memory names itself).
+	MemoryId string `json:"memoryId"`
+}
+
+// GetSegment returns MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment.Segment, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment) GetSegment() string {
+	return v.Segment
+}
+
+// GetHasNode returns MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment.HasNode, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment) GetHasNode() bool {
+	return v.HasNode
+}
+
+// GetMemoryId returns MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment.MemoryId, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPageItemsLocSegment) GetMemoryId() string {
+	return v.MemoryId
+}
+
+// MemoryLocSegmentsTypesResponse is returned by MemoryLocSegmentsTypes on success.
+type MemoryLocSegmentsTypesResponse struct {
+	// #3456 (hrn:node:hadronmemory.com:specs:cor:api:090:05): one page of the distinct next loc segments
+	// under parentLoc ("" for the root), including a branch with no node of its own. Reads over exactly
+	// the nodes findNodes would read for the same memories with no query: the same readable set, access
+	// intersection, defaults and inheritance. memoryRefs (each an ID or URN) is required and non-empty (an empty list is
+	// BAD_USER_INPUT); when no entry survives the gate the answer is the empty page, never the caller's
+	// default scope. An unreadable, unresolvable or empty memory, and a parent with nothing at or under
+	// it, all give the identical empty page. Rows are grouped by memory id; inside a memory, node-backed
+	// segments with a position come first by position, then every other segment by name (ruling 0217).
+	// Default page 20, cap 200 (larger is served as 200); after is the previous page's endCursor.
+	//
+	// #5639: browsing shows every node type by default, system and chat-message included, unlike search
+	// (findNodes leaves those two out unless asked). nodeTypes narrows the read to those types: a branch
+	// appears only when at least one of its nodes has a listed type. It validates like NodeFilter.nodeTypes
+	// (hrn:node:hadronmemory.com:specs:cor:api:090:02): exact values, an empty list or more than 20 entries is
+	// BAD_USER_INPUT, the comment type is refused, null is omitted. Soft-deleted and comment nodes and the
+	// SYSTEM memory class stay left out as before.
+	MemoryLocSegments *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage `json:"memoryLocSegments"`
+}
+
+// GetMemoryLocSegments returns MemoryLocSegmentsTypesResponse.MemoryLocSegments, and is useful for accessing the field via an interface.
+func (v *MemoryLocSegmentsTypesResponse) GetMemoryLocSegments() *MemoryLocSegmentsTypesMemoryLocSegmentsLocSegmentsPage {
+	return v.MemoryLocSegments
+}
+
 // 023-app-shape US4: role on a MemoryMember row. Symmetric team
 // membership for group-class memory.
 // - reader: read access.
@@ -151565,6 +151643,30 @@ func (v *__MemoryLocSegmentsInput) GetLimit() *int { return v.Limit }
 // GetAfter returns __MemoryLocSegmentsInput.After, and is useful for accessing the field via an interface.
 func (v *__MemoryLocSegmentsInput) GetAfter() *string { return v.After }
 
+// __MemoryLocSegmentsTypesInput is used internally by genqlient
+type __MemoryLocSegmentsTypesInput struct {
+	MemoryIds []string `json:"memoryIds"`
+	ParentLoc string   `json:"parentLoc"`
+	Limit     *int     `json:"limit,omitempty"`
+	After     *string  `json:"after,omitempty"`
+	NodeTypes []string `json:"nodeTypes"`
+}
+
+// GetMemoryIds returns __MemoryLocSegmentsTypesInput.MemoryIds, and is useful for accessing the field via an interface.
+func (v *__MemoryLocSegmentsTypesInput) GetMemoryIds() []string { return v.MemoryIds }
+
+// GetParentLoc returns __MemoryLocSegmentsTypesInput.ParentLoc, and is useful for accessing the field via an interface.
+func (v *__MemoryLocSegmentsTypesInput) GetParentLoc() string { return v.ParentLoc }
+
+// GetLimit returns __MemoryLocSegmentsTypesInput.Limit, and is useful for accessing the field via an interface.
+func (v *__MemoryLocSegmentsTypesInput) GetLimit() *int { return v.Limit }
+
+// GetAfter returns __MemoryLocSegmentsTypesInput.After, and is useful for accessing the field via an interface.
+func (v *__MemoryLocSegmentsTypesInput) GetAfter() *string { return v.After }
+
+// GetNodeTypes returns __MemoryLocSegmentsTypesInput.NodeTypes, and is useful for accessing the field via an interface.
+func (v *__MemoryLocSegmentsTypesInput) GetNodeTypes() []string { return v.NodeTypes }
+
 // __MemoryMembersInput is used internally by genqlient
 type __MemoryMembersInput struct {
 	Ref string `json:"ref"`
@@ -188467,6 +188569,60 @@ func MemoryLocSegments(
 	}
 
 	data_ = &MemoryLocSegmentsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by MemoryLocSegmentsTypes.
+const MemoryLocSegmentsTypes_Operation = `
+query MemoryLocSegmentsTypes ($memoryIds: [ID!]!, $parentLoc: String!, $limit: Int, $after: String, $nodeTypes: [String!]!) {
+	memoryLocSegments(memoryRefs: $memoryIds, parentLoc: $parentLoc, limit: $limit, after: $after, nodeTypes: $nodeTypes) {
+		items {
+			segment
+			hasNode
+			memoryId
+		}
+		hasMore
+		endCursor
+	}
+}
+`
+
+// cli#3328: the same read with the node-types list (hadron-server#5639). A
+// SEPARATE operation, used only when --types is passed: an argument written in
+// the document is validated even when its variable is omitted, so putting
+// nodeTypes in MemoryLocSegments would break every unfiltered call against a
+// server older than #5639. $nodeTypes is required here (the flag is present, so
+// [] must be sent and refused by the server, never dropped).
+func MemoryLocSegmentsTypes(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	memoryIds []string,
+	parentLoc string,
+	limit *int,
+	after *string,
+	nodeTypes []string,
+) (data_ *MemoryLocSegmentsTypesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "MemoryLocSegmentsTypes",
+		Query:  MemoryLocSegmentsTypes_Operation,
+		Variables: &__MemoryLocSegmentsTypesInput{
+			MemoryIds: memoryIds,
+			ParentLoc: parentLoc,
+			Limit:     limit,
+			After:     after,
+			NodeTypes: nodeTypes,
+		},
+	}
+
+	data_ = &MemoryLocSegmentsTypesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
