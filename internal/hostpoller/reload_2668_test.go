@@ -28,15 +28,13 @@ func TestAVisitedDirectoryWhoseStatFailsIsRefusedNotSkipped2668(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(a, "prog"), nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	prev := statPath
-	statPath = func(p string) (os.FileInfo, error) {
+	walk := trustWalk{statFn: func(p string) (os.FileInfo, error) {
 		if p == a {
 			return nil, fs.ErrPermission
 		}
-		return prev(p)
-	}
-	t.Cleanup(func() { statPath = prev })
-	if err := trustedAncestors(trustWalk{}, filepath.Join(a, "prog"), "a program"); err == nil || !strings.Contains(err.Error(), "cannot be judged") {
+		return os.Stat(p)
+	}}
+	if err := trustedAncestors(walk, filepath.Join(a, "prog"), "a program"); err == nil || !strings.Contains(err.Error(), "cannot be judged") {
 		t.Fatalf("a directory whose Stat fails must be refused, got %v", err)
 	}
 }
@@ -49,15 +47,13 @@ func TestAProgramWhoseStatFailsIsRefusedNotSkipped2668(t *testing.T) {
 	if err := os.WriteFile(prog, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	prev := statPath
-	statPath = func(p string) (os.FileInfo, error) {
+	walk := trustWalk{statFn: func(p string) (os.FileInfo, error) {
 		if p == prog {
 			return nil, fs.ErrPermission
 		}
-		return prev(p)
-	}
-	t.Cleanup(func() { statPath = prev })
-	if err := trustedPath(prog, "a program"); err == nil || !strings.Contains(err.Error(), "cannot be judged") {
+		return os.Stat(p)
+	}}
+	if err := trustedPath(walk, prog, "a program"); err == nil || !strings.Contains(err.Error(), "cannot be judged") {
 		t.Fatalf("a program whose Stat fails must be refused, got %v", err)
 	}
 }
@@ -80,7 +76,7 @@ func TestAFollowedLinkWhoseLstatFailsIsRefusedNotSkipped2668(t *testing.T) {
 	// The failing Lstat is injected through the per-poller trustWalk seam
 	// (cli#2653 item 3), not a package variable, so this test can run in
 	// parallel with others that walk a real filesystem.
-	walk := trustWalk{lstatLink: func(p string) (os.FileInfo, error) {
+	walk := trustWalk{lstatFn: func(p string) (os.FileInfo, error) {
 		if p == link {
 			return nil, fs.ErrPermission
 		}
@@ -99,18 +95,16 @@ func TestAMissingPathIsStillSkipped2668(t *testing.T) {
 	if err := os.Mkdir(a, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	prev := statPath
-	statPath = func(p string) (os.FileInfo, error) {
+	walk := trustWalk{statFn: func(p string) (os.FileInfo, error) {
 		if p == a {
 			return nil, fs.ErrNotExist
 		}
-		return prev(p)
-	}
-	t.Cleanup(func() { statPath = prev })
-	if err := trustedAncestors(trustWalk{}, filepath.Join(a, "prog"), "a program"); err != nil {
+		return os.Stat(p)
+	}}
+	if err := trustedAncestors(walk, filepath.Join(a, "prog"), "a program"); err != nil {
 		t.Fatalf("a not-exist Stat error must still be skipped, got %v", err)
 	}
-	if err := trustedPath(filepath.Join(a, "absent"), "a program"); err != nil {
+	if err := trustedPath(walk, filepath.Join(a, "absent"), "a program"); err != nil {
 		t.Fatalf("a missing program must still be skipped, got %v", err)
 	}
 }
