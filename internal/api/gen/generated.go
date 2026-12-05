@@ -37527,6 +37527,30 @@ type ChatToolChoiceForResponse struct {
 // GetChatToolChoiceFor returns ChatToolChoiceForResponse.ChatToolChoiceFor, and is useful for accessing the field via an interface.
 func (v *ChatToolChoiceForResponse) GetChatToolChoiceFor() ChatToolChoice { return v.ChatToolChoiceFor }
 
+// #1418: where a server-owned chat turn or judge stands; persisted before the model call.
+type ChatTurnState string
+
+const (
+	// The call answered and the reply was applied (a turn) or judged (a judge).
+	ChatTurnStateApplied ChatTurnState = "APPLIED"
+	// The provider refused the call, or its answer could not be applied; errorCode says why.
+	ChatTurnStateFailed ChatTurnState = "FAILED"
+	// Claimed; the model has not been called yet.
+	ChatTurnStatePending ChatTurnState = "PENDING"
+	// The model call is in flight.
+	ChatTurnStateRunning ChatTurnState = "RUNNING"
+	// The call timed out or the request was lost after it was sent: it may have been answered, and it is never sent again.
+	ChatTurnStateUnknown ChatTurnState = "UNKNOWN"
+)
+
+var AllChatTurnState = []ChatTurnState{
+	ChatTurnStateApplied,
+	ChatTurnStateFailed,
+	ChatTurnStatePending,
+	ChatTurnStateRunning,
+	ChatTurnStateUnknown,
+}
+
 // CheckAuthenticationStatusResponse is returned by CheckAuthenticationStatus on success.
 type CheckAuthenticationStatusResponse struct {
 	// Whether the credential THIS request presented authenticated
@@ -71249,6 +71273,65 @@ type JoinAppResponse struct {
 // GetJoinApp returns JoinAppResponse.JoinApp, and is useful for accessing the field via an interface.
 func (v *JoinAppResponse) GetJoinApp() *JoinAppJoinAppJoinAppPayload { return v.JoinApp }
 
+// JudgeChatReplyJudgeChatReplyChatJudgeResult includes the requested fields of the GraphQL type ChatJudgeResult.
+// The GraphQL type's documentation follows.
+//
+// #1418: the result of judgeChatReply.
+type JudgeChatReplyJudgeChatReplyChatJudgeResult struct {
+	JudgeId  string        `json:"judgeId"`
+	State    ChatTurnState `json:"state"`
+	Replayed bool          `json:"replayed"`
+	// False when the judge gave no numeric score (unevaluated, never a fail) or did not answer.
+	Evaluated bool `json:"evaluated"`
+	// 0 to 1; null when not evaluated.
+	Score     *float64 `json:"score"`
+	Rationale *string  `json:"rationale"`
+	// As ChatTurnResult.errorCode.
+	ErrorCode *string `json:"errorCode"`
+}
+
+// GetJudgeId returns JudgeChatReplyJudgeChatReplyChatJudgeResult.JudgeId, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetJudgeId() string { return v.JudgeId }
+
+// GetState returns JudgeChatReplyJudgeChatReplyChatJudgeResult.State, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetState() ChatTurnState { return v.State }
+
+// GetReplayed returns JudgeChatReplyJudgeChatReplyChatJudgeResult.Replayed, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetReplayed() bool { return v.Replayed }
+
+// GetEvaluated returns JudgeChatReplyJudgeChatReplyChatJudgeResult.Evaluated, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetEvaluated() bool { return v.Evaluated }
+
+// GetScore returns JudgeChatReplyJudgeChatReplyChatJudgeResult.Score, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetScore() *float64 { return v.Score }
+
+// GetRationale returns JudgeChatReplyJudgeChatReplyChatJudgeResult.Rationale, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetRationale() *string { return v.Rationale }
+
+// GetErrorCode returns JudgeChatReplyJudgeChatReplyChatJudgeResult.ErrorCode, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyJudgeChatReplyChatJudgeResult) GetErrorCode() *string { return v.ErrorCode }
+
+// JudgeChatReplyResponse is returned by JudgeChatReply on success.
+type JudgeChatReplyResponse struct {
+	// #1418: judge one assistant reply of a chat against a criterion on the server, with the chat's AI config: the tester's
+	// judge, the same instructions and parsing as the portal's. Only the Agent's author or admin who may also use the chat;
+	// anyone else, a message that is not an assistant message of this chat, and a missing chat get the same CHAT_NOT_FOUND.
+	// No free-form prompt: the reply is loaded by messageId. criterion at most 2,000 characters and the reply at most 8,000
+	// (BAD_USER_INPUT); at most 256 output tokens. A judge answer with no numeric score is evaluated: false (unevaluated),
+	// never a fail.
+	//
+	// clientKey: as runChatTurn (a replay returns the stored verdict and never calls the model again).
+	// Refusals before the call: RATE_LIMITED with extensions.retryAfterSeconds (more than 10 judges in a minute by this user
+	// in this App) and QUOTA_EXCEEDED (the App's or organization's daily llm.tokens). The config rules and the
+	// NoAiConfigAvailableError refusal are runChatTurn's. One chat-judge usage event per model attempt.
+	JudgeChatReply *JudgeChatReplyJudgeChatReplyChatJudgeResult `json:"judgeChatReply"`
+}
+
+// GetJudgeChatReply returns JudgeChatReplyResponse.JudgeChatReply, and is useful for accessing the field via an interface.
+func (v *JudgeChatReplyResponse) GetJudgeChatReply() *JudgeChatReplyJudgeChatReplyChatJudgeResult {
+	return v.JudgeChatReply
+}
+
 // LatestAppRunLatestAppRun includes the requested fields of the GraphQL type AppRun.
 // The GraphQL type's documentation follows.
 //
@@ -99338,6 +99421,158 @@ type RouterRegisterResponse struct {
 // GetAttendeeRegister returns RouterRegisterResponse.AttendeeRegister, and is useful for accessing the field via an interface.
 func (v *RouterRegisterResponse) GetAttendeeRegister() []*RouterRegisterAttendeeRegisterRegisterViewRow {
 	return v.AttendeeRegister
+}
+
+// RunChatTurnResponse is returned by RunChatTurn on success.
+type RunChatTurnResponse struct {
+	// #1418: run one chat turn on the server (hrn:node:hadronmemory.com:specs:cor:cht:020:01). The turn compiles the
+	// chat's input as sendChatMessage does (which stores the user message), makes ONE call to the chat's AI config, and
+	// applies the reply as processChatResponse does. The config's key never leaves the server.
+	//
+	// Who: a signed-in chat participant acting as themself. An App key, an impersonated or anonymous caller, a person
+	// without current write access to the chat's memory, and a missing chat all get the same CHAT_NOT_FOUND. The config is
+	// the chat's own (its stored choice, else the App's chatbot config, else default walked in the chat's App and Agent,
+	// hrn:node:hadronmemory.com:specs:cor:dmo:050:10) and must be an App, Agent or organization config with a stored key:
+	// a chat with none, one that reaches the platform's own config, and a chat of a person's own Agent or App are refused
+	// NoAiConfigAvailableError alike, before anything is written.
+	//
+	// clientKey: 1 to 200 characters, chosen by the client per turn. The same key from the same caller on the same chat
+	// returns the stored turn (replayed: true) and never calls the model again; an UNKNOWN turn is never re-sent. A
+	// deliberate retry uses a new key and is a new spend.
+	//
+	// Limits: userMessage at most 8,000 characters (BAD_USER_INPUT); the model sees the newest 50 messages within 32,000
+	// characters; at most 2,048 output tokens; a 45 s model call inside a 60 s request.
+	//
+	// Refusals, judged before the user message is written, so the same key may be sent again:
+	// - CHAT_TURN_BUSY with extensions.retryable: true: another turn of this chat is in flight (one at a time per chat).
+	// - RATE_LIMITED with extensions.retryAfterSeconds: more than 10 turns in a minute by this user in this App
+	// (hrn:node:hadronmemory.com:specs:cor:api:260:02).
+	// - QUOTA_EXCEEDED: the App's or the organization's daily llm.tokens counter has no room for this turn
+	// (hrn:node:hadronmemory.com:specs:cor:acl:050:04); tokens are reserved before the call and settled to actual use.
+	// After the user message is written, a failure is returned, not thrown: state FAILED (the provider refused, or the reply
+	// could not be applied; errorCode says which) or UNKNOWN (the call timed out: it may have been answered and is never
+	// re-sent). Every model attempt records one chat-turn usage event naming the App's organization and the user.
+	// Retrieval from knowledge memories is not run yet (#3951).
+	RunChatTurn *RunChatTurnRunChatTurnChatTurnResult `json:"runChatTurn"`
+}
+
+// GetRunChatTurn returns RunChatTurnResponse.RunChatTurn, and is useful for accessing the field via an interface.
+func (v *RunChatTurnResponse) GetRunChatTurn() *RunChatTurnRunChatTurnChatTurnResult {
+	return v.RunChatTurn
+}
+
+// RunChatTurnRunChatTurnChatTurnResult includes the requested fields of the GraphQL type ChatTurnResult.
+// The GraphQL type's documentation follows.
+//
+// #1418: the result of runChatTurn.
+type RunChatTurnRunChatTurnChatTurnResult struct {
+	// The persisted turn; a lost response is recovered by sending the same clientKey again.
+	TurnId string        `json:"turnId"`
+	State  ChatTurnState `json:"state"`
+	// True when this answer is the stored turn for a clientKey already used, and no model call was made.
+	Replayed bool `json:"replayed"`
+	// The assistant message the turn wrote, the messageId judgeChatReply takes.
+	AssistantMessageId *string `json:"assistantMessageId"`
+	// Why the turn is FAILED or UNKNOWN: LLM_CALL_FAILED, LLM_OUTCOME_UNKNOWN, INVALID_MODEL_RESPONSE, QUOTA_EXCEEDED, DEADLINE_EXCEEDED, TURN_ABANDONED, or the code processChatResponse refused the reply with.
+	ErrorCode *string `json:"errorCode"`
+	// The applied reply, as processChatResponse returns it. Null unless APPLIED, and null on a replay after the chat's memory was encrypted.
+	Response *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult `json:"response"`
+}
+
+// GetTurnId returns RunChatTurnRunChatTurnChatTurnResult.TurnId, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResult) GetTurnId() string { return v.TurnId }
+
+// GetState returns RunChatTurnRunChatTurnChatTurnResult.State, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResult) GetState() ChatTurnState { return v.State }
+
+// GetReplayed returns RunChatTurnRunChatTurnChatTurnResult.Replayed, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResult) GetReplayed() bool { return v.Replayed }
+
+// GetAssistantMessageId returns RunChatTurnRunChatTurnChatTurnResult.AssistantMessageId, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResult) GetAssistantMessageId() *string {
+	return v.AssistantMessageId
+}
+
+// GetErrorCode returns RunChatTurnRunChatTurnChatTurnResult.ErrorCode, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResult) GetErrorCode() *string { return v.ErrorCode }
+
+// GetResponse returns RunChatTurnRunChatTurnChatTurnResult.Response, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResult) GetResponse() *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult {
+	return v.Response
+}
+
+// RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult includes the requested fields of the GraphQL type ChatResponseResult.
+type RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult struct {
+	ChatEnded bool `json:"chatEnded"`
+	// Conversation completed by this turn's explicit goal_reached flag, or null. hrn:node:hadronmemory.com:specs:cor:cht:030:02
+	ConversationCompleted *string `json:"conversationCompleted"`
+	ConversationHandoff   *string `json:"conversationHandoff"`
+	// Whether this turn returned the chat from a detour to the conversation and stage the most recent active detour left. False when a completion rule fired instead, or routing was skipped. hrn:node:hadronmemory.com:specs:cor:cht:030:02
+	DetourReturned bool    `json:"detourReturned"`
+	DisplayMessage string  `json:"displayMessage"`
+	NewStageName   *string `json:"newStageName"`
+	OffTrackReason *string `json:"offTrackReason"`
+	OnTrack        bool    `json:"onTrack"`
+	// The stage name the turn asked for that is not one of the conversation's stages (hrn:node:hadronmemory.com:specs:cor:cht:030:02). The chat did not move; the turn is recorded. Null when the name was accepted or none was given, and null when routingSkipped: the rejection was judged against a stage list the chat has since left.
+	RejectedNextStage *string `json:"rejectedNextStage"`
+	// Routing edits were skipped because a concurrent turn moved the chat from the decision's origin (its conversation or its stage). The turn's routing claims are cleared with them: completion, handoff, stage transition, detour return and rejectedNextStage all read as unset. hrn:node:hadronmemory.com:specs:cor:cht:030:02
+	RoutingSkipped    bool `json:"routingSkipped"`
+	StageTransitioned bool `json:"stageTransitioned"`
+}
+
+// GetChatEnded returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.ChatEnded, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetChatEnded() bool {
+	return v.ChatEnded
+}
+
+// GetConversationCompleted returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.ConversationCompleted, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetConversationCompleted() *string {
+	return v.ConversationCompleted
+}
+
+// GetConversationHandoff returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.ConversationHandoff, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetConversationHandoff() *string {
+	return v.ConversationHandoff
+}
+
+// GetDetourReturned returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.DetourReturned, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetDetourReturned() bool {
+	return v.DetourReturned
+}
+
+// GetDisplayMessage returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.DisplayMessage, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetDisplayMessage() string {
+	return v.DisplayMessage
+}
+
+// GetNewStageName returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.NewStageName, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetNewStageName() *string {
+	return v.NewStageName
+}
+
+// GetOffTrackReason returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.OffTrackReason, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetOffTrackReason() *string {
+	return v.OffTrackReason
+}
+
+// GetOnTrack returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.OnTrack, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetOnTrack() bool {
+	return v.OnTrack
+}
+
+// GetRejectedNextStage returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.RejectedNextStage, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetRejectedNextStage() *string {
+	return v.RejectedNextStage
+}
+
+// GetRoutingSkipped returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.RoutingSkipped, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetRoutingSkipped() bool {
+	return v.RoutingSkipped
+}
+
+// GetStageTransitioned returns RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult.StageTransitioned, and is useful for accessing the field via an interface.
+func (v *RunChatTurnRunChatTurnChatTurnResultResponseChatResponseResult) GetStageTransitioned() bool {
+	return v.StageTransitioned
 }
 
 // RunServedPromptAppRun includes the requested fields of the GraphQL type AppRun.
@@ -151470,6 +151705,26 @@ type __JoinAppInput struct {
 // GetAppRef returns __JoinAppInput.AppRef, and is useful for accessing the field via an interface.
 func (v *__JoinAppInput) GetAppRef() string { return v.AppRef }
 
+// __JudgeChatReplyInput is used internally by genqlient
+type __JudgeChatReplyInput struct {
+	ChatId    string `json:"chatId"`
+	MessageId string `json:"messageId"`
+	Criterion string `json:"criterion"`
+	ClientKey string `json:"clientKey"`
+}
+
+// GetChatId returns __JudgeChatReplyInput.ChatId, and is useful for accessing the field via an interface.
+func (v *__JudgeChatReplyInput) GetChatId() string { return v.ChatId }
+
+// GetMessageId returns __JudgeChatReplyInput.MessageId, and is useful for accessing the field via an interface.
+func (v *__JudgeChatReplyInput) GetMessageId() string { return v.MessageId }
+
+// GetCriterion returns __JudgeChatReplyInput.Criterion, and is useful for accessing the field via an interface.
+func (v *__JudgeChatReplyInput) GetCriterion() string { return v.Criterion }
+
+// GetClientKey returns __JudgeChatReplyInput.ClientKey, and is useful for accessing the field via an interface.
+func (v *__JudgeChatReplyInput) GetClientKey() string { return v.ClientKey }
+
 // __LatestAppRunInput is used internally by genqlient
 type __LatestAppRunInput struct {
 	AppRef   string `json:"appRef"`
@@ -153813,6 +154068,22 @@ func (v *__RouterRegisterInput) GetWorkerRef() string { return v.WorkerRef }
 
 // GetAppRef returns __RouterRegisterInput.AppRef, and is useful for accessing the field via an interface.
 func (v *__RouterRegisterInput) GetAppRef() string { return v.AppRef }
+
+// __RunChatTurnInput is used internally by genqlient
+type __RunChatTurnInput struct {
+	ChatId      string `json:"chatId"`
+	UserMessage string `json:"userMessage"`
+	ClientKey   string `json:"clientKey"`
+}
+
+// GetChatId returns __RunChatTurnInput.ChatId, and is useful for accessing the field via an interface.
+func (v *__RunChatTurnInput) GetChatId() string { return v.ChatId }
+
+// GetUserMessage returns __RunChatTurnInput.UserMessage, and is useful for accessing the field via an interface.
+func (v *__RunChatTurnInput) GetUserMessage() string { return v.UserMessage }
+
+// GetClientKey returns __RunChatTurnInput.ClientKey, and is useful for accessing the field via an interface.
+func (v *__RunChatTurnInput) GetClientKey() string { return v.ClientKey }
 
 // __RunServedPromptInput is used internally by genqlient
 type __RunServedPromptInput struct {
@@ -187221,6 +187492,52 @@ func JoinApp(
 	return data_, err_
 }
 
+// The mutation executed by JudgeChatReply.
+const JudgeChatReply_Operation = `
+mutation JudgeChatReply ($chatId: String!, $messageId: ID!, $criterion: String!, $clientKey: String!) {
+	judgeChatReply(chatId: $chatId, messageId: $messageId, criterion: $criterion, clientKey: $clientKey) {
+		judgeId
+		state
+		replayed
+		evaluated
+		score
+		rationale
+		errorCode
+	}
+}
+`
+
+func JudgeChatReply(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	chatId string,
+	messageId string,
+	criterion string,
+	clientKey string,
+) (data_ *JudgeChatReplyResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "JudgeChatReply",
+		Query:  JudgeChatReply_Operation,
+		Variables: &__JudgeChatReplyInput{
+			ChatId:    chatId,
+			MessageId: messageId,
+			Criterion: criterion,
+			ClientKey: clientKey,
+		},
+	}
+
+	data_ = &JudgeChatReplyResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by LatestAppRun.
 const LatestAppRun_Operation = `
 query LatestAppRun ($appRef: String!, $previous: Boolean) {
@@ -197349,6 +197666,65 @@ func RouterRegister(
 	}
 
 	data_ = &RouterRegisterResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by RunChatTurn.
+const RunChatTurn_Operation = `
+mutation RunChatTurn ($chatId: String!, $userMessage: String!, $clientKey: String!) {
+	runChatTurn(chatId: $chatId, userMessage: $userMessage, clientKey: $clientKey) {
+		turnId
+		state
+		replayed
+		assistantMessageId
+		errorCode
+		response {
+			chatEnded
+			conversationCompleted
+			conversationHandoff
+			detourReturned
+			displayMessage
+			newStageName
+			offTrackReason
+			onTrack
+			rejectedNextStage
+			routingSkipped
+			stageTransitioned
+		}
+	}
+}
+`
+
+// cli#3671 (hadron-server#1418/#6109, cor:cht:020:01): the server runs one chat
+// turn, or judges one reply, with the chat's own AI config. clientKey is the
+// caller's: a replay returns the stored result without a model call. A FAILED or
+// UNKNOWN attempt is returned, not thrown.
+func RunChatTurn(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	chatId string,
+	userMessage string,
+	clientKey string,
+) (data_ *RunChatTurnResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RunChatTurn",
+		Query:  RunChatTurn_Operation,
+		Variables: &__RunChatTurnInput{
+			ChatId:      chatId,
+			UserMessage: userMessage,
+			ClientKey:   clientKey,
+		},
+	}
+
+	data_ = &RunChatTurnResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

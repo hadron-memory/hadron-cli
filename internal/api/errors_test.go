@@ -60,6 +60,7 @@ func TestMapError(t *testing.T) {
 		err  error
 		want int
 	}{
+		{"CHAT_TURN_BUSY 3671", gqlErr("CHAT_TURN_BUSY"), exitcode.Conflict},
 		// cli#3681 (hadron-server teamReadBudget, retryable: true): a team read
 		// that found the server busy answered, but nothing was wrong with the
 		// request: 7, so a caller retries later rather than treating it as a
