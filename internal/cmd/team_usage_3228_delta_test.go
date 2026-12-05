@@ -24,7 +24,7 @@ func TestUsageAllSkippedReportsFailureWithoutWrites3228(t *testing.T) {
 	cmd := NewRootCmd(f)
 	cmd.SetArgs([]string{"team", "usage", "collect", "--config", cfg, "--json", "--server", srv.URL})
 	err := cmd.Execute()
-	if exitcode.FromError(err) != exitcode.Error || len(us.creates) != 0 || len(us.finds) != 0 {
+	if exitCodeFor(err) != exitcode.Error || len(us.creates) != 0 || len(us.finds) != 0 {
 		t.Fatalf("err=%v writes=%v reads=%v", err, us.creates, us.finds)
 	}
 	var got struct {
