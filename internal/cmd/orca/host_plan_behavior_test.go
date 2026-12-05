@@ -119,7 +119,7 @@ func TestHostPlan1635BadRosterNoDiscovery(t *testing.T) {
 		strings.Replace(string(valid), `"version":1`, `"Version":1`, 1),
 		strings.Replace(string(valid), `"version":1`, `"version":1,"version":1`, 1),
 		strings.Replace(string(valid), `"version":1`, `"version":1,"apply":true`, 1),
-		strings.Replace(string(valid), `"codex"`, `"shell"`, 1),
+		strings.Replace(string(valid), `"codex"`, `"bad/family"`, 1),
 		strings.Replace(string(valid), repo, "../escape", 1),
 		strings.Replace(string(valid), repo, repo+"/../escape", 1),
 		strings.Replace(string(valid), repo, t.TempDir(), 1),

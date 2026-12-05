@@ -44,15 +44,15 @@ func codexAcct(home string) Account {
 	return Account{Label: "cx", ConfigDir: home, Family: "codex"}
 }
 
-func TestConfigAcceptsCodexAndGlmButNotOthers(t *testing.T) {
+func TestConfigAcceptsKnownAndOtherFamilies(t *testing.T) {
 	for _, fam := range []string{"codex", "glm"} {
 		cfg, err := LoadConfig(writeCfg(t, "accounts:\n  - label: a\n    configDir: /x/home\n    family: "+fam+"\n"))
 		if err != nil || cfg.Accounts[0].Family != fam {
 			t.Fatalf("%s: %v", fam, err)
 		}
 	}
-	if _, err := LoadConfig(writeCfg(t, "accounts:\n  - label: a\n    configDir: /x/home\n    family: zai\n")); err == nil {
-		t.Fatal("an unknown family must be refused")
+	if _, err := LoadConfig(writeCfg(t, "accounts:\n  - label: a\n    configDir: /x/home\n    family: zai\n")); err != nil {
+		t.Fatalf("a new family must be accepted: %v", err)
 	}
 	if _, err := LoadConfig(writeCfg(t, "accounts:\n  - label: a\n    configDir: /x/../home\n    family: codex\n")); err == nil {
 		t.Fatal("a codex home that is not a clean absolute path must be refused")

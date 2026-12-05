@@ -145,12 +145,13 @@ The record names:
              worktree name), never a path: letters, digits and . _ / @ + -,
              starting with a letter or digit, no "..", "//" or trailing "/".
   --family   the model family, a lowercase token such as ` + "`claude`" + ` or ` + "`codex`" + `;
-             the server decides which families have a launcher.
+             the server accepts any model-family token; the host decides whether
+             it can run that family and reports an unsupported start as failed.
 and optionally the launcher profile: --model, --effort and --account-profile.
 Each profile value is letters, digits, ".", "_" or "-", starting with a letter
 or digit, at most 128 characters.
-The host builds its launch command from a fixed template for the family, so a
-value is never a path, a command or a credential. While the source is SERVER,
+The host builds its launch command using its configured agent tool, so a
+profile value is never a path, a command or a credential. While the source is SERVER,
 a worker start carries the ones that are set. A worker may be assigned to
 several hosts.
 
@@ -170,7 +171,7 @@ or name within the App (--app, the App context or the worktree binding). A
 retired worker is refused WORKER_RETIRED (5), an unknown one
 WORKER_NOT_FOUND (4), a host the App has not joined (` + "`team host join`" + `) or
 has removed HOST_NOT_FOUND (4), a field that is not its token shape
-BAD_HOST_ASSIGNMENT_ARGS (2), a profile value or a family with no launcher
+BAD_HOST_ASSIGNMENT_ARGS (2), a malformed profile value or family token
 BAD_LAUNCHER_PROFILE (2), and a caller who does not manage the App
 HOST_ASSIGNMENT_NOT_PERMITTED (8). A refusal writes nothing. On success the
 assignment prints as one line (or as an object with --json).
