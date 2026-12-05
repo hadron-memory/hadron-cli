@@ -525,7 +525,37 @@ func TestDrivePathExceptionIsWindowsOnly3660(t *testing.T) {
 		t.Errorf("a POSIX script must not treat letter-colon as absolute:\n%s", posix)
 	}
 	win := strings.Join(archiveCommands(Env{GOOS: "windows", GOARCH: "amd64"}, &latest, ""), "\n")
-	if !strings.Contains(win, "[A-Za-z]:/*") || strings.Contains(win, "[A-Za-z]:*") {
-		t.Errorf("the Windows script must treat only letter-colon-slash as a drive path:\n%s", win)
+	if strings.Contains(win, "[A-Za-z]:*") {
+		t.Errorf("the Windows script must not treat letter-colon-anything as a drive path:\n%s", win)
+	}
+	// Executed: the Windows resolution lines leave C:/ and C:\ drive paths and
+	// a UNC path alone, and still resolve a drive-less relative value.
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh not on PATH")
+	}
+	var lines []string
+	for _, l := range strings.Split(win, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "P=") || strings.Contains(l, `case "$P" in`) {
+			lines = append(lines, l)
+		}
+	}
+	wd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ in, want string }{
+		{`C:/tools/hadron.exe`, `C:/tools/hadron.exe`},
+		{`C:\tools\hadron.exe`, `C:\tools\hadron.exe`},
+		{`\\host\share\hadron.exe`, `\\host\share\hadron.exe`},
+		{`x:hadron.exe`, wd + `/x:hadron.exe`},
+		{`bin/hadron.exe`, wd + `/bin/hadron.exe`},
+	} {
+		cmd := exec.Command("sh", "-c", strings.Join(lines, "\n")+`; printf %s "$P"`)
+		cmd.Dir = wd
+		cmd.Env = append(os.Environ(), "HADRON_PATH="+tc.in)
+		out, err := cmd.Output()
+		if err != nil || string(out) != tc.want {
+			t.Errorf("HADRON_PATH=%q resolved to %q (err %v), want %q", tc.in, out, err, tc.want)
+		}
 	}
 }
