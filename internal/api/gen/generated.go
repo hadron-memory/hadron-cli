@@ -115974,6 +115974,194 @@ type TeamCreateGrantResponse struct {
 // GetCreateGrant returns TeamCreateGrantResponse.CreateGrant, and is useful for accessing the field via an interface.
 func (v *TeamCreateGrantResponse) GetCreateGrant() *TeamCreateGrantCreateGrant { return v.CreateGrant }
 
+// TeamDarkResponse is returned by TeamDark on success.
+type TeamDarkResponse struct {
+	// #4531 — whether the App's team is dark (hrn:node:hadronmemory.com:specs:cor:agt:050:34, Proposed): dark is true while an episode is open,
+	// episodeStart is its start, and each non-retired worker carries the age of its oldest unacknowledged wake. For whoever may read the
+	// App's tasks and events (hrn:node:hadronmemory.com:specs:cor:agt:050:21, hrn:node:hadronmemory.com:specs:cor:agt:050:23), refused as the roster is: anyone else is answered as for an App that does not exist.
+	TeamHealth *TeamDarkTeamHealth `json:"teamHealth"`
+}
+
+// GetTeamHealth returns TeamDarkResponse.TeamHealth, and is useful for accessing the field via an interface.
+func (v *TeamDarkResponse) GetTeamHealth() *TeamDarkTeamHealth { return v.TeamHealth }
+
+// TeamDarkTeamHealth includes the requested fields of the GraphQL type TeamHealth.
+// The GraphQL type's documentation follows.
+//
+// #4531 — the health of an App's team as a whole (hrn:node:hadronmemory.com:specs:cor:agt:050:34). Counts and ages only, never message text.
+type TeamDarkTeamHealth struct {
+	AppId string `json:"appId"`
+	// True while a dark-team episode is open.
+	Dark bool `json:"dark"`
+	// When the open episode began; null when the team is not dark.
+	EpisodeStart *string `json:"episodeStart"`
+	// The dark window in seconds: 1800 for every App (no per-App setting yet).
+	WindowSeconds int                                          `json:"windowSeconds"`
+	Workers       []*TeamDarkTeamHealthWorkersTeamHealthWorker `json:"workers"`
+}
+
+// GetAppId returns TeamDarkTeamHealth.AppId, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealth) GetAppId() string { return v.AppId }
+
+// GetDark returns TeamDarkTeamHealth.Dark, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealth) GetDark() bool { return v.Dark }
+
+// GetEpisodeStart returns TeamDarkTeamHealth.EpisodeStart, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealth) GetEpisodeStart() *string { return v.EpisodeStart }
+
+// GetWindowSeconds returns TeamDarkTeamHealth.WindowSeconds, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealth) GetWindowSeconds() int { return v.WindowSeconds }
+
+// GetWorkers returns TeamDarkTeamHealth.Workers, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealth) GetWorkers() []*TeamDarkTeamHealthWorkersTeamHealthWorker {
+	return v.Workers
+}
+
+// TeamDarkTeamHealthWorkersTeamHealthWorker includes the requested fields of the GraphQL type TeamHealthWorker.
+// The GraphQL type's documentation follows.
+//
+// #4531 — one worker's line of teamHealth.
+type TeamDarkTeamHealthWorkersTeamHealthWorker struct {
+	WorkerId string  `json:"workerId"`
+	Role     *string `json:"role"`
+	// The age in seconds of the worker's oldest wake that is due and unacknowledged; null when it has none.
+	OldestWakeAgeSeconds *int `json:"oldestWakeAgeSeconds"`
+}
+
+// GetWorkerId returns TeamDarkTeamHealthWorkersTeamHealthWorker.WorkerId, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealthWorkersTeamHealthWorker) GetWorkerId() string { return v.WorkerId }
+
+// GetRole returns TeamDarkTeamHealthWorkersTeamHealthWorker.Role, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealthWorkersTeamHealthWorker) GetRole() *string { return v.Role }
+
+// GetOldestWakeAgeSeconds returns TeamDarkTeamHealthWorkersTeamHealthWorker.OldestWakeAgeSeconds, and is useful for accessing the field via an interface.
+func (v *TeamDarkTeamHealthWorkersTeamHealthWorker) GetOldestWakeAgeSeconds() *int {
+	return v.OldestWakeAgeSeconds
+}
+
+// TeamDarkWorkerNamesResponse is returned by TeamDarkWorkerNames on success.
+type TeamDarkWorkerNamesResponse struct {
+	// #1707 — every worker's derived state in an App (plan design:agent-tasks
+	// §7.4), computed server-side so the CLI and portal render one answer. Plan-
+	// derived, not a spec (hrn:node:hadronmemory.com:specs:cor:agt:050 leaves the roster out of scope). Readers:
+	// the App's task audience (hrn:node:hadronmemory.com:specs:cor:agt:050:21). Retired workers are left out.
+	TeamRoster *TeamDarkWorkerNamesTeamRoster `json:"teamRoster"`
+}
+
+// GetTeamRoster returns TeamDarkWorkerNamesResponse.TeamRoster, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesResponse) GetTeamRoster() *TeamDarkWorkerNamesTeamRoster {
+	return v.TeamRoster
+}
+
+// TeamDarkWorkerNamesTeamRoster includes the requested fields of the GraphQL type TeamRoster.
+// The GraphQL type's documentation follows.
+//
+// #1707 — the team roster of one App.
+type TeamDarkWorkerNamesTeamRoster struct {
+	Workers []*TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry `json:"workers"`
+}
+
+// GetWorkers returns TeamDarkWorkerNamesTeamRoster.Workers, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesTeamRoster) GetWorkers() []*TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry {
+	return v.Workers
+}
+
+// TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry includes the requested fields of the GraphQL type TeamRosterEntry.
+// The GraphQL type's documentation follows.
+//
+// #1707 — one worker on the team roster.
+type TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry struct {
+	Worker *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty `json:"worker"`
+}
+
+// GetWorker returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry.Worker, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry) GetWorker() *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty {
+	return v.Worker
+}
+
+// TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty includes the requested fields of the GraphQL type AgentTaskParty.
+// The GraphQL type's documentation follows.
+//
+// A task's owner, assignee or audit actor, as a sanitized projection: the
+// Worker's name and URN, or the person's handle. Never the User object, so a
+// task never exposes another person's account fields.
+type TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty struct {
+	AgentTaskPartyFields `json:"-"`
+}
+
+// GetId returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Id, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetId() string {
+	return v.AgentTaskPartyFields.Id
+}
+
+// GetKind returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Kind, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetKind() AgentTaskPartyKind {
+	return v.AgentTaskPartyFields.Kind
+}
+
+// GetName returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Name, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetName() *string {
+	return v.AgentTaskPartyFields.Name
+}
+
+// GetUrn returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Urn, and is useful for accessing the field via an interface.
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetUrn() *string {
+	return v.AgentTaskPartyFields.Urn
+}
+
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.AgentTaskPartyFields)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalTeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty struct {
+	Id string `json:"id"`
+
+	Kind AgentTaskPartyKind `json:"kind"`
+
+	Name *string `json:"name"`
+
+	Urn *string `json:"urn"`
+}
+
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) __premarshalJSON() (*__premarshalTeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty, error) {
+	var retval __premarshalTeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty
+
+	retval.Id = v.AgentTaskPartyFields.Id
+	retval.Kind = v.AgentTaskPartyFields.Kind
+	retval.Name = v.AgentTaskPartyFields.Name
+	retval.Urn = v.AgentTaskPartyFields.Urn
+	return &retval, nil
+}
+
 // TeamDefaultChannelApp includes the requested fields of the GraphQL type App.
 // The GraphQL type's documentation follows.
 //
@@ -155244,6 +155432,22 @@ type __TeamCreateGrantInput struct {
 
 // GetInput returns __TeamCreateGrantInput.Input, and is useful for accessing the field via an interface.
 func (v *__TeamCreateGrantInput) GetInput() *CreateGrantInput { return v.Input }
+
+// __TeamDarkInput is used internally by genqlient
+type __TeamDarkInput struct {
+	AppRef string `json:"appRef"`
+}
+
+// GetAppRef returns __TeamDarkInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__TeamDarkInput) GetAppRef() string { return v.AppRef }
+
+// __TeamDarkWorkerNamesInput is used internally by genqlient
+type __TeamDarkWorkerNamesInput struct {
+	AppRef string `json:"appRef"`
+}
+
+// GetAppRef returns __TeamDarkWorkerNamesInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__TeamDarkWorkerNamesInput) GetAppRef() string { return v.AppRef }
 
 // __TeamDefaultChannelInput is used internally by genqlient
 type __TeamDefaultChannelInput struct {
@@ -203073,6 +203277,98 @@ func TeamCreateGrant(
 	}
 
 	data_ = &TeamCreateGrantResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by TeamDark.
+const TeamDark_Operation = `
+query TeamDark ($appRef: ID!) {
+	teamHealth(appRef: $appRef) {
+		appId
+		dark
+		episodeStart
+		windowSeconds
+		workers {
+			workerId
+			role
+			oldestWakeAgeSeconds
+		}
+	}
+}
+`
+
+// cli#3093 (server hadron-server#5038, Refs #4531; cor:agt:050:34, Proposed):
+// whether an App's team is dark. Counts and ages only: the server sends no
+// message text. The roster gate decides who may read it (cor:agt:050:21, :23);
+// anyone else gets the answer for an App that does not exist.
+func TeamDark(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+) (data_ *TeamDarkResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TeamDark",
+		Query:  TeamDark_Operation,
+		Variables: &__TeamDarkInput{
+			AppRef: appRef,
+		},
+	}
+
+	data_ = &TeamDarkResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by TeamDarkWorkerNames.
+const TeamDarkWorkerNames_Operation = `
+query TeamDarkWorkerNames ($appRef: ID!) {
+	teamRoster(appRef: $appRef) {
+		workers {
+			worker {
+				... AgentTaskPartyFields
+			}
+		}
+	}
+}
+fragment AgentTaskPartyFields on AgentTaskParty {
+	id
+	kind
+	name
+	urn
+}
+`
+
+// cli#3093: the worker names for `team dark`'s lines, read from the roster as
+// `team roster` shows them. Display only: a failed read leaves the ids.
+func TeamDarkWorkerNames(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+) (data_ *TeamDarkWorkerNamesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "TeamDarkWorkerNames",
+		Query:  TeamDarkWorkerNames_Operation,
+		Variables: &__TeamDarkWorkerNamesInput{
+			AppRef: appRef,
+		},
+	}
+
+	data_ = &TeamDarkWorkerNamesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

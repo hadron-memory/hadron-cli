@@ -232,13 +232,13 @@ func TestTeamDarkRefusalIsTheNotFoundAnswerUnchanged3093(t *testing.T) {
 	}
 }
 
-// --app names the App the read is for.
+// --app names the App the read is for (sent in the canonical form the team commands share).
 func TestTeamDarkAppFlag3093(t *testing.T) {
 	calls, _, err := runTeamTask(t, darkResponses3093(darkHealth3093(false, "", darkWorkers3093)), "team", "dark", "--app", "acme.com:eng-team")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := oneCall2422(t, calls, darkOp3093).Vars["appRef"]; got != "acme.com:eng-team" {
+	if got := oneCall2422(t, calls, darkOp3093).Vars["appRef"]; got != "hrn:app:acme.com:eng-team" {
 		t.Fatalf("appRef %v", got)
 	}
 }
