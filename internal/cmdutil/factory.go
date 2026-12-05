@@ -348,7 +348,8 @@ func (f *Factory) ResolveWorkerSessionIfBound(ctx context.Context, targetApps ..
 // ResolveWorkerSessionIfBoundForPersonOnly is ResolveWorkerSessionIfBound for a write
 // that has no --as-worker flag (cli#3623): subject names the write in the
 // resolver's refusals, and remedy says how to make it as yourself instead.
-// Only the wording differs; the rules are the same.
+// This selects diagnostic wording only: it neither refuses a bound session nor
+// changes attribution. The server decides whether the bound write is allowed.
 func (f *Factory) ResolveWorkerSessionIfBoundForPersonOnly(ctx context.Context, subject, remedy string, targetApps ...string) (WorkerWriteContext, error) {
 	ctx = context.WithValue(ctx, workerWriteDiagnosticFlagKey{}, subject)
 	ctx = context.WithValue(ctx, workerWriteRemedyKey{}, remedy)
@@ -421,7 +422,7 @@ func WorkerWriteRemedy(ctx context.Context) string {
 	return "drop " + WorkerWriteDiagnosticFlag(ctx) + " to act as yourself"
 }
 
-// personOnlyWorkerWriteKey marks writes the server refuses from a worker session.
+// personOnlyWorkerWriteKey selects diagnostics for writes refused from worker sessions; it carries no authority.
 type personOnlyWorkerWriteKey struct{}
 
 // PersonOnlyWorkerWrite reports whether the caller needs an unbound-worktree remedy.
