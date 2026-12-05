@@ -110,7 +110,7 @@ func InstallGrantRequestsFrom(r *installGrantReport) (*InstallGrantRequestsDTO, 
 // were, and the line says that too.
 func WriteInstallGrantRequests(w io.Writer, r *InstallGrantRequestsDTO) error {
 	if len(r.Written) == 0 && len(r.AlreadyPending) == 0 && len(r.Skipped) == 0 {
-		_, err := fmt.Fprintln(w, "grant requests: none — this agent had no grant requests")
+		_, err := fmt.Fprintln(w, "grant requests: none reported (the report covers only the Apps you manage, so this does not mean nothing was written)")
 		return err
 	}
 	if _, err := fmt.Fprintf(w, "grant requests: %d written, %d already pending, %d skipped\n",

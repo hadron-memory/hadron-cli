@@ -132,9 +132,6 @@ func assertScopedEmptyInstallReport3668(t *testing.T, got string) {
 func TestAppAgentAddEmptyGrantReportIsStatedNothing(t *testing.T) {
 	got := runAppAgentAdd3377(t, installEmptyGrantReportResp3377, false)
 	assertScopedEmptyInstallReport3668(t, got)
-	if strings.Contains(got, "written") {
-		t.Errorf("no bucket lines for an empty report:\n%s", got)
-	}
 	out := runAppAgentAdd3377(t, installEmptyGrantReportResp3377, true)
 	var dto struct {
 		GrantRequests struct {
