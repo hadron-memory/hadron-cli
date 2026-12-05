@@ -404,13 +404,23 @@ func archiveCommands(env Env, latest *string, exe string) []string {
 	if latest != nil {
 		version = "V=" + *latest // a plain release version (lookup checked it)
 	}
-	target := `"${HADRON_PATH:?set HADRON_PATH to the hadron binary to replace}"`
+	var target string
+	var resolve []string
 	if exe != "" {
 		p := exe
 		if env.GOOS == "windows" {
 			p = strings.ReplaceAll(p, `\`, "/") // Git Bash takes C:/...; a backslash is an escape
 		}
 		target = shQuote(p)
+	} else {
+		// The commands cd into a temp directory before installing, so a relative
+		// HADRON_PATH is made absolute against the caller's directory first (a
+		// drive path such as C:/... is already absolute, for Git Bash).
+		target = `"$P"`
+		resolve = []string{
+			`  P="${HADRON_PATH:?set HADRON_PATH to the hadron binary to replace}"`,
+			`  case "$P" in /* | [A-Za-z]:*) ;; *) P="$PWD/$P" ;; esac`,
+		}
 	}
 	sum := "sha256sum -c -"
 	if env.GOOS == "darwin" {
@@ -420,20 +430,23 @@ func archiveCommands(env Env, latest *string, exe string) []string {
 	if env.GOOS == "windows" {
 		archive, extract, replace = "zip", `unzip -o "$F" hadron.exe`, "cp hadron.exe "+target
 	}
-	return []string{
+	lines := []string{
 		"(",
 		"  set -e",
 		"  " + version,
-		"  F=hadron_${V}_" + env.GOOS + "_" + env.GOARCH + "." + archive,
-		"  B=" + releasesURL + "/download/v$V",
+	}
+	lines = append(lines, resolve...)
+	return append(lines,
+		"  F=hadron_${V}_"+env.GOOS+"_"+env.GOARCH+"."+archive,
+		"  B="+releasesURL+"/download/v$V",
 		`  cd "$(mktemp -d)"`,
 		`  curl -fsSLO "$B/$F"`,
 		`  curl -fsSLO "$B/checksums.txt"`,
-		`  grep " $F\$" checksums.txt | ` + sum,
-		"  " + extract,
-		"  " + replace,
+		`  grep " $F\$" checksums.txt | `+sum,
+		"  "+extract,
+		"  "+replace,
 		")",
-	}
+	)
 }
 
 func methodLabel(m string) string {
