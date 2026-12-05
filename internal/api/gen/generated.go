@@ -28484,6 +28484,23 @@ type AppScopeAgentNameResponse struct {
 // GetAgent returns AppScopeAgentNameResponse.Agent, and is useful for accessing the field via an interface.
 func (v *AppScopeAgentNameResponse) GetAgent() *AppScopeAgentNameAgent { return v.Agent }
 
+// #4490: where an App stands for the caller on joining it themselves (joinApp). OPEN: joinApp would accept the caller as the
+// role in AppSelfJoin.role. CLOSED: it would refuse (the App has not opted in, is uninstalled, or has nothing installed).
+// MEMBER: the caller is already a member, whatever the App's policy says.
+type AppSelfJoinState string
+
+const (
+	AppSelfJoinStateClosed AppSelfJoinState = "CLOSED"
+	AppSelfJoinStateMember AppSelfJoinState = "MEMBER"
+	AppSelfJoinStateOpen   AppSelfJoinState = "OPEN"
+)
+
+var AllAppSelfJoinState = []AppSelfJoinState{
+	AppSelfJoinStateClosed,
+	AppSelfJoinStateMember,
+	AppSelfJoinStateOpen,
+}
+
 type AppType string
 
 const (
@@ -59127,6 +59144,64 @@ type GetAppRenameURNResponse struct {
 
 // GetApp returns GetAppRenameURNResponse.App, and is useful for accessing the field via an interface.
 func (v *GetAppRenameURNResponse) GetApp() *GetAppRenameURNApp { return v.App }
+
+// GetAppSelfJoinApp includes the requested fields of the GraphQL type App.
+// The GraphQL type's documentation follows.
+//
+// A runtime caller identity owned by exactly one Organization or User. It owns
+// long-lived App Keys and installs Agents through the AppAgent N:M join: one
+// App may install many Agents, and one Agent may be installed in many Apps.
+// The singular agentId / agent fields below are soft-deprecated convenience
+// reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
+type GetAppSelfJoinApp struct {
+	// #4490 (hrn:node:hadronmemory.com:specs:cor:api:140:02, no existence oracle): whether the caller could join this App
+	// themselves, computed by the SAME check joinApp makes. Null for a caller who cannot read the App by app(ref:) (whichever
+	// route reached it), for an App key, an impersonated session or a run, and for a request with no user: an App the caller
+	// cannot see answers exactly as before. A caller who is already a member reads MEMBER with no role, so an open and a closed
+	// App read identically to them.
+	SelfJoin *GetAppSelfJoinAppSelfJoin `json:"selfJoin"`
+}
+
+// GetSelfJoin returns GetAppSelfJoinApp.SelfJoin, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinApp) GetSelfJoin() *GetAppSelfJoinAppSelfJoin { return v.SelfJoin }
+
+// GetAppSelfJoinAppSelfJoin includes the requested fields of the GraphQL type AppSelfJoin.
+// The GraphQL type's documentation follows.
+//
+// #4490: the answer to "would joinApp accept me", and nothing else. Never the App's maxMembers or member count, and never any
+// other field of the Agent's installation policy.
+type GetAppSelfJoinAppSelfJoin struct {
+	State AppSelfJoinState `json:"state"`
+	// The role a joiner would get: set only when state is OPEN, null otherwise.
+	Role *string `json:"role"`
+}
+
+// GetState returns GetAppSelfJoinAppSelfJoin.State, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinAppSelfJoin) GetState() AppSelfJoinState { return v.State }
+
+// GetRole returns GetAppSelfJoinAppSelfJoin.Role, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinAppSelfJoin) GetRole() *string { return v.Role }
+
+// GetAppSelfJoinResponse is returned by GetAppSelfJoin on success.
+type GetAppSelfJoinResponse struct {
+	// Fetch an App (member of the App's org, or platform ADMIN — the myApps
+	// exposure bar; #473 relaxed this from org ADMIN for read parity with the
+	// list).
+	//
+	// 'ref' accepts the entity's ID or URN.
+	App *GetAppSelfJoinApp `json:"app"`
+}
+
+// GetApp returns GetAppSelfJoinResponse.App, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinResponse) GetApp() *GetAppSelfJoinApp { return v.App }
 
 // GetAppSharedMemoryApp includes the requested fields of the GraphQL type App.
 // The GraphQL type's documentation follows.
@@ -150385,6 +150460,14 @@ type __GetAppRenameURNInput struct {
 // GetRef returns __GetAppRenameURNInput.Ref, and is useful for accessing the field via an interface.
 func (v *__GetAppRenameURNInput) GetRef() string { return v.Ref }
 
+// __GetAppSelfJoinInput is used internally by genqlient
+type __GetAppSelfJoinInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __GetAppSelfJoinInput.Ref, and is useful for accessing the field via an interface.
+func (v *__GetAppSelfJoinInput) GetRef() string { return v.Ref }
+
 // __GetAppSharedMemoryInput is used internally by genqlient
 type __GetAppSharedMemoryInput struct {
 	AppRef string `json:"appRef"`
@@ -182363,6 +182446,43 @@ func GetAppRenameURN(
 	}
 
 	data_ = &GetAppRenameURNResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetAppSelfJoin.
+const GetAppSelfJoin_Operation = `
+query GetAppSelfJoin ($ref: ID!) {
+	app(ref: $ref) {
+		selfJoin {
+			state
+			role
+		}
+	}
+}
+`
+
+func GetAppSelfJoin(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *GetAppSelfJoinResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetAppSelfJoin",
+		Query:  GetAppSelfJoin_Operation,
+		Variables: &__GetAppSelfJoinInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &GetAppSelfJoinResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

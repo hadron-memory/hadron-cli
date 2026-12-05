@@ -935,8 +935,8 @@ Conventions:
   memory's id and new URN rather than complete a plaintext promotion silently.
   Gated: pass `--yes`
   non-interactively.
-- `hadron app get <app-ref>` reads only id, urn, name, appType and nullable
-  description. No settings, nested keys or AI configuration is requested
+- `hadron app get <app-ref>` reads id, urn, name, appType and nullable
+  description, the chatbot config pin, and self-join status. No settings or nested keys are requested
   (the App's properties are `hadron app properties get`).
   `hadron app key list <app-ref>` uses top-level appKeysPage and
   prints only id, keyPreview, label, createdAt, lastUsedAt and revokedAt.
@@ -2962,7 +2962,12 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   (`joinApp` / `leaveApp`, cli#1625) are the signed-in user's OWN membership doors;
   the App is positional (ID or URN, passed unchanged), unlike `app member`. Self-join
   is closed unless the App's primary Agent declares `selfJoinRole` (#1714); the CLI
-  decides no policy. `join` prints the member row (`--json`: `app`, `appId`, `appUrn`,
+  decides no policy. `--check` sends no mutation and returns `selfJoin` as
+  `{state, role}` or null when unavailable; `app get` adds the same field. States
+  are OPEN, CLOSED, MEMBER; role is omitted when not supplied. OPEN does not promise a
+  successful join: capacity is not disclosed and conditions can change; MEMBER
+  does not imply the App is installed. A server without the field shows null.
+  `join` without --check prints the member row (`--json`: `app`, `appId`, `appUrn`,
   `appName`, `user`, `role`, `createdAt`, `isOrgExternal`) and exits 0 on a repeat with
   the same row: `JoinAppPayload` does not say whether the call created it, so the
   command makes no "already a member" claim and infers none from `createdAt`. `leave` is
