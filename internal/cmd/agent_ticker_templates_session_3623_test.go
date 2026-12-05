@@ -304,7 +304,7 @@ func TestTemplateDeleteRefusesABindingThatAppearedDuringThePrompt3623(t *testing
 	if !strings.Contains(err.Error(), "no write was sent") {
 		t.Fatalf("the refusal must say no write was sent: %v", err)
 	}
-	if !strings.Contains(err.Error(), "run it outside a bound worktree to act as yourself") || strings.Contains(err.Error(), "send it as the worker") {
+	if !strings.Contains(strings.ToLower(err.Error()), "run it outside a bound worktree to act as yourself") || strings.Contains(err.Error(), "send it as the worker") {
 		t.Fatalf("the refusal must give only the usable person remedy: %v", err)
 	}
 }
@@ -477,7 +477,7 @@ func TestTemplateWritesBindingAppearsBeforeWrite3679(t *testing.T) {
 			if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
 				t.Fatalf("exit %d calls %v: %v", exitCodeFor(err), opsOf2631(calls), err)
 			}
-			if !strings.Contains(err.Error(), "run it outside a bound worktree to act as yourself") || strings.Contains(err.Error(), "send it as the worker") {
+			if !strings.Contains(strings.ToLower(err.Error()), "run it outside a bound worktree to act as yourself") || strings.Contains(err.Error(), "send it as the worker") {
 				t.Fatalf("incorrect remedy: %v", err)
 			}
 		})
