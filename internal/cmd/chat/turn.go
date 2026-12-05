@@ -66,8 +66,14 @@ func newCmdTurn(f *cmdutil.Factory) *cobra.Command {
 		Long: `Send one user message to a chatbot chat and have the server run the turn: it
 makes one model call with the chat's own AI config, which spends tokens, and
 records the message and the reply. The chat id, message and key are sent as
-given; "-" is literal text here, not standard input. The server decides who may
-run a turn. A chat you may not use answers like a missing one: "chat not found".
+given; "-" is literal text here, not standard input.
+
+<chat-id> is the chatbot chat's own id, from the application that holds it, not
+a team-chat Channel id or node URN. You need to be signed in as a person (not an
+App key) with write access to the chat, and the chat needs an AI config with its
+own stored key (without one the server refuses, exit 1). The server decides who
+may run a turn: a chat you may not use answers like a missing one, "chat not
+found".
 
 THE CLIENT KEY. --client-key is yours to choose, 1 to 200 characters, one per
 turn. This command never makes one up and never retries. If the answer is lost,
@@ -93,9 +99,6 @@ Another turn of this chat in flight is refused with CHAT_TURN_BUSY, exit 5.`,
 			}
 			resp, err := gen.RunChatTurn(cmd.Context(), client, args[0], message, clientKey)
 			if err != nil {
-				if api.HasErrorCode(err, "CHAT_TURN_BUSY") {
-					return modelCallRefusal(err, "CHAT_TURN_BUSY", exitcode.Conflict)
-				}
 				return modelCallError(err)
 			}
 			r := resp.RunChatTurn
@@ -131,8 +134,10 @@ func newCmdJudge(f *cmdutil.Factory) *cobra.Command {
 		Long: `Have the server judge one assistant reply of a chatbot chat against a criterion,
 with the chat's own AI config: one model call, which spends tokens.
 --message-id is the id of the reply ("assistant message" in "chat turn"), not
-its text. Everything is sent as given. The server decides who may judge; a chat
-or message you may not use answers "chat not found".
+its text. Everything is sent as given. <chat-id> is the chatbot chat's own id,
+as for "chat turn". You need what a turn needs and you must also manage the
+chat's Agent. The server decides who may judge: a chat or message you may not
+use answers "chat not found".
 
 "score: not evaluated" (--json evaluated: false, score: null) means the judge
 gave no score. It is not a failed score.
@@ -212,10 +217,6 @@ type modelRefusal struct {
 func (e *modelRefusal) Unwrap() error                     { return e.error }
 func (e *modelRefusal) ServerCode() string                { return e.code }
 func (e *modelRefusal) RefusalExtensions() map[string]any { return e.retry }
-
-func modelCallRefusal(raw error, code string, exit int) error {
-	return &modelRefusal{error: exitcode.New(exit, api.MapError(raw)), code: code, retry: api.RetryMetadata(raw, code)}
-}
 
 func modelCallError(err error) error {
 	// One sentence for every refusal of who may spend: never the server's

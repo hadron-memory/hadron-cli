@@ -60,6 +60,8 @@ func TestMapError(t *testing.T) {
 		err  error
 		want int
 	}{
+		{"CHAT_TURN_BUSY 3671", gqlErr("CHAT_TURN_BUSY"), exitcode.Conflict},
+
 		// cli#2738: a protected secret STAGES a change for a passkey; too many open
 		// requests on one secret. The secret's state: 5, never the default 1.
 		{"SECRET_PROTECTED_NEEDS_PASSKEY 2738", gqlErr("SECRET_PROTECTED_NEEDS_PASSKEY"), exitcode.Conflict},
