@@ -52,7 +52,10 @@ func validPRSlot(slot string) bool {
 	}
 	return true
 }
-func newCmdTeamPR(f *cmdutil.Factory) *cobra.Command {
+
+// NewCmdPR builds the `pr` group. It is wired under `hadron coding` (cli#3105); the implementation
+// stays in package team, which owns the task-reference helpers it shares.
+func NewCmdPR(f *cmdutil.Factory) *cobra.Command {
 	parent := &cobra.Command{Use: "pr <command>", Short: "Record PR review facts and read readiness at an explicit head", Long: prGroupLong, Example: prGroupExample}
 	for _, verb := range []string{"schedule", "freeze", "seat", "verdict", "withdraw", "readiness", "ready"} {
 		var head, slot, supersedes, verdict, node, receiptURL, rawInstruction string
@@ -394,12 +397,12 @@ are recorded as text and never fetched: put no secrets in them. A server
 without this protocol refuses the commands.`
 
 const prGroupExample = `  # At task creation: hadron team task create "Build" --schedule local,blind,qa
-  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa
-  hadron team pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567
-  hadron team pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567
-  hadron team pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE
-  hadron team pr readiness AT0.7850 --head 0123456789abcdef0123456789abcdef01234567
-  hadron team pr ready AT0.7850 --head 0123456789abcdef0123456789abcdef01234567`
+  hadron coding pr schedule AT0.7850 --slot local --slot blind --slot qa
+  hadron coding pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567
+  hadron coding pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567
+  hadron coding pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE
+  hadron coding pr readiness AT0.7850 --head 0123456789abcdef0123456789abcdef01234567
+  hadron coding pr ready AT0.7850 --head 0123456789abcdef0123456789abcdef01234567`
 
 // prReviewRules is shared by "pr seat" and "pr verdict" (cli#2785): the order, what a
 // negative verdict does, and the remedy when a seat cannot bind or record. Only a
@@ -420,13 +423,13 @@ records the verdict and finishes. A signed PR receipt at the exact head is
 evidence, not the record: pass it to pr verdict with --receipt.
 `
 
-const prSeeGroup = "\nThe flow and the exit codes are on \"hadron team pr --help\"."
+const prSeeGroup = "\nThe flow and the exit codes are on \"hadron coding pr --help\"."
 
 var prLeafLong = map[string]string{
 	"schedule": `Say which reviews a PR needs: one --slot per required review, such as local,
 blind or qa. Run it on the PR's build task, normally first (it can be changed
 later with the same command). Only the task's owner chain may run it: the
-assignee alone may not (the group page "hadron team pr --help" defines the
+assignee alone may not (the group page "hadron coding pr --help" defines the
 owner chain).
 
 Each call REPLACES the whole list: repeat every slot you still want. The slot
@@ -553,11 +556,37 @@ the register line.` + prSeeGroup,
 }
 
 var prLeafExample = map[string]string{
-	"schedule":  "  hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa",
-	"freeze":    "  hadron team pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567\n  hadron team pr freeze AT0.7850 --head 0123456789abcdef0123456789abcdef01234567",
-	"seat":      "  hadron team pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567\n  hadron team pr seat AT0.7850.4 --slot local --head <new-head> --supersedes AT0.7850.1",
-	"verdict":   "  hadron team pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE --receipt https://github.com/acme/app/pull/9#issuecomment-1",
-	"withdraw":  "  hadron team pr withdraw AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --receipt https://github.com/acme/app/pull/9#issuecomment-2",
-	"readiness": "  hadron team pr readiness AT0.7850 --head 0123456789abcdef0123456789abcdef01234567 --json",
-	"ready":     "  hadron team pr ready AT0.7850 --head 0123456789abcdef0123456789abcdef01234567",
+	"schedule":  "  hadron coding pr schedule AT0.7850 --slot local --slot blind --slot qa",
+	"freeze":    "  hadron coding pr freeze AT0.7850 0123456789abcdef0123456789abcdef01234567\n  hadron coding pr freeze AT0.7850 --head 0123456789abcdef0123456789abcdef01234567",
+	"seat":      "  hadron coding pr seat AT0.7850.1 --slot local --head 0123456789abcdef0123456789abcdef01234567\n  hadron coding pr seat AT0.7850.4 --slot local --head <new-head> --supersedes AT0.7850.1",
+	"verdict":   "  hadron coding pr verdict AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --verdict APPROVE --receipt https://github.com/acme/app/pull/9#issuecomment-1",
+	"withdraw":  "  hadron coding pr withdraw AT0.7850.1 --head 0123456789abcdef0123456789abcdef01234567 --receipt https://github.com/acme/app/pull/9#issuecomment-2",
+	"readiness": "  hadron coding pr readiness AT0.7850 --head 0123456789abcdef0123456789abcdef01234567 --json",
+	"ready":     "  hadron coding pr ready AT0.7850 --head 0123456789abcdef0123456789abcdef01234567",
+}
+
+// prAliasNote is the one line the deprecated `hadron team pr` path writes to stderr before running.
+func prAliasNote(verb string) string {
+	return fmt.Sprintf("note: \"hadron team pr %s\" is deprecated; use \"hadron coding pr %s\" (same flags and output).\n", verb, verb)
+}
+
+// newCmdTeamPRAlias is the hidden `hadron team pr` (cli#3105): a fresh copy of the pr tree, so no
+// flag variable is shared with the canonical one, hidden from `team --help` and completion. Each
+// leaf writes the deprecation note to stderr in PreRunE, and only there: cobra's Deprecated field
+// prints on the command's OUT stream (stdout here), and a PersistentPreRunE would shadow the root's
+// own (unlock keys, ended-binding check), so neither is used.
+func newCmdTeamPRAlias(f *cmdutil.Factory) *cobra.Command {
+	alias := NewCmdPR(f)
+	alias.Hidden = true
+	alias.Short = "Deprecated alias of \"hadron coding pr\""
+	alias.Long = "Deprecated alias of \"hadron coding pr\": the same subcommands, flags, output and exit codes. Each\nsubcommand prints one deprecation line on stderr. Use \"hadron coding pr --help\"."
+	alias.Example = ""
+	for _, leaf := range alias.Commands() {
+		verb := leaf.Name()
+		leaf.PreRunE = func(cmd *cobra.Command, _ []string) error {
+			_, err := io.WriteString(f.IOStreams.ErrOut, prAliasNote(verb))
+			return err
+		}
+	}
+	return alias
 }

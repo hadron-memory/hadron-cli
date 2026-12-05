@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// cli#2785: `team pr seat` and `team pr verdict` help state the review order,
+// cli#2785: `coding pr seat` and `coding pr verdict` help state the review order,
 // what a negative verdict does, and the remedy when a seat cannot bind or record:
 // only a native verdict counts, so the remedy is a fresh seat bound --supersedes at
 // the same head, with the signed PR receipt as evidence (never the record).
@@ -14,7 +14,7 @@ func TestTeamPRSeatVerdictHelpStatesReviewOrder2785(t *testing.T) {
 		t.Run(leaf, func(t *testing.T) {
 			f, out := testFactory(t)
 			root := NewRootCmd(f)
-			root.SetArgs([]string{"team", "pr", leaf, "--help"})
+			root.SetArgs([]string{"coding", "pr", leaf, "--help"})
 			if err := root.Execute(); err != nil {
 				t.Fatal(err)
 			}
@@ -48,7 +48,7 @@ func TestTeamPRSeatVerdictHelpStatesReviewOrder2785(t *testing.T) {
 func TestTeamPRSeatRefusesReceiptFlag3471(t *testing.T) {
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs([]string{"team", "pr", "seat", "AT0.1.1", "--slot", "qa",
+	root.SetArgs([]string{"coding", "pr", "seat", "AT0.1.1", "--slot", "qa",
 		"--head", "0123456789abcdef0123456789abcdef01234567",
 		"--receipt", "https://github.com/acme/app/pull/9#issuecomment-1"})
 	err := root.Execute()

@@ -8,7 +8,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// cli#3633: every head-taking `team pr` verb accepts the head both as --head and as a trailing
+// cli#3633: every head-taking `coding pr` verb accepts the head both as --head and as a trailing
 // positional, so a caller who reaches for a sibling's shape is not refused.
 
 const conflictingPRHead = "fedcba9876543210fedcba9876543210fedcba98"
