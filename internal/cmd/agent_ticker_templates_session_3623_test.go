@@ -1,12 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/cmd/team"
+	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
@@ -451,5 +453,33 @@ func TestTemplateDeleteCorruptBindingDuringThePromptFailsClosed3623(t *testing.T
 	err := root.Execute()
 	if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
 		t.Fatalf("exit %d calls %+v: %v", exitCodeFor(err), *calls, err)
+	}
+}
+
+// Exercise the recheck shared by create, update and delete with a binding
+// appearing between the initial resolution and the final write guard.
+func TestTemplateWritesBindingAppearsBeforeWrite3679(t *testing.T) {
+	for _, w := range templateWrites3623() {
+		t.Run(w.name, func(t *testing.T) {
+			srv, calls := attnServer(t, templateResponses913())
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			reads := 0
+			f.WorkerSessionIfBound = func(ctx context.Context, apps ...string) (cmdutil.WorkerWriteContext, error) {
+				reads++
+				if reads == 1 {
+					return nil, nil
+				}
+				return func(ctx context.Context, apps ...string) (context.Context, error) { return ctx, nil }, nil
+			}
+			root.SetArgs(append([]string{"--server", srv.URL}, templateArgv3623(w)...))
+			err := root.Execute()
+			if exitCodeFor(err) != exitcode.Usage || len(*calls) != 0 {
+				t.Fatalf("exit %d calls %v: %v", exitCodeFor(err), opsOf2631(calls), err)
+			}
+			if !strings.Contains(err.Error(), "run it outside a bound worktree to act as yourself") || strings.Contains(err.Error(), "send it as the worker") {
+				t.Fatalf("incorrect remedy: %v", err)
+			}
+		})
 	}
 }
