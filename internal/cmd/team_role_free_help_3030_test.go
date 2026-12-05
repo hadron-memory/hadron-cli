@@ -40,9 +40,9 @@ func TestRoleFreeHelpOfTheThreeDoors3030(t *testing.T) {
 	}{
 		{[]string{"team", "task", "link-defect"}, []string{
 			"the App's defect-link role list", "when the App lists none, a lead worker", "a person who manages the App"}},
-		{[]string{"team", "pr", "withdraw"}, []string{
+		{[]string{"coding", "pr", "withdraw"}, []string{
 			"the App's review-withdraw role list", "when the App lists none, only the reviewer who recorded the verdict or whoever manages the App"}},
-		{[]string{"team", "pr"}, []string{"its reviewer or whoever the App authorizes"}},
+		{[]string{"coding", "pr"}, []string{"its reviewer or whoever the App authorizes"}},
 		{[]string{"team", "register", "pick"}, []string{"else a fallback holder the server chooses"}},
 	}
 	for _, c := range cases {
