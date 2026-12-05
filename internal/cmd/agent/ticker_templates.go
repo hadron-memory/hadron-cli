@@ -95,14 +95,14 @@ const (
 // guard's re-verification.
 func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.WorkerWriteContext, error) {
 	return agentWriteSession(ctx, f, templateWriteSubject, templateWriteRemedy,
-		"Run it again to send it as the worker, or "+templateWriteRemedy)
+		"Run it outside a bound worktree to act as yourself")
 }
 
 // agentWriteSession is templateWriteSession for any Agent-management write: subject and remedy
 // are the wording of its refusals; boundRecovery is the whole advice after "no write was sent."
 // when the worktree became bound during a prompt. The resolver still attaches a valid bound
 // session; it does not decide authority. Agent-management writes are refused from worker sessions.
-// The separate stale template retry advice on the bind-during-prompt path is tracked in cli#3679.
+// A newly bound template write must be retried outside the worktree as the person.
 func agentWriteSession(ctx context.Context, f *cmdutil.Factory, subject, remedy, boundRecovery string) (cmdutil.WorkerWriteContext, error) {
 	wctx, err := f.ResolveWorkerSessionIfBoundForPersonOnly(ctx, subject, remedy)
 	if err != nil || wctx != nil {
