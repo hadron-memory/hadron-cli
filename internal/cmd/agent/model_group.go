@@ -89,7 +89,7 @@ func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory, approved *s
 	// unbound and "" would equal the snapshot's blank session: refuse it before the resolver reads
 	// anything (cli#3641).
 	if approved != nil && *approved != "" && cmdutil.BindingSnapshotSession(*approved) == "" {
-		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding is incomplete (no session id), so the delete was not sent; no mutation was sent. Run `hadron team session whoami` and fix the binding")
+		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding is incomplete (no session id), so no mutation was sent. Run it outside a bound worktree to act as yourself")
 	}
 	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
 	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,
@@ -249,6 +249,15 @@ the server returns it (lowercased).
 	return cmd
 }
 
+// modelGroupDeleteSnapshot keeps snapshot failures specific to this person-only write.
+func modelGroupDeleteSnapshot(ctx context.Context, f *cmdutil.Factory) (string, error) {
+	snapshot, err := f.TakeBindingSnapshot(ctx)
+	if err != nil {
+		return "", exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding for this model-group delete; nothing was sent. Run it outside a bound worktree to act as yourself")
+	}
+	return snapshot, nil
+}
+
 func newCmdAgentModelGroupDelete(f *cmdutil.Factory) *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
@@ -274,14 +283,14 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			// resolver below may send a request, which the gate allows only once the prompt is
 			// answered, yet a binding removed, created or replaced while it waited must not turn
 			// a worker's delete into the person's (or the reverse).
-			before, err := f.TakeBindingSnapshot(cmd.Context())
+			before, err := modelGroupDeleteSnapshot(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
 			if err := cmdutil.ConfirmDeletion(f.IOStreams, yes, fmt.Sprintf("model group %q of agent %s", name, ref)); err != nil {
 				return err
 			}
-			after, err := f.TakeBindingSnapshot(cmd.Context())
+			after, err := modelGroupDeleteSnapshot(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
@@ -298,7 +307,7 @@ One mutation is sent and never retried. JSON is {agent, name, deleted}.
 			}
 			// The resolver made a network read (the bound session's end), during which the binding
 			// could change again: compare once more, request-free, before dispatching.
-			if again, err := f.TakeBindingSnapshot(cmd.Context()); err != nil {
+			if again, err := modelGroupDeleteSnapshot(cmd.Context(), f); err != nil {
 				return err
 			} else if again != before {
 				return exitcode.Newf(exitcode.Usage, "this worktree's session binding changed while the delete was being prepared, so it was not sent; no mutation was sent. Run it again")
