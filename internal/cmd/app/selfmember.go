@@ -41,11 +41,18 @@ type appLeaveDTO struct {
 }
 
 func newCmdJoin(f *cmdutil.Factory) *cobra.Command {
-	return &cobra.Command{
+	var check bool
+	cmd := &cobra.Command{
 		Use:   "join <app-ref>",
 		Short: "Join an App as yourself",
 		Long: `Join an App yourself, as the signed-in user, without anyone adding you. Name
 the App by ID, by URN or as org:slug.
+
+--check reads the server’s self-join status and role without joining. An open
+status does not guarantee a join: the server does not reveal capacity, and
+conditions can change. A member reads MEMBER even for an uninstalled App.
+A null status means the server did not provide an answer, including when it
+is withheld or the server predates the field.
 
 Joining yourself is closed unless the App's primary Agent opts in by naming the
 role self-joiners get. Then you get that role, never owner. To add someone with
@@ -60,7 +67,8 @@ changes. The server does not say whether this call created it, so the command
 prints your membership and never claims "already a member": joining twice
 prints the same and exits 0. Prints "✓ You are a member of <App> with role
 <role>" and the date you became a member; --json is the membership (app, appId,
-appUrn, appName, user, role, createdAt, isOrgExternal).`,
+appUrn, appName, user, role, createdAt, isOrgExternal). With --check, --json
+is instead {selfJoin: {state, role}} or {selfJoin: null}.`,
 		Example: `  hadron app join hrn:app:acme.com:eng-team
   hadron app join hrn:app:acme.com:eng-team --json`,
 		Args: cobra.ExactArgs(1),
@@ -72,6 +80,13 @@ appUrn, appName, user, role, createdAt, isOrgExternal).`,
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
+			}
+			if check {
+				status, err := readSelfJoin(cmd.Context(), client, appRef)
+				if err != nil {
+					return err
+				}
+				return output.Write(f.IOStreams, f.JSON, selfJoinResult{SelfJoin: status}, func(w io.Writer) error { return writeSelfJoin(w, status) })
 			}
 			resp, err := gen.JoinApp(cmd.Context(), client, appRef)
 			if err != nil {
@@ -112,6 +127,8 @@ appUrn, appName, user, role, createdAt, isOrgExternal).`,
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&check, "check", false, "show self-join status without joining")
+	return cmd
 }
 
 const leaveKeptNote = "Your personal memory in the App is kept and re-attaches if you can join again. Rejoining is subject to self-join policy and capacity."

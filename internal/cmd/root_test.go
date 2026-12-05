@@ -141,6 +141,8 @@ func pageBeyondFirst(op string, vars json.RawMessage, resp string) string {
 // Anything else unstubbed is still an error.
 func unstubbedDefault(op string) (string, bool) {
 	switch op {
+	case "GetAppSelfJoin":
+		return `{"data":{"app":{"selfJoin":null}}}`, true
 	// C9 optional side read: an unstubbed legacy server has no S3 lifecycle.
 	// Modern lifecycle tests supply their explicit response.
 	case "GetAgentLifecycle":

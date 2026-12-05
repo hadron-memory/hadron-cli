@@ -27042,9 +27042,9 @@ func (v *AppKeysScopesHostUsesRows1595HostUsesPageHostKeyUsePage) GetHasMore() b
 // #1709 — one use of a host key (hrn:node:hadronmemory.com:specs:cor:agt:070:07).
 type AppKeysScopesHostUsesRows1595HostUsesPageHostKeyUsePageItemsHostKeyUse struct {
 	HostId string `json:"hostId"`
-	// register, collect, report, availability, read (also, #5810, a read of the App's tasks, events, roster, usage or grants, or a search), (#1969) session: a refused session write (updateSession, endSession), or (#4292) an endAgentlessSession, accepted or refused, or (#1981) issue: a refused issueHostOperation; checkpoint: registerContextResetRecovery with checkpoint input (including replay/refusal); (#5810) task_write: a task write the key was refused (createAgentTask, a task mutation, linkDefectToPullRequest), always with a refusedCode.
+	// register, collect, report, availability, read (also, #5810, a read of the App's tasks, events, roster, usage or grants, or a search), (#1969) session: a refused session write (updateSession, endSession), or (#4292) an endAgentlessSession, accepted or refused, or (#1981) issue: a refused issueHostOperation; checkpoint: registerContextResetRecovery with checkpoint input (including replay/refusal); (#5810) task_write: a task write the key was refused (createAgentTask, a task mutation, linkDefectToPullRequest), always with a refusedCode; (#5815) signing: a call of a signing write door (asking for or withdrawing a signature on a node, a grant or a selection), admitted or refused; a read of a signing request or its signature status is a read; the signing fields an operation selects (signature status, signing requests, a request's nodeUrn or signature) leave at most one read row for the whole operation, and none when a signing door of the same operation already recorded. (#5817) app_write: an App write the key was refused (updateApp), always with a refusedCode; (#5814) mcp: an MCP tool call by an App key that no door of its own recorded, answered or refused (its code, count null), including a call the SDK refused for invalid arguments or an unknown tool.
 	Action string `json:"action"`
-	// How many operations a collection returned, or workers a registration listed; (#5810) for a read, the rows it returned (a list or page its length, a single object 1, an empty or absent answer 0). Null for a refused task_write.
+	// How many operations a collection returned, or workers a registration listed; (#5810) for a read, the rows it returned (a list or page its length, a single object 1, an empty or absent answer 0; #5988: counted by each read for its own answer, so a page counts the rows on the page, never its total, and teamAvailability counts its worker and family records together). Null for a refused task_write or app_write, for an mcp call, for a signing use (admitted or refused), and for the one read row an operation leaves for the signing fields it selected (the operation is the use; the row carries no count and must not be summed).
 	Count *int `json:"count"`
 	// The operation a report was about.
 	OperationId *string `json:"operationId"`
@@ -28483,6 +28483,23 @@ type AppScopeAgentNameResponse struct {
 
 // GetAgent returns AppScopeAgentNameResponse.Agent, and is useful for accessing the field via an interface.
 func (v *AppScopeAgentNameResponse) GetAgent() *AppScopeAgentNameAgent { return v.Agent }
+
+// #4490: where an App stands for the caller on joining it themselves (joinApp). OPEN: joinApp would accept the caller as the
+// role in AppSelfJoin.role. CLOSED: it would refuse (the App has not opted in, is uninstalled, or has nothing installed).
+// MEMBER: the caller is already a member, whatever the App's policy says.
+type AppSelfJoinState string
+
+const (
+	AppSelfJoinStateClosed AppSelfJoinState = "CLOSED"
+	AppSelfJoinStateMember AppSelfJoinState = "MEMBER"
+	AppSelfJoinStateOpen   AppSelfJoinState = "OPEN"
+)
+
+var AllAppSelfJoinState = []AppSelfJoinState{
+	AppSelfJoinStateClosed,
+	AppSelfJoinStateMember,
+	AppSelfJoinStateOpen,
+}
 
 type AppType string
 
@@ -34020,21 +34037,22 @@ func (v *CancelAppRunCancelAppRun) __premarshalJSON() (*__premarshalCancelAppRun
 type CancelAppRunResponse struct {
 	// The kill switch manual handle: PENDING/RUNNING to CANCELLED (hrn:node:hadronmemory.com:specs:cor:agt:010:02).
 	// 'ref' is the run's id or its hrn:apprun URN (renamed from 'id', #4141).
-	// A ref that cannot name a run is BAD_USER_INPUT; an unknown run answers
+	// A ref that cannot name a run is BAD_USER_INPUT. An unknown run answers
 	// NOT_FOUND "Run not found.".
 	// A run of an App an organization owns is cancelled by an ADMIN of that
 	// organization or a platform admin: a caller who may read the run but is
-	// neither gets FORBIDDEN, and anyone who may not read it gets NOT_FOUND,
-	// as for a missing run.
+	// neither gets FORBIDDEN.
 	// A run of an App a person owns (#5077,
 	// hrn:node:hadronmemory.com:specs:cor:dmo:050:12) is cancelled by
 	// whoever manages that App as themself (its owner or an owner-role member),
 	// with the full run returned, and by a platform admin, who gets the run with
 	// its content withheld: identity, owner, status, timestamps, budgets and
 	// spend are kept; every other field is null, except entryNodeUrn, which is
-	// the empty string, and register, which is an empty list. Anyone who may read the run but not cancel it (the App's own key,
-	// a member for their own run) gets FORBIDDEN; anyone who may not read it
-	// gets NOT_FOUND, as for a missing run.
+	// the empty string, and register, which is an empty list. A caller who may
+	// read the run but not cancel it (the App's own key, a member for their own
+	// run) gets FORBIDDEN.
+	// On either kind of App, any other caller who may not read the run gets
+	// NOT_FOUND, as for a missing run.
 	CancelAppRun *CancelAppRunCancelAppRun `json:"cancelAppRun"`
 }
 
@@ -59126,6 +59144,64 @@ type GetAppRenameURNResponse struct {
 
 // GetApp returns GetAppRenameURNResponse.App, and is useful for accessing the field via an interface.
 func (v *GetAppRenameURNResponse) GetApp() *GetAppRenameURNApp { return v.App }
+
+// GetAppSelfJoinApp includes the requested fields of the GraphQL type App.
+// The GraphQL type's documentation follows.
+//
+// A runtime caller identity owned by exactly one Organization or User. It owns
+// long-lived App Keys and installs Agents through the AppAgent N:M join: one
+// App may install many Agents, and one Agent may be installed in many Apps.
+// The singular agentId / agent fields below are soft-deprecated convenience
+// reads of the first install, not a direct foreign key.
+//
+// #5636 (Holger R1 and R2, 2026-11-30; hrn:node:hadronmemory.com:specs:cor:dmo:050:20): a PLAIN member, of any role, of a
+// USER-owned App reads the App through every route (app(ref:), the list, resolveUrn, nested reads) with a member projection:
+// the identity fields, properties and propertiesRevision, and the member's own selfJoin, viewerManages and
+// viewerAppUserMemoryClasses. keys is REFUSED (FORBIDDEN, as for every non-manager; it stays non-null). members, memberCount, the
+// AI configuration and every other field not named here answer null = WITHHELD (never [], 0 or false); that is why availableMemberRoles, agentTools, createUserPermission,
+// identifyUserMethod, sessionTimeoutSeconds, sessionDormancyDays, agentSessionsExpire, anonymousTtlDays, trainingMode,
+// surfaces, sweepMode and attachedMemories are nullable. The owner and an owner-role member keep their own reads.
+type GetAppSelfJoinApp struct {
+	// #4490 (hrn:node:hadronmemory.com:specs:cor:api:140:02, no existence oracle): whether the caller could join this App
+	// themselves, computed by the SAME check joinApp makes. Null for a caller who cannot read the App by app(ref:) (whichever
+	// route reached it), for an App key, an impersonated session or a run, and for a request with no user: an App the caller
+	// cannot see answers exactly as before. A caller who is already a member reads MEMBER with no role, so an open and a closed
+	// App read identically to them.
+	SelfJoin *GetAppSelfJoinAppSelfJoin `json:"selfJoin"`
+}
+
+// GetSelfJoin returns GetAppSelfJoinApp.SelfJoin, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinApp) GetSelfJoin() *GetAppSelfJoinAppSelfJoin { return v.SelfJoin }
+
+// GetAppSelfJoinAppSelfJoin includes the requested fields of the GraphQL type AppSelfJoin.
+// The GraphQL type's documentation follows.
+//
+// #4490: the answer to "would joinApp accept me", and nothing else. Never the App's maxMembers or member count, and never any
+// other field of the Agent's installation policy.
+type GetAppSelfJoinAppSelfJoin struct {
+	State AppSelfJoinState `json:"state"`
+	// The role a joiner would get: set only when state is OPEN, null otherwise.
+	Role *string `json:"role"`
+}
+
+// GetState returns GetAppSelfJoinAppSelfJoin.State, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinAppSelfJoin) GetState() AppSelfJoinState { return v.State }
+
+// GetRole returns GetAppSelfJoinAppSelfJoin.Role, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinAppSelfJoin) GetRole() *string { return v.Role }
+
+// GetAppSelfJoinResponse is returned by GetAppSelfJoin on success.
+type GetAppSelfJoinResponse struct {
+	// Fetch an App (member of the App's org, or platform ADMIN — the myApps
+	// exposure bar; #473 relaxed this from org ADMIN for read parity with the
+	// list).
+	//
+	// 'ref' accepts the entity's ID or URN.
+	App *GetAppSelfJoinApp `json:"app"`
+}
+
+// GetApp returns GetAppSelfJoinResponse.App, and is useful for accessing the field via an interface.
+func (v *GetAppSelfJoinResponse) GetApp() *GetAppSelfJoinApp { return v.App }
 
 // GetAppSharedMemoryApp includes the requested fields of the GraphQL type App.
 // The GraphQL type's documentation follows.
@@ -150257,6 +150333,14 @@ type __GetAppRenameURNInput struct {
 // GetRef returns __GetAppRenameURNInput.Ref, and is useful for accessing the field via an interface.
 func (v *__GetAppRenameURNInput) GetRef() string { return v.Ref }
 
+// __GetAppSelfJoinInput is used internally by genqlient
+type __GetAppSelfJoinInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __GetAppSelfJoinInput.Ref, and is useful for accessing the field via an interface.
+func (v *__GetAppSelfJoinInput) GetRef() string { return v.Ref }
+
 // __GetAppSharedMemoryInput is used internally by genqlient
 type __GetAppSharedMemoryInput struct {
 	AppRef string `json:"appRef"`
@@ -182219,6 +182303,43 @@ func GetAppRenameURN(
 	}
 
 	data_ = &GetAppRenameURNResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetAppSelfJoin.
+const GetAppSelfJoin_Operation = `
+query GetAppSelfJoin ($ref: ID!) {
+	app(ref: $ref) {
+		selfJoin {
+			state
+			role
+		}
+	}
+}
+`
+
+func GetAppSelfJoin(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *GetAppSelfJoinResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetAppSelfJoin",
+		Query:  GetAppSelfJoin_Operation,
+		Variables: &__GetAppSelfJoinInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &GetAppSelfJoinResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

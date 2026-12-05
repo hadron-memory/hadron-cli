@@ -74,3 +74,20 @@ func TestAppSelfJoinUnknownAndInvisible2535(t *testing.T) {
 		}
 	}
 }
+
+func TestAppSelfJoinErrorAndOldInvisible2535(t *testing.T) {
+	old := `{"errors":[{"message":"Cannot query field \"selfJoin\" on type \"App\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	resp := map[string]string{"GetAppMetadata": `{"data":{"app":null}}`, "GetAppSelfJoin": old}
+	_, _, count, err := cb1913Run(t, resp, "app", "join", cb1913App, "--check")
+	if err == nil || exitCodeFor(err) != 4 || count("JoinApp") != 0 {
+		t.Fatalf("old server invisible app: %v", err)
+	}
+	resp["GetAppSelfJoin"] = `{"errors":[{"message":"backend failed","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`
+	resp["GetAppMetadata"] = cb1913Meta
+	for _, args := range [][]string{{"app", "get", cb1913App}, {"app", "join", cb1913App, "--check"}} {
+		_, _, count, err := cb1913Run(t, resp, args...)
+		if err == nil || count("JoinApp") != 0 {
+			t.Fatalf("must surface server error: %v", err)
+		}
+	}
+}

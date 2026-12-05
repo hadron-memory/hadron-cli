@@ -1,0 +1,5 @@
+query GetAppSelfJoin($ref: ID!) {
+  app(ref: $ref) {
+    selfJoin { state role }
+  }
+}
