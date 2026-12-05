@@ -234,6 +234,20 @@ func TestRenderArgvBoundsAndRedacts(t *testing.T) {
 	if rendered := renderArgv(long); strings.Contains(rendered, "hdr_secret_tail") {
 		t.Error("redaction applies inside the bounded tail too")
 	}
+	// The credential must sit INSIDE the visible window, with enough
+	// arguments after it to force truncation: a secret past the cutoff is
+	// cut whether or not redaction runs, so the pin above cannot fail.
+	visible := append([]string{"agent", "HADRON_TOKEN=hdr_secret_visible"}, long[:40]...)
+	rendered := renderArgv(visible)
+	if !strings.HasPrefix(rendered, "agent HADRON_TOKEN=<redacted> ") {
+		t.Errorf("the credential inside the visible window is redacted: %q", rendered)
+	}
+	if strings.Contains(rendered, "hdr_secret_visible") {
+		t.Errorf("the credential leaked inside the visible window: %q", rendered)
+	}
+	if !strings.HasSuffix(rendered, "…") {
+		t.Errorf("the line was meant to be truncated, got %q", rendered)
+	}
 }
 
 // argvFromCmdline keeps an empty LAST argument, collapses a RUN of

@@ -113,9 +113,16 @@ func TestAppGetChatbotPinWithheld3481(t *testing.T) {
 				t.Fatalf("text = %q (%v)", out, err)
 			}
 			out, _, _, err = cb1913Run(t, resp, "app", "get", cb1913App, "--json")
-			var got map[string]any
-			if err != nil || json.Unmarshal([]byte(out), &got) != nil || got["chatbotAiConfigId"] != nil || got["chatbotAiConfigListed"] != nil {
-				t.Fatalf("--json = %q (%v), want id and listed null", out, err)
+			// RawMessage, not any: a missing key decodes to a nil any and
+			// would pass a != nil check; each key must be PRESENT and null.
+			var got map[string]json.RawMessage
+			if err != nil || json.Unmarshal([]byte(out), &got) != nil {
+				t.Fatalf("--json = %q (%v)", out, err)
+			}
+			for _, key := range []string{"chatbotAiConfigId", "chatbotAiConfigName", "chatbotAiConfigListed"} {
+				if v, ok := got[key]; !ok || string(v) != "null" {
+					t.Fatalf("--json = %q: %s = %q (present %v), want present and null", out, key, v, ok)
+				}
 			}
 			out, _, _, err = cb1913Run(t, resp, "app", "chatbot-ai-config", "get", cb1913App)
 			if err != nil || !strings.Contains(out, "chatbot AI config: withheld\n") {
