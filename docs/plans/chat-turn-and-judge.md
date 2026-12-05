@@ -32,9 +32,11 @@ chatbot chat id rather than the group's node-addressed team chat.
 
 ## Text output (cli#3688)
 
-- Exit 5 and exit 7 add one stderr line: the same command with the same
-  `--client-key` reads the stored outcome. It does not say "retry", because an
-  UNKNOWN attempt replays as UNKNOWN. `--json` shapes are unchanged.
+- PENDING, RUNNING and exit 7 add one stderr line: the same command with the
+  same `--client-key` reads the stored outcome; if the server stored none (the
+  request never arrived), that run makes the call. It does not say "retry",
+  because a stored UNKNOWN attempt replays as UNKNOWN. A refusal, `CHAT_TURN_BUSY`
+  (exit 5) included, prints none. `--json` shapes are unchanged.
 - `judge` prints a score line only when APPLIED.
 - `turn` names each routing fact that is set (`cor:cht:030:02`).
 - Help states that a same-key replay ignores new text, as current server

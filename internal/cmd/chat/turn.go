@@ -201,8 +201,8 @@ const exitHelp = `EXIT CODES. The result is printed whatever its state, so the i
 APPLIED 0; FAILED or UNKNOWN 1 (UNKNOWN is never success: the model may have
 answered); PENDING or RUNNING 5, meaning not finished yet (elsewhere 5 is a
 state conflict). Refusals: not found 4, quota or rate limit 1. A request whose
-answer never arrived is 7. After 5 or 7 one stderr line says how to read the
-stored outcome.`
+answer never arrived is 7. After PENDING, RUNNING or exit 7 one stderr line says
+how to read the stored outcome with the same key; a refusal prints none.`
 
 // requireUTF8 refuses a value JSON could not carry unchanged: encoding would
 // silently replace the bad bytes, and a changed client key is a new spend.
@@ -230,13 +230,14 @@ func (e *modelRefusal) ServerCode() string                { return e.code }
 func (e *modelRefusal) RefusalExtensions() map[string]any { return e.retry }
 
 // nextStep is the one stderr line for a run that ended without an outcome
-// (exit 5 or 7). It promises a read, not a retry: an UNKNOWN attempt replays as
-// UNKNOWN and is never sent again.
-const nextStep = "run the same command with the same --client-key to read the stored outcome; a new key is a new spend"
+// (PENDING, RUNNING or exit 7). It does not say "retry": a stored UNKNOWN
+// attempt replays as UNKNOWN and is never sent again. A lost request may never
+// have reached the server, and then the same key makes the first call.
+const nextStep = "run the same command with the same --client-key to read the stored outcome (if the server stored none, that run makes the call); a new key is a new spend"
 
-// unfinished prints nextStep. A stderr write failure must not replace the
-// command's own result or exit code.
-func unfinished(f *cmdutil.Factory) {
+// printNextStep writes nextStep to stderr. A stderr write failure must not
+// replace the command's own result or exit code.
+func printNextStep(f *cmdutil.Factory) {
 	_, _ = fmt.Fprintln(f.IOStreams.ErrOut, nextStep)
 }
 
@@ -249,7 +250,7 @@ func modelCallError(f *cmdutil.Factory, err error) error {
 	code := api.ServerCodeOf(err)
 	mapped := api.MapError(err)
 	if exitcode.FromError(mapped) == exitcode.Unavailable {
-		unfinished(f)
+		printNextStep(f)
 	}
 	if code == "" {
 		return mapped
@@ -258,7 +259,7 @@ func modelCallError(f *cmdutil.Factory, err error) error {
 }
 
 func noResult(f *cmdutil.Factory) error {
-	unfinished(f)
+	printNextStep(f)
 	return exitcode.Newf(exitcode.Unavailable, "the server returned no result; the outcome is unknown — the same --client-key recovers a stored one")
 }
 
@@ -269,7 +270,7 @@ func stateExit(f *cmdutil.Factory, state string) error {
 	case gen.ChatTurnStateApplied:
 		return nil
 	case gen.ChatTurnStatePending, gen.ChatTurnStateRunning:
-		unfinished(f)
+		printNextStep(f)
 		return exitcode.Silent(exitcode.Conflict)
 	}
 	return exitcode.Silent(exitcode.Error)

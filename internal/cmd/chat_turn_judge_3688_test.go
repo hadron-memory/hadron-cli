@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const ct3688Hint = "run the same command with the same --client-key to read the stored outcome; a new key is a new spend\n"
+const ct3688Hint = "run the same command with the same --client-key to read the stored outcome (if the server stored none, that run makes the call); a new key is a new spend\n"
 
 // ct3688Run returns stdout and what the command itself wrote to stderr.
 func ct3688Run(t *testing.T, url string, args ...string) (string, string, error) {
@@ -33,8 +33,10 @@ func TestChatNextStepOnUnfinished3688(t *testing.T) {
 	for state, want := range map[string]string{"PENDING": ct3688Hint, "RUNNING": ct3688Hint, "APPLIED": "", "FAILED": "", "UNKNOWN": ""} {
 		url, _, _ := mgCountingGraphQL(t, map[string]string{"RunChatTurn": ct3688Turn(state, "null"), "JudgeChatReply": ct3688Judge(state)})
 		for _, args := range [][]string{ct3671TurnArgs(), ct3671TurnArgs("--json"), ct3671JudgeArgs(), ct3671JudgeArgs("--json")} {
-			if _, stderr, _ := ct3688Run(t, url, args...); stderr != want {
-				t.Errorf("%s %q: stderr = %q, want %q", state, args, stderr, want)
+			_, stderr, err := ct3688Run(t, url, args...)
+			code := map[string]int{"PENDING": 5, "RUNNING": 5, "FAILED": 1, "UNKNOWN": 1}[state]
+			if stderr != want || exitCodeFor(err) != code {
+				t.Errorf("%s %q: stderr = %q exit %d, want %q exit %d", state, args, stderr, exitCodeFor(err), want, code)
 			}
 		}
 	}
@@ -46,10 +48,14 @@ func TestChatNextStepOnLostAnswer3688(t *testing.T) {
 	defer lost.Close()
 	empty, _, _ := mgCountingGraphQL(t, map[string]string{"RunChatTurn": `{"data":{"runChatTurn":null}}`, "JudgeChatReply": `{"data":{"judgeChatReply":null}}`})
 	refused, _, _ := mgCountingGraphQL(t, map[string]string{"RunChatTurn": ct3671Refusal("CHAT_TURN_BUSY", ""), "JudgeChatReply": ct3671Refusal("QUOTA_EXCEEDED", "")})
-	for _, args := range [][]string{ct3671TurnArgs(), ct3671JudgeArgs()} {
-		for _, tc := range []struct{ url, want string }{{lost.URL, ct3688Hint}, {empty, ct3688Hint}, {refused, ""}} {
-			if _, stderr, err := ct3688Run(t, tc.url, args...); err == nil || stderr != tc.want {
-				t.Errorf("%s: stderr = %q (%v), want %q", args[1], stderr, err, tc.want)
+	for _, args := range [][]string{ct3671TurnArgs(), ct3671JudgeArgs(), ct3671TurnArgs("--json"), ct3671JudgeArgs("--json")} {
+		refusedExit := map[string]int{"turn": 5, "judge": 1}[args[1]]
+		for _, tc := range []struct {
+			url, want string
+			exit      int
+		}{{lost.URL, ct3688Hint, 7}, {empty, ct3688Hint, 7}, {refused, "", refusedExit}} {
+			if _, stderr, err := ct3688Run(t, tc.url, args...); exitCodeFor(err) != tc.exit || stderr != tc.want {
+				t.Errorf("%q: stderr = %q exit %d (%v), want %q exit %d", args, stderr, exitCodeFor(err), err, tc.want, tc.exit)
 			}
 		}
 	}
