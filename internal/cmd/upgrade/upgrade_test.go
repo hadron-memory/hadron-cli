@@ -461,6 +461,8 @@ func TestRelativeHadronPathResolvesAgainstTheCallersDir3660(t *testing.T) {
 	}{
 		{"dot-relative", func(string) string { return "./bin/hadron" }},
 		{"bare-relative", func(string) string { return "bin/hadron" }},
+		// A POSIX filename may start with a letter and a colon: not a drive path.
+		{"colon-relative", func(string) string { return "x:hadron" }},
 		{"absolute", func(work string) string { return filepath.Join(work, "bin", "hadron") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -474,6 +476,9 @@ func TestRelativeHadronPathResolvesAgainstTheCallersDir3660(t *testing.T) {
 				}
 			}
 			target := filepath.Join(work, "bin", "hadron")
+			if tc.name == "colon-relative" {
+				target = filepath.Join(work, "x:hadron")
+			}
 			if err := os.WriteFile(target, []byte("OLD"), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -507,5 +512,20 @@ func TestRelativeHadronPathResolvesAgainstTheCallersDir3660(t *testing.T) {
 				t.Fatalf("HADRON_PATH=%s must replace the caller's binary: got %q (err %v)\nstderr:\n%s", tc.path(work), got, err, stderr.String())
 			}
 		})
+	}
+}
+
+// cli#3660: the drive-path exception (Git Bash's C:/...) belongs to the
+// Windows commands only; the POSIX ones must not carry it, and the Windows
+// one needs the slash after the colon.
+func TestDrivePathExceptionIsWindowsOnly3660(t *testing.T) {
+	latest := "1.2.3"
+	posix := strings.Join(archiveCommands(Env{GOOS: "linux", GOARCH: "amd64"}, &latest, ""), "\n")
+	if strings.Contains(posix, "[A-Za-z]:") {
+		t.Errorf("a POSIX script must not treat letter-colon as absolute:\n%s", posix)
+	}
+	win := strings.Join(archiveCommands(Env{GOOS: "windows", GOARCH: "amd64"}, &latest, ""), "\n")
+	if !strings.Contains(win, "[A-Za-z]:/*") || strings.Contains(win, "[A-Za-z]:*") {
+		t.Errorf("the Windows script must treat only letter-colon-slash as a drive path:\n%s", win)
 	}
 }
