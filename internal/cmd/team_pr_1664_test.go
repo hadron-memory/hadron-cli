@@ -16,7 +16,7 @@ func runPR1664(t *testing.T, op, reply string, args ...string) (string, int, jso
 	srv, count, vars := countingGraphQL(t, map[string]string{op: reply})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs(append([]string{"team", "pr", "--server", srv.URL}, args...))
+	root.SetArgs(append([]string{"coding", "pr", "--server", srv.URL}, args...))
 	err := root.Execute()
 	if err != nil {
 		renderError(f, err)
@@ -289,7 +289,7 @@ func TestPR1664Binding(t *testing.T) {
 				}
 				f, _ := testFactory(t)
 				root := NewRootCmd(f)
-				args := []string{"team", "pr", verb, "task1", "--json", "--server", srv.URL, "--app", "capp100000000000000000000"}
+				args := []string{"coding", "pr", verb, "task1", "--json", "--server", srv.URL, "--app", "capp100000000000000000000"}
 				switch verb {
 				case "schedule":
 					args = append(args, "--slot", "local")

@@ -1,7 +1,7 @@
 package cmd
 
 // cli#3037: a bare task handle resolves from the worktree binding for the two READS that did not
-// (`team task get`, `team pr readiness`), and `--app` reaches every `team pr` verb's task ref (it was
+// (`team task get`, `coding pr readiness`), and `--app` reaches every `coding pr` verb's task ref (it was
 // ignored). The server's count rule is untouched: with no binding, no --app and several Apps the refusal
 // (TASK_HANDLE_QUALIFY) still comes through. Qualifying from the binding adds no reach: a qualified handle
 // never reaches past the caller's access to the App it names (cor:agt:050:01).
@@ -67,7 +67,7 @@ func TestBareHandleReadsQualifyFromTheBinding3037(t *testing.T) {
 		overrides     map[string]string
 	}{
 		{"task get", "AgentTaskGet", "id", []string{"team", "task", "get", "AT0.7", "--json"}, nil},
-		{"pr readiness", "PRReadiness", "taskRef", []string{"team", "pr", "readiness", "AT0.7", "--head", sha3037, "--json"}, map[string]string{"PRReadiness": readiness3037()}},
+		{"pr readiness", "PRReadiness", "taskRef", []string{"coding", "pr", "readiness", "AT0.7", "--head", sha3037, "--json"}, map[string]string{"PRReadiness": readiness3037()}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ov := map[string]string{"TeamAppIdentity": identity3037(bound3037AppID, bound3037URN)}
@@ -161,12 +161,12 @@ func TestPRVerbsHonorAppFlag3037(t *testing.T) {
 		argv     []string
 		reply    string
 	}{
-		{"schedule", "PRSchedule", []string{"team", "pr", "schedule", "AT0.7", "--slot", "local"}, ""},
-		{"freeze", "PRFreeze", []string{"team", "pr", "freeze", "AT0.7", sha3037}, ""},
-		{"seat", "PRSeat", []string{"team", "pr", "seat", "AT0.7.1", "--slot", "local", "--head", sha3037}, ""},
-		{"verdict", "PRVerdict", []string{"team", "pr", "verdict", "AT0.7.1", "--head", sha3037, "--verdict", "APPROVE"}, ""},
-		{"readiness", "PRReadiness", []string{"team", "pr", "readiness", "AT0.7", "--head", sha3037}, readiness3037()},
-		{"ready", "PRReady", []string{"team", "pr", "ready", "AT0.7", "--head", sha3037}, ""},
+		{"schedule", "PRSchedule", []string{"coding", "pr", "schedule", "AT0.7", "--slot", "local"}, ""},
+		{"freeze", "PRFreeze", []string{"coding", "pr", "freeze", "AT0.7", sha3037}, ""},
+		{"seat", "PRSeat", []string{"coding", "pr", "seat", "AT0.7.1", "--slot", "local", "--head", sha3037}, ""},
+		{"verdict", "PRVerdict", []string{"coding", "pr", "verdict", "AT0.7.1", "--head", sha3037, "--verdict", "APPROVE"}, ""},
+		{"readiness", "PRReadiness", []string{"coding", "pr", "readiness", "AT0.7", "--head", sha3037}, readiness3037()},
+		{"ready", "PRReady", []string{"coding", "pr", "ready", "AT0.7", "--head", sha3037}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ov := map[string]string{}
@@ -191,7 +191,7 @@ func TestPRVerbsHonorAppFlag3037(t *testing.T) {
 		})
 	}
 	t.Run("a task in another App than --app is refused before any request", func(t *testing.T) {
-		calls, out, err := runBound3037(t, true, nil, "team", "pr", "readiness", "hrn:agenttask:other.com:team:AT0.7", "--head", sha3037, "--app", bound3037URN)
+		calls, out, err := runBound3037(t, true, nil, "coding", "pr", "readiness", "hrn:agenttask:other.com:team:AT0.7", "--head", sha3037, "--app", bound3037URN)
 		if err == nil || len(*calls) != 0 || !strings.Contains(out+err.Error(), "names a task in another App") || strings.Contains(err.Error(), "other.com") {
 			t.Fatalf("want a usage refusal and no request: %v %d %s", err, len(*calls), out)
 		}
@@ -201,7 +201,7 @@ func TestPRVerbsHonorAppFlag3037(t *testing.T) {
 // The pr WRITES keep resolving through the bound worker session: from a bound worktree with no --app the bare
 // handle is sent as given and no extra App lookup is made (the lookup is for the two reads only).
 func TestPRWritesWithABindingAreUnchanged3037(t *testing.T) {
-	calls, out, _ := runBound3037(t, true, map[string]string{"TeamAppIdentity": identity3037(bound3037AppID, bound3037URN)}, "team", "pr", "freeze", "AT0.7", sha3037)
+	calls, out, _ := runBound3037(t, true, map[string]string{"TeamAppIdentity": identity3037(bound3037AppID, bound3037URN)}, "coding", "pr", "freeze", "AT0.7", sha3037)
 	vars, n := opVars3037(calls, "PRFreeze")
 	if n != 1 || vars["taskRef"] != "AT0.7" {
 		t.Fatalf("a write sends the bare handle as given: %d %v\n%s", n, vars, out)

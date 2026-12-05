@@ -425,7 +425,7 @@ Review schedule: --schedule local,blind records those slot ids after the task is
 created. The ids must be unique colon-separated atoms (up to 64 characters);
 there is no fixed list of names. The owner-chain authority is checked by the
 server. If the second write is refused, the task remains and the receipt gives
-its id and a team pr schedule command; exit is non-zero. If the response is
+its id and a coding pr schedule command; exit is non-zero. If the response is
 lost, check the task before retrying. With --json, the existing task fields gain
 schedule: {recorded, slots, retryCommand}; recorded is true on success, false
 on refusal, null when the outcome is unknown. A failed write adds error:
@@ -759,7 +759,7 @@ warnings list.` + "\n\n" + taskInstructionHelpShort(taskInstructionFloor),
 					recorded := true
 					scheduleDTO.Recorded = &recorded
 				} else {
-					retry := "hadron team pr schedule " + shellQuote(task.ID)
+					retry := "hadron coding pr schedule " + shellQuote(task.ID)
 					if f.ServerFlag != "" {
 						retry += " --server " + shellQuote(f.ServerFlag)
 					}
@@ -1299,7 +1299,7 @@ URN) are optional; they are the place for a written account of the work.
 
 Refusals: a PENDING task exits 5 ("start it first"): run ` + "`task start`" + `,
 then finish. A review-seat task with no verdict recorded exits 5
-(SEAT_VERDICT_REQUIRED): record it with ` + "`team pr verdict`" + ` while the task is
+(SEAT_VERDICT_REQUIRED): record it with ` + "`coding pr verdict`" + ` while the task is
 started, then finish (a seat never bound, a superseded one, and outcome failed or
 cancelled are exempt). A task with an end condition (` + "`task create --end-condition`" + `)
 that does not hold exits 5 (TASK_END_CONDITION_UNMET), naming only the unmet

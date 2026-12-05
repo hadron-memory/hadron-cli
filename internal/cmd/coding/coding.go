@@ -16,6 +16,7 @@ import (
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
+	"github.com/hadron-memory/hadron-cli/internal/cmd/team"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
@@ -100,7 +101,7 @@ func (e graphEdge) endpointName() string {
 func NewCmdCoding(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "coding <command>",
-		Short: "Maintain the coding-workflow graph (review checklist, preflight router)",
+		Short: "Coding workflow: the review checklist, the preflight router and PR review records",
 		Long: `Read, extend and lint the coding-workflow graph in a Hadron memory.
 
 The review:* checklist tree and the preflight router are executable
@@ -121,7 +122,12 @@ does the same wiring for a node that already exists, including one in another
 memory; ` + "`lint`" + ` detects the silent-skip defects mechanically — lint errors
 exit 5, and --strict promotes warnings to errors.
 
-Every subcommand takes -m/--memory, and none of them requires it: run from a
+` + "`pr`" + ` records a pull request's review on team tasks (schedule, freeze, seat,
+verdict, withdraw, readiness, ready); it takes no -m/--memory, and
+` + "`hadron coding pr --help`" + ` describes it. The rest of this page is about ` + "`review`" + `
+and ` + "`preflight`" + `.
+
+Every ` + "`review`" + ` and ` + "`preflight`" + ` subcommand takes -m/--memory, and none requires it: run from a
 checkout and the memory is resolved from the repository, in this order —
 
   1. -m/--memory
@@ -139,6 +145,7 @@ Passing -m prints nothing: you are looking at the answer already.`,
 	}
 	cmd.AddCommand(newCmdReview(f))
 	cmd.AddCommand(newCmdPreflight(f))
+	cmd.AddCommand(team.NewCmdPR(f))
 	return cmd
 }
 

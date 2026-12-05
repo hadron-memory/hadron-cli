@@ -129,7 +129,7 @@ func TestTeamPRAliasMatchesCodingPR3105(t *testing.T) {
 		{"ready ok", "ready", "PRReady", receipt("recordReadyCall"), []string{task, "--head", prHead1664}, 0},
 		{"schedule ok", "schedule", "PRSchedule", receipt("setReviewSchedule"), []string{task, "--slot", "local"}, 0},
 		{"freeze bad sha", "freeze", "PRFreeze", receipt("freezePullRequestHead"), []string{task, "nothex"}, exitcode.Usage},
-		{"ready refused", "ready", "PRReady", `{"errors":[{"message":"not ready","extensions":{"code":"PR_NOT_READY"}}],"data":null}`, []string{task, "--head", prHead1664}, exitcode.Error},
+		{"ready refused", "ready", "PRReady", `{"errors":[{"message":"not ready","extensions":{"code":"PR_NOT_READY"}}],"data":null}`, []string{task, "--head", prHead1664}, exitcode.Conflict},
 	}
 	for _, tc := range cases {
 		for _, asJSON := range []bool{false, true} {
