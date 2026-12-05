@@ -15,8 +15,8 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
-// appJoinDTO is the stable --json shape of `app join`: the member row the
-// server returned. It carries no "already a member" or "created" field,
+// appJoinDTO is the stable --json shape of a plain `app join` (not --check,
+// which prints selfJoinResult): the member row the server returned. It carries no "already a member" or "created" field,
 // because JoinAppPayload says neither, and nothing is inferred from createdAt
 // (cli#1625).
 type appJoinDTO struct {
@@ -44,13 +44,13 @@ func newCmdJoin(f *cmdutil.Factory) *cobra.Command {
 	var check bool
 	cmd := &cobra.Command{
 		Use:   "join <app-ref>",
-		Short: "Join an App as yourself",
+		Short: "Join an App as yourself (--check: read-only status)",
 		Long: `Join an App yourself, as the signed-in user, without anyone adding you. Name
 the App by ID, by URN or as org:slug.
 
---check reads the server’s self-join status and role without joining. An open
-status does not guarantee a join: the server does not reveal capacity, and
-conditions can change. A member can read MEMBER for an uninstalled App by ID;
+--check is read-only: it joins nothing and sends no mutation. It reads the
+server’s self-join status and role. An open status does not guarantee a join:
+the server does not reveal capacity, and conditions can change. A member can read MEMBER for an uninstalled App by ID;
 its URN may no longer resolve.
 A null status means the server did not provide an answer, including when it
 is withheld or the server predates the field.
@@ -71,12 +71,17 @@ prints the same and exits 0. Prints "✓ You are a member of <App> with role
 appUrn, appName, user, role, createdAt, isOrgExternal). With --check, --json
 is instead {selfJoin: {state, role}} (role only when supplied) or {selfJoin: null}.`,
 		Example: `  hadron app join hrn:app:acme.com:eng-team
+  hadron app join hrn:app:acme.com:eng-team --check
   hadron app join hrn:app:acme.com:eng-team --json`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			appRef, err := cmdutil.CanonicalAppRef("<app-ref>", args[0])
 			if err != nil {
 				return err
+			}
+			if check && appRef == "" {
+				// Like `app get`: an empty ref is refused here, never sent as a read.
+				return exitcode.Newf(exitcode.Usage, "give an App ID or URN as <app-ref>")
 			}
 			client, err := f.GraphQLClient()
 			if err != nil {
