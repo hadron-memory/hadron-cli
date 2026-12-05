@@ -50,7 +50,7 @@ func newCmdTeamDark(f *cmdutil.Factory) *cobra.Command {
 		Short: "Whether the App's team is dark",
 		Long: `Show whether the App's team is dark: the server's teamHealth answer, rendered
 as returned. The App comes from --app, the App context or the worktree binding.
-A team is dark (rule cor:agt:050:34, Proposed) when, for longer than the
+A team is dark (a proposed platform rule) when, for longer than the
 window, a worker due a wake has left it unacknowledged, or work is waiting while
 no worker has been driven. The server detects it, opens and closes the
 episode and records the team.dark alarm (see "team events"); this command only
