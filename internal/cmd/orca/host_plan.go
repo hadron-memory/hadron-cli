@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -18,11 +19,14 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+	"github.com/hadron-memory/hadron-cli/internal/hostfacts"
 	"github.com/hadron-memory/hadron-cli/internal/output"
 	"github.com/spf13/cobra"
 )
 
 const rosterLimit1635 = 1 << 20
+
+var rosterFamilyToken = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
 type hostRoster struct {
 	Version int                `json:"version"`
@@ -134,7 +138,8 @@ usual sign-in permitted to read the named existing App and workers.
 
 Roster: {"version":1,"app":"hrn:app:acme.com:team","workers":[{"worker":"Iris","repo":"/absolute/existing/checkout","family":"codex"}]}
 Use a regular UTF-8 file, at most 1 MiB, with 1..200 rows. Unknown/duplicate JSON
-keys and duplicate resolved workers are errors. Families are claude/codex/glm.
+keys and duplicate resolved workers are errors. Families are model-family tokens;
+anthropic and openai normalize to claude and codex.
 Repo paths must be absolute existing checkout directories, without .. segments;
 symlinks are resolved. No shell expansion occurs. The file's App is explicit;
 --app is refused here, and ambient App defaults do not select the target.
@@ -269,7 +274,8 @@ func readHostRoster(path string) (hostRoster, error) {
 	seen := map[string]bool{}
 	for i := range r.Workers {
 		w := &r.Workers[i]
-		if strings.TrimSpace(w.Worker) == "" || strings.ContainsAny(w.Worker, "\x00\r\n") || (w.Family != "claude" && w.Family != "codex" && w.Family != "glm") {
+		w.Family = hostfacts.CanonicalFamily(w.Family)
+		if strings.TrimSpace(w.Worker) == "" || strings.ContainsAny(w.Worker, "\x00\r\n") || !rosterFamilyToken.MatchString(w.Family) {
 			return bad()
 		}
 		if !filepath.IsAbs(w.Repo) || strings.ContainsRune(w.Repo, 0) {

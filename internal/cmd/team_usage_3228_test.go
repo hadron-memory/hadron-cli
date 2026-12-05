@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,5 +33,29 @@ func TestUsageCollectSkipsUnsupportedFamily3228(t *testing.T) {
 	}
 	if !strings.Contains(out, "unknown") || !strings.Contains(out, "no usage reader") {
 		t.Fatalf("missing skip report: %s", out)
+	}
+	srvText, textWrites := newUsageServer(t, noObjects)
+	text, err := runUsage(t, srvText.URL, "collect", "--config", cfg)
+	if err != nil || len(textWrites.creates) != 1 || !strings.Contains(text, "unknown (deepseek): no usage reader; skipped") {
+		t.Fatalf("text=%q writes=%d err=%v", text, len(textWrites.creates), err)
+	}
+}
+
+func TestUsageCollectJSONEmptySkipped3228(t *testing.T) {
+	cfg, _, _ := usageFixture(t)
+	srv, _ := newUsageServer(t, noObjects)
+	out, err := runUsage(t, srv.URL, "collect", "--config", cfg, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Skipped []any `json:"skipped"`
+		Records []any `json:"records"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Skipped == nil || len(got.Skipped) != 0 || got.Records == nil {
+		t.Fatalf("unexpected arrays: %s", out)
 	}
 }

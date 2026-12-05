@@ -556,7 +556,7 @@ section between the markers.
 | `team health sweep` |  |  | y | #1054 | f7b10eca095b |  | unread |  |
 | `team health uninstall` |  |  | y | #1054 | 0abf43af1049 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team host` |  |  | n | #1054 | d2cc8d700e40 |  | unread |  |
-| `team host assign` |  |  | y | #1054 | 0f2be7359e16 |  | unread |  |
+| `team host assign` |  |  | y | #1054 | deb2fe51383f |  | unread |  |
 | `team host availability` |  |  | y | #1054 | 1ac6c8626087 |  | unread |  |
 | `team host doctor` |  |  | y | #1054 | e948b5773e20 |  | unread |  |
 | `team host hosts` |  |  | y | #1054 | 75e3a60a14c9 |  | unread |  |
@@ -672,9 +672,9 @@ section between the markers.
 | `team ticker settings` |  |  | n | #1054 | 41487676ed09 |  | unread |  |
 | `team ticker settings get` |  |  | y | #1054 | 3ad5d4dba4d7 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7013649393) |
 | `team ticker settings set` |  |  | y | #1054 | aa056f945581 |  | unread |  |
-| `team usage` |  |  | y | #1054 | 0550611664e7 |  | unread |  |
+| `team usage` |  |  | y | #1054 | 55aab082d6fc |  | unread |  |
 | `team usage accounts` |  |  | y | #1054 | 7a3a1fa5c0e3 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
-| `team usage collect` |  |  | y | #1054 | 9f6816eea48e |  | unread |  |
+| `team usage collect` |  |  | y | #1054 | e4246d2f72a8 |  | unread |  |
 | `team usage install` |  |  | y | #1054 | 7bf5d0e56bdc | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team usage project` |  |  | y | #1054 | 99e654b36799 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team usage show` |  |  | y | #1054 | 2fd15ffee8dd | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
@@ -874,7 +874,7 @@ section between the markers.
 |---|---|---|---|---|---|---|---|---|
 | `orca` |  |  | n | #1396 | f848919373c1 |  | unread |  |
 | `orca host` |  |  | n | #1396 | e77c3c207ec4 |  | unread |  |
-| `orca host plan` |  |  | n | #1396 | 262800770765 |  | unread |  |
+| `orca host plan` |  |  | n | #1396 | d77226168dbb |  | unread |  |
 | `orca terminal` |  |  | n | #1396 | 9f0590b640a8 |  | unread |  |
 | `orca terminal context` |  |  | y | #1396 | 3957b8caf3c4 |  | unread |  |
 | `orca terminal context reset` |  |  | y | #1396 | 2a6bc2ebbb8b |  | unread |  |

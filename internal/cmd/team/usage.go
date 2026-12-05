@@ -64,13 +64,13 @@ func newCmdTeamUsage(f *cmdutil.Factory) *cobra.Command {
 		Use:   "usage <command>",
 		Short: "Record and show every provider account's allowance use",
 		Long: `Track how much of each model subscription account's allowance is used, for every
-provider the team uses (family claude, codex or glm). Claude accounts report
+provider the team uses where a reader exists (claude, codex or glm). Claude accounts report
 the rolling 5-hour and 7-day windows that every session on an account shares;
 Codex accounts report their primary and secondary windows, each with its own
 length; glm accounts report the windows their session's quota snippet wrote
-(step 5); an account with no readable source is recorded as a finding, "no
-local source", and listed by "show", never silently dropped. All
-are read on the worker host: "collect" records one snapshot per account as a
+(step 5). A supported account without a local reading has no measured window;
+a family with no reader is reported and skipped, without writing a snapshot.
+All are read on the worker host: "collect" records one snapshot per supported account as a
 Hadron object (collection account-usage), "show" tells you which account runs
 out first, and "install" runs collect on a schedule.
 
@@ -90,7 +90,7 @@ Setup, per account, by whoever runs the host (steps 1 and 2 need jq and npx):
       CLAUDE_CONFIG_DIR=<dir> npx ccusage@<pinned version> blocks --json --offline > <file>
  3. A host YAML (--config): memory (where records go), optional host, and one
     entry per account under accounts: label (your own name, never an email; an
-    @ is refused), configDir (absolute), family (claude, codex or glm),
+    @ is refused), configDir (absolute), family (a model-family token),
     optional ccusageFile, optional workers (names that run on the account;
     absent means "not configured"). A sample:
       memory: hrn:mem:acme.com:team
@@ -160,23 +160,33 @@ type collectedDTO struct {
 	HasWindows bool                `json:"hasWindows"`
 }
 
+type skippedUsageDTO struct {
+	Label  string `json:"label"`
+	Family string `json:"family"`
+	Reason string `json:"reason"`
+}
+
 type collectDTO struct {
-	Memory  string         `json:"memory"`
-	Records []collectedDTO `json:"records"`
+	Memory  string            `json:"memory"`
+	Records []collectedDTO    `json:"records"`
+	Skipped []skippedUsageDTO `json:"skipped"`
 }
 
 func newUsageCollect(f *cmdutil.Factory) *cobra.Command {
 	var config, memory string
 	c := &cobra.Command{
 		Use:   "collect --config <usage.yaml> [-m <memory>]",
-		Short: "Record one allowance snapshot per configured account",
+		Short: "Record allowance snapshots for accounts with a reader",
 		Long: `Read each configured account's rate-limits snapshot (and its ccusage file, when
 configured) and record one account-usage object per account. Every account is
 validated before anything is written: any problem exits 2 and records nothing
 for any account. That covers a missing or malformed config, a malformed or
 unreadable snapshot or ccusage file, a used_percentage outside 0-100, and a
 label containing @. A snapshot that does not exist yet means no data: that
-account is recorded with its windows absent.
+account is recorded with its windows absent. An account whose family has no
+usage reader is reported and skipped; no snapshot is written for it. In --json,
+these accounts are in skipped with their label, family and reason; it is an
+empty array when none are skipped.
 
 Reads only <configDir>/hadron-usage/rate-limits.json and the named ccusage
 file (a glm account: only hadron-usage/glm-quota.json; a codex account: its
@@ -184,7 +194,7 @@ rollout) (a symlink is refused); runs no subprocess, holds no key and makes no
 network call to a provider; writes only to the server.
 Nothing from a file is echoed in an error.
 
-Exit 0 after recording, 2 for refused input, otherwise as any server write.`,
+Exit 0 after processing, 2 for refused input, otherwise as any server write.`,
 		Example: "  hadron team usage collect --config ./usage.yaml\n  hadron team usage collect --config ./usage.yaml -m hrn:mem:acme.com:team --json",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -212,8 +222,12 @@ Exit 0 after recording, 2 for refused input, otherwise as any server write.`,
 				return err
 			}
 			now := usageNow().UTC()
-			dto := collectDTO{Memory: mem, Records: []collectedDTO{}}
+			dto := collectDTO{Memory: mem, Records: []collectedDTO{}, Skipped: []skippedUsageDTO{}}
 			for _, p := range prepared {
+				if p.NoReader {
+					dto.Skipped = append(dto.Skipped, skippedUsageDTO{Label: p.Account.Label, Family: p.Account.Family, Reason: "no usage reader"})
+					continue
+				}
 				var since accountusage.Previous
 				if p.Blocks != nil {
 					since, err = previousCheckpoint(cmd, client, mem, p.Account.Label, host, p.Account.Family)
@@ -236,7 +250,15 @@ Exit 0 after recording, 2 for refused input, otherwise as any server write.`,
 				for _, r := range dto.Records {
 					t.Row(output.SafeCell(r.Label), pctCell(r.Record.FiveHourPct), pctCell(r.Record.SevenDayPct), r.Record.ObservedAt)
 				}
-				return t.Flush()
+				if err := t.Flush(); err != nil {
+					return err
+				}
+				for _, skipped := range dto.Skipped {
+					if _, err := fmt.Fprintf(w, "%s (%s): no usage reader; skipped\n", output.SafeCell(skipped.Label), output.SafeCell(skipped.Family)); err != nil {
+						return err
+					}
+				}
+				return nil
 			})
 		},
 	}

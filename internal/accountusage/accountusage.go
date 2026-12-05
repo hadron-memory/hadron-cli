@@ -1,7 +1,7 @@
 // Package accountusage is the pure logic behind `hadron team usage` (cli#1472):
 // read each configured model account's rate-limit snapshot (and optionally a
 // ccusage JSON file the operator produced), validate everything before any
-// record exists, and shape one `account-usage` record per account.
+// record exists, and shape an `account-usage` record for each account with a reader.
 //
 // It reads exactly two kinds of file per Claude account and nothing else: the
 // snapshot at <configDir>/hadron-usage/rate-limits.json and the optional
@@ -20,12 +20,15 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
+
+var familyToken = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
 const (
 	// Collection is the Hadron object type the records are written under.
@@ -119,10 +122,8 @@ func LoadConfig(path string) (*Config, error) {
 		if a.Family == "" {
 			a.Family = "claude"
 		}
-		switch a.Family {
-		case "claude", "codex", "glm":
-		default:
-			return nil, bad("config: account %q: family %q is not supported (claude, codex or glm)", a.Label, a.Family)
+		if !familyToken.MatchString(a.Family) {
+			return nil, bad("config: account %q: family must be a lowercase model-family token", a.Label)
 		}
 		if !filepath.IsAbs(a.ConfigDir) {
 			return nil, bad("config: account %q: configDir must be an absolute path", a.Label)
@@ -393,10 +394,12 @@ type Prepared struct {
 	Blocks   []Block
 	Codex    CodexSnapshot
 	GLM      GLMSnapshot
+	NoReader bool
 }
 
 // Prepare validates every account's input before anything is written. The
-// first problem refuses the whole run (nothing is recorded for any account).
+// first problem refuses the whole run. Families without a reader are marked
+// NoReader so the caller can report them without writing a snapshot.
 func Prepare(cfg *Config) ([]Prepared, error) {
 	out := make([]Prepared, 0, len(cfg.Accounts))
 	for _, a := range cfg.Accounts {
@@ -414,6 +417,10 @@ func Prepare(cfg *Config) ([]Prepared, error) {
 				return nil, err
 			}
 			out = append(out, Prepared{Account: a, GLM: g})
+			continue
+		case "claude":
+		default:
+			out = append(out, Prepared{Account: a, NoReader: true})
 			continue
 		}
 		snap, err := ReadSnapshot(a)

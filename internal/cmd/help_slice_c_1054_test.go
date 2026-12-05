@@ -15,7 +15,7 @@ func TestSliceCRound1Fails1054(t *testing.T) {
 		ban  []string
 	}{
 		{[]string{"team", "usage"}, []string{
-			"under accounts:", "accounts: - label: claude-main", "family: codex", "family (claude, codex or glm)",
+			"under accounts:", "accounts: - label: claude-main", "family: codex", "family (a model-family token)",
 		}, nil},
 		{[]string{"team", "health", "sweep"}, []string{
 			"hadron team health sweep --config ./host.yaml",
