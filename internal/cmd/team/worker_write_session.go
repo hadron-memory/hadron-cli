@@ -28,13 +28,27 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 		b, _, err := readBindingFile(ctx)
 		switch {
 		case errors.Is(err, errNoWorktree):
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "cannot confirm this worktree's session binding for %s; nothing was sent. %s", flag, cmdutil.WorkerWriteRemedy(ctx))
+			}
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worktree with a worker-session binding, and this directory has none; nothing was sent. Run it from the bound worktree, or drop %s to act as yourself", flag, flag)
 		case err != nil:
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding, so %s cannot attribute the write; nothing was sent. %s", flag, cmdutil.WorkerWriteRemedy(ctx))
+			}
 			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so %s cannot attribute the write; nothing was sent", err, flag)
 		case b == nil:
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "cannot confirm this worktree's session binding for %s; nothing was sent. %s", flag, cmdutil.WorkerWriteRemedy(ctx))
+			}
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worker-session binding and this worktree has none; nothing was sent. Start a session here, or drop %s to act as yourself", flag, flag)
 		}
 		refuse := func(why string) error {
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return exitcode.Newf(exitcode.Usage,
+					"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. %s",
+					b.SessionID, why, flag, cmdutil.WorkerWriteRemedy(ctx))
+			}
 			return exitcode.Newf(exitcode.Usage,
 				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or %s",
 				b.SessionID, why, flag, cmdutil.WorkerWriteRemedy(ctx))
@@ -154,6 +168,9 @@ func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (
 		case errors.Is(err, errNoWorktree):
 			return nil, nil
 		case err != nil:
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding, so %s cannot tell whether it is a worker's; nothing was sent. %s", cmdutil.WorkerWriteDiagnosticFlag(ctx), cmdutil.WorkerWriteRemedy(ctx))
+			}
 			subject := "the reveal"
 			if s, ok := cmdutil.WorkerWriteSubject(ctx); ok {
 				subject = s

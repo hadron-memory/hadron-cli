@@ -104,12 +104,12 @@ func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.Work
 // on the write: the server refuses a worker for model-group set|delete (cli#3624) but the template
 // writes are the worker's own to rerun.
 func agentWriteSession(ctx context.Context, f *cmdutil.Factory, subject, remedy, boundRecovery string) (cmdutil.WorkerWriteContext, error) {
-	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
+	wctx, err := f.ResolveWorkerSessionIfBoundForPersonOnly(ctx, subject, remedy)
 	if err != nil || wctx != nil {
 		return wctx, err
 	}
 	return func(ctx context.Context, _ ...string) (context.Context, error) {
-		now, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
+		now, err := f.ResolveWorkerSessionIfBoundForPersonOnly(ctx, subject, remedy)
 		if err != nil {
 			return nil, err
 		}
