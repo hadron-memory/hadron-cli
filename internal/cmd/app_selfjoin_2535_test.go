@@ -38,8 +38,8 @@ func TestAppSelfJoin2535(t *testing.T) {
 				if tc.state == "OPEN" && got["role"] != "member" {
 					t.Fatalf("role=%v", got["role"])
 				}
-				if tc.state != "OPEN" && got["role"] != nil {
-					t.Fatalf("role=%v", got["role"])
+				if _, present := got["role"]; tc.state != "OPEN" && present {
+					t.Fatalf("role must be omitted: %v", got)
 				}
 			}
 		})
@@ -49,6 +49,12 @@ func TestAppSelfJoin2535(t *testing.T) {
 func TestAppSelfJoinUnknownAndInvisible2535(t *testing.T) {
 	for _, answer := range []string{`{"data":{"app":{"selfJoin":null}}}`, `{"errors":[{"message":"Cannot query field \"selfJoin\" on type \"App\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`} {
 		resp := map[string]string{"GetAppMetadata": cb1913Meta, "GetAppChatbotAiConfig": cb1913Pinned(""), "GetAppSelfJoin": answer}
+		for _, args := range [][]string{{"app", "get", cb1913App}, {"app", "join", cb1913App, "--check"}} {
+			out, _, _, err := cb1913Run(t, resp, args...)
+			if err != nil || !strings.Contains(out, "self-join: unknown") {
+				t.Fatalf("%v: out=%q err=%v", args, out, err)
+			}
+		}
 		for _, args := range [][]string{{"app", "get", cb1913App, "--json"}, {"app", "join", cb1913App, "--check", "--json"}} {
 			out, _, count, err := cb1913Run(t, resp, args...)
 			if err != nil {

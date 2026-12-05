@@ -15,7 +15,7 @@ import (
 
 type selfJoinDTO struct {
 	State string  `json:"state"`
-	Role  *string `json:"role"`
+	Role  *string `json:"role,omitempty"`
 }
 type selfJoinResult struct {
 	SelfJoin *selfJoinDTO `json:"selfJoin"`
@@ -48,7 +48,7 @@ func readSelfJoin(ctx context.Context, client graphql.Client, ref string) (*self
 
 func selfJoinText(s *selfJoinDTO) string {
 	if s == nil {
-		return "not visible to you"
+		return "unknown"
 	}
 	state := strings.ToLower(output.SafeCell(s.State))
 	if s.Role != nil {

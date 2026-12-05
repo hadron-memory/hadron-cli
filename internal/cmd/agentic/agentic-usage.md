@@ -2963,7 +2963,7 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   is closed unless the App's primary Agent declares `selfJoinRole` (#1714); the CLI
   decides no policy. `--check` sends no mutation and returns `selfJoin` as
   `{state, role}` or null when unavailable; `app get` adds the same field. States
-  are OPEN, CLOSED, MEMBER; role is null except for OPEN. OPEN does not promise a
+  are OPEN, CLOSED, MEMBER; role is omitted when not supplied. OPEN does not promise a
   successful join: capacity is not disclosed and conditions can change; MEMBER
   does not imply the App is installed. A server without the field shows null.
   `join` without --check prints the member row (`--json`: `app`, `appId`, `appUrn`,

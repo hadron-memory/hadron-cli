@@ -50,7 +50,8 @@ the App by ID, by URN or as org:slug.
 
 --check reads the server’s self-join status and role without joining. An open
 status does not guarantee a join: the server does not reveal capacity, and
-conditions can change. A member reads MEMBER even for an uninstalled App.
+conditions can change. A member can read MEMBER for an uninstalled App by ID;
+its URN may no longer resolve.
 A null status means the server did not provide an answer, including when it
 is withheld or the server predates the field.
 
@@ -68,7 +69,7 @@ prints your membership and never claims "already a member": joining twice
 prints the same and exits 0. Prints "✓ You are a member of <App> with role
 <role>" and the date you became a member; --json is the membership (app, appId,
 appUrn, appName, user, role, createdAt, isOrgExternal). With --check, --json
-is instead {selfJoin: {state, role}} or {selfJoin: null}.`,
+is instead {selfJoin: {state, role}} (role only when supplied) or {selfJoin: null}.`,
 		Example: `  hadron app join hrn:app:acme.com:eng-team
   hadron app join hrn:app:acme.com:eng-team --json`,
 		Args: cobra.ExactArgs(1),
