@@ -414,12 +414,17 @@ func archiveCommands(env Env, latest *string, exe string) []string {
 		target = shQuote(p)
 	} else {
 		// The commands cd into a temp directory before installing, so a relative
-		// HADRON_PATH is made absolute against the caller's directory first (a
-		// drive path such as C:/... is already absolute, for Git Bash).
+		// HADRON_PATH is made absolute against the caller's directory first (on
+		// Windows a C:/... drive path is already absolute, for Git Bash; a POSIX
+		// name like x:hadron is relative).
 		target = `"$P"`
+		abs := `/*`
+		if env.GOOS == "windows" {
+			abs = `/* | \\* | [A-Za-z]:/*` // Git Bash: a C:/... drive path or a backslash (UNC) path
+		}
 		resolve = []string{
 			`  P="${HADRON_PATH:?set HADRON_PATH to the hadron binary to replace}"`,
-			`  case "$P" in /* | [A-Za-z]:*) ;; *) P="$PWD/$P" ;; esac`,
+			`  case "$P" in ` + abs + `) ;; *) P="$PWD/$P" ;; esac`,
 		}
 	}
 	sum := "sha256sum -c -"
