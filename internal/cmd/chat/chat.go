@@ -62,6 +62,10 @@ EXCEPTION: ` + "`chat served-prompts <chat-id>`" + ` reads a chatbot chat's reco
 prompt history, not this Channel surface. It takes an explicit chatbot chat id,
 uses no chat configuration, and returns no conversation text.
 
+Also on a chatbot chat id, with no chat configuration: "chat turn" has the
+server run one turn (it spends model tokens), and "chat judge" has it score one
+assistant reply against a criterion.
+
 'chat config show' prints what those resolve to from here and where each
 value came from; 'chat doctor' also checks the Channel is readable and says how
 to repair each failure. Both are read-only. 'chat config set' is the one writer:
@@ -72,6 +76,8 @@ it stores the coordinates in .hadron/config.json and nothing else.`,
 	cmd.AddCommand(newCmdConfig(f))
 	cmd.AddCommand(newCmdDoctor(f))
 	cmd.AddCommand(newCmdToolChoice(f))
+	cmd.AddCommand(newCmdTurn(f))
+	cmd.AddCommand(newCmdJudge(f))
 	cmd.AddCommand(servedprompt.NewChat(f))
 	return cmd
 }

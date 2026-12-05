@@ -246,6 +246,30 @@ func CredentialKindFor(source auth.TokenSource) api.CredentialKind {
 // GraphQLClient returns an authenticated genqlient client, failing
 // with the AuthRequired exit code when no credentials are present.
 func (f *Factory) GraphQLClient() (graphql.Client, error) {
+	return f.graphQLClient(f.HTTPClient)
+}
+
+// SlowGraphQLClient is GraphQLClient for an operation the server may take
+// longer than the ordinary timeout to answer (a server-run model call, cli#3671):
+// the request waits at least min. Everything else is the same.
+func (f *Factory) SlowGraphQLClient(min time.Duration) (graphql.Client, error) {
+	return f.graphQLClient(withHTTPTimeout(f.HTTPClient, min))
+}
+
+// withHTTPTimeout returns a copy of c that waits at least min. A zero timeout
+// means none, and stays none; a nil c is the client default with min.
+func withHTTPTimeout(c *http.Client, min time.Duration) *http.Client {
+	if c == nil {
+		return &http.Client{Timeout: min}
+	}
+	out := *c
+	if out.Timeout > 0 && out.Timeout < min {
+		out.Timeout = min
+	}
+	return &out
+}
+
+func (f *Factory) graphQLClient(httpClient *http.Client) (graphql.Client, error) {
 	server, err := f.Server()
 	if err != nil {
 		return nil, err
@@ -257,7 +281,7 @@ func (f *Factory) GraphQLClient() (graphql.Client, error) {
 	if source == auth.SourceNone {
 		return nil, exitcode.Newf(exitcode.AuthRequired, "not signed in to %s — run `hadron auth login` or set %s", server, store.EnvToken)
 	}
-	client, err := api.NewClient(server, token, f.HTTPClient, api.WithDeliveryPending(f.DeliveryPending),
+	client, err := api.NewClient(server, token, httpClient, api.WithDeliveryPending(f.DeliveryPending),
 		api.WithCredentialSent(f.Credentials(), CredentialKindFor(source)))
 	if err != nil {
 		return nil, err

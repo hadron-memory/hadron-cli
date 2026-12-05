@@ -1,0 +1,38 @@
+# cli#3671 (hadron-server#1418/#6109, cor:cht:020:01): the server runs one chat
+# turn, or judges one reply, with the chat's own AI config. clientKey is the
+# caller's: a replay returns the stored result without a model call. A FAILED or
+# UNKNOWN attempt is returned, not thrown.
+mutation RunChatTurn($chatId: String!, $userMessage: String!, $clientKey: String!) {
+  runChatTurn(chatId: $chatId, userMessage: $userMessage, clientKey: $clientKey) {
+    turnId
+    state
+    replayed
+    assistantMessageId
+    errorCode
+    response {
+      chatEnded
+      conversationCompleted
+      conversationHandoff
+      detourReturned
+      displayMessage
+      newStageName
+      offTrackReason
+      onTrack
+      rejectedNextStage
+      routingSkipped
+      stageTransitioned
+    }
+  }
+}
+
+mutation JudgeChatReply($chatId: String!, $messageId: ID!, $criterion: String!, $clientKey: String!) {
+  judgeChatReply(chatId: $chatId, messageId: $messageId, criterion: $criterion, clientKey: $clientKey) {
+    judgeId
+    state
+    replayed
+    evaluated
+    score
+    rationale
+    errorCode
+  }
+}

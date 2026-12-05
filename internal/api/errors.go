@@ -1758,6 +1758,12 @@ func codeForExtension(code string) int {
 	// or rate window changes. Keep the server's message; never retry here.
 	case code == "TEAM_CHAT_DUPLICATE" || code == "TEAM_CHAT_POST_RATE_LIMITED":
 		return exitcode.Conflict
+	// cli#3671: another turn of this chat is in flight (one at a time). State:
+	// nothing was written, and the caller decides when to send the same key
+	// again. QUOTA_EXCEEDED and RATE_LIMITED, its sibling refusals, are decided
+	// to stay on the default 1.
+	case code == "CHAT_TURN_BUSY":
+		return exitcode.Conflict
 	// Chat-history search refusals (#1327 over server#2882). A query outside
 	// the length bound and a cursor that is not this search's are inputs the
 	// caller fixes (2); a chat hosted in an encrypted memory is a state no
