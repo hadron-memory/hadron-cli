@@ -105,16 +105,33 @@ func TestAppAgentAddGrantRequestsJSON(t *testing.T) {
 	}
 }
 
+// cli#3668 (cor:acl:140:05, :01): an empty installAgentIntoApp report is
+// scoped to the Apps the caller manages, so it must never claim the agent had
+// no requests — a non-manager gets an empty report even when the install wrote
+// pending grants (hadron-server#6050).
+func assertScopedEmptyInstallReport3668(t *testing.T, got string) {
+	t.Helper()
+	low := strings.ToLower(got)
+	for _, bad := range []string{"no grant requests", "had no", "none —"} {
+		if strings.Contains(low, bad) {
+			t.Errorf("empty report must not claim there were no requests (%q):\n%s", bad, got)
+		}
+	}
+	for _, want := range []string{"grant requests: none reported", "only the apps you manage", "does not mean nothing was written"} {
+		if !strings.Contains(low, want) {
+			t.Errorf("empty report missing scoped wording %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "written (") {
+		t.Errorf("no bucket lines for an empty report:\n%s", got)
+	}
+}
+
 // An agent with no requests gets a stated nothing — exit 0, no error — and
 // the empty buckets render as [] in --json, never null.
 func TestAppAgentAddEmptyGrantReportIsStatedNothing(t *testing.T) {
 	got := runAppAgentAdd3377(t, installEmptyGrantReportResp3377, false)
-	if !strings.Contains(got, "no grant requests") {
-		t.Errorf("an empty report must be stated, not skipped:\n%s", got)
-	}
-	if strings.Contains(got, "written") {
-		t.Errorf("no bucket lines for an empty report:\n%s", got)
-	}
+	assertScopedEmptyInstallReport3668(t, got)
 	out := runAppAgentAdd3377(t, installEmptyGrantReportResp3377, true)
 	var dto struct {
 		GrantRequests struct {

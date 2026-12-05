@@ -284,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 385: 358 command, 9 gap, 18 excluded
+[Mutation] 387: 358 command, 11 gap, 18 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -465,6 +465,7 @@ issueSecretReadClient  command secret client issue
 joinAgentTeamHost  command team host join
 joinApp  command app join
 joinWaitingList  excluded not-a-capability: a public website form (waiting list, contact), not a platform capability
+judgeChatReply  gap #3671
 leaveApp  command app leave
 liftTeamStopSignal  command team stop lift
 linkDefectToPullRequest  command team task link-defect
@@ -552,6 +553,7 @@ revokeGrant  command secret client revoke
 revokePrincipalGrant  command grant revoke
 revokeUserApiKey  command auth token revoke
 rotateAgentWebhook  command webhook rotate
+runChatTurn  gap #3671
 runTask  command task run
 saveChatSummary  gap #64
 searchReplaceInNodes  command replace text
