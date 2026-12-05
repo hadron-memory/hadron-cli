@@ -433,3 +433,129 @@ func tarGz(t *testing.T, name, content string) []byte {
 	}
 	return buf.Bytes()
 }
+
+// cli#3660, executed: with no executable path the printed commands ask for
+// HADRON_PATH, and they `cd` into a temp directory before installing, so a
+// relative value must be resolved against the caller's directory first (it
+// used to land in the temp directory, replacing nothing). An absolute value
+// is unchanged.
+func TestRelativeHadronPathResolvesAgainstTheCallersDir3660(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the archive commands are run by a POSIX shell; Windows is checked as text")
+	}
+	sum := "sha256sum"
+	if runtime.GOOS == "darwin" {
+		sum = "shasum"
+	}
+	for _, tool := range []string{"sh", "tar", "grep", "mktemp", "install", sum} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not on PATH", tool)
+		}
+	}
+	const version = "1.2.3"
+	archive := "hadron_" + version + "_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
+
+	for _, tc := range []struct {
+		name string
+		path func(work string) string // the HADRON_PATH value
+	}{
+		{"dot-relative", func(string) string { return "./bin/hadron" }},
+		{"bare-relative", func(string) string { return "bin/hadron" }},
+		// A POSIX filename may start with a letter and a colon: not a drive path.
+		{"colon-relative", func(string) string { return "x:hadron" }},
+		{"absolute", func(work string) string { return filepath.Join(work, "bin", "hadron") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			fixtures := filepath.Join(root, "release")
+			fakebin := filepath.Join(root, "fakebin")
+			work := filepath.Join(root, "work dir") // the caller's directory (with a space)
+			for _, d := range []string{fixtures, fakebin, filepath.Join(work, "bin")} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			target := filepath.Join(work, "bin", "hadron")
+			if tc.name == "colon-relative" {
+				target = filepath.Join(work, "x:hadron")
+			}
+			if err := os.WriteFile(target, []byte("OLD"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			tgz := tarGz(t, "hadron", "NEW")
+			digest := sha256.Sum256(tgz)
+			sums := hex.EncodeToString(digest[:]) + "  " + archive + "\n"
+			if err := os.WriteFile(filepath.Join(fixtures, archive), tgz, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(fixtures, "checksums.txt"), []byte(sums), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			fakeCurl := "#!/bin/sh\nfor a; do u=$a; done\ncp \"$FIXTURES/${u##*/}\" .\n"
+			if err := os.WriteFile(filepath.Join(fakebin, "curl"), []byte(fakeCurl), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			env := Env{Version: "1.0.0", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH}
+			latest := version
+			script := strings.Join(archiveCommands(env, &latest, ""), "\n")
+			cmd := exec.Command("sh", "-c", script)
+			cmd.Dir = work
+			cmd.Env = append(os.Environ(), "PATH="+fakebin+string(os.PathListSeparator)+os.Getenv("PATH"),
+				"FIXTURES="+fixtures, "HADRON_PATH="+tc.path(work))
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			if err := cmd.Run(); err != nil {
+				t.Fatalf("script failed: %v\nstderr:\n%s\nscript:\n%s", err, stderr.String(), script)
+			}
+			if got, err := os.ReadFile(target); err != nil || string(got) != "NEW" {
+				t.Fatalf("HADRON_PATH=%s must replace the caller's binary: got %q (err %v)\nstderr:\n%s", tc.path(work), got, err, stderr.String())
+			}
+		})
+	}
+}
+
+// cli#3660: the drive-path exception (Git Bash's C:/...) belongs to the
+// Windows commands only; the POSIX ones must not carry it, and the Windows
+// one needs the slash after the colon.
+func TestDrivePathExceptionIsWindowsOnly3660(t *testing.T) {
+	latest := "1.2.3"
+	posix := strings.Join(archiveCommands(Env{GOOS: "linux", GOARCH: "amd64"}, &latest, ""), "\n")
+	if strings.Contains(posix, "[A-Za-z]:") {
+		t.Errorf("a POSIX script must not treat letter-colon as absolute:\n%s", posix)
+	}
+	win := strings.Join(archiveCommands(Env{GOOS: "windows", GOARCH: "amd64"}, &latest, ""), "\n")
+	if strings.Contains(win, "[A-Za-z]:*") {
+		t.Errorf("the Windows script must not treat letter-colon-anything as a drive path:\n%s", win)
+	}
+	// Executed: the Windows resolution lines leave C:/ and C:\ drive paths and
+	// a UNC path alone, and still resolve a drive-less relative value.
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh not on PATH")
+	}
+	var lines []string
+	for _, l := range strings.Split(win, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "P=") || strings.Contains(l, `case "$P" in`) {
+			lines = append(lines, l)
+		}
+	}
+	wd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ in, want string }{
+		{`C:/tools/hadron.exe`, `C:/tools/hadron.exe`},
+		{`C:\tools\hadron.exe`, `C:\tools\hadron.exe`},
+		{`\\host\share\hadron.exe`, `\\host\share\hadron.exe`},
+		{`x:hadron.exe`, wd + `/x:hadron.exe`},
+		{`bin/hadron.exe`, wd + `/bin/hadron.exe`},
+	} {
+		cmd := exec.Command("sh", "-c", strings.Join(lines, "\n")+`; printf %s "$P"`)
+		cmd.Dir = wd
+		cmd.Env = append(os.Environ(), "HADRON_PATH="+tc.in)
+		out, err := cmd.Output()
+		if err != nil || string(out) != tc.want {
+			t.Errorf("HADRON_PATH=%q resolved to %q (err %v), want %q", tc.in, out, err, tc.want)
+		}
+	}
+}
