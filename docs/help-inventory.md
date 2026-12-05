@@ -505,7 +505,7 @@ section between the markers.
 | `conversation` |  |  | n | #1054 | c71d23434b0c |  | unread |  |
 | `conversation history` |  |  | y | #1054 | 4d3106ca064a |  | unread |  |
 | `conversation list` | ls |  | y | #1054 | b8756089f217 |  | unread |  |
-| `team` |  |  | n | #1054 | 8832cad77bf1 |  | unread |  |
+| `team` |  |  | n | #1054 | 01f29dfa385e |  | unread |  |
 | `team alarm` |  |  | y | #1054 | 6a3faf0039a1 |  | unread |  |
 | `team alarm ack` |  |  | y | #1054 | 95a04dc98dac |  | unread |  |
 | `team alarms` |  |  | y | #1054 | a8a9d8d2b7ed |  | unread |  |
@@ -527,6 +527,7 @@ section between the markers.
 | `team chat read` | pull |  | y | #1054 | 7e78a3c9b9df |  | unread |  |
 | `team chat search` |  |  | y | #1054 | 761bf8adfcb1 |  | unread |  |
 | `team composition` |  |  | n | #1054 | 56db72727109 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
+| `team dark` |  |  | y | #1054 | e1d74aa124e9 |  | unread |  |
 | `team delivery-settings` |  |  | n | #1054 | ded88a9bb77f |  | unread |  |
 | `team delivery-settings get` |  |  | n | #1054 | d390f927ea9b |  | unread |  |
 | `team delivery-settings set` |  |  | y | #1054 | f3f02ce8ed7c |  | unread |  |

@@ -1,0 +1,31 @@
+# cli#3093 (server hadron-server#5038, Refs #4531; cor:agt:050:34, Proposed):
+# whether an App's team is dark. Counts and ages only: the server sends no
+# message text. The roster gate decides who may read it (cor:agt:050:21, :23);
+# anyone else gets the answer for an App that does not exist.
+query TeamDark($appRef: ID!) {
+  teamHealth(appRef: $appRef) {
+    appId
+    dark
+    episodeStart
+    windowSeconds
+    workers {
+      workerId
+      role
+      oldestWakeAgeSeconds
+    }
+  }
+}
+
+# cli#3093: the worker names for `team dark`'s lines, read from the roster as
+# `team roster` shows them, and only the id and name (the lines print nothing
+# else). Display only: a failed read leaves the ids.
+query TeamDarkWorkerNames($appRef: ID!) {
+  teamRoster(appRef: $appRef) {
+    workers {
+      worker {
+        id
+        name
+      }
+    }
+  }
+}
