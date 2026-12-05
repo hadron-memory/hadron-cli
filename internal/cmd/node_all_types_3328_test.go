@@ -184,6 +184,9 @@ func TestMemoryLocSegmentsTypesRefusal3328(t *testing.T) {
 	if code := renderError(f, r.err); code != 2 {
 		t.Fatalf("exit %d, want 2: %v", code, r.err)
 	}
+	if rendered := f.IOStreams.ErrOut.(*strings.Builder).String(); !strings.Contains(rendered, "nodeTypes must not be empty") {
+		t.Fatalf("the rendered error must carry the server's message, got %q", rendered)
+	}
 	if len(r.vars) != 1 || string(r.vars[0]["nodeTypes"]) != `[]` {
 		t.Fatalf("must reach the server with []: %v", r.vars)
 	}
@@ -261,5 +264,22 @@ func TestAllTypesAgenticUsage3328(t *testing.T) {
 		if !strings.Contains(doc, want) {
 			t.Errorf("agentic-usage.md lacks %q", want)
 		}
+	}
+}
+
+// cli#3665: the node-types paragraph of the agentic contract says an unfiltered
+// `memory loc-segments` works against a server older than #5639, so its closing
+// sentence must not claim both flags need both server changes.
+func TestAgenticUsageNodeTypesNeedsPerFlag3665(t *testing.T) {
+	doc := strings.Join(strings.Fields(string(readContract(t))), " ")
+	for _, want := range []string{
+		"`node list --all-types` needs hadron-server#5637; `memory loc-segments --types` needs hadron-server#5639; an older server refuses the unknown argument.",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("agentic-usage must end the node-types paragraph with %q", want)
+		}
+	}
+	if strings.Contains(doc, "Needs a server with hadron-server#5637 and #5639") {
+		t.Error("the sentence still says both flags need both server changes")
 	}
 }
