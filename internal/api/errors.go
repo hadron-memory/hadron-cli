@@ -833,10 +833,13 @@ func IsFrameworkValidationOnlyFor(err error, names ...string) bool {
 // runs, so a server that lacks the new field usually lacks the newer sub-fields
 // and types the same document selects too (an older server answers all of them
 // in one envelope): such an envelope is one refusal, not a mix. An error of any
-// other kind, or a rejection of a name not listed, is not this (cli#3645).
+// other kind, or a rejection of a name not listed, is not this (cli#3645). An
+// envelope that arrived in a 5xx is not it either: a gateway can answer 502/504
+// with an errors body after the server committed the write, and the caller's
+// next step is a second write (FromNon200Envelope, cli#1495, cli#3659).
 func IsFrameworkValidationRejectingSuccessor(err error, requireField string, fields, types []string) bool {
 	list := graphQLErrors(err)
-	if len(list) == 0 {
+	if len(list) == 0 || FromNon200Envelope(err) {
 		return false
 	}
 	sawRequired := false

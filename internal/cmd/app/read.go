@@ -16,11 +16,12 @@ import (
 
 // Deliberately separate from the list DTO: this gate exposes identity only.
 type appGetDTO struct {
-	ID          string  `json:"id"`
-	URN         string  `json:"urn"`
-	Name        string  `json:"name"`
-	AppType     string  `json:"appType"`
-	Description *string `json:"description"`
+	SelfJoin    *selfJoinDTO `json:"selfJoin"`
+	ID          string       `json:"id"`
+	URN         string       `json:"urn"`
+	Name        string       `json:"name"`
+	AppType     string       `json:"appType"`
+	Description *string      `json:"description"`
 	// cli#1913: the App's chatbot AI config pin (an id, never a key), the
 	// server-returned name when the App's enabled choices carry it, and whether
 	// they did. A pin they do not carry is shown by id and is not called in use.
@@ -59,7 +60,10 @@ Pass an App ID, hrn:app:<root>:<slug>, or the <root>:<slug> short form.
 This read does not request settings or nested keys. It shows the App's chatbot
 AI config (id, and the name when the App's enabled choices carry it; see
 app chatbot-ai-config) and never a key. A null description stays null in JSON and displays as - in text; it does not say
-whether the value is unset or withheld. The server decides access.`,
+whether the value is unset or withheld. The server decides access.
+Self-join shows OPEN, CLOSED or MEMBER, with the role for OPEN; null means
+the server did not provide an answer (withheld or unsupported). OPEN does not
+guarantee a join: capacity is not disclosed.`,
 		Example: `  hadron app get hrn:app:acme.com:support
   hadron app get acme.com:support --json`,
 		Args: cobra.ExactArgs(1),
@@ -80,16 +84,23 @@ whether the value is unset or withheld. The server decides access.`,
 			if a == nil {
 				return exitcode.Newf(exitcode.NotFound, "no App found (the App ref given is not shown)")
 			}
+			selfJoin, err := readSelfJoin(cmd.Context(), client, ref)
+			if err != nil {
+				return err
+			}
 			pinID, pinWithheld, err := readChatbotPin(cmd.Context(), client, ref, true)
 			if err != nil {
 				return err
 			}
 			pin := resolveChatbotPin(cmd.Context(), f, client, ref, pinID, pinWithheld)
-			dto := appGetDTO{ID: a.Id, URN: a.Urn, Name: a.Name, AppType: string(a.AppType), Description: a.Description,
+			dto := appGetDTO{SelfJoin: selfJoin, ID: a.Id, URN: a.Urn, Name: a.Name, AppType: string(a.AppType), Description: a.Description,
 				ChatbotAiConfigID: pin.ID, ChatbotAiConfigName: pin.Name, ChatbotAiConfigListed: pin.Listed}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				_, err := fmt.Fprintf(w, "id: %s\nurn: %s\nname: %s\ntype: %s\ndescription: %s\nchatbot AI config: %s\n", output.SafeCell(dto.ID), output.SafeCell(dto.URN), output.SafeCell(dto.Name), output.SafeCell(dto.AppType), output.SafeCell(optionalReadText(dto.Description)), chatbotPinText(pin))
-				return err
+				if err != nil {
+					return err
+				}
+				return writeSelfJoin(w, dto.SelfJoin)
 			})
 		},
 	}

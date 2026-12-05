@@ -34,6 +34,16 @@ func runAgentCreateInstallInto3377(t *testing.T, installResp string, jsonMode bo
 	return out.String()
 }
 
+// cli#3668: the second call site renders the same scoped wording for an empty
+// report, and the committed create+install is still reported as successful.
+func TestAgentCreateInstallIntoEmptyGrantReportIsScoped(t *testing.T) {
+	got := runAgentCreateInstallInto3377(t, installEmptyGrantReportResp3377, false)
+	assertScopedEmptyInstallReport3668(t, got)
+	if !strings.Contains(got, "acme.com") || strings.Contains(strings.ToLower(got), "fail") {
+		t.Errorf("install must still be reported as successful:\n%s", got)
+	}
+}
+
 func TestAgentCreateInstallIntoReportsGrantRequests(t *testing.T) {
 	got := runAgentCreateInstallInto3377(t, installGrantReportResp3377, false)
 	for _, want := range []string{

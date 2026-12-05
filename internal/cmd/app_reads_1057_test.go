@@ -37,6 +37,14 @@ func TestAppReads1057(t *testing.T) {
 						// in its own operation (so an older server still serves it).
 						// Unset here: no choices read follows. Still no settings, keys
 						// or AI configuration beyond that one id.
+						if req.OperationName == "GetAppSelfJoin" {
+							if req.Variables["ref"] != appRead1057 {
+								t.Errorf("wrong selfJoin ref: %v", req.Variables)
+							}
+							w.Header().Set("Content-Type", "application/json")
+							fmt.Fprint(w, `{"data":{"app":{"selfJoin":null}}}`)
+							return
+						}
 						if req.OperationName == "GetAppChatbotAiConfig" {
 							mu.Lock()
 							pinCalls++
@@ -124,7 +132,7 @@ func TestAppReads1057(t *testing.T) {
 							gotKeys = append(gotKeys, k)
 						}
 						sort.Strings(gotKeys)
-						want := []string{"id", "urn", "name", "appType", "description", "chatbotAiConfigId", "chatbotAiConfigName", "chatbotAiConfigListed"}
+						want := []string{"id", "urn", "name", "appType", "description", "chatbotAiConfigId", "chatbotAiConfigName", "chatbotAiConfigListed", "selfJoin"}
 						if keys {
 							want = []string{"id", "keyPreview", "label", "createdAt", "lastUsedAt", "revokedAt"}
 						}
@@ -132,7 +140,7 @@ func TestAppReads1057(t *testing.T) {
 						if !reflect.DeepEqual(gotKeys, want) {
 							t.Fatalf("JSON keys %v", gotKeys)
 						}
-						expected := map[string]any{"id": "app-id", "urn": appRead1057, "name": "Support", "appType": "CHATBOT", "description": "description value", "chatbotAiConfigId": nil, "chatbotAiConfigName": nil, "chatbotAiConfigListed": false}
+						expected := map[string]any{"id": "app-id", "urn": appRead1057, "name": "Support", "appType": "CHATBOT", "description": "description value", "chatbotAiConfigId": nil, "chatbotAiConfigName": nil, "chatbotAiConfigListed": false, "selfJoin": nil}
 						if keys {
 							expected = map[string]any{"id": "key-id", "keyPreview": "hdr_...abcd", "label": "primary", "createdAt": "2026-01-01T00:00:00Z", "lastUsedAt": "2026-01-02T00:00:00Z", "revokedAt": "2026-01-03T00:00:00Z"}
 						}
