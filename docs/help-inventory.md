@@ -672,12 +672,12 @@ section between the markers.
 | `team ticker settings` |  |  | n | #1054 | 41487676ed09 |  | unread |  |
 | `team ticker settings get` |  |  | y | #1054 | 3ad5d4dba4d7 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7013649393) |
 | `team ticker settings set` |  |  | y | #1054 | aa056f945581 |  | unread |  |
-| `team usage` |  |  | y | #1054 | 55aab082d6fc |  | unread |  |
+| `team usage` |  |  | y | #1054 | 0a7e7b7d720c |  | unread |  |
 | `team usage accounts` |  |  | y | #1054 | 7a3a1fa5c0e3 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
-| `team usage collect` |  |  | y | #1054 | e4246d2f72a8 |  | unread |  |
+| `team usage collect` |  |  | y | #1054 | 8c7ed0cd3468 |  | unread |  |
 | `team usage install` |  |  | y | #1054 | 7bf5d0e56bdc | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team usage project` |  |  | y | #1054 | 99e654b36799 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
-| `team usage show` |  |  | y | #1054 | 2fd15ffee8dd | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
+| `team usage show` |  |  | y | #1054 | 149c0d5e5557 |  | unread |  |
 | `team usage status` |  |  | y | #1054 | bf15aac44c75 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team usage uninstall` |  |  | y | #1054 | 366acfcd4fad | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team utilization` |  |  | y | #1054 | 94a305d18d00 |  | unread |  |
@@ -874,7 +874,7 @@ section between the markers.
 |---|---|---|---|---|---|---|---|---|
 | `orca` |  |  | n | #1396 | f848919373c1 |  | unread |  |
 | `orca host` |  |  | n | #1396 | e77c3c207ec4 |  | unread |  |
-| `orca host plan` |  |  | n | #1396 | d77226168dbb |  | unread |  |
+| `orca host plan` |  |  | n | #1396 | 5bfa74b59d0d |  | unread |  |
 | `orca terminal` |  |  | n | #1396 | 9f0590b640a8 |  | unread |  |
 | `orca terminal context` |  |  | y | #1396 | 3957b8caf3c4 |  | unread |  |
 | `orca terminal context reset` |  |  | y | #1396 | 2a6bc2ebbb8b |  | unread |  |

@@ -69,8 +69,8 @@ the rolling 5-hour and 7-day windows that every session on an account shares;
 Codex accounts report their primary and secondary windows, each with its own
 length; glm accounts report the windows their session's quota snippet wrote
 (step 5). A supported account without a local reading has no measured window;
-a family with no reader is reported and skipped, without writing a snapshot.
-All are read on the worker host: "collect" records one snapshot per supported account as a
+a family with no reader is reported and skipped, without writing a snapshot;
+when every account is skipped, collect exits 1. All are read on the worker host: "collect" records one snapshot per supported account as a
 Hadron object (collection account-usage), "show" tells you which account runs
 out first, and "install" runs collect on a schedule.
 
@@ -184,7 +184,9 @@ for any account. That covers a missing or malformed config, a malformed or
 unreadable snapshot or ccusage file, a used_percentage outside 0-100, and a
 label containing @. A snapshot that does not exist yet means no data: that
 account is recorded with its windows absent. An account whose family has no
-usage reader is reported and skipped; no snapshot is written for it. In --json,
+usage reader is reported to stderr and skipped; no snapshot is written for it.
+If all accounts are skipped, the command exits 1 without contacting the server.
+In --json,
 these accounts are in skipped with their label, family and reason; it is an
 empty array when none are skipped.
 
@@ -217,15 +219,44 @@ Exit 0 after processing, 2 for refused input, otherwise as any server write.`,
 			if host == "" {
 				host, _ = os.Hostname()
 			}
-			client, err := f.GraphQLClient()
-			if err != nil {
-				return err
-			}
 			now := usageNow().UTC()
 			dto := collectDTO{Memory: mem, Records: []collectedDTO{}, Skipped: []skippedUsageDTO{}}
 			for _, p := range prepared {
 				if p.NoReader {
 					dto.Skipped = append(dto.Skipped, skippedUsageDTO{Label: p.Account.Label, Family: p.Account.Family, Reason: "no usage reader"})
+					if _, err := fmt.Fprintf(f.IOStreams.ErrOut, "%s (%s): no usage reader; skipped\n", output.SafeCell(p.Account.Label), output.SafeCell(p.Account.Family)); err != nil {
+						return err
+					}
+				}
+			}
+			writeResult := func() error {
+				return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
+					if len(dto.Records) == 0 {
+						_, err := fmt.Fprintln(w, "No account has a usage reader.")
+						return err
+					}
+					t := output.NewTable(w, "ACCOUNT", "5H", "7D", "OBSERVED")
+					for _, r := range dto.Records {
+						t.Row(output.SafeCell(r.Label), pctCell(r.Record.FiveHourPct), pctCell(r.Record.SevenDayPct), r.Record.ObservedAt)
+					}
+					if err := t.Flush(); err != nil {
+						return err
+					}
+					return nil
+				})
+			}
+			if len(dto.Skipped) == len(prepared) {
+				if err := writeResult(); err != nil {
+					return err
+				}
+				return exitcode.Silent(exitcode.Error)
+			}
+			client, err := f.GraphQLClient()
+			if err != nil {
+				return err
+			}
+			for _, p := range prepared {
+				if p.NoReader {
 					continue
 				}
 				var since accountusage.Previous
@@ -245,21 +276,7 @@ Exit 0 after processing, 2 for refused input, otherwise as any server write.`,
 				id := objectID(resp.CreateObject)
 				dto.Records = append(dto.Records, collectedDTO{Label: label, ObjectID: id, Record: rec, HasWindows: rec.FiveHourPct != nil || rec.SevenDayPct != nil || rec.PrimaryPct != nil || rec.SecondaryPct != nil})
 			}
-			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
-				t := output.NewTable(w, "ACCOUNT", "5H", "7D", "OBSERVED")
-				for _, r := range dto.Records {
-					t.Row(output.SafeCell(r.Label), pctCell(r.Record.FiveHourPct), pctCell(r.Record.SevenDayPct), r.Record.ObservedAt)
-				}
-				if err := t.Flush(); err != nil {
-					return err
-				}
-				for _, skipped := range dto.Skipped {
-					if _, err := fmt.Fprintf(w, "%s (%s): no usage reader; skipped\n", output.SafeCell(skipped.Label), output.SafeCell(skipped.Family)); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
+			return writeResult()
 		},
 	}
 	c.Flags().StringVar(&config, "config", "", "host usage YAML (required)")
@@ -328,7 +345,9 @@ account that runs out first is the earliest exhaustsAt before its reset.
 Unknown is null, never 0. A window whose reset time has passed is shown with
 expired true: its percentage describes a window that is over. Reads at most
 --limit newest records (default and maximum 200) across all accounts; records
-that do not parse are skipped.
+that do not parse are skipped. With --config, a family without a reader is
+reported on stderr; this view contains recorded history only, so it may have
+no row for that account (or may show an older record).
 
 --json: {memory, accounts:[{label, family, host, observedAt, fiveHour, sevenDay,
 primary, secondary, sourceState, workers, workersConfigured, points}]}, each
@@ -351,6 +370,13 @@ that falls before its window's reset, whatever the window's length. accounts is
 					return mapUsageInput(err)
 				}
 				cfgMemory = cfg.Memory
+				for _, account := range cfg.Accounts {
+					if !accountusage.HasReader(account.Family) {
+						if _, err := fmt.Fprintf(f.IOStreams.ErrOut, "%s (%s): no usage reader; show contains recorded history only\n", output.SafeCell(account.Label), output.SafeCell(account.Family)); err != nil {
+							return err
+						}
+					}
+				}
 			}
 			mem, err := usageMemory(memory, cfgMemory)
 			if err != nil {

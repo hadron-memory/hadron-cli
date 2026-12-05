@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/hadron-memory/hadron-cli/internal/hostfacts"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -122,8 +123,9 @@ func LoadConfig(path string) (*Config, error) {
 		if a.Family == "" {
 			a.Family = "claude"
 		}
+		a.Family = hostfacts.CanonicalFamily(a.Family)
 		if !familyToken.MatchString(a.Family) {
-			return nil, bad("config: account %q: family must be a lowercase model-family token", a.Label)
+			return nil, bad("config: account %q: family must be 1–64 lowercase letters, digits, dot, underscore or hyphen, starting with a letter or digit", a.Label)
 		}
 		if !filepath.IsAbs(a.ConfigDir) {
 			return nil, bad("config: account %q: configDir must be an absolute path", a.Label)
@@ -386,6 +388,16 @@ func (r *Record) setOwnLengthWindows(primary, secondary *CodexWindow) {
 }
 
 func rfc(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// HasReader reports whether this canonical family has an implemented usage reader.
+func HasReader(family string) bool {
+	switch family {
+	case "claude", "codex", "glm":
+		return true
+	default:
+		return false
+	}
+}
 
 // Prepared is one account's validated input, ready to become a record.
 type Prepared struct {

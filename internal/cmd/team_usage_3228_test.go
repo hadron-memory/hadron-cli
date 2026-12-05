@@ -35,9 +35,14 @@ func TestUsageCollectSkipsUnsupportedFamily3228(t *testing.T) {
 		t.Fatalf("missing skip report: %s", out)
 	}
 	srvText, textWrites := newUsageServer(t, noObjects)
-	text, err := runUsage(t, srvText.URL, "collect", "--config", cfg)
-	if err != nil || len(textWrites.creates) != 1 || !strings.Contains(text, "unknown (deepseek): no usage reader; skipped") {
-		t.Fatalf("text=%q writes=%d err=%v", text, len(textWrites.creates), err)
+	f, text := testFactory(t)
+	var stderr strings.Builder
+	f.IOStreams.ErrOut = &stderr
+	rootCmd := NewRootCmd(f)
+	rootCmd.SetArgs([]string{"team", "usage", "collect", "--config", cfg, "--server", srvText.URL})
+	err = rootCmd.Execute()
+	if err != nil || len(textWrites.creates) != 1 || !strings.Contains(stderr.String(), "unknown (deepseek): no usage reader; skipped") {
+		t.Fatalf("text=%q stderr=%q writes=%d err=%v", text.String(), stderr.String(), len(textWrites.creates), err)
 	}
 }
 

@@ -139,7 +139,8 @@ usual sign-in permitted to read the named existing App and workers.
 Roster: {"version":1,"app":"hrn:app:acme.com:team","workers":[{"worker":"Iris","repo":"/absolute/existing/checkout","family":"codex"}]}
 Use a regular UTF-8 file, at most 1 MiB, with 1..200 rows. Unknown/duplicate JSON
 keys and duplicate resolved workers are errors. Families are model-family tokens;
-anthropic and openai normalize to claude and codex.
+whitespace is trimmed, letters lowercased, and anthropic/openai normalize to
+claude/codex.
 Repo paths must be absolute existing checkout directories, without .. segments;
 symlinks are resolved. No shell expansion occurs. The file's App is explicit;
 --app is refused here, and ambient App defaults do not select the target.

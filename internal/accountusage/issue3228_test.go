@@ -1,11 +1,14 @@
 package accountusage
 
 import (
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func TestUnknownUsageFamilyDoesNotBlockOtherAccounts3228(t *testing.T) {
-	cfg, err := LoadConfig(writeCfg(t, "accounts:\n  - label: unknown\n    configDir: /tmp/unknown\n    family: deepseek\n  - label: known\n    configDir: /tmp/known\n    family: claude\n"))
+	root := t.TempDir()
+	cfg, err := LoadConfig(writeCfg(t, "accounts:\n  - label: unknown\n    configDir: "+filepath.Join(root, "unknown")+"\n    family: deepseek\n  - label: known\n    configDir: "+filepath.Join(root, "known")+"\n    family: claude\n"))
 	if err != nil {
 		t.Fatalf("new family should be accepted: %v", err)
 	}
@@ -26,5 +29,32 @@ func TestUsageFamilyTokenValidation3228(t *testing.T) {
 				t.Fatalf("invalid family %q accepted", family)
 			}
 		})
+	}
+}
+
+func TestUsageFamilyAliases3228(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{{" ANTHROPIC ", "claude"}, {"OpenAI", "codex"}} {
+		t.Run(tc.in, func(t *testing.T) {
+			cfg, err := LoadConfig(writeCfg(t, "accounts:\n  - label: a\n    configDir: /tmp/account\n    family: "+tc.in+"\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Accounts[0].Family != tc.want {
+				t.Fatalf("family=%q want %q", cfg.Accounts[0].Family, tc.want)
+			}
+		})
+	}
+}
+
+func TestUsageFamilyLengthBoundaries3228(t *testing.T) {
+	for _, tc := range []struct {
+		n     int
+		valid bool
+	}{{64, true}, {65, false}} {
+		family := strings.Repeat("a", tc.n)
+		_, err := LoadConfig(writeCfg(t, "accounts:\n  - label: a\n    configDir: /tmp/account\n    family: "+family+"\n"))
+		if (err == nil) != tc.valid {
+			t.Fatalf("length %d: %v", tc.n, err)
+		}
 	}
 }

@@ -1,9 +1,12 @@
 package orca
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -30,7 +33,7 @@ func TestHostRosterNormalizesAndValidatesFamily3228(t *testing.T) {
 	for _, tc := range []struct {
 		in, want string
 		valid    bool
-	}{{" ANTHROPIC ", "claude", true}, {"OpenAI", "codex", true}, {"DeepSeek.v2", "deepseek.v2", true}, {"bad/family", "", false}, {"", "", false}} {
+	}{{" ANTHROPIC ", "claude", true}, {"OpenAI", "codex", true}, {"DeepSeek.v2", "deepseek.v2", true}, {"bad/family", "", false}, {"", "", false}, {strings.Repeat("a", 64), strings.Repeat("a", 64), true}, {strings.Repeat("a", 65), "", false}} {
 		t.Run(tc.in, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "roster.json")
 			body := fmt.Sprintf(`{"version":1,"app":"hrn:app:example.com:team","workers":[{"worker":"Alex","repo":%q,"family":%q}]}`, dir, tc.in)
@@ -45,5 +48,30 @@ func TestHostRosterNormalizesAndValidatesFamily3228(t *testing.T) {
 				t.Fatalf("family %q", got.Workers[0].Family)
 			}
 		})
+	}
+}
+
+func TestHostPlanNewFamilyReachesReadOnlyPlanner3228(t *testing.T) {
+	repo := hostRepo1635(t)
+	path := roster1635(t, repo, "Iris")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(raw), `"codex"`, `"deepseek"`, 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	calls := []string{}
+	env := fakePlan1635(hostInventory{Repos: map[string]string{repo: "common"}}, &calls)
+	env.Worker = func(context.Context, string, string) (hostWorkerIdentity, error) {
+		return hostWorkerIdentity{ID: "id-iris", AppID: "app-id", Family: "deepseek"}, nil
+	}
+	before := snapshotHost1635(t, repo)
+	dto, code, out := executePlan1635(t, path, env)
+	if code != 0 || !dto.Complete || !dto.ReadOnly || len(dto.Workers) != 1 || dto.Workers[0].Family != "deepseek" || len(dto.Conflicts) != 0 {
+		t.Fatalf("code=%d output=%s", code, out)
+	}
+	if !reflect.DeepEqual(before, snapshotHost1635(t, repo)) {
+		t.Fatal("planner changed host state")
 	}
 }
