@@ -302,6 +302,9 @@ func TestTemplateDeleteRefusesABindingThatAppearedDuringThePrompt3623(t *testing
 	if !strings.Contains(err.Error(), "no write was sent") {
 		t.Fatalf("the refusal must say no write was sent: %v", err)
 	}
+	if !strings.Contains(err.Error(), "run it outside a bound worktree to act as yourself") || strings.Contains(err.Error(), "send it as the worker") {
+		t.Fatalf("the refusal must give only the usable person remedy: %v", err)
+	}
 }
 
 // Xylon's gate clarification on QA F1 (9e9522c8): a bound write may send the
