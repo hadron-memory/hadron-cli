@@ -80,6 +80,12 @@ turn. This command never makes one up and never retries. If the answer is lost,
 run the same command with the SAME key: a turn the server already stored comes
 back (replayed) with no second model call. A new key is a new attempt and can
 spend again.
+Reusing a key with a different --message is ignored: the stored turn comes back
+(replayed). That is current server behaviour, not a rule.
+
+Text output also names the routing facts that are set (chat ended, stage,
+completion, handoff, detour return, off track, rejected stage, routing
+skipped).
 
 --json: {turnId, state, replayed, assistantMessageId, response, errorCode};
 response holds the reply and the routing facts, or null.
@@ -99,11 +105,11 @@ Another turn of this chat in flight is refused with CHAT_TURN_BUSY, exit 5.`,
 			}
 			resp, err := gen.RunChatTurn(cmd.Context(), client, args[0], message, clientKey)
 			if err != nil {
-				return modelCallError(err)
+				return modelCallError(f, err)
 			}
 			r := resp.RunChatTurn
 			if r == nil {
-				return noResult()
+				return noResult(f)
 			}
 			dto := turnDTO{TurnID: r.TurnId, State: string(r.State), Replayed: r.Replayed,
 				AssistantMessageID: r.AssistantMessageId, ErrorCode: r.ErrorCode}
@@ -116,7 +122,7 @@ Another turn of this chat in flight is refused with CHAT_TURN_BUSY, exit 5.`,
 			if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error { return writeTurn(w, dto) }); err != nil {
 				return err
 			}
-			return stateExit(dto.State)
+			return stateExit(f, dto.State)
 		},
 	}
 	cmd.Flags().StringVar(&message, "message", "", "the user message, sent as given (required; the server judges it)")
@@ -140,12 +146,16 @@ chat's Agent. The server decides who may judge: a chat or message you may not
 use answers "chat not found".
 
 "score: not evaluated" (--json evaluated: false, score: null) means the judge
-gave no score. It is not a failed score.
+gave no score. It is not a failed score. Text output has a score line only for
+an APPLIED judge.
 
 THE CLIENT KEY. --client-key is yours to choose, 1 to 200 characters, one per
 judgement. This command never makes one up and never retries. Run again with the
 SAME key to recover a stored verdict with no second model call; a new key is a
 new spend.
+Reusing a key with a different --message-id or --criterion is ignored: the
+stored verdict comes back (replayed). That is current server behaviour, not a
+rule.
 
 --json: {judgeId, state, replayed, evaluated, score, rationale, errorCode}.
 
@@ -163,18 +173,18 @@ new spend.
 			}
 			resp, err := gen.JudgeChatReply(cmd.Context(), client, args[0], messageID, criterion, clientKey)
 			if err != nil {
-				return modelCallError(err)
+				return modelCallError(f, err)
 			}
 			r := resp.JudgeChatReply
 			if r == nil {
-				return noResult()
+				return noResult(f)
 			}
 			dto := judgeDTO{JudgeID: r.JudgeId, State: string(r.State), Replayed: r.Replayed,
 				Evaluated: r.Evaluated, Score: r.Score, Rationale: r.Rationale, ErrorCode: r.ErrorCode}
 			if err := output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error { return writeJudge(w, dto) }); err != nil {
 				return err
 			}
-			return stateExit(dto.State)
+			return stateExit(f, dto.State)
 		},
 	}
 	cmd.Flags().StringVar(&messageID, "message-id", "", "id of the assistant reply to judge (required)")
@@ -191,7 +201,8 @@ const exitHelp = `EXIT CODES. The result is printed whatever its state, so the i
 APPLIED 0; FAILED or UNKNOWN 1 (UNKNOWN is never success: the model may have
 answered); PENDING or RUNNING 5, meaning not finished yet (elsewhere 5 is a
 state conflict). Refusals: not found 4, quota or rate limit 1. A request whose
-answer never arrived is 7.`
+answer never arrived is 7. After 5 or 7 one stderr line says how to read the
+stored outcome.`
 
 // requireUTF8 refuses a value JSON could not carry unchanged: encoding would
 // silently replace the bad bytes, and a changed client key is a new spend.
@@ -218,30 +229,47 @@ func (e *modelRefusal) Unwrap() error                     { return e.error }
 func (e *modelRefusal) ServerCode() string                { return e.code }
 func (e *modelRefusal) RefusalExtensions() map[string]any { return e.retry }
 
-func modelCallError(err error) error {
+// nextStep is the one stderr line for a run that ended without an outcome
+// (exit 5 or 7). It promises a read, not a retry: an UNKNOWN attempt replays as
+// UNKNOWN and is never sent again.
+const nextStep = "run the same command with the same --client-key to read the stored outcome; a new key is a new spend"
+
+// unfinished prints nextStep. A stderr write failure must not replace the
+// command's own result or exit code.
+func unfinished(f *cmdutil.Factory) {
+	_, _ = fmt.Fprintln(f.IOStreams.ErrOut, nextStep)
+}
+
+func modelCallError(f *cmdutil.Factory, err error) error {
 	// One sentence for every refusal of who may spend: never the server's
 	// wording, so nothing can read as "exists but forbidden".
 	if api.HasErrorCode(err, "CHAT_NOT_FOUND") {
 		return &modelRefusal{error: exitcode.Newf(exitcode.NotFound, "chat not found"), code: "CHAT_NOT_FOUND"}
 	}
 	code := api.ServerCodeOf(err)
-	if code == "" {
-		return api.MapError(err)
+	mapped := api.MapError(err)
+	if exitcode.FromError(mapped) == exitcode.Unavailable {
+		unfinished(f)
 	}
-	return &modelRefusal{error: api.MapError(err), code: code, retry: api.RetryMetadata(err, code)}
+	if code == "" {
+		return mapped
+	}
+	return &modelRefusal{error: mapped, code: code, retry: api.RetryMetadata(err, code)}
 }
 
-func noResult() error {
+func noResult(f *cmdutil.Factory) error {
+	unfinished(f)
 	return exitcode.Newf(exitcode.Unavailable, "the server returned no result; the outcome is unknown — the same --client-key recovers a stored one")
 }
 
 // stateExit turns a returned state into the exit code, after the result is
 // printed. A state this build does not know is never success.
-func stateExit(state string) error {
+func stateExit(f *cmdutil.Factory, state string) error {
 	switch gen.ChatTurnState(state) {
 	case gen.ChatTurnStateApplied:
 		return nil
 	case gen.ChatTurnStatePending, gen.ChatTurnStateRunning:
+		unfinished(f)
 		return exitcode.Silent(exitcode.Conflict)
 	}
 	return exitcode.Silent(exitcode.Error)
@@ -270,6 +298,11 @@ func writeTurn(w io.Writer, d turnDTO) error {
 			return err
 		}
 	}
+	if d.Response != nil {
+		if err := writeRouting(w, *d.Response); err != nil {
+			return err
+		}
+	}
 	var err error
 	switch {
 	case d.Response != nil:
@@ -280,16 +313,66 @@ func writeTurn(w io.Writer, d turnDTO) error {
 	return err
 }
 
+// writeRouting names the routing facts that are set (cor:cht:030:02), one line
+// each; an ordinary turn prints none.
+func writeRouting(w io.Writer, r turnResponseDTO) error {
+	var lines []string
+	add := func(label, value string) { lines = append(lines, label+": "+output.SafeCell(value)) }
+	orYes := func(v *string) string {
+		if v == nil || *v == "" {
+			return "yes"
+		}
+		return *v
+	}
+	if r.ChatEnded {
+		add("chat ended", "yes")
+	}
+	switch {
+	case r.StageTransitioned:
+		add("stage changed", orYes(r.NewStageName))
+	case r.NewStageName != nil:
+		add("new stage", *r.NewStageName)
+	}
+	if r.ConversationCompleted != nil {
+		add("conversation completed", *r.ConversationCompleted)
+	}
+	if r.ConversationHandoff != nil {
+		add("handoff", *r.ConversationHandoff)
+	}
+	if r.DetourReturned {
+		add("returned from detour", "yes")
+	}
+	if !r.OnTrack {
+		add("off track", orYes(r.OffTrackReason))
+	}
+	if r.RejectedNextStage != nil {
+		add("stage rejected", *r.RejectedNextStage)
+	}
+	if r.RoutingSkipped {
+		add("routing skipped", "yes")
+	}
+	for _, line := range lines {
+		if _, err := fmt.Fprintln(w, line); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func writeJudge(w io.Writer, d judgeDTO) error {
 	if err := writeHead(w, "judge", d.JudgeID, d.State, d.Replayed); err != nil {
 		return err
 	}
-	score := "not evaluated"
-	if d.Evaluated && d.Score != nil {
-		score = strconv.FormatFloat(*d.Score, 'f', -1, 64)
-	}
-	if _, err := fmt.Fprintf(w, "score: %s\n", score); err != nil {
-		return err
+	// Only an APPLIED judge has a score; on any other state "not evaluated"
+	// would read as the judge declining.
+	if gen.ChatTurnState(d.State) == gen.ChatTurnStateApplied {
+		score := "not evaluated"
+		if d.Evaluated && d.Score != nil {
+			score = strconv.FormatFloat(*d.Score, 'f', -1, 64)
+		}
+		if _, err := fmt.Fprintf(w, "score: %s\n", score); err != nil {
+			return err
+		}
 	}
 	if d.ErrorCode != nil {
 		if _, err := fmt.Fprintf(w, "error code: %s\n", output.SafeCell(*d.ErrorCode)); err != nil {

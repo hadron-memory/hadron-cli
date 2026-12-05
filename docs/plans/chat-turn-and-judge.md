@@ -30,6 +30,16 @@ chatbot chat id rather than the group's node-addressed team chat.
 - **Attribution.** Neither mutation is on the worktree-attribution list: they go
   as the signed-in person, which is who the server admits.
 
+## Text output (cli#3688)
+
+- Exit 5 and exit 7 add one stderr line: the same command with the same
+  `--client-key` reads the stored outcome. It does not say "retry", because an
+  UNKNOWN attempt replays as UNKNOWN. `--json` shapes are unchanged.
+- `judge` prints a score line only when APPLIED.
+- `turn` names each routing fact that is set (`cor:cht:030:02`).
+- Help states that a same-key replay ignores new text, as current server
+  behaviour; the spec has not ruled it.
+
 ## Not built
 
 A retrieval-query flag: the schema has no such input (hadron-server#3951). The

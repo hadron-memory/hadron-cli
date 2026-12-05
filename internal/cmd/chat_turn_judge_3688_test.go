@@ -77,7 +77,7 @@ func TestChatTurnRoutingFactsInText3688(t *testing.T) {
 		"none": {`{"onTrack":true,"displayMessage":"Hi"}`, ""},
 		"all": {`{"chatEnded":true,"stageTransitioned":true,"newStageName":"wrap\u001b[31m","conversationCompleted":"intro","conversationHandoff":"billing","detourReturned":true,"onTrack":false,"offTrackReason":"asked about\nweather","rejectedNextStage":"nowhere","routingSkipped":true,"displayMessage":"Hi"}`,
 			"chat ended: yes\nstage changed: wrap [31m\nconversation completed: intro\nhandoff: billing\nreturned from detour: yes\noff track: asked about weather\nstage rejected: nowhere\nrouting skipped: yes\n"},
-		"bare": {`{"stageTransitioned":true,"onTrack":false,"displayMessage":"Hi"}`, "stage changed: yes\noff track: yes\n"},
+		"bare":      {`{"stageTransitioned":true,"onTrack":false,"displayMessage":"Hi"}`, "stage changed: yes\noff track: yes\n"},
 		"name only": {`{"onTrack":true,"newStageName":"intro","displayMessage":"Hi"}`, "new stage: intro\n"},
 	} {
 		url, _, _ := mgCountingGraphQL(t, map[string]string{"RunChatTurn": ct3688Turn("APPLIED", tc.response)})

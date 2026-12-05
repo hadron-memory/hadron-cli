@@ -59,7 +59,7 @@ func TestChatTurnRequestAndOutput3671(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "turn: turn1\nstate: APPLIED\nreplayed: no\nassistant message: msg1\n\nHello there\n"; text != want {
+	if want := "turn: turn1\nstate: APPLIED\nreplayed: no\nassistant message: msg1\nstage changed: intro\n\nHello there\n"; text != want {
 		t.Fatalf("text = %q, want %q", text, want)
 	}
 }
@@ -132,7 +132,7 @@ func TestChatTurnAndJudgeStates3671(t *testing.T) {
 			{ct3671TurnArgs(), `{"turnId":"turn1","state":"` + state + `","replayed":false,"assistantMessageId":null,"response":null,"errorCode":"LLM_CALL_FAILED"}`,
 				"turn: turn1\nstate: " + state + "\nreplayed: no\nerror code: LLM_CALL_FAILED\n"},
 			{ct3671JudgeArgs(), `{"judgeId":"judge1","state":"` + state + `","replayed":false,"evaluated":false,"score":null,"rationale":null,"errorCode":"LLM_CALL_FAILED"}`,
-				"judge: judge1\nstate: " + state + "\nreplayed: no\nscore: not evaluated\nerror code: LLM_CALL_FAILED\n"},
+				"judge: judge1\nstate: " + state + "\nreplayed: no\nerror code: LLM_CALL_FAILED\n"},
 		}
 		for _, tc := range cases {
 			out, err := mgRun(t, url, append(tc.args, "--json")...)
