@@ -8,7 +8,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// cli#3006 (companion to hadron-server#4869, #4441): `hadron team pr withdraw <seat-task> --head <sha>
+// cli#3006 (companion to hadron-server#4869, #4441): `hadron coding pr withdraw <seat-task> --head <sha>
 // [--receipt <url>]` makes one withdrawReviewVerdict call and prints the receipt the other pr verbs print.
 
 const prWithdrawTask3006 = "hrn:agenttask:hadronmemory.com:team:AT0.7.1"
@@ -113,7 +113,7 @@ func TestPRWithdrawWithoutAReceiptIsUnavailable3006(t *testing.T) {
 // two sentences it completes (the review rules shared by seat and verdict, and pr schedule) say so too.
 func TestPRWithdrawHelpAndTheSentencesItCompletes3006(t *testing.T) {
 	flat := func(args ...string) string { return strings.Join(strings.Fields(cmdHelpOut(t, args...)), " ") }
-	leaf := flat("team", "pr", "withdraw")
+	leaf := flat("coding", "pr", "withdraw")
 	for _, want := range []string{
 		"never an approval", "superseding seat", "TASK_INVALID_TRANSITION", "pr verdict", "REVIEW_HEAD_MISMATCH", "REVIEW_WITHDRAW_FORBIDDEN",
 		"--head", "--receipt",
@@ -123,15 +123,15 @@ func TestPRWithdrawHelpAndTheSentencesItCompletes3006(t *testing.T) {
 		}
 	}
 	// --instruction arrived with cli#3013; its pins are in team_pr_withdraw_3013_test.go.
-	for _, page := range [][]string{{"team", "pr", "seat"}, {"team", "pr", "verdict"}} {
+	for _, page := range [][]string{{"coding", "pr", "seat"}, {"coding", "pr", "verdict"}} {
 		if h := flat(page...); !strings.Contains(h, "pr withdraw") {
 			t.Errorf("%v --help (the shared review rules) must name pr withdraw as the way a finished negative clears:\n%s", page, h)
 		}
 	}
-	if h := flat("team", "pr", "schedule"); !strings.Contains(h, "unless that negative was withdrawn") {
+	if h := flat("coding", "pr", "schedule"); !strings.Contains(h, "unless that negative was withdrawn") {
 		t.Errorf("pr schedule --help must say a withdrawn negative no longer pins its slot:\n%s", h)
 	}
-	if h := flat("team", "pr"); !strings.Contains(h, "pr withdraw") {
+	if h := flat("coding", "pr"); !strings.Contains(h, "pr withdraw") {
 		t.Errorf("the pr group page lists withdraw:\n%s", h)
 	}
 }

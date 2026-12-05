@@ -66,7 +66,7 @@ func qualifyTaskRef(f *cmdutil.Factory, ref string) (string, error) {
 }
 
 // qualifyTaskRefFromBinding is qualifyTaskRef for the READS that name a task (`team task get`,
-// `team pr readiness`), which also qualify a bare handle from this worktree's session binding when
+// `coding pr readiness`), which also qualify a bare handle from this worktree's session binding when
 // there is no --app (cli#3037). The writes keep resolving through the bound worker session they send,
 // so they never come here and make no extra request.
 //
