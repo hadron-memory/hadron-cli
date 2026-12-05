@@ -89,7 +89,7 @@ func modelGroupWriteContext(ctx context.Context, f *cmdutil.Factory, approved *s
 	// unbound and "" would equal the snapshot's blank session: refuse it before the resolver reads
 	// anything (cli#3641).
 	if approved != nil && *approved != "" && cmdutil.BindingSnapshotSession(*approved) == "" {
-		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding is incomplete (no session id), so the delete was not sent; no mutation was sent. Run it outside a bound worktree to act as yourself")
+		return nil, exitcode.Newf(exitcode.Usage, "this worktree's session binding is incomplete (no session id), so no mutation was sent. Run it outside a bound worktree to act as yourself")
 	}
 	// A worker is refused these writes, so there is no "rerun as the worker" advice to give.
 	wctx, err := agentWriteSession(ctx, f, modelGroupWriteSubject, modelGroupWriteRemedy,

@@ -33,7 +33,7 @@ func TestAgentSubscriptionUnusableBindingRemedy3663(t *testing.T) {
 					t.Fatalf("err=%v calls=%v", err, opsOf2631(calls))
 				}
 				message := err.Error()
-				if (!strings.Contains(message, "outside") || !strings.Contains(message, "bound worktree")) || strings.Contains(message, "binding's server and App") || strings.Contains(message, "start a new session") {
+				if !strings.Contains(message, ". Run it outside the bound worktree") || strings.Contains(message, "binding's server and App") || strings.Contains(message, "start a new session") {
 					t.Fatalf("wrong remedy: %s", message)
 				}
 			})
@@ -68,7 +68,7 @@ func TestPersonOnlyStrictResolverDoesNotSuggestBinding3663(t *testing.T) {
 	f, _ := testFactory(t)
 	f.WorkerSessionIfBound = team.WorkerWriteSession(f)
 	_, err := f.ResolveWorkerSessionIfBoundForPersonOnly(context.Background(), "this write", "run it outside the bound worktree to act as yourself")
-	if exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "no binding") || !strings.Contains(err.Error(), "Retry here") || strings.Contains(err.Error(), "Start a session") {
+	if exitCodeFor(err) != exitcode.Usage || !strings.Contains(err.Error(), "no binding") || strings.Contains(err.Error(), "Retry here") || strings.Contains(err.Error(), "Start a session") {
 		t.Fatalf("unexpected remedy: %v", err)
 	}
 }
@@ -93,7 +93,7 @@ func TestPersonOnlyStrictResolverNamesMissingBinding3663(t *testing.T) {
 			f, _ := testFactory(t)
 			f.WorkerSessionIfBound = team.WorkerWriteSession(f)
 			_, err := f.ResolveWorkerSessionIfBoundForPersonOnly(context.Background(), "this write", "run it outside the bound worktree to act as yourself")
-			if exitCodeFor(err) != exitcode.Usage || !strings.Contains(strings.ToLower(err.Error()), tc.want) || strings.Contains(err.Error(), "start a new session") || strings.Contains(err.Error(), "binding's server and App") {
+			if exitCodeFor(err) != exitcode.Usage || !strings.Contains(strings.ToLower(err.Error()), tc.want) || strings.Contains(err.Error(), "start a new session") || strings.Contains(err.Error(), "binding's server and App") || ((tc.name == "no-worktree" || tc.name == "no-binding") && strings.Contains(err.Error(), "Retry")) {
 				t.Fatalf("unexpected %s error: %v", tc.name, err)
 			}
 		})
