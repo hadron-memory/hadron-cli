@@ -116086,80 +116086,19 @@ func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntry) GetWorker() *TeamD
 // Worker's name and URN, or the person's handle. Never the User object, so a
 // task never exposes another person's account fields.
 type TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty struct {
-	AgentTaskPartyFields `json:"-"`
+	Id string `json:"id"`
+	// The Worker's name, or the person's handle.
+	Name *string `json:"name"`
 }
 
 // GetId returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Id, and is useful for accessing the field via an interface.
 func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetId() string {
-	return v.AgentTaskPartyFields.Id
-}
-
-// GetKind returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Kind, and is useful for accessing the field via an interface.
-func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetKind() AgentTaskPartyKind {
-	return v.AgentTaskPartyFields.Kind
+	return v.Id
 }
 
 // GetName returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Name, and is useful for accessing the field via an interface.
 func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetName() *string {
-	return v.AgentTaskPartyFields.Name
-}
-
-// GetUrn returns TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty.Urn, and is useful for accessing the field via an interface.
-func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) GetUrn() *string {
-	return v.AgentTaskPartyFields.Urn
-}
-
-func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.AgentTaskPartyFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalTeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty struct {
-	Id string `json:"id"`
-
-	Kind AgentTaskPartyKind `json:"kind"`
-
-	Name *string `json:"name"`
-
-	Urn *string `json:"urn"`
-}
-
-func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *TeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty) __premarshalJSON() (*__premarshalTeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty, error) {
-	var retval __premarshalTeamDarkWorkerNamesTeamRosterWorkersTeamRosterEntryWorkerAgentTaskParty
-
-	retval.Id = v.AgentTaskPartyFields.Id
-	retval.Kind = v.AgentTaskPartyFields.Kind
-	retval.Name = v.AgentTaskPartyFields.Name
-	retval.Urn = v.AgentTaskPartyFields.Urn
-	return &retval, nil
+	return v.Name
 }
 
 // TeamDefaultChannelApp includes the requested fields of the GraphQL type App.
@@ -203340,21 +203279,17 @@ query TeamDarkWorkerNames ($appRef: ID!) {
 	teamRoster(appRef: $appRef) {
 		workers {
 			worker {
-				... AgentTaskPartyFields
+				id
+				name
 			}
 		}
 	}
 }
-fragment AgentTaskPartyFields on AgentTaskParty {
-	id
-	kind
-	name
-	urn
-}
 `
 
 // cli#3093: the worker names for `team dark`'s lines, read from the roster as
-// `team roster` shows them. Display only: a failed read leaves the ids.
+// `team roster` shows them, and only the id and name (the lines print nothing
+// else). Display only: a failed read leaves the ids.
 func TeamDarkWorkerNames(
 	ctx_ context.Context,
 	client_ graphql.Client,

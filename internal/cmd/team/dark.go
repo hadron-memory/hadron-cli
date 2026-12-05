@@ -50,8 +50,11 @@ func newCmdTeamDark(f *cmdutil.Factory) *cobra.Command {
 		Short: "Whether the App's team is dark",
 		Long: `Show whether the App's team is dark: the server's teamHealth answer, rendered
 as returned. The App comes from --app, the App context or the worktree binding.
-The server detects a dark team, opens and closes its episodes and raises the
-alarm; this command only reads that state.
+A team is dark (rule cor:agt:050:34, Proposed) when, for longer than the
+window, a worker due a wake has left it unacknowledged, or work is waiting while
+no worker has been driven. The server detects it, opens and closes the
+episode and records the team.dark alarm (see "team events"); this command only
+reads that state.
 
 It prints dark (yes or no); for an open episode its start, as the server sent
 it, and how long it has lasted; the window in seconds; and one line per worker,
@@ -67,7 +70,8 @@ gives each name null and the server's code in workerNamesError.
 
 Who may read this state is decided by the server: whoever may read the App's
 tasks and events. Anyone else gets the same answer as for an App that does not
-exist (exit 4), shown unchanged; nothing else is sent.
+exist (exit 4), shown unchanged; nothing else is sent. A busy read
+(TEAM_READ_BUSY, safe to retry) exits 1, as the other team reads do today.
 
 --json prints {version, appId, dark, episodeStart, windowSeconds, workers:
 [{workerId, name, role, oldestWakeAgeSeconds}], workerNamesError}; version is 1

@@ -17,12 +17,14 @@ query TeamDark($appRef: ID!) {
 }
 
 # cli#3093: the worker names for `team dark`'s lines, read from the roster as
-# `team roster` shows them. Display only: a failed read leaves the ids.
+# `team roster` shows them, and only the id and name (the lines print nothing
+# else). Display only: a failed read leaves the ids.
 query TeamDarkWorkerNames($appRef: ID!) {
   teamRoster(appRef: $appRef) {
     workers {
       worker {
-        ...AgentTaskPartyFields
+        id
+        name
       }
     }
   }
