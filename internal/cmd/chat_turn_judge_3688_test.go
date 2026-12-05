@@ -100,8 +100,8 @@ func TestChatTurnRoutingFactsInText3688(t *testing.T) {
 // Items 3 and 4: help says what text shows, and what a reused key does today.
 func TestChatHelpKeyReuse3688(t *testing.T) {
 	for cmd, wants := range map[string][]string{
-		"turn":  {"a different --message is ignored", "current server behaviour, not a rule", "Text output also names the routing facts"},
-		"judge": {"a different --message-id or --criterion is ignored", "current server behaviour, not a rule"},
+		"turn":  {"if the server stored none, that run makes the call", "a different --message is ignored", "current server behaviour, not a rule", "Text output also names the routing facts"},
+		"judge": {"if the server stored none, that run makes the call", "a different --message-id or --criterion is ignored", "current server behaviour, not a rule"},
 	} {
 		f, _ := testFactory(t)
 		c, _, err := NewRootCmd(f).Find([]string{"chat", cmd})

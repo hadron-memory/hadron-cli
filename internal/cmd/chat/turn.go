@@ -78,8 +78,8 @@ found".
 THE CLIENT KEY. --client-key is yours to choose, 1 to 200 characters, one per
 turn. This command never makes one up and never retries. If the answer is lost,
 run the same command with the SAME key: a turn the server already stored comes
-back (replayed) with no second model call. A new key is a new attempt and can
-spend again.
+back (replayed) with no second model call, and if the server stored none, that
+run makes the call. A new key is a new attempt and can spend again.
 Reusing a key with a different --message is ignored: the stored turn comes back
 (replayed). That is current server behaviour, not a rule.
 
@@ -151,8 +151,9 @@ an APPLIED judge.
 
 THE CLIENT KEY. --client-key is yours to choose, 1 to 200 characters, one per
 judgement. This command never makes one up and never retries. Run again with the
-SAME key to recover a stored verdict with no second model call; a new key is a
-new spend.
+SAME key: a verdict the server already stored comes back with no second model
+call, and if the server stored none, that run makes the call. A new key is a new
+spend.
 Reusing a key with a different --message-id or --criterion is ignored: the
 stored verdict comes back (replayed). That is current server behaviour, not a
 rule.
