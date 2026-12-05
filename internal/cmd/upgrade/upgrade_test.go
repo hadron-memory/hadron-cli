@@ -433,3 +433,79 @@ func tarGz(t *testing.T, name, content string) []byte {
 	}
 	return buf.Bytes()
 }
+
+// cli#3660, executed: with no executable path the printed commands ask for
+// HADRON_PATH, and they `cd` into a temp directory before installing, so a
+// relative value must be resolved against the caller's directory first (it
+// used to land in the temp directory, replacing nothing). An absolute value
+// is unchanged.
+func TestRelativeHadronPathResolvesAgainstTheCallersDir3660(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the archive commands are run by a POSIX shell; Windows is checked as text")
+	}
+	sum := "sha256sum"
+	if runtime.GOOS == "darwin" {
+		sum = "shasum"
+	}
+	for _, tool := range []string{"sh", "tar", "grep", "mktemp", "install", sum} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not on PATH", tool)
+		}
+	}
+	const version = "1.2.3"
+	archive := "hadron_" + version + "_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
+
+	for _, tc := range []struct {
+		name string
+		path func(work string) string // the HADRON_PATH value
+	}{
+		{"dot-relative", func(string) string { return "./bin/hadron" }},
+		{"bare-relative", func(string) string { return "bin/hadron" }},
+		{"absolute", func(work string) string { return filepath.Join(work, "bin", "hadron") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			fixtures := filepath.Join(root, "release")
+			fakebin := filepath.Join(root, "fakebin")
+			work := filepath.Join(root, "work dir") // the caller's directory (with a space)
+			for _, d := range []string{fixtures, fakebin, filepath.Join(work, "bin")} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			target := filepath.Join(work, "bin", "hadron")
+			if err := os.WriteFile(target, []byte("OLD"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			tgz := tarGz(t, "hadron", "NEW")
+			digest := sha256.Sum256(tgz)
+			sums := hex.EncodeToString(digest[:]) + "  " + archive + "\n"
+			if err := os.WriteFile(filepath.Join(fixtures, archive), tgz, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(fixtures, "checksums.txt"), []byte(sums), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			fakeCurl := "#!/bin/sh\nfor a; do u=$a; done\ncp \"$FIXTURES/${u##*/}\" .\n"
+			if err := os.WriteFile(filepath.Join(fakebin, "curl"), []byte(fakeCurl), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			env := Env{Version: "1.0.0", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH}
+			latest := version
+			script := strings.Join(archiveCommands(env, &latest, ""), "\n")
+			cmd := exec.Command("sh", "-c", script)
+			cmd.Dir = work
+			cmd.Env = append(os.Environ(), "PATH="+fakebin+string(os.PathListSeparator)+os.Getenv("PATH"),
+				"FIXTURES="+fixtures, "HADRON_PATH="+tc.path(work))
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			if err := cmd.Run(); err != nil {
+				t.Fatalf("script failed: %v\nstderr:\n%s\nscript:\n%s", err, stderr.String(), script)
+			}
+			if got, err := os.ReadFile(target); err != nil || string(got) != "NEW" {
+				t.Fatalf("HADRON_PATH=%s must replace the caller's binary: got %q (err %v)\nstderr:\n%s", tc.path(work), got, err, stderr.String())
+			}
+		})
+	}
+}
