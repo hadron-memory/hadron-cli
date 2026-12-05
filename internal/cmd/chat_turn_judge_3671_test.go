@@ -105,6 +105,19 @@ func TestChatJudgeUnevaluated3671(t *testing.T) {
 	}
 }
 
+// The server's evaluated flag decides: a stray score on an unevaluated judge is
+// not shown as a score, and --json keeps both as sent.
+func TestChatJudgeEvaluatedFlagDecides3671(t *testing.T) {
+	url, _, _ := mgCountingGraphQL(t, map[string]string{"JudgeChatReply": `{"data":{"judgeChatReply":{"judgeId":"judge1","state":"APPLIED","replayed":false,"evaluated":false,"score":0,"rationale":null,"errorCode":null}}}`})
+	text, err := mgRun(t, url, ct3671JudgeArgs()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "score: not evaluated\n") {
+		t.Fatalf("text = %q", text)
+	}
+}
+
 // A returned state is an answer: the result is printed whatever the exit code.
 func TestChatTurnAndJudgeStates3671(t *testing.T) {
 	for state, code := range map[string]int{"FAILED": 1, "UNKNOWN": 1, "PENDING": 5, "RUNNING": 5, "SOMETHING_NEW": 1} {
