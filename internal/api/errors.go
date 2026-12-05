@@ -1448,6 +1448,13 @@ func codeForExtension(code string) int {
 		return exitcode.Usage
 	case code == "GITHUB_UNAVAILABLE":
 		return exitcode.Unavailable
+	// cli#3681 (hadron-server teamReadBudget; raised by the roster, matching,
+	// alarm and utilization team reads): the server answered that the read
+	// budget is busy, extensions retryable: true. Nothing is wrong with the
+	// request, so it is exit 7 (try again later), not the generic 1. The CLI
+	// itself never retries.
+	case code == "TEAM_READ_BUSY":
+		return exitcode.Unavailable
 	// S12b defect links (hadron-cli#2189, hadron-server#4280): a caller who may
 	// read the task but not link is refused, not missing; a task that is not a
 	// PR build task, or a head never frozen on it, is the task's state, which a
