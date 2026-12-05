@@ -59,7 +59,7 @@ func TestTaskScheduleRefusalReportsCreatedTask3386(t *testing.T) {
 			args = append(args, "--json")
 		}
 		calls, out, err := runTeamTask(t, r, args...)
-		if err == nil || len(callsOf1565(calls, "AgentTaskCreate")) != 1 || len(callsOf1565(calls, "PRSchedule")) != 1 || !strings.Contains(out, "task1") || !strings.Contains(out, "team pr schedule") {
+		if err == nil || len(callsOf1565(calls, "AgentTaskCreate")) != 1 || len(callsOf1565(calls, "PRSchedule")) != 1 || !strings.Contains(out, "task1") || !strings.Contains(out, "coding pr schedule") {
 			t.Fatalf("json=%t err=%v out=%q calls=%+v", jsonFlag, err, out, *calls)
 		}
 		if jsonFlag {

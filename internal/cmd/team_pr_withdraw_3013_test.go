@@ -8,7 +8,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// cli#3013 (follow-up to #3006; cor:dmo:050:12, cor:api:240:02): `hadron team pr withdraw --instruction
+// cli#3013 (follow-up to #3006; cor:dmo:050:12, cor:api:240:02): `hadron coding pr withdraw --instruction
 // <kind>:<ref>` carries a holder's instruction claim on the one withdrawReviewVerdict call, so a worker on
 // the App-manager arm can reach it. The CLI parses the claim and sends it; the server is the judge.
 
@@ -87,7 +87,7 @@ func TestPRWithdrawInstructionRefusalIsTheServersAndNeverRetried3013(t *testing.
 	})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs([]string{"team", "pr", "--server", srv.URL, "withdraw", prWithdrawTask3006, "--head", prHead1664, "--instruction", "task:x"})
+	root.SetArgs([]string{"coding", "pr", "--server", srv.URL, "withdraw", prWithdrawTask3006, "--head", prHead1664, "--instruction", "task:x"})
 	if err := root.Execute(); err == nil || count("PRWithdraw") != 0 {
 		t.Errorf("a refused instructed withdraw is never resent as the plain one: plain calls=%d err=%v", count("PRWithdraw"), err)
 	}
@@ -105,7 +105,7 @@ func TestPRWithdrawInstructionWithoutReceiptIsUnavailable3013(t *testing.T) {
 // does not say an instruction admits a headless withdraw (the server refuses that; the CLI does not
 // pre-empt it).
 func TestPRWithdrawInstructionHelp3013(t *testing.T) {
-	leaf := strings.Join(strings.Fields(cmdHelpOut(t, "team", "pr", "withdraw")), " ")
+	leaf := strings.Join(strings.Fields(cmdHelpOut(t, "coding", "pr", "withdraw")), " ")
 	for _, want := range []string{"--instruction", "<kind>:<ref>", "REVIEW_WITHDRAW_FORBIDDEN", "no instruction"} {
 		if !strings.Contains(leaf, want) {
 			t.Errorf("pr withdraw --help lacks %q:\n%s", want, leaf)

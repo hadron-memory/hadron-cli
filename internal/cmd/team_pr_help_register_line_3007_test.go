@@ -7,13 +7,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// cli#3007: after #2979 a `team pr` write prints the task line and then ONE
+// cli#3007: after #2979 a `coding pr` write prints the task line and then ONE
 // register line, and no dash. The help must teach that, not the old receipt.
 // The output itself is pinned in team_pr_1664_test.go; this pins the help.
 func TestTeamPRHelpDescribesTheRegisterLine3007(t *testing.T) {
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
-	group, _, err := root.Find([]string{"team", "pr"})
+	group, _, err := root.Find([]string{"coding", "pr"})
 	if err != nil || group == nil || group.Name() != "pr" {
 		t.Fatalf("team pr not found: %v", err)
 	}
@@ -21,7 +21,7 @@ func TestTeamPRHelpDescribesTheRegisterLine3007(t *testing.T) {
 		return strings.Join(strings.Fields(c.Long+" "+c.Example), " ")
 	}
 
-	// Every command under `team pr`, so a future leaf cannot bring the old
+	// Every command under `coding pr`, so a future leaf cannot bring the old
 	// receipt wording back unnoticed.
 	var walk func(c *cobra.Command)
 	leaves := 0
