@@ -60,6 +60,12 @@ func TestMapError(t *testing.T) {
 		err  error
 		want int
 	}{
+		// cli#3681 (hadron-server teamReadBudget, retryable: true): a team read
+		// that found the server busy answered, but nothing was wrong with the
+		// request: 7, so a caller retries later rather than treating it as a
+		// generic failure (1).
+		{"TEAM_READ_BUSY 3681", gqlErr("TEAM_READ_BUSY"), exitcode.Unavailable},
+
 		// cli#2738: a protected secret STAGES a change for a passkey; too many open
 		// requests on one secret. The secret's state: 5, never the default 1.
 		{"SECRET_PROTECTED_NEEDS_PASSKEY 2738", gqlErr("SECRET_PROTECTED_NEEDS_PASSKEY"), exitcode.Conflict},
