@@ -4,11 +4,22 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
+
+func personOnlyRemedy(ctx context.Context) string {
+	remedy := cmdutil.WorkerWriteRemedy(ctx)
+	if remedy == "" {
+		return remedy
+	}
+	first, size := utf8.DecodeRuneInString(remedy)
+	return string(unicode.ToUpper(first)) + remedy[size:]
+}
 
 // WorkerWriteSession is the strict resolver behind `--as-worker` (cli#1872,
 // ruling R10). Unlike AuthoredWriteContext, which is best-effort and attaches
@@ -28,13 +39,27 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 		b, _, err := readBindingFile(ctx)
 		switch {
 		case errors.Is(err, errNoWorktree):
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "no worktree binding could be located for %s; nothing was sent", flag)
+			}
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worktree with a worker-session binding, and this directory has none; nothing was sent. Run it from the bound worktree, or drop %s to act as yourself", flag, flag)
 		case err != nil:
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding, so %s cannot attribute the write; nothing was sent. %s", flag, personOnlyRemedy(ctx))
+			}
 			return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding (%v), so %s cannot attribute the write; nothing was sent", err, flag)
 		case b == nil:
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "there is no binding in this worktree for %s; nothing was sent", flag)
+			}
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worker-session binding and this worktree has none; nothing was sent. Start a session here, or drop %s to act as yourself", flag, flag)
 		}
 		refuse := func(why string) error {
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return exitcode.Newf(exitcode.Usage,
+					"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. %s",
+					b.SessionID, why, flag, personOnlyRemedy(ctx))
+			}
 			return exitcode.Newf(exitcode.Usage,
 				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or %s",
 				b.SessionID, why, flag, cmdutil.WorkerWriteRemedy(ctx))
@@ -145,7 +170,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 // binding, one for another server, or another --app is refused (exit 2, nothing
 // sent), and the returned function re-verifies the binding right before the call.
 // The Agent ticker-template writes use it too (cli#3623, cor:agt:080:35): from a
-// bound worktree the write is the worker's, and a person runs it unbound.
+// bound worktree the session is attached and the server refuses the write; a person runs it unbound.
 func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (cmdutil.WorkerWriteContext, error) {
 	strict := WorkerWriteSession(f)
 	return func(ctx context.Context, targetApps ...string) (cmdutil.WorkerWriteContext, error) {
@@ -154,6 +179,9 @@ func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (
 		case errors.Is(err, errNoWorktree):
 			return nil, nil
 		case err != nil:
+			if cmdutil.PersonOnlyWorkerWrite(ctx) {
+				return nil, exitcode.Newf(exitcode.Usage, "cannot read this worktree's session binding, so %s cannot tell whether it is a worker's; nothing was sent. %s", cmdutil.WorkerWriteDiagnosticFlag(ctx), personOnlyRemedy(ctx))
+			}
 			subject := "the reveal"
 			if s, ok := cmdutil.WorkerWriteSubject(ctx); ok {
 				subject = s

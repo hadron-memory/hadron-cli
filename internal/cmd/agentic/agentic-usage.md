@@ -2968,6 +2968,9 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   are OPEN, CLOSED, MEMBER; role is omitted when not supplied. OPEN does not promise a
   successful join: capacity is not disclosed and conditions can change; MEMBER
   does not imply the App is installed. A server without the field shows null.
+  `app join "" --check` exits 2 locally, with no request sent. Current server
+  behaviour, not a rule: for an uninstalled App, `--check` by App ID can answer MEMBER
+  while the same App by URN may not resolve (exit 4).
   `join` without --check prints the member row (`--json`: `app`, `appId`, `appUrn`,
   `appName`, `user`, `role`, `createdAt`, `isOrgExternal`) and exits 0 on a repeat with
   the same row: `JoinAppPayload` does not say whether the call created it, so the

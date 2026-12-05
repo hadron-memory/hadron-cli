@@ -73,8 +73,8 @@ Unreadable Agent/template: exit 4; caller cannot manage Agent: exit 8; name/cap/
 exit 5; worker session no longer live: exit 5. Invalid input is exit 2.
 tickCode is server-derived from the name.`
 
-// cli#3623 (cor:agt:080:35): the wording the worker-session resolver uses for
-// these writes, which have no --as-worker flag to drop.
+// cli#3623 (cor:agt:080:35): Agent-management writes have no --as-worker flag
+// to drop, and the server refuses them under a worker session.
 const (
 	templateWriteSubject = "this ticker-template write"
 	templateWriteRemedy  = "run it outside a bound worktree to act as yourself"
@@ -100,16 +100,16 @@ func templateWriteSession(ctx context.Context, f *cmdutil.Factory) (cmdutil.Work
 
 // agentWriteSession is templateWriteSession for any Agent-management write: subject and remedy
 // are the wording of its refusals; boundRecovery is the whole advice after "no write was sent."
-// when the worktree became bound during a prompt, because whether to rerun as the worker depends
-// on the write: the server refuses a worker for model-group set|delete (cli#3624) but the template
-// writes are the worker's own to rerun.
+// when the worktree became bound during a prompt. The resolver still attaches a valid bound
+// session; it does not decide authority. Agent-management writes are refused from worker sessions.
+// The separate stale template retry advice on the bind-during-prompt path is tracked in cli#3679.
 func agentWriteSession(ctx context.Context, f *cmdutil.Factory, subject, remedy, boundRecovery string) (cmdutil.WorkerWriteContext, error) {
-	wctx, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
+	wctx, err := f.ResolveWorkerSessionIfBoundForPersonOnly(ctx, subject, remedy)
 	if err != nil || wctx != nil {
 		return wctx, err
 	}
 	return func(ctx context.Context, _ ...string) (context.Context, error) {
-		now, err := f.ResolveWorkerSessionIfBoundFor(ctx, subject, remedy)
+		now, err := f.ResolveWorkerSessionIfBoundForPersonOnly(ctx, subject, remedy)
 		if err != nil {
 			return nil, err
 		}

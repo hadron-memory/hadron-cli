@@ -97,3 +97,59 @@ func TestAppSelfJoinErrorAndOldInvisible2535(t *testing.T) {
 		}
 	}
 }
+
+// #3684 (Jill F3): an empty ref is refused locally, like `app get ""`, with no
+// request sent.
+func TestAppJoinCheckRefusesEmptyRef3684(t *testing.T) {
+	resp := map[string]string{"GetAppSelfJoin": `{"data":{"app":{"selfJoin":{"state":"OPEN","role":"member"}}}}`}
+	for _, args := range [][]string{{"app", "join", "", "--check"}, {"app", "join", "--check", ""}} {
+		_, captured, count, err := cb1913Run(t, resp, args...)
+		if err == nil || exitCodeFor(err) != 2 {
+			t.Fatalf("%v: want usage exit 2, got %v", args, err)
+		}
+		if count("GetAppSelfJoin") != 0 || count("JoinApp") != 0 || len(captured) != 0 {
+			t.Fatalf("%v: a request was sent: %v", args, captured)
+		}
+	}
+}
+
+// #3684 (Bronwyn F3): --check sends the canonical App ref, and the state
+// lines are exact.
+func TestAppJoinCheckSendsAppRefAndExactLines3684(t *testing.T) {
+	for _, tc := range []struct{ state, role, want string }{
+		{"OPEN", `"member"`, "self-join: open (role: member)\n"},
+		{"CLOSED", "null", "self-join: closed\n"},
+		{"MEMBER", "null", "self-join: member\n"},
+	} {
+		resp := map[string]string{"GetAppSelfJoin": fmt.Sprintf(`{"data":{"app":{"selfJoin":{"state":%q,"role":%s}}}}`, tc.state, tc.role)}
+		out, captured, _, err := cb1913Run(t, resp, "app", "join", "acme.com:support", "--check")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out != tc.want {
+			t.Fatalf("out = %q, want %q", out, tc.want)
+		}
+		var vars map[string]string
+		if err := json.Unmarshal(captured["GetAppSelfJoin"], &vars); err != nil {
+			t.Fatal(err)
+		}
+		if got := vars["ref"]; got != cb1913App {
+			t.Fatalf("ref sent = %q (vars %s), want %q", got, captured["GetAppSelfJoin"], cb1913App)
+		}
+	}
+}
+
+// #3684 (Bronwyn F4): a plain join never reads the self-join status.
+func TestAppJoinWithoutCheckNeverReadsSelfJoin3684(t *testing.T) {
+	resp := map[string]string{
+		"JoinApp":        `{"data":{"joinApp":{"appMember":{"appId":"app1","role":"member","createdAt":"2026-12-05T00:00:00Z","isOrgExternal":false,"user":{"id":"u1","handle":"me","urn":"hrn:user:acme.com:me"},"app":{"urn":"hrn:app:acme.com:support","name":"Support"}}}}}`,
+		"GetAppSelfJoin": `{"data":{"app":{"selfJoin":{"state":"OPEN","role":"member"}}}}`,
+	}
+	_, _, count, err := cb1913Run(t, resp, "app", "join", cb1913App)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count("JoinApp") != 1 || count("GetAppSelfJoin") != 0 {
+		t.Fatalf("JoinApp=%d GetAppSelfJoin=%d", count("JoinApp"), count("GetAppSelfJoin"))
+	}
+}
