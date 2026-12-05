@@ -60,7 +60,7 @@ func sessionsSent3091(calls *[]attnCall) (n int, foreign bool) {
 
 var cmds3091 = map[string][]string{
 	"task start":  {"team", "task", "start", "task1"},
-	"pr verdict":  {"team", "pr", "verdict", "task1", "--head", prHead1664, "--verdict", "APPROVE"},
+	"pr verdict":  {"coding", "pr", "verdict", "task1", "--head", prHead1664, "--verdict", "APPROVE"},
 	"mark-read":   {"team", "chat", "mark-read", "--through", "5"},
 	"chat post":   {"team", "chat", "post", "hello"},
 	"session end": {"team", "session", "end"},

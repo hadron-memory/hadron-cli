@@ -5,13 +5,13 @@ import (
 	"testing"
 )
 
-// cli#2693: `team pr seat` is authorized on the SEAT task's owner chain
+// cli#2693: `coding pr seat` is authorized on the SEAT task's owner chain
 // (cor:agt:130:04 item 3; hadron-server assignReviewSeat runs ownerChain on the
 // seat row), never the build task's. The help must say so.
 func TestTeamPRSeatHelpNamesSeatTaskOwnerChain2693(t *testing.T) {
 	f, out := testFactory(t)
 	root := NewRootCmd(f)
-	root.SetArgs([]string{"team", "pr", "seat", "--help"})
+	root.SetArgs([]string{"coding", "pr", "seat", "--help"})
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}

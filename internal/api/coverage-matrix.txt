@@ -209,7 +209,7 @@ principalGrant  command grant get
 principalGrants  command grant list
 publicAgents  command agent list
 publicOrganization  command org public
-pullRequestReadiness  command team pr readiness
+pullRequestReadiness  command coding pr readiness
 question  command question get
 questionLog  command question log get
 questionLogs  command question log list
@@ -312,7 +312,7 @@ approveNode  command node approve
 askQuestion  command question ask
 assignAgentTask  command team task assign
 assignHostWorker  command team host assign
-assignReviewSeat  command team pr seat
+assignReviewSeat  command coding pr seat
 attachMemoryToApp  command memory attach
 authorizeContextResetStop  excluded host-protocol: the host-side stop authorization went with the removed reset handler (cli#3017); nothing claims or stops a reset, so the mutation is never sent
 beginAssetUpload  excluded not-a-capability: the v1 twin of beginAssetUploadV2, which `asset upload` reaches; it adds no capability
@@ -452,7 +452,7 @@ exchangeReply  command email reply
 exportNodeToGoogleDoc  command drive create-doc
 extractParentNodeToMemory  command memory extract
 finishAgentTask  command team task finish
-freezePullRequestHead  command team pr freeze
+freezePullRequestHead  command coding pr freeze
 grantApp  command team grant add
 grantAppKeyScope  command app key scope grant
 grantCredits  command billing grant
@@ -494,8 +494,8 @@ recordAgentTaskProgress  command team task progress
 recordAppAction  command app action record
 recordHostSweepRun  command team host up
 recordNodeContentValidationReport  command node validation record
-recordReadyCall  command team pr ready
-recordReviewVerdict  command team pr verdict
+recordReadyCall  command coding pr ready
+recordReviewVerdict  command coding pr verdict
 recordSessionOutcome  command team session outcome
 recordTeamWork  command team session log
 recordUsage  command usage record
@@ -589,7 +589,7 @@ setOwnerLimits  command billing limits set
 setQuestionLogDeciders  command question log set-deciders
 setQuotaLimit  command quota set
 setRateLimitPolicy  gap #1482: platform-admin rate-limit policy edit (server #1793)
-setReviewSchedule  command team pr schedule
+setReviewSchedule  command coding pr schedule
 setSaturationAlarmWakeRoles  command team saturation-wake-roles set
 setSecretProtected  command secret protect
 setTeamPause  command team pause
@@ -669,7 +669,7 @@ withdrawGrant  command team grant withdraw
 withdrawGrantSigningRequest  command team grant signing-request withdraw
 withdrawGrantSigningSelection  command team grant signing-request withdraw-selection
 withdrawQuestion  command question withdraw
-withdrawReviewVerdict  command team pr withdraw
+withdrawReviewVerdict  command coding pr withdraw
 withdrawSecretChangeRequest  command secret change withdraw
 withdrawSigningRequest  command node signing-request withdraw
 

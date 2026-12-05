@@ -15,21 +15,21 @@ func TestHelpPagesExplainPRAlarmsAndFindings1054(t *testing.T) {
 		want []string
 		ban  []string
 	}{
-		{[]string{"team", "pr"}, []string{
+		{[]string{"coding", "pr"}, []string{
 			flow, "6. pr ready the build task's assignee records the ready call",
 			"a slot is one required review", "a seat is a child task of it that does one review",
-			"After a push, freeze the new head", "hadron team pr schedule AT0.7850 --slot local --slot blind --slot qa",
+			"After a push, freeze the new head", "hadron coding pr schedule AT0.7850 --slot local --slot blind --slot qa",
 			"hadron team events --task <build-task> --type <event>", "an App key may read readiness but not write",
 		}, []string{"event-derived", "hadron-server#3448"}},
-		{[]string{"team", "pr", "schedule"}, []string{"Each call REPLACES the whole list", "REVIEW_SEAT_NOT_SUPERSEDABLE", "hadron team pr schedule AT0.7850 --slot local"}, []string{"Record the server's PR review protocol"}},
-		{[]string{"team", "pr", "freeze"}, []string{"PR_REFERENCE_MISSING", "so after a push freeze the new one", "Normally run it after \"pr schedule\" and before \"pr seat\""}, []string{"hadron-server#3448"}},
-		{[]string{"team", "pr", "seat"}, []string{"The seat task must already exist, as a direct child of the build task", "REVIEW_SEAT_SUPERSEDES_REQUIRED", "REVIEW_SLOT_UNKNOWN", "--supersedes AT0.7850.1"}, nil},
-		{[]string{"team", "pr", "verdict"}, []string{
+		{[]string{"coding", "pr", "schedule"}, []string{"Each call REPLACES the whole list", "REVIEW_SEAT_NOT_SUPERSEDABLE", "hadron coding pr schedule AT0.7850 --slot local"}, []string{"Record the server's PR review protocol"}},
+		{[]string{"coding", "pr", "freeze"}, []string{"PR_REFERENCE_MISSING", "so after a push freeze the new one", "Normally run it after \"pr schedule\" and before \"pr seat\""}, []string{"hadron-server#3448"}},
+		{[]string{"coding", "pr", "seat"}, []string{"The seat task must already exist, as a direct child of the build task", "REVIEW_SEAT_SUPERSEDES_REQUIRED", "REVIEW_SLOT_UNKNOWN", "--supersedes AT0.7850.1"}, nil},
+		{[]string{"coding", "pr", "verdict"}, []string{
 			"CARRY says your earlier verdict still holds at this new head", "APPROVE, PASS and CARRY count toward readiness",
 			"REVIEW_SEAT_UNASSIGNED", "a seat counts toward readiness only once finished", "--node names the Hadron node holding your saved review",
 		}, nil},
-		{[]string{"team", "pr", "readiness"}, []string{"A slot counts when its current seat is finished", "from someone other than the build task's assignee or the head's freezer", "NOT READY is a successful read (exit 0)", "the build task's assignee runs \"pr ready\""}, []string{"event-derived"}},
-		{[]string{"team", "pr", "ready"}, []string{"it does not merge the PR or check CI", "PR_NOT_READY (exit 5)", "Run \"pr readiness\" first"}, nil},
+		{[]string{"coding", "pr", "readiness"}, []string{"A slot counts when its current seat is finished", "from someone other than the build task's assignee or the head's freezer", "NOT READY is a successful read (exit 0)", "the build task's assignee runs \"pr ready\""}, []string{"event-derived"}},
+		{[]string{"coding", "pr", "ready"}, []string{"it does not merge the PR or check CI", "PR_NOT_READY (exit 5)", "Run \"pr readiness\" first"}, nil},
 		{[]string{"team", "alarm"}, []string{"An alarm is a warning the platform raises when work stalls", "wakes its nearest owner first, and the owners above only while it stays unacknowledged", "hadron team alarms", "hadron team events --alarms", "hadron team alarm ack <eventId>"}, nil},
 		{[]string{"team", "alarm", "ack"}, []string{
 			"<eventId> is the alarm's event id: the ALARM column of \"hadron team alarms\"", "ALARM_ALREADY_ACKNOWLEDGED",
