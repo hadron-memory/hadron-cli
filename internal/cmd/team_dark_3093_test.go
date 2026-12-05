@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -286,6 +287,36 @@ func TestTeamDarkDamagedAnswer3093(t *testing.T) {
 		}
 		if strings.Contains(out, "dark:") {
 			t.Fatalf("%s: printed a partial answer:\n%s", name, out)
+		}
+	}
+}
+
+// A busy read (TEAM_READ_BUSY, safe to retry) exits 7 like every team read since cli#3681, and the help and
+// agentic-usage line say so (QA carry P3 at af75f253: both still said 1 after the main merge).
+func TestTeamDarkBusyExitsUnavailable3093(t *testing.T) {
+	r := darkResponses3093(appRefusal1847("TEAM_READ_BUSY", "team read budget is busy; retry later"))
+	_, out, err := runTeamTask(t, r, "team", "dark")
+	if exitCodeFor(err) != exitcode.Unavailable {
+		t.Fatalf("exit %d (%v), want 7", exitCodeFor(err), err)
+	}
+	if out != "" {
+		t.Fatalf("stdout must be empty on a busy read: %q", out)
+	}
+	_, help, err := runTeamTask(t, r, "team", "dark", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(help), " ")
+	if !strings.Contains(flat, "(TEAM_READ_BUSY, safe to retry) exits 7") {
+		t.Errorf("help must give exit 7 for TEAM_READ_BUSY:\n%s", help)
+	}
+	usage, err := os.ReadFile("agentic/agentic-usage.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(usage), "\n") {
+		if strings.HasPrefix(line, "hadron team dark ") && !strings.Contains(line, "the App key's arm) exits 7") {
+			t.Errorf("agentic-usage team dark line must give exit 7 for TEAM_READ_BUSY:\n%s", line)
 		}
 	}
 }

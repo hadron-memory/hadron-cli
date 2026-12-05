@@ -525,7 +525,7 @@ section between the markers.
 | `team chat read` | pull |  | y | #1054 | 7e78a3c9b9df |  | unread |  |
 | `team chat search` |  |  | y | #1054 | 761bf8adfcb1 |  | unread |  |
 | `team composition` |  |  | n | #1054 | 56db72727109 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
-| `team dark` |  |  | y | #1054 | 593761486b14 |  | unread |  |
+| `team dark` |  |  | y | #1054 | e1d74aa124e9 |  | unread |  |
 | `team delivery-settings` |  |  | n | #1054 | ded88a9bb77f |  | unread |  |
 | `team delivery-settings get` |  |  | n | #1054 | d390f927ea9b |  | unread |  |
 | `team delivery-settings set` |  |  | y | #1054 | f3f02ce8ed7c |  | unread |  |

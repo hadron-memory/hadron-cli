@@ -71,7 +71,7 @@ gives each name null and the server's code in workerNamesError.
 Who may read this state is decided by the server: whoever may read the App's
 tasks and events. Anyone else gets the same answer as for an App that does not
 exist (exit 4), shown unchanged; nothing else is sent. A busy read
-(TEAM_READ_BUSY, safe to retry) exits 1, as the other team reads do today.
+(TEAM_READ_BUSY, safe to retry) exits 7, as the other team reads do.
 
 --json prints {version, appId, dark, episodeStart, windowSeconds, workers:
 [{workerId, name, role, oldestWakeAgeSeconds}], workerNamesError}; version is 1
