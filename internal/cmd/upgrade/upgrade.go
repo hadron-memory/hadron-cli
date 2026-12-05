@@ -420,7 +420,7 @@ func archiveCommands(env Env, latest *string, exe string) []string {
 		target = `"$P"`
 		abs := `/*`
 		if env.GOOS == "windows" {
-			abs = `/* | \\* | [A-Za-z]:/*` // Git Bash: a C:/... drive path or a backslash (UNC) path
+			abs = `/* | \\* | [A-Za-z]:[/\\]*` // Git Bash: a C:/ or C:\ drive path, or a backslash (UNC) path
 		}
 		resolve = []string{
 			`  P="${HADRON_PATH:?set HADRON_PATH to the hadron binary to replace}"`,
