@@ -2,11 +2,14 @@ package task
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	urnlib "github.com/hadron-memory/urn-lib-go"
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
@@ -19,6 +22,96 @@ type renderTaskDTO struct {
 	Rendered string `json:"rendered"`
 }
 
+// warnConflictingMemory says on stderr that -m was ignored because a qualified
+// reference names a different memory (cli#2417 F1). It is best effort: a failed
+// stderr write is dropped so the render's output and exit code stay as they are.
+//
+// Memories compare as their colon-joined atoms, so the legacy "::" and flat
+// spellings of one memory agree, and a compound App memory
+// (<org>::<agent>:app-mem:<slug>) or a legacy handle owner (@user::<slug>) keep
+// their full identity. It stays silent whenever either side has no memory name
+// to compare: a bare loc, a node ID, a reference that does not parse, and a -m
+// that is not a name (a memory ID, say). Only a provable conflict warns.
+func warnConflictingMemory(errOut io.Writer, memory, ref string) {
+	memory, ref = strings.TrimSpace(memory), strings.TrimSpace(ref)
+	if memory == "" || !cmdutil.IsQualifiedNodeRef(ref) {
+		return
+	}
+	want, ok := memoryAtoms(memory, false)
+	if !ok {
+		return
+	}
+	parts, err := urnlib.SplitNodeUrn(ref)
+	if err != nil {
+		return
+	}
+	got, ok := memoryAtoms(parts.MemoryURN, true)
+	if !ok || got == want {
+		return
+	}
+	_, _ = fmt.Fprintf(errOut, "warning: -m %s ignored: %s names its own memory (%s)\n",
+		output.SafeCell(memory), output.SafeCell(ref), output.SafeCell(memoryDisplay(parts.MemoryURN)))
+}
+
+// memoryAtoms normalizes a memory name to its colon-joined atoms; ok is false
+// unless it names a memory. A name the URN parser already extracted from a node
+// reference (fromParser) is trusted for its shape and only its atoms are
+// checked; a -m value must itself have a supported shape: a legacy "::" form the
+// node-URN parser accepts, <root>:<slug>, or <root>:<agent>:app-mem:<slug>.
+func memoryAtoms(memory string, fromParser bool) (string, bool) {
+	body := memory
+	lower := strings.ToLower(memory)
+	for _, prefix := range []string{"hrn:memory:", "urn:memory:", "hrn:mem:", "urn:mem:"} {
+		if strings.HasPrefix(lower, prefix) {
+			body = memory[len(prefix):]
+			break
+		}
+	}
+	// Any other scheme (hrn:node:…, hrn:action:…) names something that is not a memory.
+	if body == memory && urnlib.HasSchemePrefix(memory) {
+		return "", false
+	}
+	// A -m written as a memory URN must parse as one.
+	if !fromParser && body != memory {
+		if u, err := urnlib.ParseUrn(memory); err != nil || u.Type != "memory" {
+			return "", false
+		}
+	}
+	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
+	if !fromParser {
+		if strings.Contains(body, "::") {
+			// Legacy spellings (compound, nested, handle-owned): the parser decides.
+			parts, err := urnlib.SplitNodeUrn("hrn:node:" + body + "::probe")
+			if err != nil || parts.MemoryURN != strings.Join(atoms, ":") {
+				return "", false
+			}
+		} else if len(atoms) != 2 && (len(atoms) != 4 || atoms[2] != "app-mem") {
+			return "", false
+		}
+	}
+	for i, atom := range atoms {
+		// A legacy handle owner (@user) is the one atom that carries an "@".
+		if i == 0 {
+			atom = strings.TrimPrefix(atom, "@")
+		}
+		if urnlib.ValidateAtomShape(memory, atom) != nil {
+			return "", false
+		}
+	}
+	return strings.Join(atoms, ":"), true
+}
+
+// memoryDisplay spells the reference's memory: the flat hrn:mem: URN for an
+// ordinary <root>:<slug>, and the lossless legacy <root>::<rest> for a compound
+// or handle-owned one, which a flat URN cannot carry.
+func memoryDisplay(memoryURN string) string {
+	if root, slug, ok := cmdutil.MemoryParts(memoryURN); ok {
+		return cmdutil.CanonicalMemoryRef(root + ":" + slug)
+	}
+	root, rest, _ := strings.Cut(memoryURN, ":")
+	return root + "::" + rest
+}
+
 func newCmdRender(f *cmdutil.Factory) *cobra.Command {
 	var memory, argsText string
 	cmd := &cobra.Command{
@@ -28,7 +121,11 @@ func newCmdRender(f *cmdutil.Factory) *cobra.Command {
 fully-qualified node URN, or a bare loc with -m/--memory. The server owns
 admission, argument substitution, dependency access and assembly.
 
-A qualified reference supplies its own memory; -m composes only a bare loc.
+A qualified reference supplies its own memory; -m composes only a bare loc. A -m
+naming a different memory than the reference's own is ignored, with a one-line
+best-effort warning on stderr. It is given only when a memory name can be read from
+both the -m value and the reference and the names differ (a memory ID, or any other
+value, gets no warning); stdout, --json and the exit code are unchanged.
 
 --args accepts one JSON object inline or from @file; omitted arguments remain
 omitted, while an explicit {} is sent as an empty object. Invalid arguments
@@ -76,6 +173,7 @@ later execution's prompt.`,
 			if err != nil {
 				return err
 			}
+			warnConflictingMemory(f.IOStreams.ErrOut, memory, positional[0])
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
