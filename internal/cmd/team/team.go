@@ -26,6 +26,7 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/cmdutil"
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
 // NewCmdTeam builds the `hadron team` command group.
@@ -559,14 +560,15 @@ func describeApp(ctx context.Context, f *cmdutil.Factory, ref string) string {
 	if err != nil || resp.App == nil {
 		return ref
 	}
-	readable := resp.App.Urn
-	if readable == "" {
+	// The URN and the name are server text printed in a terminal line (cli#3685).
+	readable := output.SafeCell(resp.App.Urn)
+	if resp.App.Urn == "" {
 		readable = ref
 	}
 	if resp.App.Name != "" {
 		// An em dash, not parentheses: the list's scope line already ends in a
 		// parenthesised source, and two bracketed groups in a row read as noise.
-		return readable + " — " + resp.App.Name
+		return readable + " — " + output.SafeCell(resp.App.Name)
 	}
 	return readable
 }
