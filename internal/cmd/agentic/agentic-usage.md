@@ -4353,7 +4353,7 @@ withheld or deleted. The URN is read from `Worker.agent.urn`, never composed.
   - `task render <node-ref>` calls only the `renderRunNode` Query, even with App
     context. Accepts a node ID/fully-qualified URN or a bare loc with `-m`. A
     qualified reference supplies its own memory; `-m` composes only a bare loc
-    (a conflicting `-m` is ignored, not refused, with one best-effort stderr line `warning: -m <m> ignored: <ref> names its own memory (<ref-memory>)`, given only when both `-m` and the reference parse as memory names and the names differ (an ID or any other value gets none); stdout, `--json` and the exit code are unchanged).
+    (a conflicting `-m` is ignored, not refused, with one best-effort stderr line `warning: -m <m> ignored: <ref> names its own memory (<ref-memory>)`, given only when a memory name can be read from both `-m` and the reference and the names differ (an ID or any other value gets none); stdout, `--json` and the exit code are unchanged).
     `--args` is one JSON object inline or from `@file`, parsed before requests;
     omitted args stay omitted, `{}` stays an empty object. Raw stdout is the
     returned string verbatim (no added newline), including empty success;

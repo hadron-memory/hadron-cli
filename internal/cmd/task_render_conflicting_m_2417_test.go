@@ -59,6 +59,8 @@ func TestTaskRenderSilentWhenMemoryAgrees2417(t *testing.T) {
 		{"node id", "01a24af8ec5c7fb593ec12cbfbb47e7f", "other.org:dev"},
 		{"unparseable -m", ref, "not a memory"},
 		{"node URN as -m", ref, "hrn:node:other.org:dev:task"},
+		{"three-atom -m", ref, "hrn:memory:other.org:dev:extra"},
+		{"four atoms without app-mem", ref, "acme.com::agent:other:slug"},
 		{"invalid atom in -m", ref, "other.org:bad!"},
 		{"control character in -m", ref, "other.org:dev\x1b"},
 		{"memory id as -m", ref, "01a24af8ec5c7fb593ec12cbfbb47e7f"},

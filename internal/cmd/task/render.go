@@ -69,7 +69,9 @@ func memoryAtoms(memory string) (string, bool) {
 		return "", false
 	}
 	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
-	if len(atoms) < 2 {
+	// A memory is <root>:<slug>, or a compound App memory
+	// <root>:<agent>:app-mem:<slug>; any other shape is not a memory name.
+	if len(atoms) != 2 && !(len(atoms) == 4 && atoms[2] == "app-mem") {
 		return "", false
 	}
 	for i, atom := range atoms {
@@ -106,8 +108,8 @@ admission, argument substitution, dependency access and assembly.
 
 A qualified reference supplies its own memory; -m composes only a bare loc. A -m
 naming a different memory than the reference's own is ignored, with a one-line
-best-effort warning on stderr. It is given only when both the -m value and the
-reference parse as memory names and the names differ (a memory ID, or any other
+best-effort warning on stderr. It is given only when a memory name can be read from
+both the -m value and the reference and the names differ (a memory ID, or any other
 value, gets no warning); stdout, --json and the exit code are unchanged.
 
 --args accepts one JSON object inline or from @file; omitted arguments remain
