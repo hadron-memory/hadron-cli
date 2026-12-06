@@ -101,7 +101,20 @@ func fetchNodeBatch(
 // null for all three) is returned in absent under the caller's own spelling.
 // A malformed event code URN is deliberately not rejected here: parsing it locally
 // would hand back a different answer from the one a missing entry gets.
-func resolveEventCodeRefs(cmd *cobra.Command, client graphql.Client, refs []string) (resolved, absent []string, err error) {
+//
+// Every other ref is checked locally first (cli#3716 BLIND F1): a ref the batch
+// would refuse (a retired hrn:action, any non-node kind) exits 2 before any
+// event code is resolved, so no request is sent and no server error can
+// outrank the local refusal.
+func resolveEventCodeRefs(cmd *cobra.Command, client graphql.Client, memory string, refs []string) (resolved, absent []string, err error) {
+	for _, ref := range refs {
+		if cmdutil.IsEventCodeRef(ref) {
+			continue
+		}
+		if _, err := cmdutil.BatchNodeRef(memory, ref); err != nil {
+			return nil, nil, err
+		}
+	}
 	resolved = make([]string, 0, len(refs))
 	for _, ref := range refs {
 		if !cmdutil.IsEventCodeRef(ref) {

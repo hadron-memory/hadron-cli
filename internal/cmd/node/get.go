@@ -238,7 +238,7 @@ asks for that memory's passphrase for this one invocation.
 			// is reported unavailable, as an absent node ref is (#1138).
 			var absentActions []string
 			if !prefixMode {
-				args, absentActions, err = resolveEventCodeRefs(cmd, client, args)
+				args, absentActions, err = resolveEventCodeRefs(cmd, client, memory, args)
 				if err != nil {
 					return err
 				}

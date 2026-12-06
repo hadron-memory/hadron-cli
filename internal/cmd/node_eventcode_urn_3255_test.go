@@ -196,6 +196,31 @@ func TestEventCodeURN3255RetiredActionInBatchIsUsage(t *testing.T) {
 	}
 }
 
+// cli#3716 BLIND F1: with an event code beside the retired ref, the local
+// refusal still comes first: nothing is resolved, nothing is sent, and a
+// server error on the resolve cannot take its place.
+func TestEventCodeURN3255RetiredActionBesideEventCodeIsUsage(t *testing.T) {
+	for _, args := range [][]string{
+		{eventCodeURN3255, retiredActionURN3255},
+		{retiredActionURN3255, eventCodeURN3255},
+	} {
+		gql, captured := captureGraphQL(t, map[string]string{"ResolveUrn": `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`})
+		f, out := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetArgs(append(append([]string{"node", "get"}, args...), "--json", "--server", gql.URL))
+		err := root.Execute()
+		if err == nil || exitCodeFor(err) != exitcode.Usage {
+			t.Fatalf("%v: want exit 2, got %v", args, err)
+		}
+		if len(captured) != 0 {
+			t.Errorf("%v: a request was sent: %v", args, captured)
+		}
+		if out.Len() != 0 {
+			t.Errorf("%v: partial stdout: %q", args, out.String())
+		}
+	}
+}
+
 // The wire selects eventCodeUrn only (gate R1); the deprecated alias is not
 // selected anywhere.
 func TestEventCodeURN3255SelectsEventCodeOnly(t *testing.T) {
@@ -289,5 +314,21 @@ func TestTeamRegister3255HelpSaysEventCode(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "event code register") || strings.Contains(strings.ToLower(out.String()), "action register") {
 		t.Errorf("help: %s", out.String())
+	}
+}
+
+// cli#3716 LOCAL F1: node next carries both keys with the same value (R1).
+func TestNodeNext3255EmitsBothEventCodeKeys(t *testing.T) {
+	node := strings.Replace(nodeDetailJSON, `"id":"n1"`, `"id":"n1","eventCodeUrn":"`+eventCodeURN3255+`"`, 1)
+	out, _, code, _ := runNext1009(t, `{"data":{"nextNode":`+node+`}}`, "hrn:node:acme.com:kb:p", "--json")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	var dto map[string]any
+	if err := json.Unmarshal([]byte(out), &dto); err != nil {
+		t.Fatal(err)
+	}
+	if dto["eventCodeUrn"] != eventCodeURN3255 || dto["actionUrn"] != eventCodeURN3255 {
+		t.Fatalf("eventCodeUrn=%v actionUrn=%v", dto["eventCodeUrn"], dto["actionUrn"])
 	}
 }
