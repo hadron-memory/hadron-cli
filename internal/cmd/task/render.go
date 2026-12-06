@@ -2,11 +2,14 @@ package task
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	urnlib "github.com/hadron-memory/urn-lib-go"
 
 	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
@@ -19,6 +22,32 @@ type renderTaskDTO struct {
 	Rendered string `json:"rendered"`
 }
 
+// warnConflictingMemory says on stderr that -m was ignored because a qualified
+// reference names a different memory (cli#2417 F1). Memories are compared by
+// parsed (root, slug), so the legacy and flat spellings of one memory agree. It
+// stays silent for a bare loc, a node ID, an unparseable -m (a memory ID, say)
+// and a reference that does not parse: only a provable conflict warns.
+func warnConflictingMemory(errOut io.Writer, memory, ref string) {
+	memory, ref = strings.TrimSpace(memory), strings.TrimSpace(ref)
+	if memory == "" || !cmdutil.IsQualifiedNodeRef(ref) {
+		return
+	}
+	mRoot, mSlug, ok := cmdutil.MemoryParts(memory)
+	if !ok {
+		return
+	}
+	parts, err := urnlib.SplitNodeUrn(ref)
+	if err != nil {
+		return
+	}
+	rRoot, rSlug, ok := cmdutil.MemoryParts(parts.MemoryURN)
+	if !ok || (mRoot == rRoot && mSlug == rSlug) {
+		return
+	}
+	_, _ = fmt.Fprintf(errOut, "warning: -m %s ignored: %s names its own memory (%s)\n",
+		output.SafeCell(memory), output.SafeCell(ref), cmdutil.CanonicalMemoryRef(parts.MemoryURN))
+}
+
 func newCmdRender(f *cmdutil.Factory) *cobra.Command {
 	var memory, argsText string
 	cmd := &cobra.Command{
@@ -28,7 +57,9 @@ func newCmdRender(f *cmdutil.Factory) *cobra.Command {
 fully-qualified node URN, or a bare loc with -m/--memory. The server owns
 admission, argument substitution, dependency access and assembly.
 
-A qualified reference supplies its own memory; -m composes only a bare loc.
+A qualified reference supplies its own memory; -m composes only a bare loc. A -m
+naming a different memory than the reference's own is ignored, with a one-line
+warning on stderr (stdout, --json and the exit code are unchanged).
 
 --args accepts one JSON object inline or from @file; omitted arguments remain
 omitted, while an explicit {} is sent as an empty object. Invalid arguments
@@ -76,6 +107,7 @@ later execution's prompt.`,
 			if err != nil {
 				return err
 			}
+			warnConflictingMemory(f.IOStreams.ErrOut, memory, positional[0])
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
