@@ -354,3 +354,61 @@ func TestNodeNext3255EmitsBothEventCodeKeys(t *testing.T) {
 		t.Fatalf("eventCodeUrn=%v actionUrn=%v", dto["eventCodeUrn"], dto["actionUrn"])
 	}
 }
+
+// Peter's audit on #3716: every command this PR changes that takes a node ref
+// with -m, given a memory ID and the retired spelling. A batch and node next
+// refuse it locally (exit 2, no request: gate R3); a single read and the
+// authoring check send it as typed (Ask 2) and never read the -m memory, since
+// a qualified ref ignores -m.
+const memoryID3255 = "01a1d9c2453a782189ceeafb18c37d61"
+
+func TestEventCodeURN3255RetiredActionWithMemoryID(t *testing.T) {
+	boom := `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`
+	t.Run("node next", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"node", "next", retiredActionURN3255, "-m", memoryID3255},
+			{"node", "next", "guides", "--after", retiredActionURN3255, "-m", memoryID3255},
+		} {
+			gql, captured := captureGraphQL(t, map[string]string{"GetMemory": boom, "NextNode": boom})
+			f, out := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs(append(args, "--json", "--server", gql.URL))
+			err := root.Execute()
+			if err == nil || exitCodeFor(err) != exitcode.Usage || len(captured) != 0 || out.Len() != 0 {
+				t.Fatalf("%v: want exit 2 and no request, got %v sent=%v out=%q", args, err, captured, out.String())
+			}
+		}
+	})
+	t.Run("single node get", func(t *testing.T) {
+		gql, captured := captureGraphQL(t, map[string]string{"GetMemory": boom, "ResolveUrn": `{"data":{"resolveUrn":null}}`})
+		f, _ := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetArgs([]string{"node", "get", retiredActionURN3255, "-m", memoryID3255, "--json", "--server", gql.URL})
+		err := root.Execute()
+		if err == nil || exitCodeFor(err) != exitcode.NotFound {
+			t.Fatalf("want the server's not-found (exit 4), got %v", err)
+		}
+		if _, read := captured["GetMemory"]; read || len(captured) != 1 {
+			t.Fatalf("want exactly the resolve, no memory read: %v", captured)
+		}
+	})
+	t.Run("authoring check", func(t *testing.T) {
+		gql, captured := captureGraphQL(t, map[string]string{"GetMemory": boom, "NodeAuthoringCheck": `{"data":{"nodeAuthoringCheck":{"state":"PASS","code":null,"message":null,"role":null,"recovery":null}}}`})
+		f, _ := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetArgs([]string{"node", "authoring-check", retiredActionURN3255, "-m", memoryID3255, "--json", "--server", gql.URL})
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		if _, read := captured["GetMemory"]; read || len(captured) != 1 {
+			t.Fatalf("want exactly the check, no memory read: %v", captured)
+		}
+		var vars struct {
+			Input map[string]json.RawMessage `json:"input"`
+		}
+		_ = json.Unmarshal(captured["NodeAuthoringCheck"], &vars)
+		if string(vars.Input["ref"]) != `"`+retiredActionURN3255+`"` || vars.Input["memoryRef"] != nil {
+			t.Fatalf("input = %v, want the ref as typed and no memoryRef", vars.Input)
+		}
+	})
+}
