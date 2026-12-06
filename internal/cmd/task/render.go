@@ -23,16 +23,21 @@ type renderTaskDTO struct {
 }
 
 // warnConflictingMemory says on stderr that -m was ignored because a qualified
-// reference names a different memory (cli#2417 F1). Memories are compared by
-// parsed (root, slug), so the legacy and flat spellings of one memory agree. It
-// stays silent for a bare loc, a node ID, an unparseable -m (a memory ID, say)
-// and a reference that does not parse: only a provable conflict warns.
+// reference names a different memory (cli#2417 F1). It is best effort: a failed
+// stderr write is dropped so the render's output and exit code stay as they are.
+//
+// Memories compare as their colon-joined atoms, so the legacy "::" and flat
+// spellings of one memory agree, and a compound App memory
+// (<org>::<agent>:app-mem:<slug>) or a legacy handle owner (@user::<slug>) keep
+// their full identity. It stays silent whenever either side has no memory name
+// to compare: a bare loc, a node ID, a reference that does not parse, and a -m
+// that is not a name (a memory ID, say). Only a provable conflict warns.
 func warnConflictingMemory(errOut io.Writer, memory, ref string) {
 	memory, ref = strings.TrimSpace(memory), strings.TrimSpace(ref)
 	if memory == "" || !cmdutil.IsQualifiedNodeRef(ref) {
 		return
 	}
-	mRoot, mSlug, ok := cmdutil.MemoryParts(memory)
+	want, ok := memoryAtoms(memory)
 	if !ok {
 		return
 	}
@@ -40,12 +45,49 @@ func warnConflictingMemory(errOut io.Writer, memory, ref string) {
 	if err != nil {
 		return
 	}
-	rRoot, rSlug, ok := cmdutil.MemoryParts(parts.MemoryURN)
-	if !ok || (mRoot == rRoot && mSlug == rSlug) {
+	got, ok := memoryAtoms(parts.MemoryURN)
+	if !ok || got == want {
 		return
 	}
 	_, _ = fmt.Fprintf(errOut, "warning: -m %s ignored: %s names its own memory (%s)\n",
-		output.SafeCell(memory), output.SafeCell(ref), cmdutil.CanonicalMemoryRef(parts.MemoryURN))
+		output.SafeCell(memory), output.SafeCell(ref), memoryDisplay(parts.MemoryURN))
+}
+
+// memoryAtoms normalizes a memory name to its colon-joined atoms; ok is false
+// unless it names a memory (at least two non-empty atoms, no whitespace).
+func memoryAtoms(memory string) (string, bool) {
+	body := memory
+	lower := strings.ToLower(memory)
+	for _, prefix := range []string{"hrn:memory:", "urn:memory:", "hrn:mem:", "urn:mem:"} {
+		if strings.HasPrefix(lower, prefix) {
+			body = memory[len(prefix):]
+			break
+		}
+	}
+	if strings.ContainsAny(body, " \t\r\n") {
+		return "", false
+	}
+	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
+	if len(atoms) < 2 {
+		return "", false
+	}
+	for _, atom := range atoms {
+		if atom == "" {
+			return "", false
+		}
+	}
+	return strings.Join(atoms, ":"), true
+}
+
+// memoryDisplay spells the reference's memory: the flat hrn:mem: URN for an
+// ordinary <root>:<slug>, and the lossless legacy <root>::<rest> for a compound
+// or handle-owned one, which a flat URN cannot carry.
+func memoryDisplay(memoryURN string) string {
+	if root, slug, ok := cmdutil.MemoryParts(memoryURN); ok {
+		return cmdutil.CanonicalMemoryRef(root + ":" + slug)
+	}
+	root, rest, _ := strings.Cut(memoryURN, ":")
+	return root + "::" + rest
 }
 
 func newCmdRender(f *cmdutil.Factory) *cobra.Command {
@@ -59,7 +101,8 @@ admission, argument substitution, dependency access and assembly.
 
 A qualified reference supplies its own memory; -m composes only a bare loc. A -m
 naming a different memory than the reference's own is ignored, with a one-line
-warning on stderr (stdout, --json and the exit code are unchanged).
+best-effort warning on stderr. It needs -m to be a memory name (a memory ID gets
+no warning); stdout, --json and the exit code are unchanged.
 
 --args accepts one JSON object inline or from @file; omitted arguments remain
 omitted, while an explicit {} is sent as an empty object. Invalid arguments
