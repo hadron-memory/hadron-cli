@@ -29,10 +29,11 @@ loc (its path inside a memory, such as findings:flaky-ci) together with -m:
 
   hadron node get findings:flaky-ci -m hrn:mem:acme.com:kb
 
-A register entry also has an action URN, hrn:action:<root>:<agent-slug>:<code>,
-which names the same node and is accepted anywhere a node URN is (it needs no -m):
+A register entry also has an event code URN,
+hrn:eventcode:<root>:<agent-slug>:<code>, which names the same node and is
+accepted anywhere a node URN is (it needs no -m):
 
-  hadron node get hrn:action:hadronmemory.com:team-agent:task.finish.open-children
+  hadron node get hrn:eventcode:hadronmemory.com:team-agent:task.finish.open-children
 
 A node URN is hrn:node:<root>:<memory>:<loc>. The hrn:node: prefix is required
 because a loc has colons of its own. The legacy <org>::<memory>::<loc> form is
@@ -232,12 +233,12 @@ asks for that memory's passphrase for this one invocation.
 			}
 
 			// nodeBatch(refs:) takes ids and node URNs and refuses any other URN
-			// kind, which would fail the whole batch. An action URN is therefore
+			// kind, which would fail the whole batch. An event code URN is therefore
 			// resolved to its register node's id first; one that names nothing
 			// is reported unavailable, as an absent node ref is (#1138).
 			var absentActions []string
 			if !prefixMode {
-				args, absentActions, err = resolveActionRefs(cmd, client, args)
+				args, absentActions, err = resolveEventCodeRefs(cmd, client, args)
 				if err != nil {
 					return err
 				}
@@ -349,8 +350,8 @@ func renderNodeDetail(w io.Writer, dto nodeDetailDTO) error {
 	if dto.URN != "" {
 		fmt.Fprintf(w, "  urn: %s\n", dto.URN)
 	}
-	if dto.ActionURN != "" {
-		fmt.Fprintf(w, "  action urn: %s\n", dto.ActionURN)
+	if dto.EventCodeURN != "" {
+		fmt.Fprintf(w, "  event code urn: %s\n", dto.EventCodeURN)
 	}
 	if dto.PortalURL != "" {
 		fmt.Fprintf(w, "  URL: %s\n", dto.PortalURL)
@@ -494,17 +495,18 @@ func detailDTO(n *gen.GetNodeNode) nodeDetailDTO {
 			// urn is non-nullable server-side; portalUrl is not, and strVal
 			// keeps an absent one out of the --json shape (omitempty) rather
 			// than emitting "".
-			URN:        n.Urn,
-			ActionURN:  strVal(n.ActionUrn),
-			PortalURL:  strVal(n.PortalUrl),
-			MemoryID:   n.MemoryId,
-			Loc:        n.Loc,
-			Name:       n.Name,
-			NodeType:   n.NodeType,
-			Tags:       n.Tags,
-			IsRunnable: boolVal(n.IsRunnable),
-			Role:       n.Role,
-			UpdatedAt:  n.UpdatedAt,
+			URN:          n.Urn,
+			EventCodeURN: strVal(n.EventCodeUrn),
+			ActionURN:    strVal(n.EventCodeUrn),
+			PortalURL:    strVal(n.PortalUrl),
+			MemoryID:     n.MemoryId,
+			Loc:          n.Loc,
+			Name:         n.Name,
+			NodeType:     n.NodeType,
+			Tags:         n.Tags,
+			IsRunnable:   boolVal(n.IsRunnable),
+			Role:         n.Role,
+			UpdatedAt:    n.UpdatedAt,
 		},
 		ObjectType:         n.ObjectType,
 		Description:        n.Description,

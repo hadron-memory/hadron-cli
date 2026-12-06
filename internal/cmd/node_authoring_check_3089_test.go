@@ -195,11 +195,11 @@ func TestNodeAuthoringCheckOmissionAndBlankRole3089(t *testing.T) {
 	}
 }
 
-// An id and an action URN go as ref; an out-of-range revision is refused
+// An id, an event code URN and the retired action spelling go as ref; an out-of-range revision is refused
 // locally; the unreadable-task recovery and an unknown state render honestly.
 func TestNodeAuthoringCheckRoutesAndRendersEdges3089(t *testing.T) {
 	id := strings.Repeat("a", 32)
-	for _, ref := range []string{id, "hrn:action:acme.com:agent:code"} {
+	for _, ref := range []string{id, "hrn:eventcode:acme.com:agent:code", "hrn:action:acme.com:agent:code"} {
 		captured, _, err := runAuthoringCheck3089(t, `{"data":{"nodeAuthoringCheck":{"state":"PASS","code":null,"message":null,"role":null,"recovery":null}}}`, ref)
 		if err != nil {
 			t.Fatal(err)

@@ -120,7 +120,7 @@ func ReadNodeBatchContent(ctx context.Context, client graphql.Client, refs []str
 			continue
 		}
 		nodes = append(nodes, &gen.NodeBatchNodeBatchNodeBatchResultNodesNode{
-			Id: n.Id, Urn: n.Urn, ActionUrn: n.ActionUrn, PortalUrl: n.PortalUrl, MemoryId: n.MemoryId, Loc: n.Loc, Name: n.Name, Alias: n.Alias, NodeType: n.NodeType, Role: n.Role, ObjectType: n.ObjectType, IsRunnable: n.IsRunnable, Description: n.Description, Abstract: n.Abstract, AbstractOriginHash: n.AbstractOriginHash, Tags: n.Tags, Seq: n.Seq, Data: n.Data, Properties: n.Properties, Content: n.Content, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt,
+			Id: n.Id, Urn: n.Urn, EventCodeUrn: n.EventCodeUrn, PortalUrl: n.PortalUrl, MemoryId: n.MemoryId, Loc: n.Loc, Name: n.Name, Alias: n.Alias, NodeType: n.NodeType, Role: n.Role, ObjectType: n.ObjectType, IsRunnable: n.IsRunnable, Description: n.Description, Abstract: n.Abstract, AbstractOriginHash: n.AbstractOriginHash, Tags: n.Tags, Seq: n.Seq, Data: n.Data, Properties: n.Properties, Content: n.Content, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt,
 		})
 	}
 	return &gen.NodeBatchResponse{NodeBatch: &gen.NodeBatchNodeBatchNodeBatchResult{Nodes: nodes, Truncated: r.Truncated, Omitted: r.Omitted, Unavailable: r.Unavailable}}, nil

@@ -53,7 +53,7 @@ no retry: after an unknown transport outcome inspect "hadron team events"
 before recording again, because each successful call adds a new event.
 
 The register answer is what the server returns, never an authorization check:
-  MAPPED      the App's action register has an entry for this code and a
+  MAPPED      the App's event code register has an entry for this code and a
               runnable task was found for it (its URN is returned).
   UNRESOLVED  there is an entry, but no runnable task was found where it points.
   UNMAPPED    no register entry matches this code; only the code comes back.

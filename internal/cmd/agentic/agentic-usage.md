@@ -1544,16 +1544,24 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   means it sits behind a proxy without its public base URL configured, so every
   absolute URL it emits points somewhere wrong. `hadron version` reports the CLI
   build instead and needs no network.
-- **`node get` accepts an action URN** (#1138, hadron-server#2610): a register
-  entry has a second address, `hrn:action:<root>:<agent-slug>:<code>`, and
-  `node get hrn:action:…` reads that entry's node (no `-m`; `-m` is ignored for
-  it). `--json` and the text read carry `actionUrn` (text: `action urn:`) when the
-  server computes one and omit it otherwise; the node `urn` is unchanged. A
-  foreign, missing or malformed action URN is one answer, exit 4 and no output
-  (the CLI adds no parse error of its own); the not-found hint names both URN
-  forms. In a multi-ref read an action URN is resolved to its node first (the
-  server's batch read refuses that kind), and one that names nothing is listed
-  in `unavailable` under your spelling (exit 4).
+- **`node get` accepts an event code URN** (#1138, #3255, hadron-server#2610,
+  #3669): a register entry has a second address,
+  `hrn:eventcode:<root>:<agent-slug>:<code>`, and `node get hrn:eventcode:…`
+  reads that entry's node (no `-m`; `-m` is ignored for it). `--json` (`node get`,
+  `node next`) carries `eventCodeUrn` and, with the same value, the old key
+  `actionUrn`, kept for one release under the output contract (text:
+  `event code urn:`); both are omitted when the server computes none. The node
+  `urn` is unchanged. A foreign, missing or malformed event code URN is one
+  answer, exit 4 and no output (the CLI adds no parse error of its own); the
+  not-found hint names both URN forms. In a multi-ref read an event code URN is
+  resolved to its node first (the server's batch read refuses that kind), and
+  one that names nothing is listed in `unavailable` under your spelling (exit 4).
+  The retired spelling `hrn:action:…` is not an event code and is never
+  rewritten (it now names a grant action): a single read sends it as typed and
+  gets not-found (exit 4, the hint names only the node form); in a multi-ref read
+  it is refused locally with exit 2 before any request, like every other
+  non-node URN kind. Needs a server with `eventCodeUrn` (hadron-server#3669; the hosted
+  server at 0.89.0 carries it); an older server rejects the query as schema skew.
 - **`node get --json` carries `abstractOriginHash`** (#306, spec 032) — the
   content fingerprint recorded when the abstract was written, on the batched
   read as well as the single-ref one. The key is **always present**: `null` is
@@ -7414,11 +7422,11 @@ All shared task records now select these fields: requires deployed
 server#3245 (schema pinned0356d7f12e or compatible successor), even with no
 new flags. **No CLI release before that compatible provider deployment.**
 
-### Read the action register
+### Read the event code register
 
-`hadron team register [--agent <id-or-URN>] [--task-loc <loc>] [--code <code>] [--limit <n>] [--offset <n>] [--json]` reads one page of the action register using `--app`, configured App or the worktree binding. It never writes or runs the mapped task. An unset `--agent` is omitted: the server uses the authenticated worker/run Agent, or refuses a person/App key with BAD_USER_INPUT (exit 2). A complete binding for the selected App on the same server supplies session attribution on the register data read; App aliases are checked through the existing App-identity read and the binding is rechecked after that lookup. A missing, other-App or other-server binding supplies none. An explicitly unusable Agent is AGENT_NOT_FOUND (exit 4); unreadable/unknown Apps are APP_NOT_FOUND (exit 4). No client pre-resolution or fallback. Requires server#3312 or later.
+`hadron team register [--agent <id-or-URN>] [--task-loc <loc>] [--code <code>] [--limit <n>] [--offset <n>] [--json]` reads one page of the event code register using `--app`, configured App or the worktree binding. It never writes or runs the mapped task. An unset `--agent` is omitted: the server uses the authenticated worker/run Agent, or refuses a person/App key with BAD_USER_INPUT (exit 2). A complete binding for the selected App on the same server supplies session attribution on the register data read; App aliases are checked through the existing App-identity read and the binding is rechecked after that lookup. A missing, other-App or other-server binding supplies none. An explicitly unusable Agent is AGENT_NOT_FOUND (exit 4); unreadable/unknown Apps are APP_NOT_FOUND (exit 4). No client pre-resolution or fallback. Requires server#3312 or later.
 
-JSON is `{entries:[{code,state,actionUrn,entryUrn,definedBy,taskLoc,taskUrn}],total,hasMore}`; nullable values stay null and an empty entries list is `[]`. Server order and text paging summary are retained. UNRESOLVED says no runnable task found at its loc; UNMAPPED says the entry is malformed, with the code visible. An empty page gives no cause. Unset paging flags use server defaults; `--limit 0` counts, values above 200 are sent unchanged and capped by the server. Safe human cells replace terminal controls and bound long values; JSON preserves originals.
+JSON is `{entries:[{code,state,eventCodeUrn,actionUrn,entryUrn,definedBy,taskLoc,taskUrn}],total,hasMore}`; `eventCodeUrn` is the entry's `hrn:eventcode` URN and `actionUrn` the old key with the same value, kept for one release (#3255); the text column is EVENT CODE. Needs a server with hadron-server#3669 (hosted 0.89.0 carries it); nullable values stay null and an empty entries list is `[]`. Server order and text paging summary are retained. UNRESOLVED says no runnable task found at its loc; UNMAPPED says the entry is malformed, with the code visible. An empty page gives no cause. Unset paging flags use server defaults; `--limit 0` counts, values above 200 are sent unchanged and capped by the server. Safe human cells replace terminal controls and bound long values; JSON preserves originals.
 
 ### Task finding dispositions (server#3258; cli#1556)
 
@@ -7966,7 +7974,7 @@ has depth,role,taskUrn,worker{id,kind,name,urn}; depth/taskLoc/role/name/urn may
 null. pick JSON: {appId,code,entries:[{id,kind}]}. Empty arrays stay [].
 
 `attendee` (exactly one of --agent or --worker) reads the
-resolved Channel register, separate from the action register index printed by
+resolved Channel register, separate from the event code register index printed by
 plain `team register`. JSON array rows retain attendeeUrn,namedBy,canRead,canPost,
 lastSeenSeq and channel{id,name,loc}; nullable values are not interpreted as false.
 App reads use --app, configured context or binding; none of these reads delivers.

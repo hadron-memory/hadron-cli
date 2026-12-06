@@ -378,8 +378,8 @@ readiness but not write.
 
 Each command makes one request and never retries or guesses a head. A write
 prints the task handle, id and status, then one register line (the register is
-the team's table that maps an action code to the task that handles it): the
-register's answer about the action code, as "register <code> → <task
+the team's table that maps an event code to the task that handles it): the
+register's answer about the event code, as "register <code> → <task
 URN>", "→ no runnable task found at <loc>", "→ no register entry matches
 this code" or "→ not shown to this caller". The state UNMAPPED is the "no
 register entry" answer, and every pr code gets it while no register entry

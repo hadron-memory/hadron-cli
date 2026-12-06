@@ -15,13 +15,18 @@ import (
 
 // Explicit DTOs keep the page contract independent of generated client types.
 type registerEntryDTO struct {
-	Code      string  `json:"code"`
-	State     string  `json:"state"`
-	ActionURN *string `json:"actionUrn"`
-	EntryURN  *string `json:"entryUrn"`
-	DefinedBy *string `json:"definedBy"`
-	TaskLoc   *string `json:"taskLoc"`
-	TaskURN   *string `json:"taskUrn"`
+	Code  string `json:"code"`
+	State string `json:"state"`
+	// EventCodeURN is the entry's hrn:eventcode address (#3669). ActionURN is
+	// the old key, kept with the same value for one release: the output
+	// contract forbids removing a --json key without a major bump (cli#3255
+	// gate R1). Only eventCodeUrn is selected on the wire.
+	EventCodeURN *string `json:"eventCodeUrn"`
+	ActionURN    *string `json:"actionUrn"`
+	EntryURN     *string `json:"entryUrn"`
+	DefinedBy    *string `json:"definedBy"`
+	TaskLoc      *string `json:"taskLoc"`
+	TaskURN      *string `json:"taskUrn"`
 }
 type registerPageDTO struct {
 	Entries []registerEntryDTO `json:"entries"`
@@ -34,12 +39,13 @@ func newCmdTeamRegister(f *cmdutil.Factory) *cobra.Command {
 	var limit, offset int
 	cmd := &cobra.Command{
 		Use:   "register",
-		Short: "Read the action register's code-to-task index",
-		Long: `Read one page of the team's action register: the index that maps an action
-code (a short dotted name, such as task.finish) to the task node that carries
-the action out. The server builds it by following an Agent's chain: the Agent
+		Short: "Read the event code register's code-to-task index",
+		Long: `Read one page of the team's event code register: the index that maps an
+event code (a short dotted name, such as task.finish) to the task node that
+carries it out. The server builds it by following an Agent's chain: the Agent
 itself, then each Agent it is based on (its base links), using your own read
-access. A row's CODE is that action code. This is read-only: it never runs a
+access. A row's CODE is that event code, and EVENT CODE its
+hrn:eventcode URN. This is read-only: it never runs a
 task, writes an entry, installs anything or caches the answer. (Which Channels
 an attendee takes part in is a different thing: see 'hadron team register
 attendee'.)
@@ -129,7 +135,7 @@ on or after 2026-11-03.`,
 			page := resp.ActionRegisterIndex
 			dto := registerPageDTO{Entries: []registerEntryDTO{}, Total: page.Total, HasMore: page.HasMore}
 			for _, e := range page.Entries {
-				dto.Entries = append(dto.Entries, registerEntryDTO{Code: e.Code, State: string(e.State), ActionURN: e.ActionUrn, EntryURN: e.EntryUrn, DefinedBy: e.DefinedBy, TaskLoc: e.TaskLoc, TaskURN: e.TaskUrn})
+				dto.Entries = append(dto.Entries, registerEntryDTO{Code: e.Code, State: string(e.State), EventCodeURN: e.EventCodeUrn, ActionURN: e.EventCodeUrn, EntryURN: e.EntryUrn, DefinedBy: e.DefinedBy, TaskLoc: e.TaskLoc, TaskURN: e.TaskUrn})
 			}
 			return output.Write(f.IOStreams, f.JSON, dto, func(w io.Writer) error {
 				if _, err := fmt.Fprintf(w, "app: %s (%s)\n", output.SafeCell(describeApp(cmd.Context(), f, scope.Ref)), scope.Source); err != nil {
@@ -140,7 +146,7 @@ on or after 2026-11-03.`,
 						return err
 					}
 				} else {
-					t := output.NewTable(w, "CODE", "STATE", "TASK / REASON", "ACTION", "ENTRY", "DEFINED BY")
+					t := output.NewTable(w, "CODE", "STATE", "TASK / REASON", "EVENT CODE", "ENTRY", "DEFINED BY")
 					safe := func(p *string) string {
 						if p == nil {
 							return "-"
@@ -155,7 +161,7 @@ on or after 2026-11-03.`,
 						case "UNMAPPED":
 							task = "entry is malformed"
 						}
-						t.Row(output.SafeCell(e.Code), output.SafeCell(e.State), output.SafeCell(task), safe(e.ActionURN), safe(e.EntryURN), safe(e.DefinedBy))
+						t.Row(output.SafeCell(e.Code), output.SafeCell(e.State), output.SafeCell(task), safe(e.EventCodeURN), safe(e.EntryURN), safe(e.DefinedBy))
 					}
 					if err := t.Flush(); err != nil {
 						return err

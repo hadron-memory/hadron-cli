@@ -95,16 +95,16 @@ func fetchNodeBatch(
 	return nodes, unavailable, nil
 }
 
-// resolveActionRefs swaps each action URN in refs for the id of the register
+// resolveEventCodeRefs swaps each event code URN in refs for the id of the register
 // node it names, leaving every other ref untouched and in place. A ref the
 // server resolves to nothing (foreign, missing or malformed alike — it answers
 // null for all three) is returned in absent under the caller's own spelling.
-// A malformed action URN is deliberately not rejected here: parsing it locally
+// A malformed event code URN is deliberately not rejected here: parsing it locally
 // would hand back a different answer from the one a missing entry gets.
-func resolveActionRefs(cmd *cobra.Command, client graphql.Client, refs []string) (resolved, absent []string, err error) {
+func resolveEventCodeRefs(cmd *cobra.Command, client graphql.Client, refs []string) (resolved, absent []string, err error) {
 	resolved = make([]string, 0, len(refs))
 	for _, ref := range refs {
-		if !cmdutil.IsActionRef(ref) {
+		if !cmdutil.IsEventCodeRef(ref) {
 			resolved = append(resolved, ref)
 			continue
 		}
@@ -168,18 +168,19 @@ func batchRevisionSelector(memory, locPrefix string, refs []string, prefixMode b
 func batchDetailDTO(n *batchNode) nodeDetailDTO {
 	dto := nodeDetailDTO{
 		nodeDTO: nodeDTO{
-			ID:         n.Id,
-			URN:        n.Urn,
-			ActionURN:  strVal(n.ActionUrn),
-			PortalURL:  strVal(n.PortalUrl),
-			MemoryID:   n.MemoryId,
-			Loc:        n.Loc,
-			Name:       n.Name,
-			NodeType:   n.NodeType,
-			Tags:       n.Tags,
-			IsRunnable: boolVal(n.IsRunnable),
-			Role:       n.Role,
-			UpdatedAt:  n.UpdatedAt,
+			ID:           n.Id,
+			URN:          n.Urn,
+			EventCodeURN: strVal(n.EventCodeUrn),
+			ActionURN:    strVal(n.EventCodeUrn),
+			PortalURL:    strVal(n.PortalUrl),
+			MemoryID:     n.MemoryId,
+			Loc:          n.Loc,
+			Name:         n.Name,
+			NodeType:     n.NodeType,
+			Tags:         n.Tags,
+			IsRunnable:   boolVal(n.IsRunnable),
+			Role:         n.Role,
+			UpdatedAt:    n.UpdatedAt,
 		},
 		ObjectType:  n.ObjectType,
 		Description: n.Description,

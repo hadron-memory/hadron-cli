@@ -133,7 +133,7 @@ section between the markers.
 | `node delete` | rm |  | y | #1051 | 8cf9ed328e03 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node edge-removals` |  |  | y | #1051 | 370c98facc0a | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
 | `node export` |  |  | y | #1051 | 2132b51744ba |  | unread |  |
-| `node get` |  |  | y | #1051 | 1f56df538b3b |  | unread |  |
+| `node get` |  |  | y | #1051 | f75eb4888caa |  | unread |  |
 | `node import` |  |  | y | #1051 | 59b73dee40d7 |  | unread |  |
 | `node list` | ls |  | y | #1051 | 9b574bd2dfe5 |  | unread |  |
 | `node merge` |  |  | y | #1051 | 88db7880fb81 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
@@ -366,7 +366,7 @@ section between the markers.
 | `ai-config update` |  |  | y | #1053 | d0cd218ec801 |  | unread |  |
 | `app` | apps |  | n | #1053 | 52ff65d5042e |  | unread |  |
 | `app action` |  |  | n | #1053 | 17ad7a4db49e | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
-| `app action record` |  |  | y | #1053 | 5c625b46077c | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
+| `app action record` |  |  | y | #1053 | a326136ffce4 |  | unread |  |
 | `app agent` | agents |  | n | #1053 | 3af50fd2fcf9 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app agent add` | install |  | y | #1053 | 805492fcbce1 |  | unread |  |
 | `app agent compile` |  |  | y | #1053 | 18dae5fe5cee |  | unread |  |
@@ -505,7 +505,7 @@ section between the markers.
 | `conversation` |  |  | n | #1054 | c71d23434b0c |  | unread |  |
 | `conversation history` |  |  | y | #1054 | 4d3106ca064a |  | unread |  |
 | `conversation list` | ls |  | y | #1054 | b8756089f217 |  | unread |  |
-| `team` |  |  | n | #1054 | 01f29dfa385e |  | unread |  |
+| `team` |  |  | n | #1054 | 72b798bdf054 |  | unread |  |
 | `team alarm` |  |  | y | #1054 | 6a3faf0039a1 |  | unread |  |
 | `team alarm ack` |  |  | y | #1054 | 95a04dc98dac |  | unread |  |
 | `team alarms` |  |  | y | #1054 | a8a9d8d2b7ed |  | unread |  |
@@ -588,10 +588,10 @@ section between the markers.
 | `team metrics` |  |  | y | #1054 | 648a01704e51 |  | unread |  |
 | `team pause` |  |  | y | #1054 | b2d114ef7480 |  | unread |  |
 | `team push` |  |  | y | #1054 | 1576000c023d | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7008185278) |
-| `team register` |  |  | y | #1054 | 98946c24fa29 |  | unread |  |
-| `team register attendee` |  |  | y | #1054 | 5adac6a995b6 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
-| `team register candidates` |  |  | y | #1054 | 9474416b968d |  | unread |  |
-| `team register pick` |  |  | y | #1054 | cdba6ceac075 |  | unread |  |
+| `team register` |  |  | y | #1054 | a08dab810ed4 |  | unread |  |
+| `team register attendee` |  |  | y | #1054 | 104fc75c5c6e |  | unread |  |
+| `team register candidates` |  |  | y | #1054 | cf0d17f1f8c0 |  | unread |  |
+| `team register pick` |  |  | y | #1054 | 470d9b576fdf |  | unread |  |
 | `team resume` |  |  | y | #1054 | f9f1ef2d0053 |  | unread |  |
 | `team review-stats` |  |  | y | #1054 | 35b1b28ad90b |  | unread |  |
 | `team role` | roles |  | n | #1054 | cc66149dd689 |  | unread |  |
@@ -709,7 +709,7 @@ section between the markers.
 | path | aliases | generated | has-examples | child | help-hash | evaluator | result | finding |
 |---|---|---|---|---|---|---|---|---|
 | `coding` |  |  | n | #1055 | 6aaf4bb8781c |  | unread |  |
-| `coding pr` |  |  | y | #1055 | 67b84212365a |  | unread |  |
+| `coding pr` |  |  | y | #1055 | 2c5ef1bfb9ae |  | unread |  |
 | `coding pr freeze` |  |  | y | #1055 | 3d16d85c9561 |  | unread |  |
 | `coding pr readiness` |  |  | y | #1055 | 9fd5667f34f3 |  | unread |  |
 | `coding pr ready` |  |  | y | #1055 | 33b739eb24ec |  | unread |  |

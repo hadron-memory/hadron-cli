@@ -29,6 +29,8 @@ func TestComposesWithMemoryAgreesWithResolveNodeRef3000(t *testing.T) {
 		"urn:node:example.test:source:demo",
 		"example.test::source::demo",
 		"example.test::juno:app-mem:ops::demo",
+		"hrn:eventcode:example.test:agent:task.finish.open-children",
+		"urn:eventcode:example.test:agent:task.finish.open-children",
 		"hrn:action:example.test:agent:task.finish.open-children",
 		"urn:action:example.test:agent:task.finish.open-children",
 	} {

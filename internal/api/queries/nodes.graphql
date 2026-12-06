@@ -204,7 +204,7 @@ query NodeBatch(
       # is how `node get <ref>` and `node get <ref> <ref>` start disagreeing.
       urn
       # Register entry's second address (hadron-server#2610): null on every other node (#1138). Selected here too, so a batched read prints what a single read prints.
-      actionUrn
+      eventCodeUrn
       portalUrl
       memoryId
       loc
@@ -305,7 +305,7 @@ query GetNode($ref: ID!) {
     # cannot occur; it had leaked into three places before PR #526 swept it.
     urn
     # Register entry's second address (hadron-server#2610): null on every other node (#1138).
-    actionUrn
+    eventCodeUrn
     portalUrl
     memoryId
     # The node's memory URN, so a caller naming a cross-memory target pays no GetMemory round trip (cli#463). Nullable: null when the caller may not read the memory record (hadron-server#2193) — fall back to memoryId, never slice or compose a URN locally.
@@ -399,7 +399,7 @@ query GetNodeRaw($ref: ID!) {
   node(ref: $ref, raw: true) {
     id
     urn
-    actionUrn
+    eventCodeUrn
     portalUrl
     memoryId
     # The node's memory URN, so a caller naming a cross-memory target pays no GetMemory round trip (cli#463). Nullable: null when the caller may not read the memory record (hadron-server#2193) — fall back to memoryId, never slice or compose a URN locally.
@@ -1395,7 +1395,7 @@ query NodeBatchContent(
       # is how `node get <ref>` and `node get <ref> <ref>` start disagreeing.
       urn
       # Register entry's second address (hadron-server#2610): null on every other node (#1138). Selected here too, so a batched read prints what a single read prints.
-      actionUrn
+      eventCodeUrn
       portalUrl
       memoryId
       loc
