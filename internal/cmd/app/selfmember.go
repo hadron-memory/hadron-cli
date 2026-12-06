@@ -50,8 +50,8 @@ the App by ID, by URN or as org:slug.
 
 --check is read-only: it joins nothing and sends no mutation. It reads the
 server’s self-join status and role. An open status does not guarantee a join:
-the server does not reveal capacity, and conditions can change. A member can read MEMBER for an uninstalled App by ID;
-its URN may no longer resolve.
+the server does not reveal capacity, and conditions can change. A member can
+read MEMBER for an uninstalled App by ID; its URN may no longer resolve.
 A null status means the server did not provide an answer, including when it
 is withheld or the server predates the field.
 
@@ -79,9 +79,9 @@ is instead {selfJoin: {state, role}} (role only when supplied) or {selfJoin: nul
 			if err != nil {
 				return err
 			}
-			if check && appRef == "" {
-				// Like `app get`: an empty ref is refused here, never sent as a read.
-				return exitcode.Newf(exitcode.Usage, "give an App ID or URN as <app-ref>")
+			if appRef == "" {
+				// Like `app get`: an empty ref is refused here, never sent (as a read or a join).
+				return exitcode.Newf(exitcode.Usage, "give an App ID, URN or org:slug as <app-ref>")
 			}
 			client, err := f.GraphQLClient()
 			if err != nil {

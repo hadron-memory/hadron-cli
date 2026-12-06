@@ -220,11 +220,16 @@ func TestRegisterFallbackEdgeCases(t *testing.T) {
 		if err == nil || err.Error() != want.Error() || exitcode.FromError(err) != exitcode.FromError(want) {
 			t.Fatalf("the failure must be the mapped transport failure:\n got %v\nwant %v", err, want)
 		}
-		if !strings.Contains(err.Error(), "could not reach the server") {
-			t.Fatalf("not a transport diagnostic: %v", err)
+		// cli#3696: the cause is reachable, so the sentinel (not the wording) is
+		// what ties this failure to the transport's own error.
+		if !errors.Is(err, errSyntheticTransport2091) {
+			t.Fatalf("the transport cause is not reachable from %v", err)
 		}
-		if got := transport.returnedFailures(); len(got) != 1 || !errors.Is(got[0], errSyntheticTransport2091) {
-			t.Fatalf("the transport did not return the sentinel: %v", got)
+		if exitcode.FromError(err) != exitcode.Unavailable {
+			t.Fatalf("exit = %d, want Unavailable", exitcode.FromError(err))
+		}
+		if got := transport.returnedFailures(); len(got) != 1 {
+			t.Fatalf("transport failures = %d, want 1", len(got))
 		}
 		if got := transport.attempts.Load(); got != 1 {
 			t.Fatalf("transport attempts = %d, want 1 (no retry or fallback)", got)

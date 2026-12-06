@@ -378,9 +378,12 @@ func mapError(err error) error {
 	// the write caveat is stated conditionally rather than omitted; `hadron
 	// api` knows and says it definitely (see RawGraphQL).
 	if f, ok := classifyTransport(err); ok {
-		return exitcode.Newf(exitcode.Unavailable,
-			"%s (%s). If this command performs a write, verify the current state before retrying — it may have been applied",
-			f.what, f.retryHint)
+		// The cause stays on the chain (cli#3696); the text is unchanged.
+		return exitcode.New(exitcode.Unavailable, &serverError{
+			msg: fmt.Sprintf("%s (%s). If this command performs a write, verify the current state before retrying — it may have been applied",
+				f.what, f.retryHint),
+			err: err,
+		})
 	}
 
 	// #681: a key whose OAuth grant is `mcp` alone is refused on every

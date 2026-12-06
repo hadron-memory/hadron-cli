@@ -171,6 +171,13 @@ func transportStatus(status int, body []byte) (transportFailure, bool) {
 // assumes "error ⇒ nothing happened" can double-apply a non-idempotent
 // mutation.
 func transportError(f transportFailure, isMutation bool) error {
+	return transportErrorFrom(f, isMutation, nil)
+}
+
+// transportErrorFrom is transportError that keeps cause reachable through
+// errors.Unwrap (cli#3696). The cause never enters the message: the text, the
+// exit code and the mutation sentence are exactly transportError's.
+func transportErrorFrom(f transportFailure, isMutation bool, cause error) error {
 	msg := f.what
 	if f.retryHint != "" {
 		msg += " (" + f.retryHint + ")"
@@ -178,7 +185,10 @@ func transportError(f transportFailure, isMutation bool) error {
 	if isMutation {
 		msg += ". This was a MUTATION: it may or may not have been applied — verify the current state before retrying"
 	}
-	return exitcode.Newf(exitcode.Unavailable, "%s", msg)
+	if cause == nil {
+		return exitcode.Newf(exitcode.Unavailable, "%s", msg)
+	}
+	return exitcode.New(exitcode.Unavailable, &serverError{msg: msg, err: cause})
 }
 
 // DocumentHasMutation reports whether a GraphQL document contains a mutation
