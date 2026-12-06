@@ -34,7 +34,7 @@ type appNodePageDTO struct {
 
 func newCmdNodes(f *cmdutil.Factory) *cobra.Command {
 	var limit, offset int
-	var memory, childrenOf, where string
+	var memory, childrenOf, where, approvalState string
 	var memoryClasses []string
 	var prefix, nodeType, objectType, createdBy, role, updatedAfter, updatedBefore, contentScope string
 	var tags, nodeTypes []string
@@ -61,9 +61,12 @@ while hasMore is true if access changed during the read; use the suggested
 page offset rather than counting displayed rows.
 
 Filters combine: --prefix, --type, --types, --object-type, repeated --tag, --runnable
-(or --runnable=false), --minted (or --minted=false), --created-by, --role, --updated-after/--updated-before
-(RFC 3339, e.g. 2026-10-01T00:00:00Z), and --include-deleted. The App chooses
-the memories: --memory/-m and --memory-class are local usage errors (exit 2);
+(or --runnable=false), --minted (or --minted=false), --created-by, --role,
+--updated-after/--updated-before (RFC 3339, e.g. 2026-10-01T00:00:00Z),
+--approval-state, and --include-deleted. --approval-state selects APPROVED,
+NOT_APPLICABLE, NOT_APPROVED or SUPERSEDED (case-insensitive); with it the
+server excludes comments regardless of scope. The App chooses the memories:
+--memory/-m and --memory-class are local usage errors (exit 2);
 use node list for a memory-scoped read instead. --children-of and --where
 are also unsupported here: use app memories to choose a memory, then node list
 -m <memory> with the narrowing flag. No request is sent for these flags.
@@ -163,6 +166,22 @@ refusal is exit 8.`,
 				*v.dst = &value
 				set = true
 			}
+			if cmd.Flags().Changed("approval-state") {
+				value := gen.NodeApprovalState(strings.ToUpper(approvalState))
+				allowed := make([]string, 0, len(gen.AllNodeApprovalState))
+				valid := false
+				for _, state := range gen.AllNodeApprovalState {
+					allowed = append(allowed, string(state))
+					if value == state {
+						valid = true
+					}
+				}
+				if !valid {
+					return exitcode.Newf(exitcode.Usage, "--approval-state must be one of %s (case-insensitive). Nothing was sent", strings.Join(allowed, ", "))
+				}
+				filter.ApprovalState = &value
+				set = true
+			}
 			if cmd.Flags().Changed("types") {
 				filter.NodeTypes = &nodeTypes
 				set = true
@@ -237,6 +256,7 @@ refusal is exit 8.`,
 	}
 	cmd.Flags().IntVar(&limit, "limit", appNodesDefaultLimit, "page size (cap 200; 0 counts only)")
 	cmd.Flags().IntVar(&offset, "offset", 0, "rows to skip (negative means 0)")
+	cmd.Flags().StringVar(&approvalState, "approval-state", "", "only this approval state (case-insensitive; excludes comments)")
 	cmd.Flags().StringVar(&prefix, "prefix", "", "only nodes whose loc starts with this text")
 	cmd.Flags().StringVar(&contentScope, "content-scope", "", "content, comments or all (default: server content only)")
 	cmd.Flags().StringVar(&nodeType, "type", "", "only this node type")
