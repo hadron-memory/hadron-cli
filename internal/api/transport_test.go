@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -177,3 +178,47 @@ type timeoutErr struct{}
 func (timeoutErr) Error() string   { return "i/o timeout" }
 func (timeoutErr) Timeout() bool   { return true }
 func (timeoutErr) Temporary() bool { return true }
+
+// cli#3696: the cause of a transport failure stays reachable through
+// errors.Unwrap, with the message and exit code unchanged.
+func TestMapErrorTransportKeepsCause3696(t *testing.T) {
+	cause := errors.New("synthetic cause 3696")
+	in := &url.Error{Op: "Post", URL: "http://x.invalid/graphql", Err: cause}
+	got := MapError(in)
+	if !errors.Is(got, cause) {
+		t.Fatalf("cause lost: %v", got)
+	}
+	if exitcode.FromError(got) != exitcode.Unavailable {
+		t.Fatalf("exit = %d", exitcode.FromError(got))
+	}
+	f, _ := classifyTransport(in)
+	want := f.what + " (" + f.retryHint + "). If this command performs a write, verify the current state before retrying — it may have been applied"
+	if got.Error() != want {
+		t.Fatalf("message changed:\n got %q\nwant %q", got.Error(), want)
+	}
+	// A gateway status carries no Go cause but must still classify as before.
+	if gw := MapError(&graphql.HTTPError{StatusCode: 502}); exitcode.FromError(gw) != exitcode.Unavailable {
+		t.Fatalf("gateway exit = %d", exitcode.FromError(gw))
+	}
+}
+
+func TestRawGraphQLTransportKeepsCause3696(t *testing.T) {
+	cause := errors.New("synthetic raw cause 3696")
+	client := &http.Client{Transport: roundTripFunc3696(func(*http.Request) (*http.Response, error) { return nil, cause })}
+	for _, q := range []string{"query { __typename }", "mutation { x }"} {
+		_, err := RawGraphQL(context.Background(), "https://srv.example", "", q, nil, client)
+		if !errors.Is(err, cause) {
+			t.Fatalf("%q: cause lost: %v", q, err)
+		}
+		if exitcode.FromError(err) != exitcode.Unavailable {
+			t.Fatalf("%q: exit = %d", q, exitcode.FromError(err))
+		}
+		if strings.Contains(err.Error(), "synthetic raw cause") {
+			t.Fatalf("the cause must not enter the message: %v", err)
+		}
+	}
+}
+
+type roundTripFunc3696 func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc3696) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
