@@ -202,19 +202,78 @@ func TestMapErrorTransportKeepsCause3696(t *testing.T) {
 	}
 }
 
+const mutationSentence3707 = "This was a MUTATION"
+
 func TestRawGraphQLTransportKeepsCause3696(t *testing.T) {
 	cause := errors.New("synthetic raw cause 3696")
 	client := &http.Client{Transport: roundTripFunc3696(func(*http.Request) (*http.Response, error) { return nil, cause })}
-	for _, q := range []string{"query { __typename }", "mutation { x }"} {
-		_, err := RawGraphQL(context.Background(), "https://srv.example", "", q, nil, client)
+	for _, tc := range []struct {
+		q        string
+		mutation bool
+	}{
+		{"query { __typename }", false},
+		{"mutation { x }", true},
+	} {
+		_, err := RawGraphQL(context.Background(), "https://srv.example", "", tc.q, nil, client)
 		if !errors.Is(err, cause) {
-			t.Fatalf("%q: cause lost: %v", q, err)
+			t.Fatalf("%q: cause lost: %v", tc.q, err)
 		}
 		if exitcode.FromError(err) != exitcode.Unavailable {
-			t.Fatalf("%q: exit = %d", q, exitcode.FromError(err))
+			t.Fatalf("%q: exit = %d", tc.q, exitcode.FromError(err))
 		}
 		if strings.Contains(err.Error(), "synthetic raw cause") {
 			t.Fatalf("the cause must not enter the message: %v", err)
+		}
+		if got := strings.Contains(err.Error(), mutationSentence3707); got != tc.mutation {
+			t.Fatalf("%q: mutation sentence present = %v, want %v: %v", tc.q, got, tc.mutation, err)
+		}
+	}
+}
+
+// errReader3707 yields some bytes, then the sentinel, so io.ReadAll fails.
+type errReader3707 struct {
+	err  error
+	done bool
+}
+
+func (r *errReader3707) Read(p []byte) (int, error) {
+	if r.done {
+		return 0, r.err
+	}
+	r.done = true
+	return copy(p, `{"da`), nil
+}
+
+func (r *errReader3707) Close() error { return nil }
+
+// cli#3707: the body-read failure path (raw.go readErr) keeps its cause. The
+// fixture answers 200 or 5xx — a 4xx returns before readErr is consulted.
+func TestRawGraphQLBodyReadKeepsCause3707(t *testing.T) {
+	for _, status := range []int{200, 503} {
+		for _, tc := range []struct {
+			q        string
+			mutation bool
+		}{
+			{"query { __typename }", false},
+			{"mutation { x }", true},
+		} {
+			sentinel := errors.New("synthetic body-read cause 3707")
+			client := &http.Client{Transport: roundTripFunc3696(func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: status, Body: &errReader3707{err: sentinel}, Header: http.Header{}}, nil
+			})}
+			_, err := RawGraphQL(context.Background(), "https://srv.example", "", tc.q, nil, client)
+			if !errors.Is(err, sentinel) {
+				t.Fatalf("%d %q: cause lost: %v", status, tc.q, err)
+			}
+			if exitcode.FromError(err) != exitcode.Unavailable {
+				t.Fatalf("%d %q: exit = %d", status, tc.q, exitcode.FromError(err))
+			}
+			if strings.Contains(err.Error(), "synthetic body-read cause") {
+				t.Fatalf("%d %q: the cause must not enter the message: %v", status, tc.q, err)
+			}
+			if got := strings.Contains(err.Error(), mutationSentence3707); got != tc.mutation {
+				t.Fatalf("%d %q: mutation sentence present = %v, want %v: %v", status, tc.q, got, tc.mutation, err)
+			}
 		}
 	}
 }

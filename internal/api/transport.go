@@ -171,13 +171,13 @@ func transportStatus(status int, body []byte) (transportFailure, bool) {
 // assumes "error ⇒ nothing happened" can double-apply a non-idempotent
 // mutation.
 func transportError(f transportFailure, isMutation bool) error {
-	return transportErrorFrom(f, isMutation, nil)
+	return transportErrorWithCause(f, isMutation, nil)
 }
 
-// transportErrorFrom is transportError that keeps cause reachable through
+// transportErrorWithCause is transportError that keeps cause reachable through
 // errors.Unwrap (cli#3696). The cause never enters the message: the text, the
 // exit code and the mutation sentence are exactly transportError's.
-func transportErrorFrom(f transportFailure, isMutation bool, cause error) error {
+func transportErrorWithCause(f transportFailure, isMutation bool, cause error) error {
 	msg := f.what
 	if f.retryHint != "" {
 		msg += " (" + f.retryHint + ")"
