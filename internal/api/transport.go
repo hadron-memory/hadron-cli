@@ -70,6 +70,14 @@ func classifyTransport(err error) (transportFailure, bool) {
 		}, true
 	}
 
+	// cli#3708: a request WE cancelled is not a network fault. net/http wraps
+	// the cancellation in *url.Error (a net.Error), which the branches below
+	// would read as "could not reach the server". A deadline is also a
+	// context error but stays a timeout, so it is checked first.
+	if isCancelled(err) {
+		return transportFailure{}, false
+	}
+
 	// No HTTP response at all: refused, reset, DNS, TLS, timeout.
 	if errors.Is(err, context.DeadlineExceeded) {
 		return transportFailure{
@@ -137,6 +145,21 @@ func classifyTransport(err error) (transportFailure, bool) {
 		}, true
 	}
 	return transportFailure{}, false
+}
+
+// isCancelled reports a request cancelled by the caller (bare or wrapped
+// context.Canceled). A deadline is not a cancellation, even when both are on
+// the chain: it keeps the timeout classification.
+func isCancelled(err error) bool {
+	return errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
+}
+
+// cancelledError renders a cancelled request: exit 1, no claim about the
+// network and none that a retry is safe (a cancelled mutation may already have
+// been applied). The cause stays on the chain, so errors.Is(err,
+// context.Canceled) holds.
+func cancelledError(cause error) error {
+	return exitcode.New(exitcode.Error, &serverError{msg: "request canceled", err: cause})
 }
 
 // TransportCause names, in one bounded phrase, why a request got no answer:

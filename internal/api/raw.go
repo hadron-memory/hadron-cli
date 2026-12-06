@@ -68,6 +68,9 @@ func RawGraphQL(ctx context.Context, serverURL, token, query string, variables m
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
+		if isCancelled(err) {
+			return nil, cancelledError(err) // cli#3708
+		}
 		if f, ok := classifyTransport(err); ok {
 			return nil, transportErrorWithCause(f, isMutation, err)
 		}
