@@ -221,6 +221,28 @@ func TestEventCodeURN3255RetiredActionBesideEventCodeIsUsage(t *testing.T) {
 	}
 }
 
+// cli#3716 LOCAL delta F1: with -m naming a memory by ID, the memory read
+// would be the first request; the retired ref is still refused before it.
+func TestEventCodeURN3255RetiredActionBeforeMemoryLookup(t *testing.T) {
+	gql, captured := captureGraphQL(t, map[string]string{
+		"GetMemory":  `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`,
+		"ResolveUrn": `{"errors":[{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`,
+	})
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"node", "get", eventCodeURN3255, retiredActionURN3255, "findings:x", "-m", "01a1d9c2453a782189ceeafb18c37d61", "--json", "--server", gql.URL})
+	err := root.Execute()
+	if err == nil || exitCodeFor(err) != exitcode.Usage {
+		t.Fatalf("want exit 2, got %v", err)
+	}
+	if len(captured) != 0 {
+		t.Errorf("a request was sent: %v", captured)
+	}
+	if out.Len() != 0 {
+		t.Errorf("partial stdout: %q", out.String())
+	}
+}
+
 // The wire selects eventCodeUrn only (gate R1); the deprecated alias is not
 // selected anywhere.
 func TestEventCodeURN3255SelectsEventCodeOnly(t *testing.T) {

@@ -131,6 +131,22 @@ asks for that memory's passphrase for this one invocation.
 					"--body-only prints one node's stored body, so it takes exactly one ref — not several, and not --prefix")
 			}
 
+			// cli#3716 LOCAL delta F1 (gate R3): a qualified ref the batch refuses
+			// (a retired hrn:action, any non-node kind) exits 2 before ANY
+			// request, the -m memory or --install lookup included. A qualified
+			// ref ignores -m, so it is checked without one; bare locs are checked
+			// against the resolved memory in resolveEventCodeRefs.
+			if !prefixMode && len(args) > 1 {
+				for _, ref := range args {
+					if cmdutil.IsEventCodeRef(ref) || !cmdutil.IsQualifiedNodeRef(ref) {
+						continue
+					}
+					if _, err := cmdutil.BatchNodeRef("", ref); err != nil {
+						return err
+					}
+				}
+			}
+
 			client, err := f.GraphQLClient()
 			if err != nil {
 				return err
