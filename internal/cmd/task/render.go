@@ -71,7 +71,7 @@ func memoryAtoms(memory string) (string, bool) {
 	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
 	// A memory is <root>:<slug>, or a compound App memory
 	// <root>:<agent>:app-mem:<slug>; any other shape is not a memory name.
-	if len(atoms) != 2 && !(len(atoms) == 4 && atoms[2] == "app-mem") {
+	if len(atoms) != 2 && (len(atoms) != 4 || atoms[2] != "app-mem") {
 		return "", false
 	}
 	for i, atom := range atoms {
