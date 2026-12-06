@@ -71,6 +71,13 @@ func TestAppNodesApprovalStateServerRefusals3697(t *testing.T) {
 			if _, ok := varsOf(t, calls, "AppNodesPage"); !ok {
 				t.Fatal("no request")
 			}
+			baseline, _ := testFactory(t)
+			baselineRoot := NewRootCmd(baseline)
+			baselineRoot.SetArgs([]string{"app", "nodes", "acme.com:team", "--server", srv.URL})
+			baselineErr := baselineRoot.Execute()
+			if baselineErr == nil || err.Error() != baselineErr.Error() {
+				t.Fatalf("refusal changed: got %v, baseline %v", err, baselineErr)
+			}
 		})
 	}
 }
@@ -94,4 +101,21 @@ func TestAppNodesApprovalStateOmitted3697(t *testing.T) {
 	if _, present := filter["approvalState"]; present {
 		t.Fatalf("omitted approvalState sent: %v", filter)
 	}
+}
+
+func TestAppNodesApprovalStateSynopsis3697(t *testing.T) {
+	for _, line := range strings.Split(string(readContract(t)), "\n") {
+		if strings.HasPrefix(line, "hadron app nodes ") {
+			if !strings.Contains(line, "[--approval-state <state>]") || !strings.Contains(line, "server excludes comments") {
+				t.Fatalf("missing flag or comment exclusion: %s", line)
+			}
+			f, _ := testFactory(t)
+			command, _, err := NewRootCmd(f).Find([]string{"app", "nodes"})
+			if err != nil || command.Flags().Lookup("approval-state") == nil {
+				t.Fatalf("synopsis flag missing in command: %v", err)
+			}
+			return
+		}
+	}
+	t.Fatal("app nodes synopsis missing")
 }
