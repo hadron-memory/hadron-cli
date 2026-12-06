@@ -91,3 +91,28 @@ func TestRawGraphQLCancel3708(t *testing.T) {
 		t.Fatalf("deadline: exit=%d err=%v", exitcode.FromError(err), err)
 	}
 }
+
+// A cancellation while the 2xx/5xx body is being read is a cancel too (LOCAL
+// P2 on #3719); a deadline there keeps the dropped-connection class.
+func TestRawGraphQLBodyReadCancel3708(t *testing.T) {
+	for _, status := range []int{200, 503} {
+		for _, q := range []string{"query { __typename }", "mutation { x }"} {
+			for name, cause := range map[string]error{"bare": context.Canceled, "wrapped": wrapped3708(context.Canceled)} {
+				client := &http.Client{Transport: roundTripFunc3696(func(*http.Request) (*http.Response, error) {
+					return &http.Response{StatusCode: status, Body: &errReader3707{err: cause}, Header: http.Header{}}, nil
+				})}
+				_, err := RawGraphQL(context.Background(), "https://srv.example", "", q, nil, client)
+				if err == nil || err.Error() != "request canceled" || exitcode.FromError(err) != exitcode.Error || !errors.Is(err, context.Canceled) {
+					t.Fatalf("%d %s %q: exit=%d err=%v", status, name, q, exitcode.FromError(err), err)
+				}
+			}
+		}
+	}
+	client := &http.Client{Transport: roundTripFunc3696(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: &errReader3707{err: context.DeadlineExceeded}, Header: http.Header{}}, nil
+	})}
+	_, err := RawGraphQL(context.Background(), "https://srv.example", "", "mutation { x }", nil, client)
+	if exitcode.FromError(err) != exitcode.Unavailable || !strings.Contains(err.Error(), "dropped") {
+		t.Fatalf("deadline mid-body: exit=%d err=%v", exitcode.FromError(err), err)
+	}
+}

@@ -102,6 +102,9 @@ func RawGraphQL(ctx context.Context, serverURL, token, query string, variables m
 		return nil, exitcode.Newf(exitcode.Error, "HTTP %d: %s", resp.StatusCode, bytes.TrimSpace(body))
 	}
 	if readErr != nil {
+		if isCancelled(readErr) {
+			return nil, cancelledError(readErr) // cli#3708: a cancel mid-body is not a dropped connection
+		}
 		// 2xx or 5xx with a truncated body: the answer is genuinely lost, so a
 		// mutation's outcome is unknown.
 		return nil, transportErrorWithCause(transportFailure{
