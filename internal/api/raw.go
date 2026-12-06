@@ -69,7 +69,7 @@ func RawGraphQL(ctx context.Context, serverURL, token, query string, variables m
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		if f, ok := classifyTransport(err); ok {
-			return nil, transportErrorFrom(f, isMutation, err)
+			return nil, transportErrorWithCause(f, isMutation, err)
 		}
 		return nil, exitcode.New(exitcode.Error, err)
 	}
@@ -101,7 +101,7 @@ func RawGraphQL(ctx context.Context, serverURL, token, query string, variables m
 	if readErr != nil {
 		// 2xx or 5xx with a truncated body: the answer is genuinely lost, so a
 		// mutation's outcome is unknown.
-		return nil, transportErrorFrom(transportFailure{
+		return nil, transportErrorWithCause(transportFailure{
 			what:      "the connection dropped while reading the server's answer",
 			retryHint: "retry shortly",
 		}, isMutation, readErr)
