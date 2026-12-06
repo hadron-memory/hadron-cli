@@ -62,6 +62,7 @@ func TestTaskRenderSilentWhenMemoryAgrees2417(t *testing.T) {
 		{"three-atom -m", ref, "hrn:memory:other.org:dev:extra"},
 		{"four flat atoms without app-mem", ref, "acme.com:agent:other:slug"},
 		{"trailing separator", ref, "other.org::dev::"},
+		{"v1 memory URN with flat compound shape", ref, "hrn:memory:other.org:agent:app-mem:slug"},
 		{"invalid atom in -m", ref, "other.org:bad!"},
 		{"control character in -m", ref, "other.org:dev\x1b"},
 		{"memory id as -m", ref, "01a24af8ec5c7fb593ec12cbfbb47e7f"},
@@ -90,6 +91,7 @@ func TestTaskRenderWarnsForCompoundAndHandleMemories2417(t *testing.T) {
 	for _, tc := range []struct{ ref, m, want string }{
 		{"hrn:node:acme.com::agent:app-mem:slug::task", "other.org:dev", "acme.com::agent:app-mem:slug"},
 		{"hrn:node:@holger::notes::task", "other.org:dev", "@holger::notes"},
+		{"hrn:node:acme.com:kb:tasks:brief", "acme.com::alpha::beta::gamma", "hrn:mem:acme.com:kb"},
 		{"hrn:node:acme.com::agent:app-mem:slug::task", "acme.com::agent:app-mem:other", "acme.com::agent:app-mem:slug"},
 		{"hrn:node:acme.com:kb:tasks:brief", "acme.com::agent:app-mem:slug", "hrn:mem:acme.com:kb"},
 		{"hrn:node:acme.com::alpha::beta::gamma::task", "other.org:dev", "acme.com::alpha:beta:gamma"},

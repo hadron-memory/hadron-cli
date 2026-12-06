@@ -71,6 +71,12 @@ func memoryAtoms(memory string, fromParser bool) (string, bool) {
 	if body == memory && urnlib.HasSchemePrefix(memory) {
 		return "", false
 	}
+	// A -m written as a memory URN must parse as one.
+	if !fromParser && body != memory {
+		if u, err := urnlib.ParseUrn(memory); err != nil || u.Type != "memory" {
+			return "", false
+		}
+	}
 	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
 	if !fromParser {
 		if strings.Contains(body, "::") {
