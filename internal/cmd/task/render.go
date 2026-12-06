@@ -37,7 +37,7 @@ func warnConflictingMemory(errOut io.Writer, memory, ref string) {
 	if memory == "" || !cmdutil.IsQualifiedNodeRef(ref) {
 		return
 	}
-	want, ok := memoryAtoms(memory)
+	want, ok := memoryAtoms(memory, false)
 	if !ok {
 		return
 	}
@@ -45,7 +45,7 @@ func warnConflictingMemory(errOut io.Writer, memory, ref string) {
 	if err != nil {
 		return
 	}
-	got, ok := memoryAtoms(parts.MemoryURN)
+	got, ok := memoryAtoms(parts.MemoryURN, true)
 	if !ok || got == want {
 		return
 	}
@@ -54,8 +54,11 @@ func warnConflictingMemory(errOut io.Writer, memory, ref string) {
 }
 
 // memoryAtoms normalizes a memory name to its colon-joined atoms; ok is false
-// unless it names a memory (at least two non-empty atoms, no whitespace).
-func memoryAtoms(memory string) (string, bool) {
+// unless it names a memory. A name the URN parser already extracted from a node
+// reference (fromParser) is trusted for its shape and only its atoms are
+// checked; a -m value must itself have a supported shape: a legacy "::" form the
+// node-URN parser accepts, <root>:<slug>, or <root>:<agent>:app-mem:<slug>.
+func memoryAtoms(memory string, fromParser bool) (string, bool) {
 	body := memory
 	lower := strings.ToLower(memory)
 	for _, prefix := range []string{"hrn:memory:", "urn:memory:", "hrn:mem:", "urn:mem:"} {
@@ -69,10 +72,16 @@ func memoryAtoms(memory string) (string, bool) {
 		return "", false
 	}
 	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
-	// A memory is <root>:<slug>, or a compound App memory
-	// <root>:<agent>:app-mem:<slug>; any other shape is not a memory name.
-	if len(atoms) != 2 && (len(atoms) != 4 || atoms[2] != "app-mem") {
-		return "", false
+	if !fromParser {
+		if strings.Contains(body, "::") {
+			// Legacy spellings (compound, nested, handle-owned): the parser decides.
+			parts, err := urnlib.SplitNodeUrn("hrn:node:" + body + "::probe")
+			if err != nil || parts.MemoryURN != strings.Join(atoms, ":") {
+				return "", false
+			}
+		} else if len(atoms) != 2 && (len(atoms) != 4 || atoms[2] != "app-mem") {
+			return "", false
+		}
 	}
 	for i, atom := range atoms {
 		// A legacy handle owner (@user) is the one atom that carries an "@".

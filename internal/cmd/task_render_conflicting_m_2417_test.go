@@ -60,11 +60,13 @@ func TestTaskRenderSilentWhenMemoryAgrees2417(t *testing.T) {
 		{"unparseable -m", ref, "not a memory"},
 		{"node URN as -m", ref, "hrn:node:other.org:dev:task"},
 		{"three-atom -m", ref, "hrn:memory:other.org:dev:extra"},
-		{"four atoms without app-mem", ref, "acme.com::agent:other:slug"},
+		{"four flat atoms without app-mem", ref, "acme.com:agent:other:slug"},
+		{"trailing separator", ref, "other.org::dev::"},
 		{"invalid atom in -m", ref, "other.org:bad!"},
 		{"control character in -m", ref, "other.org:dev\x1b"},
 		{"memory id as -m", ref, "01a24af8ec5c7fb593ec12cbfbb47e7f"},
 		{"compound app memory, same", "hrn:node:acme.com::agent:app-mem:slug::task", "acme.com::agent:app-mem:slug"},
+		{"nested legacy memory, same", "hrn:node:acme.com::alpha::beta::gamma::task", "acme.com::alpha::beta::gamma"},
 		{"handle-owned memory, same", "hrn:node:@holger::notes::task", "@holger:notes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -90,6 +92,7 @@ func TestTaskRenderWarnsForCompoundAndHandleMemories2417(t *testing.T) {
 		{"hrn:node:@holger::notes::task", "other.org:dev", "@holger::notes"},
 		{"hrn:node:acme.com::agent:app-mem:slug::task", "acme.com::agent:app-mem:other", "acme.com::agent:app-mem:slug"},
 		{"hrn:node:acme.com:kb:tasks:brief", "acme.com::agent:app-mem:slug", "hrn:mem:acme.com:kb"},
+		{"hrn:node:acme.com::alpha::beta::gamma::task", "other.org:dev", "acme.com::alpha:beta:gamma"},
 	} {
 		_, errOut, reqs := executeTaskRender(t, false, tc.ref, "-m", tc.m)
 		want := "warning: -m " + tc.m + " ignored: " + tc.ref + " names its own memory (" + tc.want + ")\n"
