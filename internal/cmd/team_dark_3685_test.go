@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -21,9 +22,8 @@ func TestTeamDarkHelpDoesNotPromiseDashForNoRole3685(t *testing.T) {
 	}
 }
 
-// Item 2: on a refusal stderr carries nothing the CLI added (no membership hint): the error is returned, and what
-// the root prints for it is the server's text alone.
-func TestTeamDarkRefusalWritesNothingToStderr3685(t *testing.T) {
+// Item 2: on a refusal the CLI adds nothing to stderr (no membership hint): it is empty or the server's text alone.
+func TestTeamDarkRefusalAddsNothingToStderr3685(t *testing.T) {
 	for _, asJSON := range []bool{false, true} {
 		r := darkResponses3093(appRefusal1847("APP_NOT_FOUND", appNotFoundMessage1847))
 		argv := []string{"team", "dark", "--app", "acme.com:eng-team"}
@@ -77,8 +77,26 @@ func TestTeamDarkNeutralisesServerText3685(t *testing.T) {
 				t.Fatalf("%s: the safe text must still show:\n%s", field, out)
 			}
 			_, js, err := runTeamTask(t, r, "team", "dark", "--json")
-			if err != nil || !strings.Contains(js, `\u001b`) {
-				t.Fatalf("%s: --json must keep the original value (err %v):\n%s", field, err, js)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got darkDTO3093
+			if err := json.Unmarshal([]byte(js), &got); err != nil || len(got.Workers) != 1 {
+				t.Fatalf("%s: not the dark JSON (%v):\n%s", field, err, js)
+			}
+			switch field {
+			case "name":
+				if got.Workers[0].Name == nil || *got.Workers[0].Name != name {
+					t.Fatalf("name: --json must keep %q, got %v", name, got.Workers[0].Name)
+				}
+			case "role":
+				if got.Workers[0].Role == nil || *got.Workers[0].Role != role {
+					t.Fatalf("role: --json must keep %q, got %v", role, got.Workers[0].Role)
+				}
+			default:
+				if got.EpisodeStart == nil || *got.EpisodeStart != start {
+					t.Fatalf("episodeStart: --json must keep %q, got %v", start, got.EpisodeStart)
+				}
 			}
 		})
 	}
