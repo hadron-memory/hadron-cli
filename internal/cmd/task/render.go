@@ -50,7 +50,7 @@ func warnConflictingMemory(errOut io.Writer, memory, ref string) {
 		return
 	}
 	_, _ = fmt.Fprintf(errOut, "warning: -m %s ignored: %s names its own memory (%s)\n",
-		output.SafeCell(memory), output.SafeCell(ref), memoryDisplay(parts.MemoryURN))
+		output.SafeCell(memory), output.SafeCell(ref), output.SafeCell(memoryDisplay(parts.MemoryURN)))
 }
 
 // memoryAtoms normalizes a memory name to its colon-joined atoms; ok is false
@@ -64,15 +64,20 @@ func memoryAtoms(memory string) (string, bool) {
 			break
 		}
 	}
-	if strings.ContainsAny(body, " \t\r\n") {
+	// Any other scheme (hrn:node:…, hrn:action:…) names something that is not a memory.
+	if body == memory && urnlib.HasSchemePrefix(memory) {
 		return "", false
 	}
 	atoms := strings.Split(strings.ReplaceAll(body, "::", ":"), ":")
 	if len(atoms) < 2 {
 		return "", false
 	}
-	for _, atom := range atoms {
-		if atom == "" {
+	for i, atom := range atoms {
+		// A legacy handle owner (@user) is the one atom that carries an "@".
+		if i == 0 {
+			atom = strings.TrimPrefix(atom, "@")
+		}
+		if urnlib.ValidateAtomShape(memory, atom) != nil {
 			return "", false
 		}
 	}
@@ -101,8 +106,9 @@ admission, argument substitution, dependency access and assembly.
 
 A qualified reference supplies its own memory; -m composes only a bare loc. A -m
 naming a different memory than the reference's own is ignored, with a one-line
-best-effort warning on stderr. It needs -m to be a memory name (a memory ID gets
-no warning); stdout, --json and the exit code are unchanged.
+best-effort warning on stderr. It is given only when both the -m value and the
+reference parse as memory names and the names differ (a memory ID, or any other
+value, gets no warning); stdout, --json and the exit code are unchanged.
 
 --args accepts one JSON object inline or from @file; omitted arguments remain
 omitted, while an explicit {} is sent as an empty object. Invalid arguments
