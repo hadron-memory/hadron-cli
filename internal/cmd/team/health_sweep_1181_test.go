@@ -24,7 +24,7 @@ import (
 const health1181Status = `[{"contract":"terminal-status@1","worker":"Iris","terminal":"term_fake","status":"locked","prompt":"menu","reason":"menu_or_question","lastTurnAt":null,"checkedAt":"2026-10-31T02:00:00Z","detail":"\u001b]52;c;PRIVATE_SCREEN\u0007 hrn:node:secret Markdown"}]`
 
 func TestHealth1181ContractWhitelist(t *testing.T) {
-	rows, err := decodeHealthStatus([]byte(health1181Status))
+	rows, _, err := decodeHealthStatus([]byte(health1181Status))
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v %v", rows, err)
 	}
@@ -34,15 +34,26 @@ func TestHealth1181ContractWhitelist(t *testing.T) {
 	}
 	for _, bad := range []string{
 		strings.Replace(health1181Status, "terminal-status@1", "terminal-status@99", 1),
-		strings.Replace(health1181Status, "menu_or_question", "PRIVATE_SCREEN", 1),
-		strings.Replace(health1181Status, "locked", "invented", 1),
-		strings.Replace(health1181Status, "2026-10-31T02:00:00Z", "not-a-time", 1),
 		`null`,
 	} {
-		if _, err := decodeHealthStatus([]byte(bad)); err == nil {
+		if _, _, err := decodeHealthStatus([]byte(bad)); err == nil {
 			t.Fatalf("accepted malformed contract %s", bad)
 		} else if strings.Contains(err.Error(), "PRIVATE_SCREEN") {
 			t.Fatalf("raw diagnostic: %v", err)
+		}
+	}
+	// cli#3694: a per-row failure skips that row with a code, never its text.
+	for _, bad := range []string{
+		strings.Replace(health1181Status, "menu_or_question", "PRIVATE_SCREEN", 1),
+		strings.Replace(health1181Status, "locked", "invented", 1),
+		strings.Replace(health1181Status, "2026-10-31T02:00:00Z", "not-a-time", 1),
+	} {
+		rows, invalid, err := decodeHealthStatus([]byte(bad))
+		if err != nil || len(rows) != 0 || len(invalid) != 1 || invalid[0].Worker != "Iris" {
+			t.Fatalf("row not skipped %s: %v %v %v", bad, rows, invalid, err)
+		}
+		if raw, _ := json.Marshal(invalid); strings.Contains(string(raw), "PRIVATE_SCREEN") {
+			t.Fatalf("row text retained: %s", raw)
 		}
 	}
 }
@@ -179,8 +190,8 @@ func TestHealth1181NoCoordinatorAndLegacyVerdictIgnored(t *testing.T) {
 			t.Fatalf("legacy verdict changes output %q != %q", out, first)
 		}
 		var got map[string]any
-		if json.Unmarshal([]byte(out), &got) != nil || len(got) != 8 || // cli#2166 added orcaVersion
-			got["reports"] == nil || got["refused"] == nil ||
+		if json.Unmarshal([]byte(out), &got) != nil || len(got) != 9 || // cli#2166 added orcaVersion, cli#3694 invalidReports
+			got["reports"] == nil || got["refused"] == nil || got["invalidReports"] == nil ||
 			got["renames"] == nil || got["dryRun"] != true || got["fixes"] == nil || got["alerts"] == nil || got["skips"] == nil {
 			t.Fatalf("bad DTO %s", out)
 		}
@@ -242,6 +253,7 @@ func TestHealth1181ExactPayloadAndTextGolden(t *testing.T) {
     }
   ],
   "refused": [],
+  "invalidReports": [],
   "renames": [],
   "orcaVersion": null,
   "dryRun": true,
@@ -269,7 +281,7 @@ func TestHealth1181ClosedStatusCodes(t *testing.T) {
 			reason = fmt.Sprintf("%q", tc.r)
 		}
 		wire := fmt.Sprintf(`[{"contract":"terminal-status@1","worker":"Iris","status":%q,"prompt":%q,"reason":%s,"lastTurnAt":null,"checkedAt":"2026-10-31T02:00:00Z"}]`, tc.s, tc.p, reason)
-		rows, e := decodeHealthStatus([]byte(wire))
+		rows, _, e := decodeHealthStatus([]byte(wire))
 		if e != nil || rows[0].Status != tc.s || rows[0].Prompt != tc.p {
 			t.Fatal(e, rows)
 		}
@@ -349,16 +361,20 @@ func TestHealth1181InvalidServerResults(t *testing.T) {
 }
 
 func TestHealth1181DecoderNegativeControls(t *testing.T) {
+	// cli#3694: these per-row failures skip the row; none is accepted.
 	for _, raw := range []string{
 		strings.Replace(health1181Status, `"locked"`, `"idle"`, 1),
 		strings.Replace(health1181Status, `"reason":"menu_or_question"`, `"reason":null`, 1),
 		strings.Replace(health1181Status, `"lastTurnAt":null`, `"lastTurnAt":"PRIVATE_SCREEN"`, 1),
 		strings.Replace(health1181Status, `"lastTurnAt":null`, `"lastTurnAt":"2026-11-01T00:00:00Z"`, 1),
-		strings.TrimSuffix(health1181Status, `]`) + `,` + strings.TrimPrefix(health1181Status, `[`),
 	} {
-		if _, err := decodeHealthStatus([]byte(raw)); err == nil {
-			t.Fatal("invalid contract accepted")
+		if rows, invalid, err := decodeHealthStatus([]byte(raw)); err != nil || len(rows) != 0 || len(invalid) != 1 {
+			t.Fatalf("invalid row accepted or batch refused: %v %v %v", rows, invalid, err)
 		}
+	}
+	// A worker named twice still refuses the whole batch.
+	if _, _, err := decodeHealthStatus([]byte(strings.TrimSuffix(health1181Status, `]`) + `,` + strings.TrimPrefix(health1181Status, `[`))); err == nil {
+		t.Fatal("duplicate worker accepted")
 	}
 }
 
