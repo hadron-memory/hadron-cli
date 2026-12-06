@@ -36,7 +36,7 @@ func newCmdNodes(f *cmdutil.Factory) *cobra.Command {
 	var limit, offset int
 	var memory, childrenOf, where string
 	var memoryClasses []string
-	var prefix, nodeType, objectType, createdBy, role, updatedAfter, updatedBefore string
+	var prefix, nodeType, objectType, createdBy, role, updatedAfter, updatedBefore, contentScope string
 	var tags, nodeTypes []string
 	var runnable, includeDeleted bool
 	cmd := &cobra.Command{
@@ -78,6 +78,10 @@ a literal empty tag, not an absent filter. These four filter values are not trim
 By contrast,
 empty --created-by/--role/date values are local usage errors (exit 2).
 
+--content-scope selects content, comments or all. Omit it for the server's
+content-only default. When --approval-state or --minted is also used, the
+server excludes comments regardless of the scope.
+
 Deleted nodes still require the server's recovery permission. A missing or
 unreadable App keeps the server's not-found response (exit 4); a permission
 refusal is exit 8.`,
@@ -116,6 +120,21 @@ refusal is exit 8.`,
 			}
 			filter := gen.NodeFilter{}
 			set := false
+			if cmd.Flags().Changed("content-scope") {
+				var scope gen.NodeContentScope
+				switch contentScope {
+				case "content":
+					scope = gen.NodeContentScopeContent
+				case "comments":
+					scope = gen.NodeContentScopeComments
+				case "all":
+					scope = gen.NodeContentScopeAll
+				default:
+					return exitcode.Newf(exitcode.Usage, "--content-scope must be content, comments or all; if empty, check shell variables. Nothing was sent")
+				}
+				filter.ContentScope = &scope
+				set = true
+			}
 			for _, v := range []struct {
 				flag, value string
 				dst         **string
@@ -212,6 +231,7 @@ refusal is exit 8.`,
 	cmd.Flags().IntVar(&limit, "limit", appNodesDefaultLimit, "page size (cap 200; 0 counts only)")
 	cmd.Flags().IntVar(&offset, "offset", 0, "rows to skip (negative means 0)")
 	cmd.Flags().StringVar(&prefix, "prefix", "", "only nodes whose loc starts with this text")
+	cmd.Flags().StringVar(&contentScope, "content-scope", "", "content, comments or all (default: server content only)")
 	cmd.Flags().StringVar(&nodeType, "type", "", "only this node type")
 	cmd.Flags().StringSliceVar(&nodeTypes, "types", nil, "filter by a union of node types (repeatable or comma-separated CSV; server validates)")
 	cmd.Flags().StringVar(&objectType, "object-type", "", "only this record collection (e.g. competitor)")

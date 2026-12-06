@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -15,7 +16,8 @@ func TestAppNodesContentScope3698(t *testing.T) {
 		want  string
 	}{
 		{"omitted", nil, ""}, {"omitted with another filter", []string{"--prefix", "task"}, ""},
-		{"content", []string{"--content-scope", "content"}, "CONTENT"}, {"comments", []string{"--content-scope", "comments"}, "COMMENTS"}, {"all", []string{"--content-scope", "all"}, "ALL"},
+		{"content", []string{"--content-scope", "content"}, "CONTENT"}, {"comments", []string{"--content-scope", "comments"}, "COMMENTS"},
+		{"comments with prefix", []string{"--content-scope", "comments", "--prefix", "tasks:"}, "COMMENTS"}, {"all", []string{"--content-scope", "all"}, "ALL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, calls := captureGraphQL(t, map[string]string{"AppNodesPage": `{"data":{"appNodesPage":{"items":[],"total":0,"hasMore":false}}}`})
@@ -84,4 +86,20 @@ func TestAppNodesContentScopeRefusal3698(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAppNodesContentScopeSynopsis3698(t *testing.T) {
+	b, err := os.ReadFile("agentic/agentic-usage.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "hadron app nodes <app-ref>") {
+			if !strings.Contains(line, "[--content-scope <content|comments|all>]") {
+				t.Fatalf("missing content scope: %s", line)
+			}
+			return
+		}
+	}
+	t.Fatal("app nodes synopsis missing")
 }
