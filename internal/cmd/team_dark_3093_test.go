@@ -314,9 +314,16 @@ func TestTeamDarkBusyExitsUnavailable3093(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	found := false // cli#3685: a pin that checks every matching line passes when no line matches
 	for _, line := range strings.Split(string(usage), "\n") {
-		if strings.HasPrefix(line, "hadron team dark ") && !strings.Contains(line, "the App key's arm) exits 7") {
-			t.Errorf("agentic-usage team dark line must give exit 7 for TEAM_READ_BUSY:\n%s", line)
+		if strings.HasPrefix(line, "hadron team dark ") {
+			found = true
+			if !strings.Contains(line, "the App key's arm) exits 7") {
+				t.Errorf("agentic-usage team dark line must give exit 7 for TEAM_READ_BUSY:\n%s", line)
+			}
 		}
+	}
+	if !found {
+		t.Error("agentic-usage has no `hadron team dark ` line: the exit-7 claim is unpinned")
 	}
 }
