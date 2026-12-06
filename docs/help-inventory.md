@@ -386,7 +386,7 @@ section between the markers.
 | `app delete` | rm |  | y | #1053 | 5cc797131c70 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `app get` |  |  | y | #1053 | 0c29ab41bfdd |  | unread |  |
 | `app install` |  |  | y | #1053 | ea48b05905c4 |  | unread |  |
-| `app join` |  |  | y | #1053 | d9ccb89d43be |  | unread |  |
+| `app join` |  |  | y | #1053 | 8e36fbd9a748 |  | unread |  |
 | `app key` |  |  | n | #1053 | 6c411a10b175 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app key create` |  |  | y | #1053 | 508872257ab9 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app key list` | ls |  | y | #1053 | 0dc49934f679 |  | unread |  |
