@@ -141,3 +141,25 @@ func TestAppNodesApprovalStateWithMinted3697(t *testing.T) {
 		})
 	}
 }
+
+func TestAppNodesApprovalStateWithContentScope3697(t *testing.T) {
+	for _, scope := range []string{"content", "comments", "all"} {
+		t.Run(scope, func(t *testing.T) {
+			srv, calls := captureGraphQL(t, map[string]string{"AppNodesPage": `{"data":{"appNodesPage":{"items":[],"total":0,"hasMore":false}}}`})
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs([]string{"app", "nodes", "acme.com:team", "--server", srv.URL, "--approval-state", "approved", "--content-scope", scope})
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			vars, ok := varsOf(t, calls, "AppNodesPage")
+			if !ok {
+				t.Fatal("no request")
+			}
+			filter, ok := vars["filter"].(map[string]any)
+			if !ok || filter["approvalState"] != "APPROVED" || filter["contentScope"] != strings.ToUpper(scope) {
+				t.Fatalf("combined filter: %#v", vars)
+			}
+		})
+	}
+}
