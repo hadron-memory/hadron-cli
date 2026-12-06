@@ -44,6 +44,10 @@ type healthRefusal struct {
 type healthReceipt struct {
 	Reports []healthReport  `json:"reports"`
 	Refused []healthRefusal `json:"refused"`
+	// InvalidReports are the registered workers' status rows that failed a
+	// per-row check and were not sent (cli#3694): worker ID plus a code, never
+	// the row's text. The server keeps that worker's previous report.
+	InvalidReports []healthRefusal `json:"invalidReports"`
 	// Renames is the title pass (cli#2017): one entry per tab renamed, or that
 	// a dry run would rename. Always a list.
 	Renames []healthRename `json:"renames"`
@@ -59,9 +63,38 @@ type healthReceipt struct {
 	Skips  []dupeSkip  `json:"skips"`
 }
 
+// The per-row codes of an invalid report (cli#3694).
+const (
+	healthInvalidStatus     = "INVALID_STATUS"
+	healthInvalidPrompt     = "INVALID_PROMPT"
+	healthInvalidReason     = "INVALID_REASON"
+	healthReasonMismatch    = "REASON_STATUS_MISMATCH"
+	healthInvalidCheckedAt  = "INVALID_CHECKED_AT"
+	healthInvalidLastTurnAt = "INVALID_LAST_TURN_AT"
+)
+
+// healthEnum reports whether v is one of the server's enum values. The closed
+// lists come from the generated schema enums, so the decoder accepts exactly
+// what setHostWorkerTerminals coerces (cli#3694: a literal list here lacked
+// no_screen and multiple_terminals). A value outside them would fail input
+// coercion for the whole server call, so such a row is never sent.
+func healthEnum[T ~string](all []T, v string) bool {
+	for _, a := range all {
+		if string(a) == v {
+			return true
+		}
+	}
+	return false
+}
+
 // Decode only the versioned wire contract. Detail, terminal text and unknown
 // fields are never retained in reports, error messages or the API payload.
-func decodeHealthStatus(raw []byte) ([]healthReport, error) {
+//
+// The batch is refused whole ("nothing written") only for malformed JSON, a
+// size over 8 MiB, a row with the wrong contract, a row without a worker name
+// or a worker named twice. Any other check fails one row: that row is returned
+// in invalid (worker plus a code) and the other rows still go ahead (cli#3694).
+func decodeHealthStatus(raw []byte) ([]healthReport, []healthRefusal, error) {
 	var wire []struct {
 		Contract   string  `json:"contract"`
 		Worker     string  `json:"worker"`
@@ -71,8 +104,8 @@ func decodeHealthStatus(raw []byte) ([]healthReport, error) {
 		LastTurnAt *string `json:"lastTurnAt"`
 		CheckedAt  string  `json:"checkedAt"`
 	}
-	bad := func() ([]healthReport, error) {
-		return nil, exitcode.Newf(exitcode.Error, "invalid terminal-status@1 report; nothing written")
+	bad := func() ([]healthReport, []healthRefusal, error) {
+		return nil, nil, exitcode.Newf(exitcode.Error, "invalid terminal-status@1 report; nothing written")
 	}
 	if len(raw) > 8<<20 {
 		return bad()
@@ -85,49 +118,52 @@ func decodeHealthStatus(raw []byte) ([]healthReport, error) {
 	if dec.Decode(&extra) != io.EOF {
 		return bad()
 	}
-	out := []healthReport{}
+	// Whole-batch checks first, over every row, so a duplicate worker refuses
+	// the batch even when one of its rows is also invalid.
 	seen := map[string]bool{}
 	for _, r := range wire {
 		if r.Contract != "terminal-status@1" {
-			return nil, exitcode.Newf(exitcode.Error, "unsupported terminal status contract; expected terminal-status@1; nothing written")
+			return nil, nil, exitcode.Newf(exitcode.Error, "unsupported terminal status contract; expected terminal-status@1; nothing written")
 		}
 		if strings.TrimSpace(r.Worker) == "" || seen[r.Worker] {
 			return bad()
 		}
 		seen[r.Worker] = true
-		switch r.Status {
-		case "busy", "idle", "locked", "dark":
-		default:
-			return bad()
+	}
+	out := []healthReport{}
+	invalid := []healthRefusal{}
+	for _, r := range wire {
+		code := ""
+		switch {
+		case !healthEnum(gen.AllWorkerTerminalState, r.Status):
+			code = healthInvalidStatus
+		case !healthEnum(gen.AllWorkerTerminalPrompt, r.Prompt):
+			code = healthInvalidPrompt
+		case r.Reason != nil && !healthEnum(gen.AllWorkerTerminalReason, *r.Reason):
+			code = healthInvalidReason
+		case (r.Status == string(gen.WorkerTerminalStateBusy) || r.Status == string(gen.WorkerTerminalStateIdle)) != (r.Reason == nil):
+			code = healthReasonMismatch
 		}
-		switch r.Prompt {
-		case "empty", "not_empty", "menu", "unknown":
-		default:
-			return bad()
-		}
-		if r.Reason != nil {
-			switch *r.Reason {
-			case "bare_shell", "guardrail_triggered", "menu_or_question", "model_at_capacity", "no_agent", "no_terminal", "no_turn_for_due_ticker", "rate_limited", "shed_staged_not_relaunched", "token_budget_exhausted", "unrecognized":
-			default:
-				return bad()
+		var checked time.Time
+		if code == "" {
+			var e error
+			if checked, e = time.Parse(time.RFC3339Nano, r.CheckedAt); e != nil {
+				code = healthInvalidCheckedAt
 			}
 		}
-		if (r.Status == "busy" || r.Status == "idle") != (r.Reason == nil) {
-			return bad()
-		}
-		checked, e := time.Parse(time.RFC3339Nano, r.CheckedAt)
-		if e != nil {
-			return bad()
-		}
-		if r.LastTurnAt != nil {
+		if code == "" && r.LastTurnAt != nil {
 			last, e := time.Parse(time.RFC3339Nano, *r.LastTurnAt)
 			if e != nil || last.After(checked) {
-				return bad()
+				code = healthInvalidLastTurnAt
 			}
+		}
+		if code != "" {
+			invalid = append(invalid, healthRefusal{Worker: r.Worker, Code: code})
+			continue
 		}
 		out = append(out, healthReport{Worker: r.Worker, Status: r.Status, Prompt: r.Prompt, Reason: r.Reason, LastTurnAt: r.LastTurnAt, CheckedAt: r.CheckedAt})
 	}
-	return out, nil
+	return out, invalid, nil
 }
 
 func newCmdTeamHealth(f *cmdutil.Factory) *cobra.Command {
@@ -173,9 +209,17 @@ ambiguous or missing registered worker report refuses the entire batch before
 writing (exit 1). A missing or non-live host registration is exit 8.
 A malformed registered worker is exit 1 even when the host registration is also not live: the sweep validates the registered workers before it checks whether the host registration is live.
 Status rows for workers not registered on this host are ignored.
+One registered worker's bad row does not refuse the batch: a row with an
+unknown status, prompt or reason, a reason that does not fit its status, or a
+bad checkedAt/lastTurnAt is not sent (the server keeps that worker's previous
+report) and is listed as invalid with a code; the other rows are still sent.
+The batch is refused whole, nothing written, only for malformed JSON, output
+over 8 MiB, a row with the wrong contract, a row without a worker or a worker
+named twice. Reasons are the server's closed list.
 
 Exit 0 after a successful write, including per-worker refusals (printed, not
-retried) and duplicate findings that could not be acted on (they become alerts);
+retried), invalid rows that were not sent (also exit 0 when every row was invalid
+and nothing was sent) and duplicate findings that could not be acted on (they become alerts);
 1 for a failed write or malformed status contract, 3 for a missing or
 rejected key, 7 when the server is unreachable, 8 for forbidden and 10 when the
 status command cannot reach Orca. The status read is allowed 5 seconds per
@@ -205,7 +249,9 @@ it would close, and --dry-run=false applies them; a team pause or an unfinished
 context reset means report only. Duplicate findings that could not be acted on
 become alerts and never fail the sweep.
 --json contains the sent reports (including refused items), per-worker
-refusals, dryRun, renames, and the fixes, alerts and skips of the duplicate
+refusals, invalidReports (worker ID and code of each row not sent: INVALID_STATUS,
+INVALID_PROMPT, INVALID_REASON, REASON_STATUS_MISMATCH, INVALID_CHECKED_AT,
+INVALID_LAST_TURN_AT), dryRun, renames, and the fixes, alerts and skips of the duplicate
 phase; never screen text. A report in this list is not a storage receipt.`,
 		Example: `  # look first: lists what it found and changes no terminal or process (the
   # status batch is still stored; --dry-run is the default)
@@ -289,11 +335,11 @@ phase; never screen text. A report in this list is not a storage receipt.`,
 				}
 				return exitcode.Newf(exitcode.Error, "terminal status command failed; nothing written")
 			}
-			rows, err := decodeHealthStatus(raw)
+			rows, invalid, err := decodeHealthStatus(raw)
 			if err != nil {
 				return err
 			}
-			dto := healthReceipt{Reports: []healthReport{}, Refused: []healthRefusal{}, Renames: []healthRename{}, DryRun: dryRun, Fixes: []dupeFix{}, Alerts: []dupeAlert{}, Skips: []dupeSkip{}}
+			dto := healthReceipt{Reports: []healthReport{}, Refused: []healthRefusal{}, InvalidReports: []healthRefusal{}, Renames: []healthRename{}, DryRun: dryRun, Fixes: []dupeFix{}, Alerts: []dupeAlert{}, Skips: []dupeSkip{}}
 			inputs := []*gen.WorkerTerminalReportInput{}
 			matched := map[string]bool{}
 			display := map[string]string{}
@@ -319,8 +365,20 @@ phase; never screen text. A report in this list is not a storage receipt.`,
 					inputs = append(inputs, in)
 				}
 			}
+			// A registered worker's invalid row is reported and not sent; the
+			// worker still counts as reported, so one odd row never refuses
+			// the batch (cli#3694). Invalid rows of unregistered workers are
+			// ignored, as their valid rows are.
+			invalidSeen := map[string]bool{}
+			for _, r := range invalid {
+				if id, ok := names[r.Worker]; ok {
+					display[id] = r.Worker
+					invalidSeen[id] = true
+					dto.InvalidReports = append(dto.InvalidReports, healthRefusal{Worker: id, Code: r.Code})
+				}
+			}
 			for _, id := range names {
-				if !matched[id] {
+				if !matched[id] && !invalidSeen[id] {
 					return exitcode.Newf(exitcode.Error, "terminal status did not report every registered worker; nothing written")
 				}
 			}
@@ -416,6 +474,11 @@ phase; never screen text. A report in this list is not a storage receipt.`,
 						suffix = " (refused: " + code + ")"
 					}
 					if _, e := fmt.Fprintf(w, "%s  %s  %s%s\n", output.SafeCell(display[r.Worker]), r.Status, reason, suffix); e != nil {
+						return e
+					}
+				}
+				for _, r := range dto.InvalidReports {
+					if _, e := fmt.Fprintf(w, "%s  invalid  %s\n", output.SafeCell(display[r.Worker]), r.Code); e != nil {
 						return e
 					}
 				}
