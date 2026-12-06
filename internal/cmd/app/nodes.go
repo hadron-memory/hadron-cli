@@ -38,7 +38,7 @@ func newCmdNodes(f *cmdutil.Factory) *cobra.Command {
 	var memoryClasses []string
 	var prefix, nodeType, objectType, createdBy, role, updatedAfter, updatedBefore string
 	var tags, nodeTypes []string
-	var runnable, includeDeleted bool
+	var runnable, includeDeleted, minted bool
 	cmd := &cobra.Command{
 		Use:   "nodes <app-ref> [--limit N] [--offset N]",
 		Short: "List one page of nodes across an App's readable memories",
@@ -61,11 +61,12 @@ while hasMore is true if access changed during the read; use the suggested
 page offset rather than counting displayed rows.
 
 Filters combine: --prefix, --type, --types, --object-type, repeated --tag, --runnable
-(or --runnable=false), --created-by, --role, --updated-after/--updated-before
-(RFC 3339, e.g. 2026-10-01T00:00:00Z), --approval-state, and --include-deleted.
---approval-state selects APPROVED, NOT_APPLICABLE, NOT_APPROVED or SUPERSEDED
-(case-insensitive); with it the server excludes comments regardless of scope.
-The App chooses the memories: --memory/-m and --memory-class are local usage errors (exit 2);
+(or --runnable=false), --minted (or --minted=false), --created-by, --role,
+--updated-after/--updated-before (RFC 3339, e.g. 2026-10-01T00:00:00Z),
+--approval-state, and --include-deleted. --approval-state selects APPROVED,
+NOT_APPLICABLE, NOT_APPROVED or SUPERSEDED (case-insensitive); with it the
+server excludes comments regardless of scope. The App chooses the memories:
+--memory/-m and --memory-class are local usage errors (exit 2);
 use node list for a memory-scoped read instead. --children-of and --where
 are also unsupported here: use app memories to choose a memory, then node list
 -m <memory> with the narrowing flag. No request is sent for these flags.
@@ -79,6 +80,9 @@ when both are supplied. Repeated --tag requires all supplied tags; --tag= sends
 a literal empty tag, not an absent filter. These four filter values are not trimmed.
 By contrast,
 empty --created-by/--role/date values are local usage errors (exit 2).
+--minted selects minted nodes; --minted=false selects unminted nodes, including
+nodes in encrypted memories. Either value excludes comments. Omit it for no
+mint filter. The server filters before paging.
 
 Deleted nodes still require the server's recovery permission. A missing or
 unreadable App keeps the server's not-found response (exit 4); a permission
@@ -171,6 +175,10 @@ refusal is exit 8.`,
 				filter.IsRunnable = &runnable
 				set = true
 			}
+			if cmd.Flags().Changed("minted") {
+				filter.Minted = &minted
+				set = true
+			}
 			if cmd.Flags().Changed("include-deleted") {
 				filter.IncludeDeleted = &includeDeleted
 				set = true
@@ -236,6 +244,7 @@ refusal is exit 8.`,
 	cmd.Flags().StringVar(&objectType, "object-type", "", "only this record collection (e.g. competitor)")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, "require all supplied tags (repeatable; empty value is literal)")
 	cmd.Flags().BoolVar(&runnable, "runnable", false, "only runnable nodes, or --runnable=false for explicitly non-runnable nodes")
+	cmd.Flags().BoolVar(&minted, "minted", false, "only minted nodes, or --minted=false for unminted nodes")
 	cmd.Flags().StringVar(&createdBy, "created-by", "", "only nodes created by this user ID")
 	cmd.Flags().StringVar(&role, "role", "", "only this role family (spec includes spec.*)")
 	cmd.Flags().StringVar(&updatedAfter, "updated-after", "", "only nodes updated after this RFC 3339 time")

@@ -386,7 +386,7 @@ section between the markers.
 | `app delete` | rm |  | y | #1053 | 5cc797131c70 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `app get` |  |  | y | #1053 | 0c29ab41bfdd |  | unread |  |
 | `app install` |  |  | y | #1053 | ea48b05905c4 |  | unread |  |
-| `app join` |  |  | y | #1053 | d9ccb89d43be |  | unread |  |
+| `app join` |  |  | y | #1053 | 8e36fbd9a748 |  | unread |  |
 | `app key` |  |  | n | #1053 | 6c411a10b175 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app key create` |  |  | y | #1053 | 508872257ab9 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app key list` | ls |  | y | #1053 | 0dc49934f679 |  | unread |  |
@@ -408,7 +408,7 @@ section between the markers.
 | `app model-group clear` |  |  | y | #1053 | 406c4a097acc | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `app model-group list` | ls |  | y | #1053 | 9aabafbce112 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6983013462) |
 | `app model-group set` |  |  | y | #1053 | f19f27b72a0f | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
-| `app nodes` |  |  | y | #1053 | c309e7d570db |  | unread |  |
+| `app nodes` |  |  | y | #1053 | 42fad79179aa |  | unread |  |
 | `app properties` |  |  | n | #1053 | a298eb54ed61 |  | unread |  |
 | `app properties clear` |  |  | y | #1053 | dbbac044f9a2 |  | unread |  |
 | `app properties get` |  |  | y | #1053 | 8da394b352a5 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
@@ -527,7 +527,7 @@ section between the markers.
 | `team chat read` | pull |  | y | #1054 | 7e78a3c9b9df |  | unread |  |
 | `team chat search` |  |  | y | #1054 | 761bf8adfcb1 |  | unread |  |
 | `team composition` |  |  | n | #1054 | 56db72727109 | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7005203564) |
-| `team dark` |  |  | y | #1054 | e1d74aa124e9 |  | unread |  |
+| `team dark` |  |  | y | #1054 | 5dd8bdfaa067 |  | unread |  |
 | `team delivery-settings` |  |  | n | #1054 | ded88a9bb77f |  | unread |  |
 | `team delivery-settings get` |  |  | n | #1054 | d390f927ea9b |  | unread |  |
 | `team delivery-settings set` |  |  | y | #1054 | f3f02ce8ed7c |  | unread |  |

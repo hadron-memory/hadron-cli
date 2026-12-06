@@ -153,3 +153,37 @@ func TestAppJoinWithoutCheckNeverReadsSelfJoin3684(t *testing.T) {
 		t.Fatalf("JoinApp=%d GetAppSelfJoin=%d", count("JoinApp"), count("GetAppSelfJoin"))
 	}
 }
+
+// #3691: the empty-ref refusal names every accepted spelling, a plain join of
+// an empty ref is refused locally (usage, exit 2, no request), and the Long
+// help wraps like its neighbours.
+func TestAppJoinEmptyRefMessageNamesOrgSlug3691(t *testing.T) {
+	_, _, _, err := cb1913Run(t, map[string]string{}, "app", "join", "", "--check")
+	if err == nil || !strings.Contains(err.Error(), "org:slug") {
+		t.Fatalf("message must name org:slug, got %v", err)
+	}
+}
+
+func TestAppJoinPlainRefusesEmptyRef3691(t *testing.T) {
+	resp := map[string]string{"JoinApp": `{"data":{"joinApp":{"appMember":{"appId":"app1","role":"member","createdAt":"2026-12-05T00:00:00Z","isOrgExternal":false,"user":{"id":"u1","handle":"me","urn":"hrn:user:acme.com:me"}}}}}`}
+	_, captured, count, err := cb1913Run(t, resp, "app", "join", "")
+	if err == nil || exitCodeFor(err) != 2 {
+		t.Fatalf("want usage exit 2, got %v", err)
+	}
+	if count("JoinApp") != 0 || len(captured) != 0 {
+		t.Fatalf("a request was sent: %v", captured)
+	}
+}
+
+func TestAppJoinHelpWrapsUninstalledLine3691(t *testing.T) {
+	out, err := mgRun(t, "http://127.0.0.1:1", "app", "join", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	long, _, _ := strings.Cut(out, "\nUsage:")
+	for _, line := range strings.Split(long, "\n") {
+		if len(line) > 90 {
+			t.Errorf("help line is %d wide, want it wrapped like its neighbours: %q", len(line), line)
+		}
+	}
+}
