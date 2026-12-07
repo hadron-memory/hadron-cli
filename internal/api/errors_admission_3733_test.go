@@ -71,8 +71,11 @@ func TestAdmissionRefusalsHaveTheirOwnSentence3733(t *testing.T) {
 				t.Fatalf("fixture lost its code: %q", got)
 			}
 			var coded interface{ ServerCode() string }
-			if !errors.As(mapped, &coded) || coded.ServerCode() != c.code {
-				t.Errorf("serverCode must stay %s on the mapped error: %v", c.code, mapped)
+			// MapError, not MapErrorKeepingCode: most commands call it, and the
+			// code must ride on the error itself for --json serverCode.
+			plain := MapError(raw)
+			if !errors.As(plain, &coded) || coded.ServerCode() != c.code {
+				t.Errorf("serverCode must stay %s on the mapped error: %v", c.code, plain)
 			}
 		})
 	}
@@ -97,14 +100,19 @@ func TestAdmissionMappingLeavesOtherRefusalsAlone3733(t *testing.T) {
 	if syn.Error() != "Syntax Error: Expected Name, found <EOF>." || exitcode.FromError(syn) != exitcode.Error {
 		t.Errorf("a plain syntax error must keep today's output and exit 1: %q exit %d", syn, exitcode.FromError(syn))
 	}
+	// The exit is whatever it is on main: the `_TOO_LARGE` suffix rule gives
+	// bytes 2 at any status; this change adds no mapping on a 5xx.
 	for _, status := range []int{500, 502} {
-		for _, body := range []string{queryBytesBody, depthBody, tokenCapBody} {
-			mapped := MapError(realClientError(t, status, body))
+		for _, c := range []struct {
+			body string
+			exit int
+		}{{queryBytesBody, exitcode.Usage}, {depthBody, exitcode.Error}, {tokenCapBody, exitcode.Error}} {
+			mapped := MapError(realClientError(t, status, c.body))
 			if strings.Contains(mapped.Error(), "refused this request") {
 				t.Errorf("%d: a 5xx is a server failure, not a refusal: %v", status, mapped)
 			}
-			if got := exitcode.FromError(mapped); got != exitcode.Error {
-				t.Errorf("%d: exit = %d, want %d", status, got, exitcode.Error)
+			if got := exitcode.FromError(mapped); got != c.exit {
+				t.Errorf("%d: exit = %d, want %d (unchanged from main)", status, got, c.exit)
 			}
 		}
 	}
