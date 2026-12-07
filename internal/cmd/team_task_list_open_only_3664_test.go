@@ -25,6 +25,7 @@ type openOnlyApp3664 struct {
 	// task asked for (a misbehaving server); ancestorError serves a GraphQL error.
 	answerWith    *task1044
 	ancestorError bool
+	textError     bool   // the text read answers a validation error
 	answerAppID   string // the ancestor read answers the right id from another App
 	mu            sync.Mutex
 	calls         []attnCall
@@ -76,6 +77,10 @@ func (a *openOnlyApp3664) run(t *testing.T, argv ...string) (string, error) {
 		a.mu.Unlock()
 		switch body.OperationName {
 		case "AgentTaskList", "AgentTaskListText":
+			if a.textError && body.OperationName == "AgentTaskListText" {
+				_, _ = w.Write([]byte(gqlErrorJSON("BAD_USER_INPUT")))
+				return
+			}
 			want := map[string]bool{}
 			if list, ok := body.Variables["status"].([]any); ok {
 				for _, s := range list {
@@ -251,13 +256,28 @@ func TestTeamListDisjointStatusAndStaleReadsNothing3664(t *testing.T) {
 	if n := app.count("AgentTaskList", nil) + app.count("AgentTaskListText", nil); n != 0 {
 		t.Errorf("an empty selection is not 'no filter': %d task read(s) paged the history", n)
 	}
-	// With --text the server still validates the text, from one row's read.
+	// With --text the server still validates the text: exactly one one-row,
+	// status-filtered text read, no ordinary list, no ancestor read.
 	app = &openOnlyApp3664{tasks: history3664()}
 	if _, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "FINISHED", "--stale-over", "1s", "--text", "x", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if n := app.count("AgentTaskListText", func(c attnCall) bool { return fmt.Sprint(c.Vars["limit"]) != "1" }); n != 0 {
-		t.Errorf("the text read of an empty selection is a one-row validation, not a walk: %d wider reads", n)
+	if n := app.count("AgentTaskListText", func(c attnCall) bool {
+		st, _ := c.Vars["status"].([]any)
+		return fmt.Sprint(c.Vars["limit"]) == "1" && len(st) > 0 && c.Vars["text"] == "x"
+	}); n != 1 {
+		t.Errorf("want exactly one one-row, status-filtered text read, got %d", n)
+	}
+	if n := app.count("AgentTaskListText", nil); n != 1 {
+		t.Errorf("%d text reads, want 1", n)
+	}
+	if n := app.count("AgentTaskList", nil) + app.count("AgentTaskByRef", nil); n != 0 {
+		t.Errorf("%d list/ancestor reads for an empty selection", n)
+	}
+	// The server's validation error still fails the command.
+	app = &openOnlyApp3664{tasks: history3664(), textError: true}
+	if _, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "FINISHED", "--stale-over", "1s", "--text", "x", "--json"); err == nil {
+		t.Error("a server text-validation error must fail the empty-selection view too")
 	}
 }
 

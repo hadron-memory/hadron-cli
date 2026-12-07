@@ -338,8 +338,9 @@ func listTeamTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, b *b
 		var err error
 		if emptySelection {
 			// No task can match, so no history is paged; one row's worth of the
-			// text read still lets the server validate the text.
-			_, _, err = taskListPage(ctx, client, scope.Ref, taskListQuery{limit: 1, text: q.text})
+			// text read, status-filtered like every read here, still lets the
+			// server validate the text.
+			_, _, err = taskListPage(ctx, client, scope.Ref, taskListQuery{limit: 1, text: q.text, status: []gen.AgentTaskStatus{gen.AgentTaskStatus("PENDING")}})
 		} else {
 			filtered, err = readAllTasks(ctx, f, scope.Ref, q.text, readStatus)
 		}
