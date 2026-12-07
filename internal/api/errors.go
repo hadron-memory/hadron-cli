@@ -1041,16 +1041,26 @@ func isSchemaSkew(err error) bool {
 	return !FromNon200Envelope(err) && validationShaped(err) && !isSelectionLimitRefusal(err)
 }
 
-// tokenCapPrefix and tokenCapSuffix are graphql-js's maxTokens message
-// fragments (Apollo parseOptions.maxTokens, hadron-server GRAPHQL_MAX_TOKENS),
-// pinned verbatim in errors_admission_3733_test.go. The token cap has no code of
-// its own, only GRAPHQL_PARSE_FAILED like any syntax error, so the text tells it
-// apart; a graphql-js rewording sends that leg back to the server's own message
-// (exit 1).
-const (
-	tokenCapPrefix = "Document contains more than"
-	tokenCapSuffix = "tokens"
-)
+// tokenCapPrefixes and tokenCapSuffix are graphql-js's maxTokens message
+// fragments (Apollo parseOptions.maxTokens, hadron-server GRAPHQL_MAX_TOKENS).
+// graphql-js 16.13.1 spells it "more that N tokens" (a typo in its parser),
+// found by QA against a real server; "more than" is accepted too, so an
+// upstream typo fix does not break the match. The token cap has no code of its
+// own, only GRAPHQL_PARSE_FAILED like any syntax error, so the text tells it
+// apart; any other rewording sends that leg back to the server's own message
+// (exit 1). The pins hold the spelling copied from the real server.
+var tokenCapPrefixes = []string{"Document contains more that ", "Document contains more than "}
+
+const tokenCapSuffix = "tokens"
+
+func isTokenCapMessage(msg string) bool {
+	for _, p := range tokenCapPrefixes {
+		if i := strings.Index(msg, p); i >= 0 && strings.Contains(msg[i+len(p):], tokenCapSuffix) {
+			return true
+		}
+	}
+	return false
+}
 
 // admissionRefusal recognises the query-bytes (QUERY_TOO_LARGE), depth/cost
 // (QUERY_TOO_COMPLEX) and token-cap (GRAPHQL_PARSE_FAILED + text) refusals on a
@@ -1089,8 +1099,7 @@ func admissionRefusal(err error) (msg, code string, ok bool) {
 			msg = "the server refused this request as too complex (" + what + ")" + tail +
 				". Split it into smaller requests; if a `hadron` command sent it, report the command."
 		case "GRAPHQL_PARSE_FAILED":
-			i := strings.Index(e.Message, tokenCapPrefix)
-			if i < 0 || !strings.Contains(e.Message[i:], tokenCapSuffix) {
+			if !isTokenCapMessage(e.Message) {
 				continue
 			}
 			msg = "the server refused this request as too long (its token limit, GRAPHQL_PARSE_FAILED)" + tail +

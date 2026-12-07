@@ -12,19 +12,25 @@ import (
 // and cost, the token cap) get their own sentence and exit 2, beside #3732's
 // selection cap. Each is a request-size refusal, never version skew.
 
-// tokenCapMessage is graphql-js's maxTokens text (Apollo parseOptions.maxTokens,
-// hadron-server GRAPHQL_MAX_TOKENS), pinned verbatim: a graphql-js upgrade that
-// rewords it must fail here. Accepted risk (stated in the PR): such an upgrade
-// sends the token-cap leg back to the server's own message at exit 1, because
-// the leg is told apart from a syntax error by this text alone.
-const tokenCapMessage = "Syntax Error: Document contains more than 1000 tokens. Parsing aborted."
+// tokenCapMessage is the text a real server (hadron-server e25f9e2f, graphql-js
+// 16.13.1, GRAPHQL_MAX_TOKENS=10) returned to QA, typo included ("more that").
+// tokenCapMessageFixed is the same text with the typo corrected, kept so an
+// upstream fix still matches. Both are Go constants copied from observed
+// output: this test documents what the CLI matches, it cannot detect upstream
+// drift (it never runs graphql-js). A different reword sends the token-cap leg
+// back to the server's own message at exit 1, the accepted risk stated in the PR.
+const (
+	tokenCapMessage      = "Syntax Error: Document contains more that 10 tokens. Parsing aborted."
+	tokenCapMessageFixed = "Syntax Error: Document contains more than 10 tokens. Parsing aborted."
+)
 
 const (
-	queryBytesBody = `{"errors":[{"message":"Query is too large.","extensions":{"code":"QUERY_TOO_LARGE","limit":"bytes","max":100000}}]}`
-	depthBody      = `{"errors":[{"message":"Query is too complex.","extensions":{"code":"QUERY_TOO_COMPLEX","limit":"depth","max":12}}]}`
-	costBody       = `{"errors":[{"message":"Query is too complex.","extensions":{"code":"QUERY_TOO_COMPLEX","limit":"cost","max":5000}}]}`
-	tokenCapBody   = `{"errors":[{"message":"Syntax Error: Document contains more than 1000 tokens. Parsing aborted.","extensions":{"code":"GRAPHQL_PARSE_FAILED"}}]}`
-	syntaxBody     = `{"errors":[{"message":"Syntax Error: Expected Name, found <EOF>.","extensions":{"code":"GRAPHQL_PARSE_FAILED"}}]}`
+	queryBytesBody    = `{"errors":[{"message":"Query is too large.","extensions":{"code":"QUERY_TOO_LARGE","limit":"bytes","max":100000}}]}`
+	depthBody         = `{"errors":[{"message":"Query is too complex.","extensions":{"code":"QUERY_TOO_COMPLEX","limit":"depth","max":12}}]}`
+	costBody          = `{"errors":[{"message":"Query is too complex.","extensions":{"code":"QUERY_TOO_COMPLEX","limit":"cost","max":5000}}]}`
+	tokenCapBody      = `{"errors":[{"message":"` + tokenCapMessage + `","extensions":{"code":"GRAPHQL_PARSE_FAILED"}}]}`
+	tokenCapFixedBody = `{"errors":[{"message":"` + tokenCapMessageFixed + `","extensions":{"code":"GRAPHQL_PARSE_FAILED"}}]}`
+	syntaxBody        = `{"errors":[{"message":"Syntax Error: Expected Name, found <EOF>.","extensions":{"code":"GRAPHQL_PARSE_FAILED"}}]}`
 )
 
 func TestAdmissionRefusalsHaveTheirOwnSentence3733(t *testing.T) {
@@ -44,9 +50,11 @@ func TestAdmissionRefusalsHaveTheirOwnSentence3733(t *testing.T) {
 		{"cost", 400, costBody, "QUERY_TOO_COMPLEX", []string{
 			"the server refused this request as too complex", "its cost limit, max 5000", "QUERY_TOO_COMPLEX",
 			"Split it"}},
-		{"token cap", 400, tokenCapBody, "GRAPHQL_PARSE_FAILED", []string{
+		{"token cap (graphql-js spelling)", 400, tokenCapBody, "GRAPHQL_PARSE_FAILED", []string{
 			"the server refused this request as too long", "its token limit", "GRAPHQL_PARSE_FAILED",
 			"not a CLI/server version mismatch or a syntax error", "report the command", "(server said: " + tokenCapMessage + ")"}},
+		{"token cap (typo corrected upstream)", 400, tokenCapFixedBody, "GRAPHQL_PARSE_FAILED", []string{
+			"the server refused this request as too long", "its token limit", "(server said: " + tokenCapMessageFixed + ")"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
