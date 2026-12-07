@@ -213,7 +213,7 @@ cursor — it is known not to make progress.`,
 				}
 				dto.Scope, dto.Coordinator, dto.CoordinatorSource = "team", &coordinator, source
 			}
-			tasks, err := readAllTasks(ctx, f, scope.Ref, nil)
+			tasks, err := readAllTasks(ctx, f, scope.Ref, nil, nil)
 			if err != nil {
 				return err
 			}

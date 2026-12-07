@@ -1305,3 +1305,13 @@ mutation TeamStallScheduleSetRelaunch($appRef: ID!, $input: AgentTaskStallSchedu
 }
 
 query AgentTaskFinishWithChildProbe { agentTask(ref: "unused") @skip(if: true) { finishWithChild } }
+
+# cli#3664: `team task list --team` with a status selection reads the matching
+# tasks, then each ancestor it has not seen, one at a time — the ancestry join
+# needs the parents, not the App's whole history. One task by ref, plain AgentTaskFields: no
+# clones or end conditions, so any server that serves the list serves this.
+query AgentTaskByRef($ref: ID!) {
+  agentTask(ref: $ref) {
+    ...AgentTaskFields
+  }
+}
