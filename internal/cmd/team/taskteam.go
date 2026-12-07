@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Khan/genqlient/graphql"
 	"github.com/spf13/cobra"
 
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
@@ -168,7 +169,9 @@ func resolveTeam(workers []rosterWorker, coordinatorRef string) (taskPartyDTO, [
 // served (cor:api:120:04), not by the page size, so a short page with hasMore
 // skips nothing; a page that adds no new task is a server ignoring the offset:
 // refused, never silently repeated.
-func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *string) ([]taskDTO, error) {
+//
+// status, when set, is the server's status filter (cli#3664).
+func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *string, status []gen.AgentTaskStatus) ([]taskDTO, error) {
 	client, err := f.GraphQLClient()
 	if err != nil {
 		return nil, err
@@ -181,7 +184,7 @@ func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *
 		if page >= teamTaskPageLimit {
 			return nil, exitcode.Newf(exitcode.Error, "the App's task read did not end after %d pages of %d; nothing shown", page, limit)
 		}
-		rows, info, err := taskListPage(ctx, client, appRef, taskListQuery{limit: limit, offset: offset, text: text})
+		rows, info, err := taskListPage(ctx, client, appRef, taskListQuery{limit: limit, offset: offset, text: text, status: status})
 		if err != nil {
 			return nil, err
 		}
@@ -205,6 +208,63 @@ func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *
 		}
 		offset += info.Served
 	}
+}
+
+// readAncestors completes tasks with every ancestor it does not already hold,
+// one agentTask(ref:) per unseen parent, walking up until each chain reaches
+// a task already read or a root (cli#3664). The team join needs the parents of
+// the rows it shows, not the App's history: the descendant walk from a matched
+// ancestor reads the same chain, however many finished tasks sit between. An
+// ancestor the server will not serve is refused: dropping it would silently
+// lose the "descendant of a team task" rows below it.
+func readAncestors(ctx context.Context, client graphql.Client, tasks []taskDTO) ([]taskDTO, error) {
+	seen := map[string]bool{}
+	for _, t := range tasks {
+		seen[t.ID] = true
+	}
+	for i := 0; i < len(tasks); i++ {
+		t := tasks[i]
+		if t.ParentTaskID == nil || seen[*t.ParentTaskID] {
+			continue
+		}
+		resp, err := gen.AgentTaskAncestor(ctx, client, *t.ParentTaskID)
+		if err != nil {
+			return nil, mapTaskError(err)
+		}
+		if resp.AgentTask == nil {
+			return nil, exitcode.Newf(exitcode.Error, "the ancestor %s of task %s could not be read; nothing shown (the team view cannot say whether the task descends from a team task)", *t.ParentTaskID, t.ID)
+		}
+		parent, err := taskDTOFrom(resp.AgentTask.AgentTaskFields)
+		if err != nil {
+			return nil, err
+		}
+		seen[parent.ID] = true
+		tasks = append(tasks, parent)
+	}
+	return tasks, nil
+}
+
+// teamReadStatuses is the status filter the team view can push to the server:
+// the statuses it shows, narrowed to the open ones under --stale-over (which
+// shows open tasks only). Empty means the view shows every status, so the
+// whole App must be read.
+func teamReadStatuses(q teamTaskQuery) []gen.AgentTaskStatus {
+	open := map[string]bool{"PENDING": true, "STARTED": true}
+	picked := []string{}
+	for _, s := range []string{"PENDING", "BACKLOG", "STARTED", "FINISHED", "CANCELLED"} {
+		switch {
+		case len(q.status) > 0 && !q.status[s]:
+		case q.staleOver > 0 && !open[s]:
+		case len(q.status) == 0 && q.staleOver <= 0:
+		default:
+			picked = append(picked, s)
+		}
+	}
+	out := make([]gen.AgentTaskStatus, 0, len(picked))
+	for _, s := range picked {
+		out = append(out, gen.AgentTaskStatus(s))
+	}
+	return out
 }
 
 // taskAge is the task record's idle time: from updatedAt, else startedAt,
@@ -260,9 +320,13 @@ func listTeamTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, b *b
 	// Keep the ancestry read unfiltered. Ask the server for matching IDs in a
 	// separate paged read before scanning ancestry, so invalid text fails fast.
 	// Intersect only after the full descendant join.
+	// With a status selection the server filters the read (cli#3664) and only
+	// the ancestors of the rows read are fetched afterwards; with none, every
+	// task is a row and the whole App is read as before.
+	readStatus := teamReadStatuses(q)
 	var textMatches map[string]bool
 	if q.text != nil {
-		filtered, err := readAllTasks(ctx, f, scope.Ref, q.text)
+		filtered, err := readAllTasks(ctx, f, scope.Ref, q.text, readStatus)
 		if err != nil {
 			return err
 		}
@@ -271,9 +335,14 @@ func listTeamTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, b *b
 			textMatches[task.ID] = true
 		}
 	}
-	all, err := readAllTasks(ctx, f, scope.Ref, nil)
+	all, err := readAllTasks(ctx, f, scope.Ref, nil, readStatus)
 	if err != nil {
 		return err
+	}
+	if len(readStatus) > 0 {
+		if all, err = readAncestors(ctx, client, all); err != nil {
+			return err
+		}
 	}
 	alarms, alarmStop, err := openAlarmsByTask(ctx, client, f.IOStreams.ErrOut, roster.TeamRoster.AppId)
 	if err != nil {
