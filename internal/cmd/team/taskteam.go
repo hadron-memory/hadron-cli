@@ -217,7 +217,7 @@ func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *
 // ancestor reads the same chain, however many finished tasks sit between. An
 // ancestor the server will not serve is refused: dropping it would silently
 // lose the "descendant of a team task" rows below it.
-func readAncestors(ctx context.Context, client graphql.Client, tasks []taskDTO) ([]taskDTO, error) {
+func readAncestors(ctx context.Context, client graphql.Client, appID string, tasks []taskDTO) ([]taskDTO, error) {
 	seen := map[string]bool{}
 	for _, t := range tasks {
 		seen[t.ID] = true
@@ -227,7 +227,7 @@ func readAncestors(ctx context.Context, client graphql.Client, tasks []taskDTO) 
 		if t.ParentTaskID == nil || seen[*t.ParentTaskID] {
 			continue
 		}
-		resp, err := gen.AgentTaskAncestor(ctx, client, *t.ParentTaskID)
+		resp, err := gen.AgentTaskByRef(ctx, client, *t.ParentTaskID)
 		if err != nil {
 			return nil, mapTaskError(err)
 		}
@@ -238,6 +238,11 @@ func readAncestors(ctx context.Context, client graphql.Client, tasks []taskDTO) 
 		if err != nil {
 			return nil, err
 		}
+		// The answer must be the task asked for, in the App being listed: an
+		// unrelated row would cut the real chain or add a foreign team match.
+		if parent.ID != *t.ParentTaskID || parent.AppID != appID {
+			return nil, exitcode.Newf(exitcode.Error, "the ancestor %s of task %s was answered with a different task or App; nothing shown", *t.ParentTaskID, t.ID)
+		}
 		seen[parent.ID] = true
 		tasks = append(tasks, parent)
 	}
@@ -246,9 +251,11 @@ func readAncestors(ctx context.Context, client graphql.Client, tasks []taskDTO) 
 
 // teamReadStatuses is the status filter the team view can push to the server:
 // the statuses it shows, narrowed to the open ones under --stale-over (which
-// shows open tasks only). Empty means the view shows every status, so the
-// whole App must be read.
-func teamReadStatuses(q teamTaskQuery) []gen.AgentTaskStatus {
+// shows open tasks only). narrowed says whether the view selects statuses at
+// all: with it false the view shows every status and the whole App must be
+// read; with it true and no statuses (--status FINISHED --stale-over: nothing
+// can match) there is nothing to read, which is not the same as no filter.
+func teamReadStatuses(q teamTaskQuery) (statuses []gen.AgentTaskStatus, narrowed bool) {
 	open := map[string]bool{"PENDING": true, "STARTED": true}
 	picked := []string{}
 	for _, s := range []string{"PENDING", "BACKLOG", "STARTED", "FINISHED", "CANCELLED"} {
@@ -264,7 +271,7 @@ func teamReadStatuses(q teamTaskQuery) []gen.AgentTaskStatus {
 	for _, s := range picked {
 		out = append(out, gen.AgentTaskStatus(s))
 	}
-	return out
+	return out, len(q.status) > 0 || q.staleOver > 0
 }
 
 // taskAge is the task record's idle time: from updatedAt, else startedAt,
@@ -323,10 +330,19 @@ func listTeamTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, b *b
 	// With a status selection the server filters the read (cli#3664) and only
 	// the ancestors of the rows read are fetched afterwards; with none, every
 	// task is a row and the whole App is read as before.
-	readStatus := teamReadStatuses(q)
+	readStatus, narrowed := teamReadStatuses(q)
+	emptySelection := narrowed && len(readStatus) == 0
 	var textMatches map[string]bool
 	if q.text != nil {
-		filtered, err := readAllTasks(ctx, f, scope.Ref, q.text, readStatus)
+		var filtered []taskDTO
+		var err error
+		if emptySelection {
+			// No task can match, so no history is paged; one row's worth of the
+			// text read still lets the server validate the text.
+			_, _, err = taskListPage(ctx, client, scope.Ref, taskListQuery{limit: 1, text: q.text})
+		} else {
+			filtered, err = readAllTasks(ctx, f, scope.Ref, q.text, readStatus)
+		}
 		if err != nil {
 			return err
 		}
@@ -335,12 +351,15 @@ func listTeamTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, b *b
 			textMatches[task.ID] = true
 		}
 	}
-	all, err := readAllTasks(ctx, f, scope.Ref, nil, readStatus)
-	if err != nil {
-		return err
+	all := []taskDTO{}
+	if !emptySelection {
+		all, err = readAllTasks(ctx, f, scope.Ref, nil, readStatus)
+		if err != nil {
+			return err
+		}
 	}
 	if len(readStatus) > 0 {
-		if all, err = readAncestors(ctx, client, all); err != nil {
+		if all, err = readAncestors(ctx, client, roster.TeamRoster.AppId, all); err != nil {
 			return err
 		}
 	}
