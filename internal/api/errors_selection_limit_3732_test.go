@@ -83,3 +83,18 @@ func TestSelectionLimitQuotesItsOwnMessage3732(t *testing.T) {
 		t.Errorf("must not quote an unrelated error: %v", text)
 	}
 }
+
+// QA F1: the --json envelope reads serverCode off the error MapError returns,
+// and most commands call MapError, not MapErrorKeepingCode. The code must be
+// on the plain MapError result, and survive a wrapper that re-maps an
+// exitcode error (the task-command mapper).
+func TestSelectionLimitKeepsServerCodeFromPlainMapError3732(t *testing.T) {
+	mapped := MapError(realClientError(t, 400, selectionLimitBody))
+	var coded interface{ ServerCode() string }
+	if !errors.As(mapped, &coded) || coded.ServerCode() != "GRAPHQL_VALIDATION_FAILED" {
+		t.Fatalf("plain MapError must carry serverCode GRAPHQL_VALIDATION_FAILED: %v", mapped)
+	}
+	if got := exitcode.FromError(mapped); got != exitcode.Usage {
+		t.Errorf("exit = %d, want %d", got, exitcode.Usage)
+	}
+}
