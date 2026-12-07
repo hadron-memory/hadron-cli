@@ -31,7 +31,7 @@ import (
 // the adapter drops stays zero on the output while its source value is
 // pinned, and a field the fixture forgot to set fails the pin instead of
 // silently passing.
-const nodeJSON1512 = `{"id":"id-1512","urn":"hrn:node:o:m:loc:1512","actionUrn":"hrn:action:o:a:reg","portalUrl":"https://p.example/app/u/x","memoryId":"mem-1512","loc":"loc:1512","name":"Name 1512","alias":"alias-1512","nodeType":"info","role":"spec.rule","objectType":"competitor","isRunnable":true,"description":"desc 1512","abstract":"abs 1512","abstractOriginHash":"a1b2c3d4","tags":["t1","t2"],"seq":7,"data":{"d":1512},"properties":{"p":1512},"content":"content 1512","createdAt":"2026-11-18T00:00:00Z","updatedAt":"2026-11-18T01:00:00Z"}`
+const nodeJSON1512 = `{"id":"id-1512","urn":"hrn:node:o:m:loc:1512","eventCodeUrn":"hrn:eventcode:o:a:reg","portalUrl":"https://p.example/app/u/x","memoryId":"mem-1512","loc":"loc:1512","name":"Name 1512","alias":"alias-1512","nodeType":"info","role":"spec.rule","objectType":"competitor","isRunnable":true,"description":"desc 1512","abstract":"abs 1512","abstractOriginHash":"a1b2c3d4","tags":["t1","t2"],"seq":7,"data":{"d":1512},"properties":{"p":1512},"content":"content 1512","createdAt":"2026-11-18T00:00:00Z","updatedAt":"2026-11-18T01:00:00Z"}`
 
 func TestNodeBatchContentProjectsEveryGeneratedField1512(t *testing.T) {
 	body := `{"nodeBatch":{"truncated":true,"omitted":["o-1512"],"unavailable":["u-1512"],"nodes":[` + nodeJSON1512 + `]}}`

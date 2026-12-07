@@ -60517,8 +60517,24 @@ type GetNodeNode struct {
 	Id string `json:"id"`
 	// Fully-qualified node URN (hrn:node:<root>:<memory>:<loc>), composed server-side from the node's memory URN + loc (#481). Carried by every Node-returning surface (findNodes, node, appNodes, nodeBatch, mutation returns).
 	Urn string `json:"urn"`
-	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling, never the retired hrn:action one) so installed clients that still select it keep working (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
-	ActionUrn *string `json:"actionUrn"`
+	// #2610 / #3669 — this node's event code URN (hrn:eventcode:<root>:<agent-slug>:<code>,
+	// the event code register address) when it is a register:<code> entry in an Agent's
+	// system memory; null for every other node (a register: loc in a non-Agent
+	// memory names no entry). Computed on read from the holding Agent's own URN —
+	// never stored — and a second address beside urn: the node URN keeps
+	// resolving. An unemittable stored code atom (charset/length) also reads as
+	// null; the stored loc needs repair.
+	//
+	// Two deliberate asymmetries with resolveUrn's eventcode arm (PR #2711 §10
+	// review): (1) this field computes for ANY caller who can read the node —
+	// including an App participant of an install — while the arm resolves only
+	// under the agent arm's gate, so such a caller can SEE an address that does
+	// not resolve FOR them (it resolves for the Agent's own tenant); the field
+	// leaks nothing the node read didn't already grant. (2) After an Agent
+	// rename this field shows the CURRENT slug (computed from the live Agent's
+	// urn) while the urn field still shows the stored node URN until alias
+	// healing catches up — the computed address is the fresher one on purpose.
+	EventCodeUrn *string `json:"eventCodeUrn"`
 	// #881 — the portal URL that opens this node, built server-side so no client
 	// ever has to construct one (constructing means guessing which URN spelling
 	// the /app/u/<urn> route resolves, and the legacy '::' forms in circulation
@@ -60608,8 +60624,8 @@ func (v *GetNodeNode) GetId() string { return v.Id }
 // GetUrn returns GetNodeNode.Urn, and is useful for accessing the field via an interface.
 func (v *GetNodeNode) GetUrn() string { return v.Urn }
 
-// GetActionUrn returns GetNodeNode.ActionUrn, and is useful for accessing the field via an interface.
-func (v *GetNodeNode) GetActionUrn() *string { return v.ActionUrn }
+// GetEventCodeUrn returns GetNodeNode.EventCodeUrn, and is useful for accessing the field via an interface.
+func (v *GetNodeNode) GetEventCodeUrn() *string { return v.EventCodeUrn }
 
 // GetPortalUrl returns GetNodeNode.PortalUrl, and is useful for accessing the field via an interface.
 func (v *GetNodeNode) GetPortalUrl() *string { return v.PortalUrl }
@@ -79077,8 +79093,24 @@ type NodeBatchContentNodeBatchNodeBatchResultNodesNode struct {
 	Id string `json:"id"`
 	// Fully-qualified node URN (hrn:node:<root>:<memory>:<loc>), composed server-side from the node's memory URN + loc (#481). Carried by every Node-returning surface (findNodes, node, appNodes, nodeBatch, mutation returns).
 	Urn string `json:"urn"`
-	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling, never the retired hrn:action one) so installed clients that still select it keep working (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
-	ActionUrn *string `json:"actionUrn"`
+	// #2610 / #3669 — this node's event code URN (hrn:eventcode:<root>:<agent-slug>:<code>,
+	// the event code register address) when it is a register:<code> entry in an Agent's
+	// system memory; null for every other node (a register: loc in a non-Agent
+	// memory names no entry). Computed on read from the holding Agent's own URN —
+	// never stored — and a second address beside urn: the node URN keeps
+	// resolving. An unemittable stored code atom (charset/length) also reads as
+	// null; the stored loc needs repair.
+	//
+	// Two deliberate asymmetries with resolveUrn's eventcode arm (PR #2711 §10
+	// review): (1) this field computes for ANY caller who can read the node —
+	// including an App participant of an install — while the arm resolves only
+	// under the agent arm's gate, so such a caller can SEE an address that does
+	// not resolve FOR them (it resolves for the Agent's own tenant); the field
+	// leaks nothing the node read didn't already grant. (2) After an Agent
+	// rename this field shows the CURRENT slug (computed from the live Agent's
+	// urn) while the urn field still shows the stored node URN until alias
+	// healing catches up — the computed address is the fresher one on purpose.
+	EventCodeUrn *string `json:"eventCodeUrn"`
 	// #881 — the portal URL that opens this node, built server-side so no client
 	// ever has to construct one (constructing means guessing which URN spelling
 	// the /app/u/<urn> route resolves, and the legacy '::' forms in circulation
@@ -79154,9 +79186,9 @@ func (v *NodeBatchContentNodeBatchNodeBatchResultNodesNode) GetId() string { ret
 // GetUrn returns NodeBatchContentNodeBatchNodeBatchResultNodesNode.Urn, and is useful for accessing the field via an interface.
 func (v *NodeBatchContentNodeBatchNodeBatchResultNodesNode) GetUrn() string { return v.Urn }
 
-// GetActionUrn returns NodeBatchContentNodeBatchNodeBatchResultNodesNode.ActionUrn, and is useful for accessing the field via an interface.
-func (v *NodeBatchContentNodeBatchNodeBatchResultNodesNode) GetActionUrn() *string {
-	return v.ActionUrn
+// GetEventCodeUrn returns NodeBatchContentNodeBatchNodeBatchResultNodesNode.EventCodeUrn, and is useful for accessing the field via an interface.
+func (v *NodeBatchContentNodeBatchNodeBatchResultNodesNode) GetEventCodeUrn() *string {
+	return v.EventCodeUrn
 }
 
 // GetPortalUrl returns NodeBatchContentNodeBatchNodeBatchResultNodesNode.PortalUrl, and is useful for accessing the field via an interface.
@@ -79304,8 +79336,24 @@ type NodeBatchNodeBatchNodeBatchResultNodesNode struct {
 	Id string `json:"id"`
 	// Fully-qualified node URN (hrn:node:<root>:<memory>:<loc>), composed server-side from the node's memory URN + loc (#481). Carried by every Node-returning surface (findNodes, node, appNodes, nodeBatch, mutation returns).
 	Urn string `json:"urn"`
-	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling, never the retired hrn:action one) so installed clients that still select it keep working (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
-	ActionUrn *string `json:"actionUrn"`
+	// #2610 / #3669 — this node's event code URN (hrn:eventcode:<root>:<agent-slug>:<code>,
+	// the event code register address) when it is a register:<code> entry in an Agent's
+	// system memory; null for every other node (a register: loc in a non-Agent
+	// memory names no entry). Computed on read from the holding Agent's own URN —
+	// never stored — and a second address beside urn: the node URN keeps
+	// resolving. An unemittable stored code atom (charset/length) also reads as
+	// null; the stored loc needs repair.
+	//
+	// Two deliberate asymmetries with resolveUrn's eventcode arm (PR #2711 §10
+	// review): (1) this field computes for ANY caller who can read the node —
+	// including an App participant of an install — while the arm resolves only
+	// under the agent arm's gate, so such a caller can SEE an address that does
+	// not resolve FOR them (it resolves for the Agent's own tenant); the field
+	// leaks nothing the node read didn't already grant. (2) After an Agent
+	// rename this field shows the CURRENT slug (computed from the live Agent's
+	// urn) while the urn field still shows the stored node URN until alias
+	// healing catches up — the computed address is the fresher one on purpose.
+	EventCodeUrn *string `json:"eventCodeUrn"`
 	// #881 — the portal URL that opens this node, built server-side so no client
 	// ever has to construct one (constructing means guessing which URN spelling
 	// the /app/u/<urn> route resolves, and the legacy '::' forms in circulation
@@ -79391,8 +79439,8 @@ func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetId() string { return v.I
 // GetUrn returns NodeBatchNodeBatchNodeBatchResultNodesNode.Urn, and is useful for accessing the field via an interface.
 func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetUrn() string { return v.Urn }
 
-// GetActionUrn returns NodeBatchNodeBatchNodeBatchResultNodesNode.ActionUrn, and is useful for accessing the field via an interface.
-func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetActionUrn() *string { return v.ActionUrn }
+// GetEventCodeUrn returns NodeBatchNodeBatchNodeBatchResultNodesNode.EventCodeUrn, and is useful for accessing the field via an interface.
+func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetEventCodeUrn() *string { return v.EventCodeUrn }
 
 // GetPortalUrl returns NodeBatchNodeBatchNodeBatchResultNodesNode.PortalUrl, and is useful for accessing the field via an interface.
 func (v *NodeBatchNodeBatchNodeBatchResultNodesNode) GetPortalUrl() *string { return v.PortalUrl }
@@ -111780,8 +111828,8 @@ func (v *TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPage) GetH
 type TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry struct {
 	Code  string                   `json:"code"`
 	State ActionRegisterIndexState `json:"state"`
-	// #3669 — deprecated alias of eventCodeUrn, returning the same value (the hrn:eventcode spelling).
-	ActionUrn *string `json:"actionUrn"`
+	// hrn:eventcode:<root>:<agent-slug>:<code>, keyed on the Agent whose system memory holds the winning entry. Null when UNMAPPED (#3669).
+	EventCodeUrn *string `json:"eventCodeUrn"`
 	// The winning register:<code> node's URN. Null when UNMAPPED.
 	EntryUrn *string `json:"entryUrn"`
 	// The URN of the Agent whose system memory holds the winning entry (so an override shows). Null when UNMAPPED.
@@ -111802,9 +111850,9 @@ func (v *TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntrie
 	return v.State
 }
 
-// GetActionUrn returns TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry.ActionUrn, and is useful for accessing the field via an interface.
-func (v *TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry) GetActionUrn() *string {
-	return v.ActionUrn
+// GetEventCodeUrn returns TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry.EventCodeUrn, and is useful for accessing the field via an interface.
+func (v *TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry) GetEventCodeUrn() *string {
+	return v.EventCodeUrn
 }
 
 // GetEntryUrn returns TeamActionRegisterIndexActionRegisterIndexActionRegisterIndexPageEntriesActionRegisterIndexEntry.EntryUrn, and is useful for accessing the field via an interface.
@@ -183359,7 +183407,7 @@ query GetNode ($ref: ID!) {
 	node(ref: $ref) {
 		id
 		urn
-		actionUrn
+		eventCodeUrn
 		portalUrl
 		memoryId
 		memory {
@@ -183512,7 +183560,7 @@ query GetNodeRaw ($ref: ID!) {
 	node(ref: $ref, raw: true) {
 		id
 		urn
-		actionUrn
+		eventCodeUrn
 		portalUrl
 		memoryId
 		memory {
@@ -190292,7 +190340,7 @@ query NextNode ($parentRef: ID!, $currentRef: ID, $raw: Boolean!) {
 	nextNode(parentRef: $parentRef, currentRef: $currentRef, raw: $raw) {
 		id
 		urn
-		actionUrn
+		eventCodeUrn
 		portalUrl
 		memoryId
 		memory {
@@ -190452,7 +190500,7 @@ query NodeBatch ($refs: [ID!], $memory: ID, $locPrefix: String) {
 		nodes {
 			id
 			urn
-			actionUrn
+			eventCodeUrn
 			portalUrl
 			memoryId
 			loc
@@ -190576,7 +190624,7 @@ query NodeBatchContent ($refs: [ID!], $memory: ID, $locPrefix: String) {
 		nodes {
 			id
 			urn
-			actionUrn
+			eventCodeUrn
 			portalUrl
 			memoryId
 			loc
@@ -202241,7 +202289,7 @@ query TeamActionRegisterIndex ($appRef: ID!, $agentRef: ID, $taskLoc: String, $c
 		entries {
 			code
 			state
-			actionUrn
+			eventCodeUrn
 			entryUrn
 			definedBy
 			taskLoc

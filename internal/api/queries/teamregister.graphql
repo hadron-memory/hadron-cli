@@ -13,7 +13,7 @@ query TeamActionRegisterIndex(
   $offset: Int
 ) {
   actionRegisterIndex(appRef: $appRef, agentRef: $agentRef, taskLoc: $taskLoc, code: $code, limit: $limit, offset: $offset) {
-    entries { code state actionUrn entryUrn definedBy taskLoc taskUrn }
+    entries { code state eventCodeUrn entryUrn definedBy taskLoc taskUrn }
     total
     hasMore
   }

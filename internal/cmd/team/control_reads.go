@@ -232,7 +232,7 @@ type attendeeRegisterDTO struct {
 func newCmdRegisterAttendee(f *cmdutil.Factory) *cobra.Command {
 	var agent, worker string
 	c := &cobra.Command{Use: "attendee (--agent <id-or-URN> | --worker <id-or-URN>)", Short: "Read an Agent's or worker's resolved Channel register", Long: `Read which Channels one Agent or worker takes part in. This is the Channel
-register (not the action register that plain 'team register' prints): each row
+register (not the event code register that plain 'team register' prints): each row
 says "this attendee takes part in this Channel" (a Channel is a chat room such
 as the team chat). An attendee is the Agent or worker you name, with --agent or
 --worker (exactly one). The register grants nothing; what the attendee may
@@ -308,12 +308,12 @@ func heldAppText(v heldWorkerDTO) string {
 // pickerHelp is the help for 'team register candidates' and 'team register
 // pick': each verb states what it answers; both are read-only and experimental.
 func pickerHelp(pick bool) string {
-	const common = `<code> is an action code from the action register (see 'hadron team register';
+	const common = `<code> is an event code from the event code register (see 'hadron team register';
 for example task.finish). Experimental and read-only: it never assigns, routes
 or delivers anything, and prints the server's answer in the order returned.
 --app selects the App; otherwise the configured App or the worktree binding.`
 	if pick {
-		return `Ask the server which worker would take an action code, and print the pick (one
+		return `Ask the server which worker would take an event code, and print the pick (one
 worker); when none qualifies, one entry per manager. The server tries in this
 order and stops at the first match: the worker you name with --worker; else one
 holder of the role that does the action (the one least recently assigned); else
@@ -327,7 +327,7 @@ first. "No register pick returned." means nothing matched.
 {appId, code, entries:[{id, kind}]}. To see everyone tied for the role instead
 of one pick, use 'hadron team register candidates'.`
 	}
-	return `List every worker the server considers equally near for an action code, one
+	return `List every worker the server considers equally near for an event code, one
 page. "Nearest" means the fewest steps from the action's task: a worker's own
 Agent is depth 0 and each base link adds one; the candidates are all readable
 workers tied at the nearest depth. The page also gives the total number of ties,

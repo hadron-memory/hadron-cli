@@ -21,11 +21,17 @@ type nodeDTO struct {
 	LintWarnings **lintWarningPageDTO `json:"lintWarnings,omitempty"`
 	ID           string               `json:"id"`
 	URN          string               `json:"urn,omitempty"`
-	// ActionURN is the register entry's second address,
-	// hrn:action:<root>:<agent-slug>:<code> (hadron-server#2610, #1138). Computed
-	// by the server and null on every node that is not a register entry, so it
-	// is omitted rather than emitted empty — as is every surface that does not
-	// select it. The node URN beside it keeps resolving.
+	// EventCodeURN is the register entry's second address,
+	// hrn:eventcode:<root>:<agent-slug>:<code> (hadron-server#2610, renamed from
+	// hrn:action by #3669; cli#1138, #3255). Computed by the server and null on
+	// every node that is not a register entry, so it is omitted rather than
+	// emitted empty — as is every surface that does not select it. The node URN
+	// beside it keeps resolving.
+	EventCodeURN string `json:"eventCodeUrn,omitempty"`
+	// ActionURN is the old --json key for EventCodeURN, kept with the same value
+	// (the hrn:eventcode spelling) because the output contract forbids removing
+	// a key without a major version bump (cli#3255 gate R1). Never selected on
+	// the wire; dropping it is its own issue.
 	ActionURN string `json:"actionUrn,omitempty"`
 	// PortalURL is the server-built link that opens this node
 	// (hadron-server#881, cor:api:230:01) — the one to COPY when citing a node

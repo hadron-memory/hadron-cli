@@ -121,7 +121,7 @@ func authoringCheckInput(cmd *cobra.Command, nodeRef, memory, role, task string,
 	}
 	in := &gqltypes.NodeAuthoringCheckInput{}
 	switch {
-	case cmdutil.IsNodeID(nodeRef) || cmdutil.IsActionRef(nodeRef) || cmdutil.IsQualifiedNodeRef(nodeRef):
+	case cmdutil.IsNodeID(nodeRef) || cmdutil.IsEventCodeRef(nodeRef) || cmdutil.IsQualifiedNodeRef(nodeRef):
 		// Names its own memory: -m has nothing to compose onto it.
 		in.Ref = &nodeRef
 	case strings.TrimSpace(memory) != "":

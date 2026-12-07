@@ -105,12 +105,12 @@ func EdgeDisplay(name *string, loc string) string {
 // memory it requires a fully-qualified URN (ResolveNodeURN). With a memory
 // (the `org::memory` form, optionally hrn:/urn:-prefixed) a bare-loc ref is a
 // loc within that memory: a node URN is just <org>::<memory>::<loc>, so the two
-// are joined and resolved. An id, an action URN and a qualified node ref
+// are joined and resolved. An id, an event code URN and a qualified node ref
 // (IsQualifiedNodeRef) are never composed: -m does not apply to them.
 func ResolveNodeRef(cmd *cobra.Command, client graphql.Client, memory, ref string) (string, error) {
-	// An action URN names its own agent and register entry, so -m has nothing
-	// to compose onto it (#1138); it goes to the server as typed.
-	if IsActionRef(ref) {
+	// An event code URN names its own agent and register entry, so -m has
+	// nothing to compose onto it (#1138, #3255); it goes to the server as typed.
+	if IsEventCodeRef(ref) {
 		return ResolveNodeURN(cmd, client, ref)
 	}
 	// An id is unambiguous by shape, so it wins before -m is considered:
@@ -159,11 +159,11 @@ func ResolveNodeRef(cmd *cobra.Command, client graphql.Client, memory, ref strin
 }
 
 // ComposesWithMemory reports whether ResolveNodeRef would compose ref with the -m memory: a bare
-// loc does; a node ID, a qualified ref and an action URN name their own node, so -m is not used for
+// loc does; a node ID, a qualified ref and an event code URN name their own node, so -m is not used for
 // them. A command that resolves several refs against one -m uses it to read a memory ID only when
 // some ref needs it (cli#3000).
 func ComposesWithMemory(ref string) bool {
-	return !IsActionRef(ref) && !IsNodeID(ref) && !IsQualifiedNodeRef(ref)
+	return !IsEventCodeRef(ref) && !IsNodeID(ref) && !IsQualifiedNodeRef(ref)
 }
 
 // ResolveMemoryRefForNodes turns a memory ID given to -m into the memory's URN, so a bare node loc
@@ -195,14 +195,18 @@ func ResolveMemoryRefForNodes(cmd *cobra.Command, client graphql.Client, memory 
 	return CanonicalMemoryRef(resp.Memory.Urn), nil
 }
 
-// IsActionRef reports whether ref is spelled as an action URN —
-// hrn:action:<root>:<agent-slug>:<code>, the register entry's second address
-// (hadron-server#2610). Only the spelling is tested: whether it names anything
-// is the server's answer, so a malformed leaf and a missing entry stay
-// indistinguishable to the caller (#1138 acceptance 2).
-func IsActionRef(ref string) bool {
+// IsEventCodeRef reports whether ref is spelled as an event code URN —
+// hrn:eventcode:<root>:<agent-slug>:<code>, the register entry's second address
+// (hadron-server#2610, renamed from hrn:action by #3669). Only the spelling is
+// tested: whether it names anything is the server's answer, so a malformed leaf
+// and a missing entry stay indistinguishable to the caller (#1138 acceptance 2).
+//
+// The retired hrn:action spelling is deliberately NOT an event code ref
+// (ruling 0251, cor:urn:010:01, cli#3255): it is sent as typed and gets the
+// server's answer, never a rewrite. hrn:action now names a grant action.
+func IsEventCodeRef(ref string) bool {
 	ref = strings.ToLower(strings.TrimSpace(ref))
-	return strings.HasPrefix(ref, "hrn:action:") || strings.HasPrefix(ref, "urn:action:")
+	return strings.HasPrefix(ref, "hrn:eventcode:") || strings.HasPrefix(ref, "urn:eventcode:")
 }
 
 // BatchNodeRef canonicalizes a node reference for a server op that resolves a
@@ -332,17 +336,18 @@ func ResolveNodeURN(cmd *cobra.Command, client graphql.Client, ref string) (stri
 		// resolveUrn returns null for a well-formed URN that names nothing —
 		// point at the canonical grammar so a spelling slip isn't read as a
 		// genuinely-absent node (#138).
-		if IsActionRef(ref) {
+		if IsEventCodeRef(ref) {
 			// One answer for foreign, missing and malformed alike: the server
 			// returns null for all three and the CLI adds no parse error of its own.
 			return "", exitcode.Newf(exitcode.NotFound,
-				"node not found (the reference given is not shown) — verify it exists; the URN forms are hrn:node:<root>:<slug>:<loc> and hrn:action:<root>:<agent-slug>:<code>")
+				"node not found (the reference given is not shown) — verify it exists; the URN forms are hrn:node:<root>:<slug>:<loc> and hrn:eventcode:<root>:<agent-slug>:<code>")
 		}
 		return "", exitcode.Newf(exitcode.NotFound,
 			"node not found (the reference given is not shown) — verify it exists; the URN form is hrn:node:<root>:<slug>:<loc>")
 	}
-	// An action URN resolves to the register entry's own node id (#1138).
-	if resp.ResolveUrn.Kind != "node" && resp.ResolveUrn.Kind != "action" {
+	// An event code URN resolves to the register entry's own node id (#1138,
+	// #3255). Kind "action" is a grant action now, not a node.
+	if resp.ResolveUrn.Kind != "node" && resp.ResolveUrn.Kind != "eventcode" {
 		return "", exitcode.Newf(exitcode.Usage, "the reference given resolves to a %s, not a node (the reference is not shown)", resp.ResolveUrn.Kind)
 	}
 	return resp.ResolveUrn.Id, nil
