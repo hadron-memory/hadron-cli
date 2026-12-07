@@ -135,13 +135,14 @@ func TestMixedAndFailedAppLookupsKeepTheirMappedExit2239(t *testing.T) {
 }
 
 // The as-worker and signing arms refuse with "cannot confirm" and say nothing
-// went out ("sent" for a compile, "written" for the signing template).
+// went out ("no mutation was sent" for a compile, cli#3715; "nothing was written"
+// for the signing template).
 func TestMixedLookupAsWorkerRefusalSaysItCannotConfirm2239(t *testing.T) {
 	for _, c := range lookupCallers2239()[:4] {
 		t.Run(c.name, func(t *testing.T) {
 			for _, lookup := range []string{mixedForbiddenFirst, mixedUnauthFirst} {
 				r := runLookup2239(t, c, lookup, false)
-				wentOut := !strings.Contains(r.stderr, "nothing was sent") && !strings.Contains(r.stderr, "nothing was written")
+				wentOut := !strings.Contains(r.stderr, "no mutation was sent") && !strings.Contains(r.stderr, "nothing was written")
 				if !strings.Contains(r.stderr, "cannot confirm") || wentOut {
 					t.Errorf("the refusal must say it cannot confirm and that nothing went out: %+v", r)
 				}

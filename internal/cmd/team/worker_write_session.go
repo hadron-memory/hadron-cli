@@ -81,7 +81,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 		if app != "" {
 			same, err := bindingsAppIdentity(ctx, f, app, b.AppID)
 			if err != nil {
-				return nil, exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); nothing was sent", err)
+				return nil, exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); no mutation was sent", err)
 			}
 			if !same {
 				return nil, refuse("it belongs to a different App than --app")
@@ -93,7 +93,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 		for _, target := range targetApps {
 			same, err := bindingsAppIdentity(ctx, f, target, b.AppID)
 			if err != nil {
-				return nil, exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); nothing was sent", err)
+				return nil, exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); no mutation was sent", err)
 			}
 			if !same {
 				return nil, refuse("it belongs to a different App than the one this command names")
@@ -140,7 +140,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 			for _, target := range resolvedTargetApps {
 				same, err := bindingsAppIdentity(mctx, f, target, snapshot.AppID)
 				if err != nil {
-					latched = exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); nothing was sent", err)
+					latched = exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); no mutation was sent", err)
 					return nil, latched
 				}
 				if !same {
