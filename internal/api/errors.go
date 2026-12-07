@@ -351,6 +351,18 @@ func mapError(err error) error {
 	// version skew, not a user mistake. Turn the raw 400/envelope into one
 	// actionable line (#136). (`hadron api` runs user-authored queries and
 	// doesn't go through MapError, so its validation errors surface verbatim.)
+	// cli#3732: Apollo's selection cap is a request-size refusal that arrives
+	// shaped like a validation failure; say so before the skew check blames the
+	// versions. The server sends no code of its own, so it is the message.
+	if isSelectionLimitRefusal(err) {
+		msg := "the server refused this request as too large (its selection limit, GRAPHQL_MAX_SELECTIONS) — " +
+			"this is not a CLI/server version mismatch. Send a smaller request (fewer items per call); " +
+			"if a `hadron` command sent it, report the command."
+		if detail := firstGraphQLMessage(err); detail != "" {
+			msg += " (server said: " + detail + ")"
+		}
+		return exitcode.Newf(exitcode.Usage, "%s", msg)
+	}
 	if isSchemaSkew(err) {
 		// Direction-neutral: skew can be a stale CLI against a newer server OR a
 		// newer CLI against an older self-hosted server — recommending only a CLI
@@ -1009,7 +1021,27 @@ func isSchemaSkew(err error) bool {
 	// cli#3603: a 5xx is never schema skew. A gateway or a crashing server can
 	// answer with a validation-shaped envelope, and blaming the CLI/server
 	// versions for that misleads; mapError reports it as a server failure.
-	return !FromNon200Envelope(err) && validationShaped(err)
+	return !FromNon200Envelope(err) && validationShaped(err) && !isSelectionLimitRefusal(err)
+}
+
+// selectionLimitText is Apollo's maxRecursiveSelections message fragment
+// (hadron-server src/composition/server.ts, GRAPHQL_MAX_SELECTIONS). Pinned
+// verbatim in errors_selection_limit_3732_test.go.
+const selectionLimitText = "recursively requests too many selections"
+
+// isSelectionLimitRefusal reports whether err is the server's selection-cap
+// refusal: a non-5xx GRAPHQL_VALIDATION_FAILED whose message carries
+// selectionLimitText (cli#3732). A 5xx stays a server failure (cli#3603).
+func isSelectionLimitRefusal(err error) bool {
+	if FromNon200Envelope(err) {
+		return false
+	}
+	for _, e := range graphQLErrors(err) {
+		if e != nil && extensionCode(e) == "GRAPHQL_VALIDATION_FAILED" && strings.Contains(e.Message, selectionLimitText) {
+			return true
+		}
+	}
+	return false
 }
 
 // validationShaped reports whether err carries the GRAPHQL_VALIDATION_FAILED
