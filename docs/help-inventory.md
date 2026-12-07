@@ -125,7 +125,7 @@ section between the markers.
 | `memory validate` | audit, check |  | y | #1051 | 98706fff53c1 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory verify` |  |  | y | #1051 | 3639de818f7a | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/2565#issuecomment-7001730520) |
 | `node` | nodes |  | y | #1051 | 98cccca778ff |  | unread |  |
-| `node approve` |  |  | y | #1051 | f19d9bf7c6fd | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
+| `node approve` |  |  | y | #1051 | 2d6fead2b017 |  | unread |  |
 | `node authoring-check` |  |  | y | #1051 | 70e2ca8526cb |  | unread |  |
 | `node check-schema` |  |  | y | #1051 | 0a26420d9c89 |  | unread |  |
 | `node clone` |  |  | y | #1051 | cfc60babbab6 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
@@ -683,7 +683,7 @@ section between the markers.
 | `team wakes ack` |  |  | y | #1054 | 83e9d1f80545 |  | unread |  |
 | `team wakes due` |  |  | y | #1054 | f8648da2101d |  | unread |  |
 | `team worker` | workers, staff |  | n | #1054 | 8da1cc915f07 |  | unread |  |
-| `team worker approve` |  |  | y | #1054 | b374cb0a8142 |  | unread |  |
+| `team worker approve` |  |  | y | #1054 | e95302acd288 |  | unread |  |
 | `team worker cast` |  |  | y | #1054 | 36d2b591c8c0 |  | unread |  |
 | `team worker change-agent` |  |  | y | #1054 | 39a1b59930dc |  | unread |  |
 | `team worker compile` |  |  | y | #1054 | a5272c7ca28d |  | unread |  |
