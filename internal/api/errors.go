@@ -377,6 +377,9 @@ func mapError(err error) error {
 	// Curated commands don't tell MapError whether they sent a mutation, so
 	// the write caveat is stated conditionally rather than omitted; `hadron
 	// api` knows and says it definitely (see RawGraphQL).
+	if isCancelled(err) {
+		return cancelledError(err) // cli#3708
+	}
 	if f, ok := classifyTransport(err); ok {
 		// The cause stays on the chain (cli#3696); the text is unchanged.
 		return exitcode.New(exitcode.Unavailable, &serverError{

@@ -346,16 +346,15 @@ func TestConnectionConnectDetachedErrorDropsJoinedBranches(t *testing.T) {
 	}
 }
 
-// Cancelling the command mid-poll ends as it did before (a transport failure,
-// exit 7, whose mapped error never carried the context error), and nothing raw
-// is reachable from it.
+// Cancelling the command mid-poll is a cancellation, not a transport failure
+// (cli#3708): exit 1, "request canceled", and nothing raw is reachable from it.
 func TestConnectionConnectCancelledPollKeepsItsClassAndHoldsNoRawError(t *testing.T) {
 	r, err := runConnectChain(t, map[string][]chainStep{
 		"StartConnection": {{body: connectStart}},
 		"ConnectionFlow":  {{body: pend}, {cancel: true, body: pend}},
 	})
-	if err == nil || r.code != exitcode.Unavailable {
-		t.Fatalf("exit %d err %v, want 7", r.code, err)
+	if err == nil || r.code != exitcode.Error {
+		t.Fatalf("exit %d err %v, want 1", r.code, err)
 	}
 	var ue *url.Error
 	if errors.As(err, &ue) {
