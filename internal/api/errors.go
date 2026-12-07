@@ -353,13 +353,17 @@ func mapError(err error) error {
 	// doesn't go through MapError, so its validation errors surface verbatim.)
 	// cli#3732: Apollo's selection cap is a request-size refusal that arrives
 	// shaped like a validation failure; say so before the skew check blames the
-	// versions. The server sends no code of its own, so it is the message.
+	// versions. The server's extensions.code is the generic validation one, so it is the message.
 	if detail, ok := selectionLimitRefusal(err); ok {
 		msg := "the server refused this request as too large (its selection limit, GRAPHQL_MAX_SELECTIONS) — " +
 			"this is not a CLI/server version mismatch. Send a smaller request (fewer items per call); " +
 			"if a `hadron` command sent it, report the command."
 		msg += " (server said: " + detail + ")"
-		return exitcode.Newf(exitcode.Usage, "%s", msg)
+		// The server code rides on the error itself: most commands call MapError,
+		// not MapErrorKeepingCode, and the task-command mapper re-maps a plain
+		// exitcode error and drops it. A CodedError carrying WithServerCode
+		// keeps serverCode in the --json envelope (QA F1).
+		return &exitcode.CodedError{Code: exitcode.Usage, Err: WithServerCode(errors.New(msg), err)}
 	}
 	if isSchemaSkew(err) {
 		// Direction-neutral: skew can be a stale CLI against a newer server OR a
