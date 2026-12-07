@@ -193,14 +193,21 @@ context reset has not ended, means detect and report only.
 
 --config is the same host YAML as for "team host run" (see "hadron team host run
 --help" for all its keys). The smallest file that loads (workers is a map keyed
-by worker name; launch is a list, so "launch: claude" is refused):
+by worker name; every worker launches through Orca, so each needs a
+launcher_profile whose account is in account_profiles, and an absolute
+disk_tmp; orca_launch.orca_bin is required):
   app: hrn:app:acme.com:ops
   key_file: ./host.key        # holds the host's App key; mode 0600 or tighter
   worktrees_root: /home/me/work
   workers:
     ana:
       family: claude
-      launch: [claude]
+      launcher_profile: {family: claude, mode: long, account: me}
+      disk_tmp: /home/me/tmp/ana
+  account_profiles:
+    me: {bin: claude}
+  orca_launch:
+    orca_bin: /usr/bin/orca
 The sweep also reads server and delivery.orca_bin when set. The host
 key is never supplied as an argument or environment variable. Orca is resolved
 from delivery.orca_bin when set and it resolves, otherwise PATH. Paused workers are still reported.
