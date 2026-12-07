@@ -211,17 +211,19 @@ func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *
 }
 
 // ancestorBatchSize is N: the most unseen parents one request reads, as
-// aliased agentTask(ref:) fields (cli#3730). 20 keeps one request well inside
-// the server's admission bounds (GRAPHQL_MAX_SELECTIONS / GRAPHQL_MAX_COST):
-// each field carries the whole AgentTaskFields selection. Lower it if a server
-// refuses a batch with QUERY_TOO_COMPLEX.
-const ancestorBatchSize = 20
+// aliased agentTask(ref:) fields (cli#3730). Each field expands the whole
+// AgentTaskFields selection (~100 selections), and the server refuses a
+// request over GRAPHQL_MAX_SELECTIONS (default 1000): a live server accepted 9
+// aliases and refused 10 ("recursively requests too many selections", QA on
+// #3731). 8 leaves one alias of headroom for a field added to the fragment;
+// raise it only with that limit measured again.
+const ancestorBatchSize = 8
 
 // readAncestors completes tasks with every ancestor it does not already hold,
 // walking up level by level until each chain reaches a task already read or a
 // root (cli#3664). Each level's distinct unseen parents are read in batches of
 // at most ancestorBatchSize aliased agentTask(ref:) fields (cli#3730), so a
-// view with ~300 distinct parents costs ceil(300/N) requests per level, not
+// view with ~300 distinct parents costs ceil(300/N) = 38 requests per level, not
 // 300. The team join needs the parents of the rows it shows, not the App's
 // history. An ancestor the server will not serve is refused (the whole batch
 // with it): dropping it would silently lose the "descendant of a team task"

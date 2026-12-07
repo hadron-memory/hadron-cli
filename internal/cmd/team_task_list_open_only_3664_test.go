@@ -104,6 +104,13 @@ func (a *openOnlyApp3664) run(t *testing.T, argv ...string) (string, error) {
 				_, _ = w.Write([]byte(gqlErrorJSON("INTERNAL_SERVER_ERROR")))
 				return
 			}
+			// The live server's admission limit, as QA measured it on #3731: 9
+			// aliases of the task selection pass, 10 are refused (the fixture
+			// must enforce it, or a batch size the server refuses passes here).
+			if len(body.Variables) > 9 {
+				_, _ = w.Write([]byte(`{"errors":[{"message":"Operation \"AgentTaskByRefBatch\" recursively requests too many selections.","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`))
+				return
+			}
 			fields := []string{}
 			for i := 0; i < len(body.Variables); i++ {
 				row := `null`
@@ -367,15 +374,15 @@ func TestTeamListAncestorReadsAreBatched3730(t *testing.T) {
 	if got := app.ancestorRefs(); got != n {
 		t.Errorf("%d distinct parents read, want %d (each once)", got, n)
 	}
-	// ceil(300/20) = 15 requests for the one chain level; one per parent was 300.
-	if got := app.ancestorReads(); got > (n+19)/20 {
-		t.Errorf("%d ancestor requests, want at most %d", got, (n+19)/20)
+	// ceil(300/8) = 38 requests for the one chain level; one per parent was 300.
+	if got := app.ancestorReads(); got > (n+7)/8 {
+		t.Errorf("%d ancestor requests, want at most %d", got, (n+7)/8)
 	}
 	app.mu.Lock()
 	defer app.mu.Unlock()
 	for _, c := range app.calls {
-		if c.Op == "AgentTaskByRefBatch" && len(c.Vars) > 20 {
-			t.Errorf("a batch carried %d refs, more than N = 20", len(c.Vars))
+		if c.Op == "AgentTaskByRefBatch" && len(c.Vars) > 8 {
+			t.Errorf("a batch carried %d refs, more than N = 8", len(c.Vars))
 		}
 	}
 }
