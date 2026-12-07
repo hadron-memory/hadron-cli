@@ -1,0 +1,70 @@
+package api
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/hadron-memory/hadron-cli/internal/exitcode"
+)
+
+// cli#3732: Apollo's maxRecursiveSelections refusal is a request-size refusal,
+// not CLI/server version skew. The server sends it as HTTP 400 with
+// GRAPHQL_VALIDATION_FAILED and no code of its own, so it is recognised by its
+// message. The text below is Apollo's, pinned verbatim: an Apollo upgrade that
+// rewords it must fail here rather than quietly send the refusal back to the
+// skew sentence.
+const selectionLimitMessage = `Operation "NodeBatch" recursively requests too many selections.`
+
+const selectionLimitBody = `{"errors":[{"message":"Operation \"NodeBatch\" recursively requests too many selections.","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+
+func TestSelectionLimitRefusalIsNotSchemaSkew3732(t *testing.T) {
+	raw := realClientError(t, 400, selectionLimitBody)
+	if IsSchemaSkew(raw) {
+		t.Error("a selection-limit refusal is not schema skew")
+	}
+	mapped := MapErrorKeepingCode(raw)
+	text := mapped.Error()
+	if strings.Contains(text, "out of sync") {
+		t.Fatalf("must not be reported as version skew: %v", mapped)
+	}
+	for _, want := range []string{
+		"the server refused this request as too large",
+		"GRAPHQL_MAX_SELECTIONS",
+		"this is not a CLI/server version mismatch",
+		"report the command",
+		"(server said: " + selectionLimitMessage + ")",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("message missing %q: %v", want, text)
+		}
+	}
+	if got := exitcode.FromError(mapped); got != exitcode.Usage {
+		t.Errorf("exit = %d, want %d (Usage)", got, exitcode.Usage)
+	}
+	if got := ServerCodeOf(raw); got != "GRAPHQL_VALIDATION_FAILED" {
+		t.Fatalf("fixture lost its code: %q", got)
+	}
+	var coded interface{ ServerCode() string }
+	if !errors.As(mapped, &coded) || coded.ServerCode() != "GRAPHQL_VALIDATION_FAILED" {
+		t.Errorf("serverCode must stay GRAPHQL_VALIDATION_FAILED on the mapped error: %v", mapped)
+	}
+}
+
+// The over-fix guards: a true skew still maps to skew, and a validation-shaped
+// 5xx (even with the selections text) is still a server failure (cli#3603).
+func TestSelectionLimitDoesNotDisturbSkewOr5xx3732(t *testing.T) {
+	skew := MapError(realClientError(t, 400, validationShapedBody))
+	if !strings.Contains(skew.Error(), "out of sync") {
+		t.Errorf("Cannot query field at 400 must stay skew: %v", skew)
+	}
+	for _, status := range []int{500, 502} {
+		mapped := MapError(realClientError(t, status, selectionLimitBody))
+		if strings.Contains(mapped.Error(), "out of sync") || strings.Contains(mapped.Error(), "refused this request as too large") {
+			t.Errorf("%d: a 5xx is a server failure, not a refusal: %v", status, mapped)
+		}
+		if got := exitcode.FromError(mapped); got != exitcode.Error {
+			t.Errorf("%d: exit = %d, want %d", status, got, exitcode.Error)
+		}
+	}
+}
