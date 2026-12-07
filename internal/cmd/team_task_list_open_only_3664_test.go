@@ -98,24 +98,28 @@ func (a *openOnlyApp3664) run(t *testing.T, argv ...string) (string, error) {
 				}
 			}
 			_, _ = w.Write([]byte(taskPage1044(rows, false)))
-		case "AgentTaskByRef":
+		case "AgentTaskByRefBatch":
+			// One aliased agentTask(ref:) field per variable r0..rN-1 (cli#3730).
 			if a.ancestorError {
 				_, _ = w.Write([]byte(gqlErrorJSON("INTERNAL_SERVER_ERROR")))
 				return
 			}
-			tk, ok := a.byID(fmt.Sprint(body.Variables["ref"]))
-			if a.answerWith != nil {
-				tk, ok = *a.answerWith, true
+			fields := []string{}
+			for i := 0; i < len(body.Variables); i++ {
+				row := `null`
+				tk, ok := a.byID(fmt.Sprint(body.Variables[fmt.Sprintf("r%d", i)]))
+				if a.answerWith != nil {
+					tk, ok = *a.answerWith, true
+				}
+				if ok {
+					row = tk.json()
+					if a.answerAppID != "" {
+						row = strings.Replace(row, "capp100000000000000000000", a.answerAppID, 1)
+					}
+				}
+				fields = append(fields, fmt.Sprintf(`"t%d":%s`, i, row))
 			}
-			if !ok {
-				_, _ = w.Write([]byte(`{"data":{"agentTask":null}}`))
-				return
-			}
-			row := tk.json()
-			if a.answerAppID != "" {
-				row = strings.Replace(row, "capp100000000000000000000", a.answerAppID, 1)
-			}
-			_, _ = w.Write([]byte(`{"data":{"agentTask":` + row + `}}`))
+			_, _ = w.Write([]byte(`{"data":{` + strings.Join(fields, ",") + `}}`))
 		default:
 			resp, ok := base[body.OperationName]
 			if !ok {
@@ -132,6 +136,22 @@ func (a *openOnlyApp3664) run(t *testing.T, argv ...string) (string, error) {
 	root.SetArgs(append([]string{"--server", srv.URL}, argv...))
 	err := root.Execute()
 	return out.String(), err
+}
+
+// ancestorReads is the number of ancestor REQUESTS the view made, and
+// ancestorRefs the parents they asked for in all (one variable each).
+func (a *openOnlyApp3664) ancestorReads() int { return a.count("AgentTaskByRefBatch", nil) }
+
+func (a *openOnlyApp3664) ancestorRefs() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for _, c := range a.calls {
+		if c.Op == "AgentTaskByRefBatch" {
+			n += len(c.Vars)
+		}
+	}
+	return n
 }
 
 func hasEmptyStatus3664(c attnCall) bool {
@@ -176,8 +196,12 @@ func TestTeamListStatusReadsOpenTasksAndOnlyUnseenAncestors3664(t *testing.T) {
 		t.Errorf("%d task page(s) read without a status filter: the history must not be paged", n)
 	}
 	// Unseen ancestors: p, g (for deep) and ap (for other); mine is already read.
-	if n := app.count("AgentTaskByRef", nil); n != 3 {
-		t.Errorf("%d ancestor reads, want 3 (p, g, ap; never mine, which the open read had)", n)
+	if n := app.ancestorRefs(); n != 3 {
+		t.Errorf("%d ancestors read, want 3 (p, g, ap; never mine, which the open read had)", n)
+	}
+	// Level 1 reads p and ap together; level 2 reads g: two requests, not three.
+	if n := app.ancestorReads(); n != 2 {
+		t.Errorf("%d ancestor requests, want 2 (one per chain level)", n)
 	}
 }
 
@@ -194,7 +218,7 @@ func TestTeamListStatusRowsEqualTheFullRead3664(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := full.count("AgentTaskByRef", nil); n != 0 {
+	if n := full.ancestorReads(); n != 0 {
 		t.Errorf("an unfiltered view already has every task; %d ancestor reads", n)
 	}
 	// Ordered: the filtered rows are the full read's open rows, in the same order.
@@ -271,13 +295,19 @@ func TestTeamListDisjointStatusAndStaleReadsNothing3664(t *testing.T) {
 	if n := app.count("AgentTaskListText", nil); n != 1 {
 		t.Errorf("%d text reads, want 1", n)
 	}
-	if n := app.count("AgentTaskList", nil) + app.count("AgentTaskByRef", nil); n != 0 {
+	if n := app.count("AgentTaskList", nil) + app.ancestorReads(); n != 0 {
 		t.Errorf("%d list/ancestor reads for an empty selection", n)
 	}
 	// The server's validation error still fails the command.
 	app = &openOnlyApp3664{tasks: history3664(), textError: true}
-	if _, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "FINISHED", "--stale-over", "1s", "--text", "x", "--json"); err == nil {
-		t.Error("a server text-validation error must fail the empty-selection view too")
+	_, err = app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "FINISHED", "--stale-over", "1s", "--text", "x", "--json")
+	// The injected error itself, from the one text read: an error raised
+	// before that read (or any other) must not pass (cli#3730).
+	if err == nil || !strings.Contains(err.Error(), "BAD_USER_INPUT") {
+		t.Errorf("the command's error must carry the injected BAD_USER_INPUT, got %v", err)
+	}
+	if n := app.count("AgentTaskListText", nil); n != 1 {
+		t.Errorf("%d text reads reached the server, want exactly 1", n)
 	}
 }
 
@@ -308,5 +338,57 @@ func TestTeamListAncestorFromAnotherAppRefuses3664(t *testing.T) {
 	_, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "STARTED", "--json")
 	if err == nil || !strings.Contains(err.Error(), "different task or App") {
 		t.Fatalf("an ancestor from another App must refuse, got %v", err)
+	}
+}
+
+// manyParents3664 is n open tasks, each under its own finished parent of
+// Marco's: the seed-B shape (cli#3730).
+func manyParents3664(n int) []task1044 {
+	var tasks []task1044
+	for i := 0; i < n; i++ {
+		pid := fmt.Sprintf("par%03d", i)
+		tasks = append(tasks,
+			task1044{id: fmt.Sprintf("kid%03d", i), status: "STARTED", owner: worker1044("Ada"), parent: pid},
+			task1044{id: pid, status: "FINISHED", owner: worker1044("Marco")})
+	}
+	return tasks
+}
+
+func TestTeamListAncestorReadsAreBatched3730(t *testing.T) {
+	const n = 300
+	app := &openOnlyApp3664{tasks: manyParents3664(n)}
+	out, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "STARTED", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := decode1044(t, out).Tasks; len(rows) != n {
+		t.Fatalf("%d rows, want %d (every kid descends from Marco's parent)", len(rows), n)
+	}
+	if got := app.ancestorRefs(); got != n {
+		t.Errorf("%d distinct parents read, want %d (each once)", got, n)
+	}
+	// ceil(300/20) = 15 requests for the one chain level; one per parent was 300.
+	if got := app.ancestorReads(); got > (n+19)/20 {
+		t.Errorf("%d ancestor requests, want at most %d", got, (n+19)/20)
+	}
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	for _, c := range app.calls {
+		if c.Op == "AgentTaskByRefBatch" && len(c.Vars) > 20 {
+			t.Errorf("a batch carried %d refs, more than N = 20", len(c.Vars))
+		}
+	}
+}
+
+func TestTeamListAncestorNullEntryInABatchRefuses3730(t *testing.T) {
+	tasks := manyParents3664(5)
+	tasks = append(tasks, task1044{id: "orphan", status: "STARTED", owner: worker1044("Ada"), parent: "gone"})
+	app := &openOnlyApp3664{tasks: tasks}
+	out, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "STARTED", "--json")
+	if err == nil || !strings.Contains(err.Error(), "gone") {
+		t.Fatalf("one unreadable ancestor in a batch must refuse the whole list, got %v", err)
+	}
+	if strings.Contains(out, `"tasks"`) {
+		t.Errorf("no partial rows on failure: %s", out)
 	}
 }
