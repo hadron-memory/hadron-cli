@@ -210,43 +210,111 @@ func readAllTasks(ctx context.Context, f *cmdutil.Factory, appRef string, text *
 	}
 }
 
+// ancestorBatchSize is N: the most unseen parents one request reads, as
+// aliased agentTask(ref:) fields (cli#3730). Each field expands the whole
+// AgentTaskFields selection (~100 selections), and the server refuses a
+// request over GRAPHQL_MAX_SELECTIONS (default 1000): a live server accepted 9
+// aliases and refused 10 ("recursively requests too many selections", QA on
+// #3731). 8 leaves one alias of headroom for a field added to the fragment;
+// raise it only with that limit measured again.
+const ancestorBatchSize = 8
+
 // readAncestors completes tasks with every ancestor it does not already hold,
-// one agentTask(ref:) per unseen parent, walking up until each chain reaches
-// a task already read or a root (cli#3664). The team join needs the parents of
-// the rows it shows, not the App's history: the descendant walk from a matched
-// ancestor reads the same chain, however many finished tasks sit between. An
-// ancestor the server will not serve is refused: dropping it would silently
-// lose the "descendant of a team task" rows below it.
+// walking up level by level until each chain reaches a task already read or a
+// root (cli#3664). Each level's distinct unseen parents are read in batches of
+// at most ancestorBatchSize aliased agentTask(ref:) fields (cli#3730), so a
+// view with ~300 distinct parents costs ceil(300/N) = 38 requests per level, not
+// 300. The team join needs the parents of the rows it shows, not the App's
+// history. An ancestor the server will not serve is refused (the whole batch
+// with it): dropping it would silently lose the "descendant of a team task"
+// rows below it.
 func readAncestors(ctx context.Context, client graphql.Client, appID string, tasks []taskDTO) ([]taskDTO, error) {
 	seen := map[string]bool{}
 	for _, t := range tasks {
 		seen[t.ID] = true
 	}
-	for i := 0; i < len(tasks); i++ {
-		t := tasks[i]
-		if t.ParentTaskID == nil || seen[*t.ParentTaskID] {
-			continue
+	frontier := tasks
+	for len(frontier) > 0 {
+		type want struct{ ref, child string }
+		var wants []want
+		asked := map[string]bool{}
+		for _, t := range frontier {
+			if t.ParentTaskID == nil || seen[*t.ParentTaskID] || asked[*t.ParentTaskID] {
+				continue
+			}
+			asked[*t.ParentTaskID] = true
+			wants = append(wants, want{ref: *t.ParentTaskID, child: t.ID})
 		}
-		resp, err := gen.AgentTaskByRef(ctx, client, *t.ParentTaskID)
-		if err != nil {
-			return nil, mapTaskError(err)
+		var next []taskDTO
+		for start := 0; start < len(wants); start += ancestorBatchSize {
+			end := min(start+ancestorBatchSize, len(wants))
+			batch := wants[start:end]
+			refs := make([]string, len(batch))
+			for i, w := range batch {
+				refs[i] = w.ref
+			}
+			answers, err := readTasksByRef(ctx, client, refs)
+			if err != nil {
+				return nil, mapTaskError(err)
+			}
+			for i, w := range batch {
+				fields := answers[i]
+				if fields == nil {
+					return nil, exitcode.Newf(exitcode.Error, "the ancestor %s of task %s could not be read; nothing shown (the team view cannot say whether the task descends from a team task)", w.ref, w.child)
+				}
+				parent, err := taskDTOFrom(*fields)
+				if err != nil {
+					return nil, err
+				}
+				// The answer must be the task asked for, in the App being listed: an
+				// unrelated row would cut the real chain or add a foreign team match.
+				if parent.ID != w.ref || parent.AppID != appID {
+					return nil, exitcode.Newf(exitcode.Error, "the ancestor %s of task %s was answered with a different task or App; nothing shown", w.ref, w.child)
+				}
+				seen[parent.ID] = true
+				next = append(next, parent)
+			}
 		}
-		if resp.AgentTask == nil {
-			return nil, exitcode.Newf(exitcode.Error, "the ancestor %s of task %s could not be read; nothing shown (the team view cannot say whether the task descends from a team task)", *t.ParentTaskID, t.ID)
-		}
-		parent, err := taskDTOFrom(resp.AgentTask.AgentTaskFields)
-		if err != nil {
-			return nil, err
-		}
-		// The answer must be the task asked for, in the App being listed: an
-		// unrelated row would cut the real chain or add a foreign team match.
-		if parent.ID != *t.ParentTaskID || parent.AppID != appID {
-			return nil, exitcode.Newf(exitcode.Error, "the ancestor %s of task %s was answered with a different task or App; nothing shown", *t.ParentTaskID, t.ID)
-		}
-		seen[parent.ID] = true
-		tasks = append(tasks, parent)
+		tasks = append(tasks, next...)
+		frontier = next
 	}
 	return tasks, nil
+}
+
+// readTasksByRef reads the tasks at refs in ONE request: aliased
+// agentTask(ref:) fields over the generated AgentTaskFields selection, which
+// genqlient cannot express (a variable-length alias list). The answers are in
+// refs order, nil where the server answered null.
+func readTasksByRef(ctx context.Context, client graphql.Client, refs []string) ([]*gen.AgentTaskFields, error) {
+	vars := map[string]any{}
+	var decl, body strings.Builder
+	for i, ref := range refs {
+		if i > 0 {
+			decl.WriteString(", ")
+		}
+		fmt.Fprintf(&decl, "$r%d: ID!", i)
+		fmt.Fprintf(&body, "  t%d: agentTask(ref: $r%d) { ...AgentTaskFields }\n", i, i)
+		vars[fmt.Sprintf("r%d", i)] = ref
+	}
+	// The fragment definitions are the generated operation's own, so they
+	// cannot drift from AgentTaskFields.
+	frags := gen.AgentTaskByRef_Operation[strings.Index(gen.AgentTaskByRef_Operation, "fragment "):]
+	req := &graphql.Request{
+		OpName:    "AgentTaskByRefBatch",
+		Query:     fmt.Sprintf("query AgentTaskByRefBatch(%s) {\n%s}\n%s", decl.String(), body.String(), frags),
+		Variables: vars,
+	}
+	data := map[string]*gen.AgentTaskByRefAgentTask{}
+	if err := client.MakeRequest(ctx, req, &graphql.Response{Data: &data}); err != nil {
+		return nil, err
+	}
+	out := make([]*gen.AgentTaskFields, len(refs))
+	for i := range refs {
+		if a := data[fmt.Sprintf("t%d", i)]; a != nil {
+			out[i] = &a.AgentTaskFields
+		}
+	}
+	return out, nil
 }
 
 // statusFilter is the --status selection as the server's filter, in the
