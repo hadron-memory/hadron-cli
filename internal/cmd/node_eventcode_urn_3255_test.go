@@ -367,7 +367,7 @@ func TestEventCodeURN3255RetiredActionWithMemoryID(t *testing.T) {
 	t.Run("node next", func(t *testing.T) {
 		for _, args := range [][]string{
 			{"node", "next", retiredActionURN3255, "-m", memoryID3255},
-			{"node", "next", "guides", "--after", retiredActionURN3255, "-m", memoryID3255},
+			{"node", "next", "hrn:node:acme.com:kb:guides", "--after", retiredActionURN3255, "-m", memoryID3255},
 		} {
 			gql, captured := captureGraphQL(t, map[string]string{"GetMemory": boom, "NextNode": boom})
 			f, out := testFactory(t)
