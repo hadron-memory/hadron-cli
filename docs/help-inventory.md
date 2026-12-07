@@ -125,7 +125,7 @@ section between the markers.
 | `memory validate` | audit, check |  | y | #1051 | 98706fff53c1 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508546551), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1242#issuecomment-6511911370) |
 | `memory verify` |  |  | y | #1051 | 3639de818f7a | Gil | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/2565#issuecomment-7001730520) |
 | `node` | nodes |  | y | #1051 | 98cccca778ff |  | unread |  |
-| `node approve` |  |  | y | #1051 | f19d9bf7c6fd | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
+| `node approve` |  |  | y | #1051 | 2d6fead2b017 |  | unread |  |
 | `node authoring-check` |  |  | y | #1051 | 70e2ca8526cb |  | unread |  |
 | `node check-schema` |  |  | y | #1051 | 0a26420d9c89 |  | unread |  |
 | `node clone` |  |  | y | #1051 | cfc60babbab6 | Taylor | pass | [step 1](https://github.com/hadron-memory/hadron-cli/issues/1051#issuecomment-6508480770), [step 3](https://github.com/hadron-memory/hadron-cli/pull/1233#issuecomment-6511469743) |
@@ -302,7 +302,7 @@ section between the markers.
 | `agent ai-config` |  |  | n | #1053 | 17175bf753f2 |  | unread |  |
 | `agent ai-config clear` |  |  | y | #1053 | e22ae16c71f6 |  | unread |  |
 | `agent boot-prompt` |  |  | y | #1053 | 10650306ed8f | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
-| `agent clone` |  |  | n | #1053 | 6cc681c5b357 |  | unread |  |
+| `agent clone` |  |  | n | #1053 | dfe1430c2c87 |  | unread |  |
 | `agent compile` |  |  | y | #1053 | 77b2b25ffdcd |  | unread |  |
 | `agent create` |  |  | y | #1053 | 0208aee01e5a |  | unread |  |
 | `agent get` |  |  | y | #1053 | 166c9cefd1fd | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
@@ -385,7 +385,7 @@ section between the markers.
 | `app chatbot-ai-config set` |  |  | y | #1053 | 51bf7d57002b | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app delete` | rm |  | y | #1053 | 5cc797131c70 | Celine | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6994174230) |
 | `app get` |  |  | y | #1053 | 0c29ab41bfdd |  | unread |  |
-| `app install` |  |  | y | #1053 | ea48b05905c4 |  | unread |  |
+| `app install` |  |  | y | #1053 | 37a534064b5c |  | unread |  |
 | `app join` |  |  | y | #1053 | 8e36fbd9a748 |  | unread |  |
 | `app key` |  |  | n | #1053 | 6c411a10b175 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
 | `app key create` |  |  | y | #1053 | 508872257ab9 | Celine | pass | [round 1](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6978684734) |
@@ -556,7 +556,7 @@ section between the markers.
 | `team health` |  |  | n | #1054 | d1b3825cdd4d | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team health install` |  |  | y | #1054 | 7daf7a368a8f | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team health status` |  |  | y | #1054 | f1bdb3714169 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
-| `team health sweep` |  |  | y | #1054 | 552a2458008f |  | unread |  |
+| `team health sweep` |  |  | y | #1054 | 9ed6cfabaded |  | unread |  |
 | `team health uninstall` |  |  | y | #1054 | 0abf43af1049 | Gemma | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1054#issuecomment-7001935271) |
 | `team host` |  |  | n | #1054 | d2cc8d700e40 |  | unread |  |
 | `team host assign` |  |  | y | #1054 | deb2fe51383f |  | unread |  |
@@ -683,7 +683,7 @@ section between the markers.
 | `team wakes ack` |  |  | y | #1054 | 83e9d1f80545 |  | unread |  |
 | `team wakes due` |  |  | y | #1054 | f8648da2101d |  | unread |  |
 | `team worker` | workers, staff |  | n | #1054 | 8da1cc915f07 |  | unread |  |
-| `team worker approve` |  |  | y | #1054 | b374cb0a8142 |  | unread |  |
+| `team worker approve` |  |  | y | #1054 | e95302acd288 |  | unread |  |
 | `team worker cast` |  |  | y | #1054 | 36d2b591c8c0 |  | unread |  |
 | `team worker change-agent` |  |  | y | #1054 | 39a1b59930dc |  | unread |  |
 | `team worker compile` |  |  | y | #1054 | a5272c7ca28d |  | unread |  |

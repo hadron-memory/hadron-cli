@@ -22,10 +22,11 @@ func TestSliceCRound1Fails1054(t *testing.T) {
 			"hadron team health sweep --config ./host.yaml --dry-run=false",
 			"same host YAML as for \"team host run\"",
 			"key_file", "worktrees_root",
-			"workers is a map keyed by worker name; launch is a list",
-			"workers: ana: family: claude launch: [claude]",
+			// cli#3717: the example is one the loader accepts (no exec-path launch).
+			"workers is a map keyed by worker name; every worker launches through Orca",
+			"workers: ana: family: claude launcher_profile: {family: claude, mode: long, account: me}",
 			"changes no terminal or process",
-		}, []string{"(the default; the status batch", "changes nothing (--dry-run"}},
+		}, []string{"(the default; the status batch", "changes nothing (--dry-run", "launch: [claude]"}},
 		{[]string{"team", "usage"}, nil, []string{"the harness"}},
 	} {
 		help := flatHelp1053S3(t, tc.page...)

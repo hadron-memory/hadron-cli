@@ -138,7 +138,7 @@ only for a compiled boot prompt that a signed bootprompt.compile.approve grant
 names, and records the approver as the worker under the batch grant. The CLI
 does not check the grant; a refusal prints with its code (exit 8).
 --as-worker never falls back to you: without a usable binding for this server
-and App it refuses (exit 2) and sends nothing. The grant does not cover
+and App it refuses (exit 2) and sends no approval. The grant does not cover
 signing: where an organisation has switched on signing of compiled boot
 prompts (its own setting, not the passkey switch), a person still signs each
 compiled prompt.`,

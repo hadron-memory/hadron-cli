@@ -32,7 +32,8 @@ Linked memories stay links, not copied knowledge. The target must be an
 organization. Optional name and slug overrides are decided by the server.
 
 Prints the new Agent URN returned by the server; --json returns the normal
-Agent fields.
+Agent fields plus grantRequestsStatus (reported, unavailable or missing) and,
+when a report came back, grantRequests.
 
 One clone mutation is sent (cloneAgentWithGrantReport). Only if the server rejects that
 field as unknown (nothing ran) does the older cloneAgent run instead. Otherwise:

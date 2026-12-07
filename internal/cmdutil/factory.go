@@ -60,7 +60,8 @@ type Factory struct {
 	// opt-in --as-worker flag calls it BEFORE its first request. It resolves
 	// this worktree's bound worker session strictly: no worktree, no binding,
 	// an incomplete one, a binding for another server or another --app is an
-	// error (exit 2) and nothing is sent; it never falls back to the person.
+	// error (exit 2) and no mutation is sent (comparing Apps may take a read);
+	// it never falls back to the person.
 	// The returned function runs immediately before each compile or approve
 	// mutation, re-verifies the binding and returns the context carrying the
 	// session. A resolved target App can be checked through that function against

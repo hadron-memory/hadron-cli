@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,8 +89,19 @@ func TestAsWorkerAppRefusalParity1896(t *testing.T) {
 					return r
 				}
 				missing := run("missing")
-				if missing.exit != exitcode.Usage || !strings.Contains(missing.stdout+missing.stderr, "nothing was") {
+				// This refusal follows the identity query, so it may not say that
+				// nothing was sent (cli#3722). The signing edit has its own
+				// message, which speaks of what was written.
+				want := "cannot send through it; no mutation was sent."
+				if arm == "signing" {
+					want = "nothing was written"
+				}
+				all := missing.stdout + missing.stderr
+				if missing.exit != exitcode.Usage || !strings.Contains(all, want) || strings.Contains(all, "nothing was sent") {
 					t.Fatalf("missing App: %+v", missing)
+				}
+				if !slices.ContainsFunc(missing.calls, func(c attnCall) bool { return c.Op == "TeamAppIdentity" }) {
+					t.Fatalf("want the identity query that makes \"nothing\" false: %+v", missing.calls)
 				}
 				for _, kind := range []string{"forbidden", "auth", "scope", "internal", "mixed"} {
 					r := run(kind)
@@ -163,7 +175,7 @@ func TestAsWorkerWorkerTargetApp1896(t *testing.T) {
 					return
 				}
 				if asWorker && target != "same" {
-					if r.exit != exitcode.Usage || !strings.Contains(r.stdout+r.stderr, "nothing was sent") || strings.Contains(r.stdout+r.stderr, "acme.com:other") || strings.Contains(r.stdout+r.stderr, "private App exists") {
+					if r.exit != exitcode.Usage || !strings.Contains(r.stdout+r.stderr, "no mutation was sent") || strings.Contains(r.stdout+r.stderr, "acme.com:other") || strings.Contains(r.stdout+r.stderr, "private App exists") {
 						t.Fatalf("cross-App worker should refuse without describing other App: %+v", r)
 					}
 					assertNoWrite1896(t, r)
