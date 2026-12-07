@@ -98,3 +98,18 @@ func TestSelectionLimitKeepsServerCodeFromPlainMapError3732(t *testing.T) {
 		t.Errorf("exit = %d, want %d", got, exitcode.Usage)
 	}
 }
+
+// Local delta P2: in a mixed envelope the serverCode must be the matching
+// error's own code, not the first coded error's.
+func TestSelectionLimitServerCodeIsTheMatchingErrors3732(t *testing.T) {
+	body := `{"errors":[{"message":"other","extensions":{"code":"OTHER_FAILURE"}},` +
+		`{"message":"Operation \"NodeBatch\" recursively requests too many selections.","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	mapped := MapError(realClientError(t, 400, body))
+	var coded interface{ ServerCode() string }
+	if !errors.As(mapped, &coded) || coded.ServerCode() != "GRAPHQL_VALIDATION_FAILED" {
+		t.Fatalf("serverCode must be the selection-limit error's own code: %v", mapped)
+	}
+	if got := MapErrorKeepingCode(realClientError(t, 400, body)); !errors.As(got, &coded) || coded.ServerCode() != "GRAPHQL_VALIDATION_FAILED" {
+		t.Fatalf("MapErrorKeepingCode must agree: %v", got)
+	}
+}
