@@ -11,9 +11,10 @@ import (
 // cli#3732: Apollo's maxRecursiveSelections refusal is a request-size refusal,
 // not CLI/server version skew. The server sends it as HTTP 400 with
 // GRAPHQL_VALIDATION_FAILED and no code of its own, so it is recognised by its
-// message. The text below is Apollo's, pinned verbatim: an Apollo upgrade that
-// rewords it must fail here rather than quietly send the refusal back to the
-// skew sentence.
+// message. The text below is the wording recorded from Apollo, kept verbatim so
+// a deliberate change to the match is a visible edit here. It is a fixture: it
+// proves compatibility with the recorded wording and cannot itself detect an
+// upstream reword; that needs a live check against the server (QA's repro).
 const selectionLimitMessage = `Operation "NodeBatch" recursively requests too many selections.`
 
 const selectionLimitBody = `{"errors":[{"message":"Operation \"NodeBatch\" recursively requests too many selections.","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
@@ -66,5 +67,19 @@ func TestSelectionLimitDoesNotDisturbSkewOr5xx3732(t *testing.T) {
 		if got := exitcode.FromError(mapped); got != exitcode.Error {
 			t.Errorf("%d: exit = %d, want %d", status, got, exitcode.Error)
 		}
+	}
+}
+
+// The server's explanation must be the selection-limit error's own message,
+// not whichever validation error happens to come first in the envelope.
+func TestSelectionLimitQuotesItsOwnMessage3732(t *testing.T) {
+	body := `{"errors":[{"message":"Variable \"$x\" got invalid value","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},` +
+		`{"message":"Operation \"NodeBatch\" recursively requests too many selections.","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
+	text := MapError(realClientError(t, 400, body)).Error()
+	if !strings.Contains(text, "(server said: "+selectionLimitMessage+")") {
+		t.Errorf("must quote the selection-limit message: %v", text)
+	}
+	if strings.Contains(text, "got invalid value") {
+		t.Errorf("must not quote an unrelated error: %v", text)
 	}
 }
