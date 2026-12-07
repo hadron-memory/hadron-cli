@@ -23,8 +23,8 @@ func personOnlyRemedy(ctx context.Context) string {
 
 // WorkerWriteSession is the strict resolver behind `--as-worker` (cli#1872,
 // ruling R10). Unlike AuthoredWriteContext, which is best-effort and attaches
-// nothing when it cannot verify a binding, this one refuses (exit 2, nothing
-// sent) in every case where the bound worker session cannot be proven to be
+// nothing when it cannot verify a binding, this one refuses (exit 2, no
+// mutation sent) in every case where the bound worker session cannot be proven to be
 // the one for this request: no worktree, no binding, an incomplete binding, a
 // binding for another server, or an --app naming another App. It never falls
 // back to the person: a compile or approve the caller asked to make as the
@@ -54,16 +54,21 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 			}
 			return nil, exitcode.Newf(exitcode.Usage, "%s needs a worker-session binding and this worktree has none; nothing was sent. Start a session here, or drop %s to act as yourself", flag, flag)
 		}
-		refuse := func(why string) error {
+		// sent is the claim the refusal may make: "nothing was sent" holds only
+		// before a request; after the App lookup it is "no mutation was sent"
+		// (cli#3722).
+		refusal := func(why, sent string) error {
 			if cmdutil.PersonOnlyWorkerWrite(ctx) {
 				return exitcode.Newf(exitcode.Usage,
-					"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. %s",
-					b.SessionID, why, flag, personOnlyRemedy(ctx))
+					"this worktree has a session binding (%q), but %s, so %s cannot send through it; %s. %s",
+					b.SessionID, why, flag, sent, personOnlyRemedy(ctx))
 			}
 			return exitcode.Newf(exitcode.Usage,
-				"this worktree has a session binding (%q), but %s, so %s cannot send through it; nothing was sent. Run it against the binding's server and App, or %s",
-				b.SessionID, why, flag, cmdutil.WorkerWriteRemedy(ctx))
+				"this worktree has a session binding (%q), but %s, so %s cannot send through it; %s. Run it against the binding's server and App, or %s",
+				b.SessionID, why, flag, sent, cmdutil.WorkerWriteRemedy(ctx))
 		}
+		refuse := func(why string) error { return refusal(why, "nothing was sent") }
+		refuseAfterLookup := func(why string) error { return refusal(why, "no mutation was sent") }
 		if b.SessionID == "" || b.WorkerID == "" || b.AppID == "" || b.Server == "" {
 			return nil, refuse("the binding is incomplete")
 		}
@@ -84,7 +89,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 				return nil, exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); no mutation was sent", err)
 			}
 			if !same {
-				return nil, refuse("it belongs to a different App than --app")
+				return nil, refuseAfterLookup("it belongs to a different App than --app")
 			}
 		}
 		// A positional App the command names is a target App too (cli#1887):
@@ -96,7 +101,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 				return nil, exitcode.Newf(exitcode.FromError(err), "cannot confirm the binding's App (%v); no mutation was sent", err)
 			}
 			if !same {
-				return nil, refuse("it belongs to a different App than the one this command names")
+				return nil, refuseAfterLookup("it belongs to a different App than the one this command names")
 			}
 		}
 		// The App lookup above is a round trip that may race a rebind. The
@@ -144,7 +149,7 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 					return nil, latched
 				}
 				if !same {
-					latched = refuse("it belongs to a different App than the worker this command names")
+					latched = refuseAfterLookup("it belongs to a different App than the worker this command names")
 					return nil, latched
 				}
 			}
@@ -167,8 +172,8 @@ func WorkerWriteSession(f *cmdutil.Factory) func(context.Context, ...string) (cm
 // unbound worktree (or no worktree at all) is not an error. It returns a nil
 // WorkerWriteContext and nil error, and the caller sends without a session and
 // says so. Once there IS a binding the strict resolver decides: an incomplete
-// binding, one for another server, or another --app is refused (exit 2, nothing
-// sent), and the returned function re-verifies the binding right before the call.
+// binding, one for another server, or another --app is refused (exit 2, no
+// mutation sent), and the returned function re-verifies the binding right before the call.
 // The Agent ticker-template writes use it too (cli#3623, cor:agt:080:35): from a
 // bound worktree the session is attached and the server refuses the write; a person runs it unbound.
 func WorkerSessionIfBound(f *cmdutil.Factory) func(context.Context, ...string) (cmdutil.WorkerWriteContext, error) {
