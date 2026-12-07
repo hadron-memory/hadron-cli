@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -366,6 +367,12 @@ func mapError(err error) error {
 		// error's own, not the envelope's first (a mixed envelope can lead with
 		// another code).
 		return &exitcode.CodedError{Code: exitcode.Usage, Err: WithCode(errors.New(msg), "GRAPHQL_VALIDATION_FAILED")}
+	}
+	// cli#3733: the server's other /graphql admission refusals. Each is a
+	// request-size refusal (never skew), told in the CLI's fixed words with the
+	// server's sentence after it, exit 2: the caller shortens or splits the request.
+	if msg, code, ok := admissionRefusal(err); ok {
+		return &exitcode.CodedError{Code: exitcode.Usage, Err: WithCode(errors.New(msg), code)}
 	}
 	if isSchemaSkew(err) {
 		// Direction-neutral: skew can be a stale CLI against a newer server OR a
@@ -1032,6 +1039,77 @@ func isSchemaSkew(err error) bool {
 	// answer with a validation-shaped envelope, and blaming the CLI/server
 	// versions for that misleads; mapError reports it as a server failure.
 	return !FromNon200Envelope(err) && validationShaped(err) && !isSelectionLimitRefusal(err)
+}
+
+// tokenCapPrefixes and tokenCapSuffix are graphql-js's maxTokens message
+// fragments (Apollo parseOptions.maxTokens, hadron-server GRAPHQL_MAX_TOKENS).
+// graphql-js 16.13.1 spells it "more that N tokens" (a typo in its parser),
+// found by QA against a real server; "more than" is accepted too, so an
+// upstream typo fix does not break the match. The token cap has no code of its
+// own, only GRAPHQL_PARSE_FAILED like any syntax error, so the text tells it
+// apart; any other rewording sends that leg back to the server's own message
+// (exit 1). The pins hold the spelling copied from the real server.
+var tokenCapPrefixes = []string{"Document contains more that ", "Document contains more than "}
+
+const tokenCapSuffix = "tokens"
+
+func isTokenCapMessage(msg string) bool {
+	for _, p := range tokenCapPrefixes {
+		if i := strings.Index(msg, p); i >= 0 && strings.Contains(msg[i+len(p):], tokenCapSuffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// admissionRefusal recognises the query-bytes (QUERY_TOO_LARGE), depth/cost
+// (QUERY_TOO_COMPLEX) and token-cap (GRAPHQL_PARSE_FAILED + text) refusals on a
+// non-5xx answer (a 5xx stays a server failure, cli#3603) and returns the
+// sentence to show and the matching error's own server code (cli#3733).
+func admissionRefusal(err error) (msg, code string, ok bool) {
+	if FromNon200Envelope(err) {
+		return "", "", false
+	}
+	const tail = " — this is not a CLI/server version mismatch"
+	for _, e := range graphQLErrors(err) {
+		if e == nil {
+			continue
+		}
+		limit, _ := e.Extensions["limit"].(string)
+		var max string
+		switch v := e.Extensions["max"].(type) {
+		case float64:
+			max = strconv.FormatFloat(v, 'f', -1, 64)
+		case string:
+			max = v
+		}
+		switch extensionCode(e) {
+		case "QUERY_TOO_LARGE":
+			what := "QUERY_TOO_LARGE"
+			if limit == "bytes" && max != "" {
+				what = "query size limit " + max + " bytes, QUERY_TOO_LARGE"
+			}
+			msg = "the server refused this request as too large (" + what + ")" + tail +
+				". Send a smaller request; if a `hadron` command sent it, report the command."
+		case "QUERY_TOO_COMPLEX":
+			what := "QUERY_TOO_COMPLEX"
+			if limit != "" && max != "" {
+				what = "its " + limit + " limit, max " + max + ", QUERY_TOO_COMPLEX"
+			}
+			msg = "the server refused this request as too complex (" + what + ")" + tail +
+				". Split it into smaller requests; if a `hadron` command sent it, report the command."
+		case "GRAPHQL_PARSE_FAILED":
+			if !isTokenCapMessage(e.Message) {
+				continue
+			}
+			msg = "the server refused this request as too long (its token limit, GRAPHQL_PARSE_FAILED)" + tail +
+				" or a syntax error. Send a smaller request; if a `hadron` command sent it, report the command."
+		default:
+			continue
+		}
+		return msg + " (server said: " + e.Message + ")", extensionCode(e), true
+	}
+	return "", "", false
 }
 
 // selectionLimitText is Apollo's maxRecursiveSelections message fragment
