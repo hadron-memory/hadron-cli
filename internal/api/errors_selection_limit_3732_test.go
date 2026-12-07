@@ -60,7 +60,11 @@ func TestSelectionLimitDoesNotDisturbSkewOr5xx3732(t *testing.T) {
 		t.Errorf("Cannot query field at 400 must stay skew: %v", skew)
 	}
 	for _, status := range []int{500, 502} {
-		mapped := MapError(realClientError(t, status, selectionLimitBody))
+		raw := realClientError(t, status, selectionLimitBody)
+		if IsSchemaSkew(raw) {
+			t.Errorf("%d: IsSchemaSkew must be false for a 5xx", status)
+		}
+		mapped := MapError(raw)
 		if strings.Contains(mapped.Error(), "out of sync") || strings.Contains(mapped.Error(), "refused this request as too large") {
 			t.Errorf("%d: a 5xx is a server failure, not a refusal: %v", status, mapped)
 		}
@@ -86,8 +90,8 @@ func TestSelectionLimitQuotesItsOwnMessage3732(t *testing.T) {
 
 // QA F1: the --json envelope reads serverCode off the error MapError returns,
 // and most commands call MapError, not MapErrorKeepingCode. The code must be
-// on the plain MapError result, and survive a wrapper that re-maps an
-// exitcode error (the task-command mapper).
+// on the plain MapError result. (The task-command mapper path is covered by
+// QA's run on team task list, not by this unit test.)
 func TestSelectionLimitKeepsServerCodeFromPlainMapError3732(t *testing.T) {
 	mapped := MapError(realClientError(t, 400, selectionLimitBody))
 	var coded interface{ ServerCode() string }
