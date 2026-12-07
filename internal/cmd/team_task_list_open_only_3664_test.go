@@ -257,14 +257,14 @@ func TestTeamListDisjointStatusAndStaleReadsNothing3664(t *testing.T) {
 		t.Errorf("an empty selection is not 'no filter': %d task read(s) paged the history", n)
 	}
 	// With --text the server still validates the text: exactly one one-row,
-	// status-filtered text read, no ordinary list, no ancestor read.
+	// status-filtered (the --status given) text read, no ordinary list, no ancestor read.
 	app = &openOnlyApp3664{tasks: history3664()}
 	if _, err := app.run(t, "team", "task", "list", "--team=worker:Marco", "--status", "FINISHED", "--stale-over", "1s", "--text", "x", "--json"); err != nil {
 		t.Fatal(err)
 	}
 	if n := app.count("AgentTaskListText", func(c attnCall) bool {
 		st, _ := c.Vars["status"].([]any)
-		return fmt.Sprint(c.Vars["limit"]) == "1" && len(st) > 0 && c.Vars["text"] == "x"
+		return fmt.Sprint(c.Vars["limit"]) == "1" && len(st) == 1 && st[0] == "FINISHED" && c.Vars["text"] == "x"
 	}); n != 1 {
 		t.Errorf("want exactly one one-row, status-filtered text read, got %d", n)
 	}

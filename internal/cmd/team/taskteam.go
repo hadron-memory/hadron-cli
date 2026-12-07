@@ -249,6 +249,18 @@ func readAncestors(ctx context.Context, client graphql.Client, appID string, tas
 	return tasks, nil
 }
 
+// statusFilter is the --status selection as the server's filter, in the
+// fixed status order.
+func statusFilter(sel map[string]bool) []gen.AgentTaskStatus {
+	out := []gen.AgentTaskStatus{}
+	for _, s := range []string{"PENDING", "BACKLOG", "STARTED", "FINISHED", "CANCELLED"} {
+		if sel[s] {
+			out = append(out, gen.AgentTaskStatus(s))
+		}
+	}
+	return out
+}
+
 // teamReadStatuses is the status filter the team view can push to the server:
 // the statuses it shows, narrowed to the open ones under --stale-over (which
 // shows open tasks only). narrowed says whether the view selects statuses at
@@ -340,7 +352,7 @@ func listTeamTasks(ctx context.Context, f *cmdutil.Factory, scope appScope, b *b
 			// No task can match, so no history is paged; one row's worth of the
 			// text read, status-filtered like every read here, still lets the
 			// server validate the text.
-			_, _, err = taskListPage(ctx, client, scope.Ref, taskListQuery{limit: 1, text: q.text, status: []gen.AgentTaskStatus{gen.AgentTaskStatus("PENDING")}})
+			_, _, err = taskListPage(ctx, client, scope.Ref, taskListQuery{limit: 1, text: q.text, status: statusFilter(q.status)})
 		} else {
 			filtered, err = readAllTasks(ctx, f, scope.Ref, q.text, readStatus)
 		}
