@@ -673,8 +673,8 @@ URN (hrn:worker:<root>:<app>:<name>). Who may do this: the worker's holder (the
 person whose terminal runs it), or someone who manages the App; the server
 refuses anyone else. A worker may also subscribe itself to any ticker of its own
 App, at any cadence. Needs server 2026-12-03 or later: an older one
-rejects the request, which now asks for the answer's opt-out (a validation
-error, exit 2). A worker that ended its own subscription to a
+lacks the answer's opt-out field, and the command refuses with an error that
+says the server is too old and names that minimum (exit 2). A worker that ended its own subscription to a
 role Agent's list ticker opted out of it; subscribing again clears that opt-out
 (see "hadron ticker unsubscribe"). A worker that is short-lived (started per task
 and ended when it finishes, rather than kept running) is woken by its tasks,
@@ -699,7 +699,9 @@ sources, until it subscribes again. The command prints "opted out ... since
 when the worker had no row of its own). When a holder, a manager or a grant ends
 the subscription instead, only that individual subscription ends and no opt-out
 is made, so the role Agent's list can still wake the worker. It works on any
-worker, including a short-lived one. Needs server 2026-12-03 or later. If the server tells the worker about the change and
+worker, including a short-lived one. Needs server 2026-12-03 or later: an
+older one gets the same refusal naming that minimum (exit 2). If the server
+tells the worker about the change and
 that notice fails, the change still stands; this command never retries.`
 		c.Example = `  hadron ticker unsubscribe hrn:ticker:acme.com:ops:check-in --worker hrn:worker:acme.com:ops:iris`
 	}
@@ -727,9 +729,12 @@ that notice fails, the change still stands; this command never retries.`
 		if err != nil {
 			return err
 		}
-		got, e := inst.subscribe(mctx, client, ref, wref, unsubscribe)
+		// cli#3723: a server older than the command needs gets a refusal that
+		// names the minimum, not the direction-neutral skew line.
+		sctx, shape := api.WithGraphQLErrorShape(mctx)
+		got, e := inst.subscribe(sctx, client, ref, wref, unsubscribe)
 		if e != nil {
-			return api.MapError(e)
+			return api.MapTickerSubscribeError(e, shape, verb)
 		}
 		// A role-list-only self-end answers a null subscription with the opt-out it
 		// recorded (cli#3613): that is a success. Null on both recorded nothing.

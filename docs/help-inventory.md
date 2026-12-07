@@ -457,8 +457,8 @@ section between the markers.
 | `ticker delete` |  |  | n | #1053 | dd0175e62dd2 |  | unread |  |
 | `ticker get` |  |  | y | #1053 | 74ddbfad3e7b | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
 | `ticker list` | ls |  | y | #1053 | 29e5638ee1e2 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
-| `ticker subscribe` |  |  | y | #1053 | 0f4e6ce0e600 |  | unread |  |
-| `ticker unsubscribe` |  |  | y | #1053 | d8189a9c9112 |  | unread |  |
+| `ticker subscribe` |  |  | y | #1053 | 22eba57a706b |  | unread |  |
+| `ticker unsubscribe` |  |  | y | #1053 | 6ac44460b81a |  | unread |  |
 | `ticker update` |  |  | y | #1053 | d829e2728b52 |  | unread |  |
 | `web-poll` | web-polls |  | n | #1053 | 127d68855fc9 | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
 | `web-poll cancel` |  |  | y | #1053 | 48a158292e4b | Charles | pass | [round 2](https://github.com/hadron-memory/hadron-cli/issues/1053#issuecomment-6997007249) |
