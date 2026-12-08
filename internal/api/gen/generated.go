@@ -167523,7 +167523,7 @@ mutation AllocateSpecNode ($memoryRef: ID!, $parentLoc: String!, $after: Int, $n
 
 // cli#398: the provider-side citation allocator (hadron-server#1178 slice 1,
 // cor:spc:020:13). One call picks the next free number under parentLoc and
-// creates the unminted placeholder at it in the same transaction, so a client
+// creates the placeholder at it in the same transaction, so a client
 // never reads sibling numbers and writes the next. `revision` is the guard the
 // one follow-up fill (updateSpecNode) carries.
 //

@@ -12,15 +12,12 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// Draft spec corpora and minting (hadron-server#1447, cli#777).
+// The spec corpus operations (hadron-server#1447, cli#777).
 
 const notDraftErr = `{"errors":[{"message":"Only a draft spec corpus can reserve a citation: this memory is minted.","extensions":{"code":"SPEC_CORPUS_NOT_DRAFT"}}]}`
 
-const placeholderBlocker = `[{"kind":"PLACEHOLDER","rule":null,"loc":"pas:010:04","targetLoc":null,"message":"reserved, not written"}]`
-
 // newVarServer is a fake GraphQL server whose answer depends on the request's
-// variables as well as its operation — what the mint flow needs, since the
-// check and the real mint are the SAME operation told apart by dryRun.
+// variables as well as its operation.
 func newVarServer(t *testing.T, respond func(op string, vars json.RawMessage) string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

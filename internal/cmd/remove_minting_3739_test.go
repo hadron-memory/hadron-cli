@@ -244,7 +244,8 @@ func TestNoMintSurfaceRemains3739(t *testing.T) {
 			}
 		lines:
 			for i, line := range strings.Split(string(body), "\n") {
-				if !mintSurface3739.MatchString(line) && !(mintWord3739.MatchString(line) && !otherMinting3739[rel]) {
+				word := mintWord3739.MatchString(line) && !otherMinting3739[rel]
+				if !mintSurface3739.MatchString(line) && !word {
 					continue
 				}
 				for _, kept := range keptMintLines3739 {
