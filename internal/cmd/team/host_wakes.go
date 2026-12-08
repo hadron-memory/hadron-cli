@@ -8,9 +8,11 @@ package team
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
+	"github.com/hadron-memory/hadron-cli/internal/api"
 	"github.com/hadron-memory/hadron-cli/internal/api/gen"
 	"github.com/hadron-memory/hadron-cli/internal/delivery"
 	"github.com/hadron-memory/hadron-cli/internal/hostpoller"
@@ -28,6 +30,7 @@ const dueWakesPage = 200
 var wakeAccepts = []gen.WakeKind{gen.WakeKindMention, gen.WakeKindTick, gen.WakeKindTask, gen.WakeKindStop}
 
 type (
+	genWakePage   = gen.DueWakesDueWakesDueWakePage
 	genWake       = gen.DueWakesDueWakesDueWakePageWakesDueWake
 	genWakeReason = gen.DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReason
 )
@@ -42,11 +45,10 @@ func (s *hostServer) Wakes(ctx context.Context) (hostpoller.WakePage, error) {
 	// P2 on #1183), and refuses the read rather than paging forever.
 	seen := map[string]bool{}
 	for {
-		resp, err := gen.DueWakes(ctx, s.client, s.app, dueWakesPage, wakeAccepts, after)
+		page, err := s.dueWakes(ctx, after)
 		if err != nil {
 			return hostpoller.WakePage{}, deliveryError("wake-read", err)
 		}
-		page := resp.DueWakes
 		if page == nil || page.PageInfo == nil {
 			return hostpoller.WakePage{}, callError("wake-read", "no-page")
 		}
@@ -77,6 +79,51 @@ func (s *hostServer) Wakes(ctx context.Context) (hostpoller.WakePage, error) {
 		seen[*next] = true
 		after = next
 	}
+}
+
+// dueWakes reads one page. It asks for DueTaskReason.alarm
+// (hadron-server#6262, hadron-cli#3740) and falls back to DueWakesNoAlarm
+// when the server rejects only that field as schema skew, so an older server
+// keeps every wake; verify-then-wake then sees no alarm and checks nothing.
+// The fallback is remembered and the full read retried every
+// refusedReprobeEvery, so a server upgraded while the host runs is noticed.
+// Any other failure is the read's own error: it never falls back.
+func (s *hostServer) dueWakes(ctx context.Context, after *string) (*genWakePage, error) {
+	now := s.clock()
+	if at := s.noAlarmAt.Load(); at == 0 || now.Sub(time.Unix(0, at)) >= refusedReprobeEvery {
+		resp, err := gen.DueWakes(ctx, s.client, s.app, dueWakesPage, wakeAccepts, after)
+		if err == nil {
+			s.noAlarmAt.Store(0)
+			return resp.DueWakes, nil
+		}
+		if !api.IsGraphQLValidationOnlyFor(err, "alarm") {
+			return nil, err
+		}
+		s.noAlarmAt.Store(now.UnixNano())
+	}
+	resp, err := gen.DueWakesNoAlarm(ctx, s.client, s.app, dueWakesPage, wakeAccepts, after)
+	if err != nil {
+		return nil, err
+	}
+	return pageWithoutAlarm(resp.DueWakes)
+}
+
+// pageWithoutAlarm carries a DueWakesNoAlarm page into DueWakes's types.
+// The two selections differ only by `alarm`, so the JSON shape converts
+// field for field and every alarm stays nil.
+func pageWithoutAlarm(p *gen.DueWakesNoAlarmDueWakesDueWakePage) (*genWakePage, error) {
+	if p == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return nil, err
+	}
+	var out genWakePage
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func wakeFrom(w *genWake) (delivery.Wake, error) {
@@ -122,6 +169,15 @@ func reasonFrom(r *genWakeReason) delivery.WakeReason {
 		out.Task = &delivery.TaskReason{EventID: t.EventId, ChainIndex: t.ChainIndex, Event: wakeEventWords(string(t.Event)), ID: t.Id, Title: t.Title, Handle: t.Handle}
 		if t.QuestionCode != nil {
 			out.Task.QuestionCode = *t.QuestionCode
+		}
+		// hadron-server#6262: the alarm's type and the worker it concerns,
+		// as given. A null subject leaves the id empty: verify-then-wake
+		// then checks no one, and never guesses from the task's assignee.
+		if a := t.Alarm; a != nil {
+			out.Task.AlarmType = a.Type
+			if a.SubjectWorker != nil {
+				out.Task.SubjectWorkerID = a.SubjectWorker.Id
+			}
 		}
 	}
 	// WakeReason.action as the server answered (cor:agt:080:23): code, state,

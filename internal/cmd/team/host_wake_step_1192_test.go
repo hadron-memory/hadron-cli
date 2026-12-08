@@ -108,6 +108,13 @@ const (
 // snapshot written at a step's end includes the first step's outcome).
 func runWakeStep(t *testing.T, screen []string, extra map[string][]string) (*fakeOrcaRunner, []deliveryCall, delivery.Status) {
 	t.Helper()
+	return runWakeStepState(t, screen, extra, &hostpoller.State{})
+}
+
+// runWakeStepState is runWakeStep from a given host state (e.g. a registered
+// host id, which verify-then-wake's reads name, hadron-cli#3740).
+func runWakeStepState(t *testing.T, screen []string, extra map[string][]string, state *hostpoller.State) (*fakeOrcaRunner, []deliveryCall, delivery.Status) {
+	t.Helper()
 	root := t.TempDir()
 	tree := filepath.Join(root, "iris")
 	if err := os.MkdirAll(filepath.Join(tree, ".git"), 0o755); err != nil {
@@ -133,7 +140,7 @@ func runWakeStep(t *testing.T, screen []string, extra map[string][]string) (*fak
 	cfg := &hostpoller.Config{StateFile: filepath.Join(stateDir, "state.json"), WorktreesRoot: root,
 		Workers:  map[string]hostpoller.WorkerConfig{"Iris": {Family: "claude", Worktrees: []string{"iris"}}},
 		Delivery: hostpoller.DeliveryConfig{Enabled: true, OrcaBin: "/nonexistent/orca"}}
-	p := hostpoller.New(cfg, stepRegistrar{workerID: "wkr1"}, nil, &hostpoller.State{}, "", func(hostpoller.Event) {})
+	p := hostpoller.New(cfg, stepRegistrar{workerID: "wkr1"}, nil, state, "", func(hostpoller.Event) {})
 	wireDelivery(p, cfg, srv, func(hostpoller.Event) {})
 
 	for range 2 {

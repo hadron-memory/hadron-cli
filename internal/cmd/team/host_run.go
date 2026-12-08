@@ -60,6 +60,12 @@ type hostServer struct {
 	// selector again every refusedReprobeEvery, so an upgrade while the host
 	// runs is noticed.
 	noSelectorAt atomic.Int64
+	// noAlarmAt is when this server rejected DueTaskReason.alarm on the wake
+	// read (hadron-server#6262, hadron-cli#3740) while the read without it
+	// was the fallback (unix nanos; 0 = not pinned). Wakes then come from
+	// DueWakesNoAlarm, and the full read is tried again every
+	// refusedReprobeEvery.
+	noAlarmAt atomic.Int64
 	// now dates a batch read, for its proof's expiry; time.Now when nil.
 	now func() time.Time
 }

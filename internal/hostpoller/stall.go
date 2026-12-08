@@ -172,3 +172,7 @@ func StallExemptStanding(s WorkerStanding) bool {
 	}
 	return false
 }
+
+// HostID is the host id saved at the last registration, "" before one.
+// Verify-then-wake's server reads name it (hadron-cli#3740).
+func (p *Poller) HostID() string { return p.state.RegisteredHostID() }

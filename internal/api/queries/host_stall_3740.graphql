@@ -1,0 +1,31 @@
+# hadron-cli#3740 over hadron-server#6262: what verify-then-wake reads with
+# the host key, sent without the worker session (no X-Hadron-Session). A
+# server without #6262 refuses both at validation; the check then fails
+# closed (nothing typed, no verdict) and every other delivery is unchanged.
+
+# The App's host alarm window, the age past which a quiet terminal counts as
+# stalled (cor:agt:070:11). No rows are selected.
+query HostAlarmWindow($appRef: String!, $hostId: String!) {
+  hostDesiredState(appRef: $appRef, hostId: $hostId) {
+    hostId
+    hostAlarmWindowSeconds
+  }
+}
+
+# One worker's standing for the skip set (cor:agt:080:11): its desired-state
+# row on this host plus its wake standing. An empty list is "not this host's
+# worker".
+query HostStallStanding($appRef: String!, $hostId: String!, $worker: String!) {
+  hostDesiredState(appRef: $appRef, hostId: $hostId, worker: $worker) {
+    hostId
+    workers {
+      workerId
+      lifecycle
+      reason
+      wouldBeReason
+      openSessionId
+      dormant
+      wakePausedUntil
+    }
+  }
+}

@@ -267,6 +267,8 @@ func wireDelivery(p *hostpoller.Poller, cfg *hostpoller.Config, srv *hostServer,
 	p.WakeStep = book.ObserveWakes
 	p.EnableDelivery(srv, d)
 	p.EnableWakes(srv, d)
+	// Verify-then-wake (hadron-cli#3740): runs inside the wake step only.
+	p.EnableStallChecks(hostStallSource{srv: srv, hostID: p.HostID}, d)
 	return d
 }
 

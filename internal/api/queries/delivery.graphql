@@ -79,6 +79,40 @@ query DueWakes($appRef: String!, $first: Int!, $accepts: [WakeKind!]!,
       reasons {
         kind
         ticker { id name lastTickAt }
+        task {
+          eventId chainIndex event id handle title questionCode
+          alarm { type subjectWorker { id name } }
+        }
+        action { code state taskLoc taskUrn }
+        stop { eventId signalId level notice interrupt }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+
+# hadron-cli#3740: DueWakes as it read before hadron-server#6262's
+# DueTaskReason.alarm, for a server without it. Its selection is DueWakes's
+# minus `alarm`, so its answer converts field for field. Only the wake read
+# falls back to it: verify-then-wake then sees no alarm and starts no check.
+query DueWakesNoAlarm($appRef: String!, $first: Int!, $accepts: [WakeKind!]!,
+ # @genqlient(omitempty: true)
+ $after: String
+) {
+  dueWakes(appRef: $appRef, first: $first, after: $after, accepts: $accepts) {
+    status
+    withheld
+    dormant { worker { id } }
+    wakes {
+      proof
+      worker { id }
+      tickText
+      deliverAfter
+      busyDeadline
+      channels { channel { id } }
+      reasons {
+        kind
+        ticker { id name lastTickAt }
         task { eventId chainIndex event id handle title questionCode }
         action { code state taskLoc taskUrn }
         stop { eventId signalId level notice interrupt }

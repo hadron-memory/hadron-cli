@@ -6361,6 +6361,27 @@ type DriveFilePage {
   nextPageToken: String
 }
 
+"""
+#6262 — the alarm behind an ALARM task reason. Codes only: never the alarm's payload or any screen text.
+"""
+type DueAlarmReason {
+  """
+  The worker the alarm concerns, e.g. the stalled assignee when it was raised (not the owner this wake goes to, nor a later assignee). Null when it concerns no worker, or none of this App.
+  """
+  subjectWorker: DueAlarmSubject
+
+  """The alarm's event type, e.g. stall.no-progress or stall.finish-by."""
+  type: String!
+}
+
+"""
+#6262 — the worker an alarm concerns, as an id and a name only: not a Worker, so a wake exposes nothing else about it.
+"""
+type DueAlarmSubject {
+  id: ID!
+  name: String!
+}
+
 type DueChannel {
   channel: Channel!
   fromSeq: Int!
@@ -6388,6 +6409,11 @@ type DueStopReason {
 #1708 — the task a TASK reason is for: shown only to a caller who may read the App's tasks (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
 """
 type DueTaskReason {
+  """
+  #6262 — for ALARM: which alarm this wake carries and which worker it concerns; null for every other event. Part of the task reason, so only a caller who may read the App's tasks gets it (hrn:node:hadronmemory.com:specs:cor:agt:080:23).
+  """
+  alarm: DueAlarmReason
+
   """0, or the alarm chain position woken."""
   chainIndex: Int!
   event: TaskWakeEvent!
@@ -7593,6 +7619,10 @@ type HomeAssistantOp {
 #4224: the desired state of every worker one host runs, and the App's sweep mode.
 """
 type HostDesiredState {
+  """
+  #6262: the App's host alarm window in seconds, 300 to 86400 (AppDeliverySettings.hostAlarmWindowSeconds).
+  """
+  hostAlarmWindowSeconds: Int!
   hostId: String!
   sweepMode: SweepMode!
   workers: [WorkerDesiredState!]!
@@ -25529,6 +25559,11 @@ type WorkerDesiredState {
   """
   desired: DesiredRunState
 
+  """
+  #6262: the worker is dormant, by the rule the due wakes apply (hrn:node:hadronmemory.com:specs:cor:agt:080:07): none of its sessions has had activity within the App's dormancy period. A worker that never had a session is not.
+  """
+  dormant: Boolean!
+
   """The model family the host registered the worker to run as."""
   family: String!
 
@@ -25541,6 +25576,11 @@ type WorkerDesiredState {
   """
   openSessionId: ID
   reason: DesiredStateReason!
+
+  """
+  #6262: the worker's wake pause, while it is still running (hrn:node:hadronmemory.com:specs:cor:agt:080:03); null when it is not paused.
+  """
+  wakePausedUntil: DateTime
   workerId: ID!
 
   """

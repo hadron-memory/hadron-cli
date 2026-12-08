@@ -55428,6 +55428,8 @@ type DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason s
 	Title string `json:"title"`
 	// #4431 — for ANSWERED, the code of the question that was answered (e.g. QA3), for the nudge: a question this task asked was answered: <code>. Never the answer. Null for every other event (hrn:node:hadronmemory.com:specs:cor:agt:050:11).
 	QuestionCode *string `json:"questionCode"`
+	// #6262 — for ALARM: which alarm this wake carries and which worker it concerns; null for every other event. Part of the task reason, so only a caller who may read the App's tasks gets it (hrn:node:hadronmemory.com:specs:cor:agt:080:23).
+	Alarm *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason `json:"alarm"`
 }
 
 // GetEventId returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.EventId, and is useful for accessing the field via an interface.
@@ -55463,6 +55465,51 @@ func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReas
 // GetQuestionCode returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.QuestionCode, and is useful for accessing the field via an interface.
 func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetQuestionCode() *string {
 	return v.QuestionCode
+}
+
+// GetAlarm returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.Alarm, and is useful for accessing the field via an interface.
+func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetAlarm() *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason {
+	return v.Alarm
+}
+
+// DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason includes the requested fields of the GraphQL type DueAlarmReason.
+// The GraphQL type's documentation follows.
+//
+// #6262 — the alarm behind an ALARM task reason. Codes only: never the alarm's payload or any screen text.
+type DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason struct {
+	// The alarm's event type, e.g. stall.no-progress or stall.finish-by.
+	Type string `json:"type"`
+	// The worker the alarm concerns, e.g. the stalled assignee when it was raised (not the owner this wake goes to, nor a later assignee). Null when it concerns no worker, or none of this App.
+	SubjectWorker *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject `json:"subjectWorker"`
+}
+
+// GetType returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason.Type, and is useful for accessing the field via an interface.
+func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason) GetType() string {
+	return v.Type
+}
+
+// GetSubjectWorker returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason.SubjectWorker, and is useful for accessing the field via an interface.
+func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReason) GetSubjectWorker() *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject {
+	return v.SubjectWorker
+}
+
+// DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject includes the requested fields of the GraphQL type DueAlarmSubject.
+// The GraphQL type's documentation follows.
+//
+// #6262 — the worker an alarm concerns, as an id and a name only: not a Worker, so a wake exposes nothing else about it.
+type DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetId returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject.Id, and is useful for accessing the field via an interface.
+func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject) GetId() string {
+	return v.Id
+}
+
+// GetName returns DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject.Name, and is useful for accessing the field via an interface.
+func (v *DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReasonAlarmDueAlarmReasonSubjectWorkerDueAlarmSubject) GetName() string {
+	return v.Name
 }
 
 // DueWakesDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker includes the requested fields of the GraphQL type Ticker.
@@ -55506,6 +55553,389 @@ type DueWakesDueWakesDueWakePageWakesDueWakeWorker struct {
 
 // GetId returns DueWakesDueWakesDueWakePageWakesDueWakeWorker.Id, and is useful for accessing the field via an interface.
 func (v *DueWakesDueWakesDueWakePageWakesDueWakeWorker) GetId() string { return v.Id }
+
+// DueWakesNoAlarmDueWakesDueWakePage includes the requested fields of the GraphQL type DueWakePage.
+// The GraphQL type's documentation follows.
+//
+// #1748 — one page of due wakes. Counts and ranges only (hrn:node:hadronmemory.com:specs:cor:agt:080:23).
+type DueWakesNoAlarmDueWakesDueWakePage struct {
+	Status DueWakeStatus `json:"status"`
+	// Wakes held back by the daily budget; each stays due.
+	Withheld int `json:"withheld"`
+	// Dormant workers with relevant mentions, and how many: withheld, never dropped silently.
+	Dormant  []*DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheld `json:"dormant"`
+	Wakes    []*DueWakesNoAlarmDueWakesDueWakePageWakesDueWake           `json:"wakes"`
+	PageInfo *DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo  `json:"pageInfo"`
+}
+
+// GetStatus returns DueWakesNoAlarmDueWakesDueWakePage.Status, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePage) GetStatus() DueWakeStatus { return v.Status }
+
+// GetWithheld returns DueWakesNoAlarmDueWakesDueWakePage.Withheld, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePage) GetWithheld() int { return v.Withheld }
+
+// GetDormant returns DueWakesNoAlarmDueWakesDueWakePage.Dormant, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePage) GetDormant() []*DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheld {
+	return v.Dormant
+}
+
+// GetWakes returns DueWakesNoAlarmDueWakesDueWakePage.Wakes, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePage) GetWakes() []*DueWakesNoAlarmDueWakesDueWakePageWakesDueWake {
+	return v.Wakes
+}
+
+// GetPageInfo returns DueWakesNoAlarmDueWakesDueWakePage.PageInfo, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePage) GetPageInfo() *DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo {
+	return v.PageInfo
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheld includes the requested fields of the GraphQL type DormantWithheld.
+type DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheld struct {
+	Worker *DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheldWorker `json:"worker"`
+}
+
+// GetWorker returns DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheld.Worker, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheld) GetWorker() *DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheldWorker {
+	return v.Worker
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheldWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheldWorker struct {
+	Id string `json:"id"`
+}
+
+// GetId returns DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheldWorker.Id, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageDormantDormantWithheldWorker) GetId() string { return v.Id }
+
+// DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo includes the requested fields of the GraphQL type DueWakePageInfo.
+type DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo struct {
+	HasNextPage bool    `json:"hasNextPage"`
+	EndCursor   *string `json:"endCursor"`
+}
+
+// GetHasNextPage returns DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo.HasNextPage, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo) GetHasNextPage() bool {
+	return v.HasNextPage
+}
+
+// GetEndCursor returns DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo.EndCursor, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePagePageInfoDueWakePageInfo) GetEndCursor() *string {
+	return v.EndCursor
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWake includes the requested fields of the GraphQL type DueWake.
+// The GraphQL type's documentation follows.
+//
+// One merged wake: every reason, one seq range per channel. A wake never moves a read position.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWake struct {
+	// Hand this back to acknowledgeWakes after delivering. Bound to the requester; good for 15 minutes.
+	Proof  string                                                `json:"proof"`
+	Worker *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeWorker `json:"worker"`
+	// One server-written tick line, null without a tick (hrn:node:hadronmemory.com:specs:cor:agt:080:26). Names are flattened; repeated task URNs appear once.
+	TickText *string `json:"tickText"`
+	// Not before this moment: the anchor plus the App's batching window (the shared cadence floor).
+	DeliverAfter string `json:"deliverAfter"`
+	// The latest a busy worker may be made to wait: the anchor plus the App's busy delay.
+	BusyDeadline string                                                              `json:"busyDeadline"`
+	Channels     []*DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannel `json:"channels"`
+	Reasons      []*DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason  `json:"reasons"`
+}
+
+// GetProof returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.Proof, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetProof() string { return v.Proof }
+
+// GetWorker returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.Worker, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetWorker() *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeWorker {
+	return v.Worker
+}
+
+// GetTickText returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.TickText, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetTickText() *string { return v.TickText }
+
+// GetDeliverAfter returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.DeliverAfter, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetDeliverAfter() string {
+	return v.DeliverAfter
+}
+
+// GetBusyDeadline returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.BusyDeadline, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetBusyDeadline() string {
+	return v.BusyDeadline
+}
+
+// GetChannels returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.Channels, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetChannels() []*DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannel {
+	return v.Channels
+}
+
+// GetReasons returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWake.Reasons, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWake) GetReasons() []*DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason {
+	return v.Reasons
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannel includes the requested fields of the GraphQL type DueChannel.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannel struct {
+	Channel *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannelChannel `json:"channel"`
+}
+
+// GetChannel returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannel.Channel, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannel) GetChannel() *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannelChannel {
+	return v.Channel
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannelChannel includes the requested fields of the GraphQL type Channel.
+// The GraphQL type's documentation follows.
+//
+// A CHANNEL (spec 049, D-2026-09-13-006): a durable, ordered message stream
+// hosted in ONE memory at ONE reserved address, server-ordered and
+// server-attributed — a platform entity, created one-to-one with its chat root.
+// Creating it RESERVES and PROTECTS the address: generic node writes under it
+// are refused (LOC_PROTECTED); its own operations (createTeamChatMessage, which
+// the CLI reaches as hadron team chat post) are the only writers. The audience is the host
+// memory's (cor:acl:030:01) — a Channel has no access layer of its own.
+// `lastSeq` / `lastMessageAt` are the platform-maintained watermark.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannelChannel struct {
+	Id string `json:"id"`
+}
+
+// GetId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannelChannel.Id, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeChannelsDueChannelChannel) GetId() string {
+	return v.Id
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason includes the requested fields of the GraphQL type WakeReason.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason struct {
+	Kind   WakeKind                                                               `json:"kind"`
+	Ticker *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker `json:"ticker"`
+	// Set for kind TASK.
+	Task *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason `json:"task"`
+	// The tick's role-task guidance, gated for the reader on every read; null for other reasons (hrn:node:hadronmemory.com:specs:cor:agt:080:23).
+	Action *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction `json:"action"`
+	// #2022 — set for kind STOP.
+	Stop *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason `json:"stop"`
+}
+
+// GetKind returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason.Kind, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason) GetKind() WakeKind {
+	return v.Kind
+}
+
+// GetTicker returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason.Ticker, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason) GetTicker() *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker {
+	return v.Ticker
+}
+
+// GetTask returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason.Task, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason) GetTask() *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason {
+	return v.Task
+}
+
+// GetAction returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason.Action, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason) GetAction() *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction {
+	return v.Action
+}
+
+// GetStop returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason.Stop, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReason) GetStop() *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason {
+	return v.Stop
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction includes the requested fields of the GraphQL type TickAction.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction struct {
+	// Permanent action code (hrn:node:hadronmemory.com:specs:cor:agt:110:01).
+	Code  string          `json:"code"`
+	State TickActionState `json:"state"`
+	// The readable entry's loc, including when no usable task was found.
+	TaskLoc *string `json:"taskLoc"`
+	// The readable runnable task nearest in the woken worker's Agent chain.
+	TaskUrn *string `json:"taskUrn"`
+}
+
+// GetCode returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction.Code, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction) GetCode() string {
+	return v.Code
+}
+
+// GetState returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction.State, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction) GetState() TickActionState {
+	return v.State
+}
+
+// GetTaskLoc returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction.TaskLoc, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction) GetTaskLoc() *string {
+	return v.TaskLoc
+}
+
+// GetTaskUrn returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction.TaskUrn, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonActionTickAction) GetTaskUrn() *string {
+	return v.TaskUrn
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason includes the requested fields of the GraphQL type DueStopReason.
+// The GraphQL type's documentation follows.
+//
+// #2022 — the stop-signal notice a STOP reason delivers. Acknowledging the wake records its delivery; it moves no chat mark.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason struct {
+	// The notice; acknowledging the wake records delivery on it.
+	EventId  string          `json:"eventId"`
+	SignalId string          `json:"signalId"`
+	Level    StopSignalLevel `json:"level"`
+	Notice   StopNoticeKind  `json:"notice"`
+	// True only for a halt's stop notice: the one notice that interrupts the worker.
+	Interrupt bool `json:"interrupt"`
+}
+
+// GetEventId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason.EventId, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason) GetEventId() string {
+	return v.EventId
+}
+
+// GetSignalId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason.SignalId, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason) GetSignalId() string {
+	return v.SignalId
+}
+
+// GetLevel returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason.Level, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason) GetLevel() StopSignalLevel {
+	return v.Level
+}
+
+// GetNotice returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason.Notice, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason) GetNotice() StopNoticeKind {
+	return v.Notice
+}
+
+// GetInterrupt returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason.Interrupt, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonStopDueStopReason) GetInterrupt() bool {
+	return v.Interrupt
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason includes the requested fields of the GraphQL type DueTaskReason.
+// The GraphQL type's documentation follows.
+//
+// #1708 — the task a TASK reason is for: shown only to a caller who may read the App's tasks (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason struct {
+	// The event delivered; acknowledging the wake records delivery on it.
+	EventId string `json:"eventId"`
+	// 0, or the alarm chain position woken.
+	ChainIndex int           `json:"chainIndex"`
+	Event      TaskWakeEvent `json:"event"`
+	// The task's id (for CHILD_FINISHED and CHILD_CANCELLED, the child's).
+	Id string `json:"id"`
+	// The task's handle, e.g. AT3.405: an alias for the id, printed first in the nudge (hrn:node:hadronmemory.com:specs:cor:agt:050:01).
+	Handle string `json:"handle"`
+	// The task's title, for the nudge text.
+	Title string `json:"title"`
+	// #4431 — for ANSWERED, the code of the question that was answered (e.g. QA3), for the nudge: a question this task asked was answered: <code>. Never the answer. Null for every other event (hrn:node:hadronmemory.com:specs:cor:agt:050:11).
+	QuestionCode *string `json:"questionCode"`
+}
+
+// GetEventId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.EventId, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetEventId() string {
+	return v.EventId
+}
+
+// GetChainIndex returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.ChainIndex, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetChainIndex() int {
+	return v.ChainIndex
+}
+
+// GetEvent returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.Event, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetEvent() TaskWakeEvent {
+	return v.Event
+}
+
+// GetId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.Id, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetId() string {
+	return v.Id
+}
+
+// GetHandle returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.Handle, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetHandle() string {
+	return v.Handle
+}
+
+// GetTitle returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.Title, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetTitle() string {
+	return v.Title
+}
+
+// GetQuestionCode returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason.QuestionCode, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTaskDueTaskReason) GetQuestionCode() *string {
+	return v.QuestionCode
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker includes the requested fields of the GraphQL type Ticker.
+// The GraphQL type's documentation follows.
+//
+// #1747 — a named wake schedule owned by one team App (hrn:node:hadronmemory.com:specs:cor:agt:080:01). Its URN is hrn:ticker:ROOT:APP-SLUG:SLUG,
+// computed from the App and the permanent slug. Ticks are computed, not stored; nothing reads a ticker until due wakes ship.
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	// The moment of the current tick; null when none has fired or it cannot tick.
+	LastTickAt *string `json:"lastTickAt"`
+}
+
+// GetId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker.Id, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker) GetId() string {
+	return v.Id
+}
+
+// GetName returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker.Name, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker) GetName() string {
+	return v.Name
+}
+
+// GetLastTickAt returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker.LastTickAt, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeReasonsWakeReasonTicker) GetLastTickAt() *string {
+	return v.LastTickAt
+}
+
+// DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeWorker includes the requested fields of the GraphQL type Worker.
+// The GraphQL type's documentation follows.
+//
+// A Worker (#974, cor:dmo:050:11) — the named casting of an installed Agent
+// into an App: 'Iris', the backend-engineer agent cast into the eng-team App.
+// The Agent carries the reusable persona dressing; the Worker is the local
+// named identity that does attributable work. Names are unique per App,
+// case-insensitively, forever (retirement and uninstall never free them —
+// cor:agt:020:02); rows survive the agent's uninstall. A Worker is addressable
+// by its id or by the computed `urn` below (#991).
+type DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeWorker struct {
+	Id string `json:"id"`
+}
+
+// GetId returns DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeWorker.Id, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmDueWakesDueWakePageWakesDueWakeWorker) GetId() string { return v.Id }
+
+// DueWakesNoAlarmResponse is returned by DueWakesNoAlarm on success.
+type DueWakesNoAlarmResponse struct {
+	// #1748 — the wakes due now (hrn:node:hadronmemory.com:specs:cor:agt:080:08). Counts and seq ranges only; reads nothing it does not return.
+	// accepts (#2169, hrn:node:hadronmemory.com:specs:cor:agt:090:04): the reason kinds this caller can deliver. Omit it and no STOP notice is
+	// ever returned (the shipped ticker-wake). A call that lists STOP is offered the worker's newest undelivered stop notice, and
+	// declares the lane it serves (a host key: its own registration; a person who manages the App, or a key without a host:
+	// the unhosted lane) for STOP_CONSUMER_FRESH_SECONDS (default 600), but only when it read the lane from its start to its end in one call:
+	// no workerRefs, no after, and no next page (ask for first: 200; a lane larger than a page cannot declare). A worker whose host is lost has no serving lane until the host returns. Setting a stop signal is refused (STOP_SIGNAL_UNAVAILABLE)
+	// while any worker it would cover is on a lane with no fresh declaration.
+	// #3321: the manager's held worker reads the manager scope on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event per admitted call, ids only; it never reads its holder's personal scope, and never acknowledges.
+	// #3455: preview: true is the no-spend read (default false = the read above, unchanged). It reserves no wake and counts no budget use (hrn:node:hadronmemory.com:specs:cor:agt:080:15), withholds nothing and posts no budget notice, declares no stop lane, and returns an empty proof, which acknowledges nothing. It reads exactly what the spending read may read, with the same reach and refusals; an App key's preview is still a read the key is recorded for (hrn:node:hadronmemory.com:specs:cor:agt:080:22).
+	// #5734: a host key with both scopes but no live registration is refused HOST_NOT_REGISTERED; register the host and retry. Missing scope or changed binding is APP_KEY_SCOPE_REQUIRED.
+	DueWakes *DueWakesNoAlarmDueWakesDueWakePage `json:"dueWakes"`
+}
+
+// GetDueWakes returns DueWakesNoAlarmResponse.DueWakes, and is useful for accessing the field via an interface.
+func (v *DueWakesNoAlarmResponse) GetDueWakes() *DueWakesNoAlarmDueWakesDueWakePage {
+	return v.DueWakes
+}
 
 // DueWakesPageFields includes the GraphQL fields of DueWakePage requested by the fragment DueWakesPageFields.
 // The GraphQL type's documentation follows.
@@ -66618,6 +67048,59 @@ func (v *HomeAssistantInstancesResponse) GetHomeAssistantInstances() *HomeAssist
 	return v.HomeAssistantInstances
 }
 
+// HostAlarmWindowHostDesiredState includes the requested fields of the GraphQL type HostDesiredState.
+// The GraphQL type's documentation follows.
+//
+// #4224: the desired state of every worker one host runs, and the App's sweep mode.
+type HostAlarmWindowHostDesiredState struct {
+	HostId string `json:"hostId"`
+	// #6262: the App's host alarm window in seconds, 300 to 86400 (AppDeliverySettings.hostAlarmWindowSeconds).
+	HostAlarmWindowSeconds int `json:"hostAlarmWindowSeconds"`
+}
+
+// GetHostId returns HostAlarmWindowHostDesiredState.HostId, and is useful for accessing the field via an interface.
+func (v *HostAlarmWindowHostDesiredState) GetHostId() string { return v.HostId }
+
+// GetHostAlarmWindowSeconds returns HostAlarmWindowHostDesiredState.HostAlarmWindowSeconds, and is useful for accessing the field via an interface.
+func (v *HostAlarmWindowHostDesiredState) GetHostAlarmWindowSeconds() int {
+	return v.HostAlarmWindowSeconds
+}
+
+// HostAlarmWindowResponse is returned by HostAlarmWindow on success.
+type HostAlarmWindowResponse struct {
+	// #4224 (S3 of #4229) — for each worker one host runs: whether its agent process should be running, and why. A
+	// host's sweep reads this once per pass and compares it with what it sees. While the App's hostSetupSource is HOST
+	// (the default), a host's workers are the ones its registration lists (hrn:node:hadronmemory.com:specs:cor:agt:070:01),
+	// live or lapsed, with the family and worktrees it registered. While it is SERVER (#4248), they are the platform's
+	// assignments to that host (hostSetup, #4222), a retired worker's excluded, each with the assignment's family and its
+	// one workdir; a host with an assignment but no registration is found. Rows are ordered by worker name.
+	// Readers: whoever reads the App's tasks and events (hrn:node:hadronmemory.com:specs:cor:agt:050:21), the App's own key included. A key
+	// that holds or ever held host:operate reads its own live host only (hrn:node:hadronmemory.com:specs:cor:agt:070:04); any other hostId
+	// answers HOST_NOT_FOUND, exactly as a host the App does not have. A host key's read is a recorded use
+	// (hrn:node:hadronmemory.com:specs:cor:agt:070:07). Reads only: nothing is started, stopped or changed.
+	// #4260: the optional worker selector (a worker id or an exact name) narrows the rows this answer returns to the
+	// workers of this host it names, for a host's per-worker re-reads — AT MOST ONE ROW: the id form is exactly one
+	// (ids are unique), and the name form is at most one because a worker's name is unique per App,
+	// case-insensitively (workers_app_name_uniq, a functional unique on (app_id, lower(name)) that Prisma's schema
+	// cannot express — prisma/post-push.sql and migration 20260814130000); the name match itself is exact-case, so
+	// a differently-cased selector selects nothing. Worker names are stored trimmed (the cast path trims a name
+	// before storing it; there is no rename) and a non-empty selector is trimmed the same way, so an exact name
+	// comparison always reaches a stored name. A null, empty or whitespace-only worker is treated as omitted — the
+	// full host list returns. An exact id match takes precedence over a name match, so a worker whose name equals
+	// another listed worker's id selects the id's row alone. A worker this host does not run — another host's, a
+	// retired worker not on this host, an unknown id or name — answers the same empty workers list as an unknown
+	// worker (hrn:node:hadronmemory.com:specs:cor:agt:020:08: denial and absence indistinguishable), so the
+	// selector never probes the App's roster; a retired worker this host still lists keeps its row. The gates,
+	// refusals, key-use recording, row semantics and sweepMode are exactly the host-wide read's; omit it and the
+	// full list returns.
+	HostDesiredState *HostAlarmWindowHostDesiredState `json:"hostDesiredState"`
+}
+
+// GetHostDesiredState returns HostAlarmWindowResponse.HostDesiredState, and is useful for accessing the field via an interface.
+func (v *HostAlarmWindowResponse) GetHostDesiredState() *HostAlarmWindowHostDesiredState {
+	return v.HostDesiredState
+}
+
 // HostCredentialStatusMyApp includes the requested fields of the GraphQL type App.
 // The GraphQL type's documentation follows.
 //
@@ -68629,6 +69112,112 @@ const (
 var AllHostSetupSource = []HostSetupSource{
 	HostSetupSourceHost,
 	HostSetupSourceServer,
+}
+
+// HostStallStandingHostDesiredState includes the requested fields of the GraphQL type HostDesiredState.
+// The GraphQL type's documentation follows.
+//
+// #4224: the desired state of every worker one host runs, and the App's sweep mode.
+type HostStallStandingHostDesiredState struct {
+	HostId  string                                                        `json:"hostId"`
+	Workers []*HostStallStandingHostDesiredStateWorkersWorkerDesiredState `json:"workers"`
+}
+
+// GetHostId returns HostStallStandingHostDesiredState.HostId, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredState) GetHostId() string { return v.HostId }
+
+// GetWorkers returns HostStallStandingHostDesiredState.Workers, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredState) GetWorkers() []*HostStallStandingHostDesiredStateWorkersWorkerDesiredState {
+	return v.Workers
+}
+
+// HostStallStandingHostDesiredStateWorkersWorkerDesiredState includes the requested fields of the GraphQL type WorkerDesiredState.
+// The GraphQL type's documentation follows.
+//
+// #4224: one worker's desired state on one host, with the setup the host needs to start it.
+type HostStallStandingHostDesiredStateWorkersWorkerDesiredState struct {
+	WorkerId string `json:"workerId"`
+	// The lifecycle of the worker's Agent.
+	Lifecycle AgentLifecycle     `json:"lifecycle"`
+	Reason    DesiredStateReason `json:"reason"`
+	// The reason for wouldBe; never LEAVE_ALONE or SWEEP_OFF. Null when wouldBe is.
+	WouldBeReason *DesiredStateReason `json:"wouldBeReason"`
+	// The worker's open session (not ended), or null. Open, not live: a quiet session is still open.
+	OpenSessionId *string `json:"openSessionId"`
+	// #6262: the worker is dormant, by the rule the due wakes apply (hrn:node:hadronmemory.com:specs:cor:agt:080:07): none of its sessions has had activity within the App's dormancy period. A worker that never had a session is not.
+	Dormant bool `json:"dormant"`
+	// #6262: the worker's wake pause, while it is still running (hrn:node:hadronmemory.com:specs:cor:agt:080:03); null when it is not paused.
+	WakePausedUntil *string `json:"wakePausedUntil"`
+}
+
+// GetWorkerId returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.WorkerId, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetWorkerId() string {
+	return v.WorkerId
+}
+
+// GetLifecycle returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.Lifecycle, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetLifecycle() AgentLifecycle {
+	return v.Lifecycle
+}
+
+// GetReason returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.Reason, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetReason() DesiredStateReason {
+	return v.Reason
+}
+
+// GetWouldBeReason returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.WouldBeReason, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetWouldBeReason() *DesiredStateReason {
+	return v.WouldBeReason
+}
+
+// GetOpenSessionId returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.OpenSessionId, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetOpenSessionId() *string {
+	return v.OpenSessionId
+}
+
+// GetDormant returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.Dormant, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetDormant() bool {
+	return v.Dormant
+}
+
+// GetWakePausedUntil returns HostStallStandingHostDesiredStateWorkersWorkerDesiredState.WakePausedUntil, and is useful for accessing the field via an interface.
+func (v *HostStallStandingHostDesiredStateWorkersWorkerDesiredState) GetWakePausedUntil() *string {
+	return v.WakePausedUntil
+}
+
+// HostStallStandingResponse is returned by HostStallStanding on success.
+type HostStallStandingResponse struct {
+	// #4224 (S3 of #4229) — for each worker one host runs: whether its agent process should be running, and why. A
+	// host's sweep reads this once per pass and compares it with what it sees. While the App's hostSetupSource is HOST
+	// (the default), a host's workers are the ones its registration lists (hrn:node:hadronmemory.com:specs:cor:agt:070:01),
+	// live or lapsed, with the family and worktrees it registered. While it is SERVER (#4248), they are the platform's
+	// assignments to that host (hostSetup, #4222), a retired worker's excluded, each with the assignment's family and its
+	// one workdir; a host with an assignment but no registration is found. Rows are ordered by worker name.
+	// Readers: whoever reads the App's tasks and events (hrn:node:hadronmemory.com:specs:cor:agt:050:21), the App's own key included. A key
+	// that holds or ever held host:operate reads its own live host only (hrn:node:hadronmemory.com:specs:cor:agt:070:04); any other hostId
+	// answers HOST_NOT_FOUND, exactly as a host the App does not have. A host key's read is a recorded use
+	// (hrn:node:hadronmemory.com:specs:cor:agt:070:07). Reads only: nothing is started, stopped or changed.
+	// #4260: the optional worker selector (a worker id or an exact name) narrows the rows this answer returns to the
+	// workers of this host it names, for a host's per-worker re-reads — AT MOST ONE ROW: the id form is exactly one
+	// (ids are unique), and the name form is at most one because a worker's name is unique per App,
+	// case-insensitively (workers_app_name_uniq, a functional unique on (app_id, lower(name)) that Prisma's schema
+	// cannot express — prisma/post-push.sql and migration 20260814130000); the name match itself is exact-case, so
+	// a differently-cased selector selects nothing. Worker names are stored trimmed (the cast path trims a name
+	// before storing it; there is no rename) and a non-empty selector is trimmed the same way, so an exact name
+	// comparison always reaches a stored name. A null, empty or whitespace-only worker is treated as omitted — the
+	// full host list returns. An exact id match takes precedence over a name match, so a worker whose name equals
+	// another listed worker's id selects the id's row alone. A worker this host does not run — another host's, a
+	// retired worker not on this host, an unknown id or name — answers the same empty workers list as an unknown
+	// worker (hrn:node:hadronmemory.com:specs:cor:agt:020:08: denial and absence indistinguishable), so the
+	// selector never probes the App's roster; a retired worker this host still lists keeps its row. The gates,
+	// refusals, key-use recording, row semantics and sweepMode are exactly the host-wide read's; omit it and the
+	// full list returns.
+	HostDesiredState *HostStallStandingHostDesiredState `json:"hostDesiredState"`
+}
+
+// GetHostDesiredState returns HostStallStandingResponse.HostDesiredState, and is useful for accessing the field via an interface.
+func (v *HostStallStandingResponse) GetHostDesiredState() *HostStallStandingHostDesiredState {
+	return v.HostDesiredState
 }
 
 // HostStatusLeaveAloneResponse is returned by HostStatusLeaveAlone on success.
@@ -150406,6 +150995,26 @@ func (v *__DueWakesInput) GetAccepts() []WakeKind { return v.Accepts }
 // GetAfter returns __DueWakesInput.After, and is useful for accessing the field via an interface.
 func (v *__DueWakesInput) GetAfter() *string { return v.After }
 
+// __DueWakesNoAlarmInput is used internally by genqlient
+type __DueWakesNoAlarmInput struct {
+	AppRef  string     `json:"appRef"`
+	First   int        `json:"first"`
+	Accepts []WakeKind `json:"accepts"`
+	After   *string    `json:"after,omitempty"`
+}
+
+// GetAppRef returns __DueWakesNoAlarmInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__DueWakesNoAlarmInput) GetAppRef() string { return v.AppRef }
+
+// GetFirst returns __DueWakesNoAlarmInput.First, and is useful for accessing the field via an interface.
+func (v *__DueWakesNoAlarmInput) GetFirst() int { return v.First }
+
+// GetAccepts returns __DueWakesNoAlarmInput.Accepts, and is useful for accessing the field via an interface.
+func (v *__DueWakesNoAlarmInput) GetAccepts() []WakeKind { return v.Accepts }
+
+// GetAfter returns __DueWakesNoAlarmInput.After, and is useful for accessing the field via an interface.
+func (v *__DueWakesNoAlarmInput) GetAfter() *string { return v.After }
+
 // __EditCommentInput is used internally by genqlient
 type __EditCommentInput struct {
 	Ref      string  `json:"ref"`
@@ -151586,6 +152195,18 @@ func (v *__HomeAssistantInstancesInput) GetLimit() *int { return v.Limit }
 // GetOffset returns __HomeAssistantInstancesInput.Offset, and is useful for accessing the field via an interface.
 func (v *__HomeAssistantInstancesInput) GetOffset() *int { return v.Offset }
 
+// __HostAlarmWindowInput is used internally by genqlient
+type __HostAlarmWindowInput struct {
+	AppRef string `json:"appRef"`
+	HostId string `json:"hostId"`
+}
+
+// GetAppRef returns __HostAlarmWindowInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostAlarmWindowInput) GetAppRef() string { return v.AppRef }
+
+// GetHostId returns __HostAlarmWindowInput.HostId, and is useful for accessing the field via an interface.
+func (v *__HostAlarmWindowInput) GetHostId() string { return v.HostId }
+
 // __HostDesiredStateInput is used internally by genqlient
 type __HostDesiredStateInput struct {
 	AppRef string `json:"appRef"`
@@ -151785,6 +152406,22 @@ func (v *__HostRunPlatformInput) GetAppRef() string { return v.AppRef }
 
 // GetHostId returns __HostRunPlatformInput.HostId, and is useful for accessing the field via an interface.
 func (v *__HostRunPlatformInput) GetHostId() string { return v.HostId }
+
+// __HostStallStandingInput is used internally by genqlient
+type __HostStallStandingInput struct {
+	AppRef string `json:"appRef"`
+	HostId string `json:"hostId"`
+	Worker string `json:"worker"`
+}
+
+// GetAppRef returns __HostStallStandingInput.AppRef, and is useful for accessing the field via an interface.
+func (v *__HostStallStandingInput) GetAppRef() string { return v.AppRef }
+
+// GetHostId returns __HostStallStandingInput.HostId, and is useful for accessing the field via an interface.
+func (v *__HostStallStandingInput) GetHostId() string { return v.HostId }
+
+// GetWorker returns __HostStallStandingInput.Worker, and is useful for accessing the field via an interface.
+func (v *__HostStallStandingInput) GetWorker() string { return v.Worker }
 
 // __HostStatusLeaveAloneInput is used internally by genqlient
 type __HostStatusLeaveAloneInput struct {
@@ -181170,6 +181807,13 @@ query DueWakes ($appRef: String!, $first: Int!, $accepts: [WakeKind!]!, $after: 
 					handle
 					title
 					questionCode
+					alarm {
+						type
+						subjectWorker {
+							id
+							name
+						}
+					}
 				}
 				action {
 					code
@@ -181224,6 +181868,104 @@ func DueWakes(
 	}
 
 	data_ = &DueWakesResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by DueWakesNoAlarm.
+const DueWakesNoAlarm_Operation = `
+query DueWakesNoAlarm ($appRef: String!, $first: Int!, $accepts: [WakeKind!]!, $after: String) {
+	dueWakes(appRef: $appRef, first: $first, after: $after, accepts: $accepts) {
+		status
+		withheld
+		dormant {
+			worker {
+				id
+			}
+		}
+		wakes {
+			proof
+			worker {
+				id
+			}
+			tickText
+			deliverAfter
+			busyDeadline
+			channels {
+				channel {
+					id
+				}
+			}
+			reasons {
+				kind
+				ticker {
+					id
+					name
+					lastTickAt
+				}
+				task {
+					eventId
+					chainIndex
+					event
+					id
+					handle
+					title
+					questionCode
+				}
+				action {
+					code
+					state
+					taskLoc
+					taskUrn
+				}
+				stop {
+					eventId
+					signalId
+					level
+					notice
+					interrupt
+				}
+			}
+		}
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+	}
+}
+`
+
+// hadron-cli#3740: DueWakes as it read before hadron-server#6262's
+// DueTaskReason.alarm, for a server without it. Its selection is DueWakes's
+// minus `alarm`, so its answer converts field for field. Only the wake read
+// falls back to it: verify-then-wake then sees no alarm and starts no check.
+func DueWakesNoAlarm(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	first int,
+	accepts []WakeKind,
+	after *string,
+) (data_ *DueWakesNoAlarmResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "DueWakesNoAlarm",
+		Query:  DueWakesNoAlarm_Operation,
+		Variables: &__DueWakesNoAlarmInput{
+			AppRef:  appRef,
+			First:   first,
+			Accepts: accepts,
+			After:   after,
+		},
+	}
+
+	data_ = &DueWakesNoAlarmResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -186141,6 +186883,45 @@ func HomeAssistantInstances(
 	return data_, err_
 }
 
+// The query executed by HostAlarmWindow.
+const HostAlarmWindow_Operation = `
+query HostAlarmWindow ($appRef: String!, $hostId: String!) {
+	hostDesiredState(appRef: $appRef, hostId: $hostId) {
+		hostId
+		hostAlarmWindowSeconds
+	}
+}
+`
+
+// The App's host alarm window, the age past which a quiet terminal counts as
+// stalled (cor:agt:070:11). No rows are selected.
+func HostAlarmWindow(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	hostId string,
+) (data_ *HostAlarmWindowResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostAlarmWindow",
+		Query:  HostAlarmWindow_Operation,
+		Variables: &__HostAlarmWindowInput{
+			AppRef: appRef,
+			HostId: hostId,
+		},
+	}
+
+	data_ = &HostAlarmWindowResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by HostCredentialStatus.
 const HostCredentialStatus_Operation = `
 query HostCredentialStatus {
@@ -186858,6 +187639,56 @@ func HostRunPlatform(
 	}
 
 	data_ = &HostRunPlatformResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by HostStallStanding.
+const HostStallStanding_Operation = `
+query HostStallStanding ($appRef: String!, $hostId: String!, $worker: String!) {
+	hostDesiredState(appRef: $appRef, hostId: $hostId, worker: $worker) {
+		hostId
+		workers {
+			workerId
+			lifecycle
+			reason
+			wouldBeReason
+			openSessionId
+			dormant
+			wakePausedUntil
+		}
+	}
+}
+`
+
+// One worker's standing for the skip set (cor:agt:080:11): its desired-state
+// row on this host plus its wake standing. An empty list is "not this host's
+// worker".
+func HostStallStanding(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	appRef string,
+	hostId string,
+	worker string,
+) (data_ *HostStallStandingResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "HostStallStanding",
+		Query:  HostStallStanding_Operation,
+		Variables: &__HostStallStandingInput{
+			AppRef: appRef,
+			HostId: hostId,
+			Worker: worker,
+		},
+	}
+
+	data_ = &HostStallStandingResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
