@@ -156,31 +156,27 @@ func TestSpecDocumentJSONCarriesEveryEntryInDocumentOrder(t *testing.T) {
 		if e["loc"] != wantOrder[i] {
 			t.Errorf("entry %d = %v, want %s (document order)", i, e["loc"], wantOrder[i])
 		}
-		for _, k := range []string{"loc", "urn", "name", "revision", "content", "isPlaceholder", "approvalStatus", "mintStatus"} {
+		for _, k := range []string{"loc", "urn", "name", "revision", "content", "isPlaceholder", "approvalStatus"} {
 			if _, ok := e[k]; !ok {
 				t.Errorf("entry %v lacks %q", e["loc"], k)
 			}
 		}
+		// The fixtures still answer it, as an older server does (cli#3739).
+		if _, shown := e["mintStatus"]; shown {
+			t.Errorf("entry %v still carries mintStatus", e["loc"])
+		}
 	}
-	// One fixture each: approved with its record, minted with its record,
-	// unapproved, backfilled mint, placeholder.
+	// One fixture each: approved with its record, unapproved, placeholder.
 	appr := entries[0]["approvalStatus"].(map[string]any)
 	rec, _ := appr["approval"].(map[string]any)
 	if appr["state"] != "APPROVED" || rec == nil || rec["hash"] != "h4" || rec["revision"] != float64(4) {
 		t.Errorf("approved entry lost its approval record: %v", appr)
-	}
-	mint := entries[0]["mintStatus"].(map[string]any)
-	if mint["minted"] != true || mint["hash"] != "m4" || mint["revision"] != float64(4) {
-		t.Errorf("minted entry lost its mint record: %v", mint)
 	}
 	if un := entries[1]["approvalStatus"].(map[string]any); un["state"] != "NOT_APPROVED" || un["approval"] != nil {
 		t.Errorf("unapproved entry: %v", un)
 	}
 	if ph := entries[2]; ph["isPlaceholder"] != true || ph["content"] != nil {
 		t.Errorf("placeholder entry: %v", ph)
-	}
-	if bf := entries[3]["mintStatus"].(map[string]any); bf["minted"] != true || bf["revision"] != nil || bf["mintedByInfo"] != "backfill" {
-		t.Errorf("backfilled mint: %v", bf)
 	}
 }
 

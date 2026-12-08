@@ -91,7 +91,7 @@ func TestFrameReadsRawTemplatesAndLinkLabels2018(t *testing.T) {
 	body := *node.Content + "\n[[cor:acl:140:05|cor:acl:140:05]]\n[[hrn:node:hadronmemory.com:specs:cor:acl:140:05|Rule: Other]]\n"
 	node.Content = &body
 	calls := []string{}
-	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+	client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 		if req.OpName != "GetSpecNodeRaw" || !strings.Contains(req.Query, "raw: true") {
 			t.Fatalf("unexpected non-raw operation: %s", req.OpName)
 		}
@@ -124,7 +124,7 @@ func TestFrameReadsRawTemplatesAndLinkLabels2018(t *testing.T) {
 		t.Fatalf("uncached template/target reads: %v", calls)
 	}
 	// A denied template read must be an error, never an empty/clean report.
-	denied := draftReadClient(func(*graphql.Request, *graphql.Response) error { return errors.New("fixture template denied") })
+	denied := corpusReadClient(func(*graphql.Request, *graphql.Response) error { return errors.New("fixture template denied") })
 	if _, err := lintFrames(cmd, denied, "hrn:mem:hadronmemory.com:specs", []specNode{node}); err == nil {
 		t.Fatal("failed template returned clean")
 	}
@@ -143,7 +143,7 @@ func TestFrameUnreadableTemplateRefuses2018(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
-			client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+			client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 				calls++
 				if req.OpName != "GetSpecNodeRaw" {
 					t.Fatalf("unexpected operation %s", req.OpName)
@@ -174,7 +174,7 @@ func TestFrameInvalidRoleDoesNotAbort2018(t *testing.T) {
 			goodBody := strings.Replace(*good.Content, "- **Status:**", "Status:", 1)
 			next := good
 			next.Content = &goodBody
-			client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+			client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 				resp.Data.(*gen.GetSpecNodeRawResponse).Node = &gen.GetSpecNodeRawNode{Content: &source}
 				return nil
 			})
@@ -209,7 +209,7 @@ func TestFrameHistoricalLinksStillChecked2018(t *testing.T) {
 				n.UpdatedAt = "2026-11-14T12:00:00Z"
 			}
 			target := specNode{Loc: "cor:acl:140:05", Name: "Rule: Other [cor:acl:140:05]"}
-			client := draftReadClient(func(*graphql.Request, *graphql.Response) error {
+			client := corpusReadClient(func(*graphql.Request, *graphql.Response) error {
 				t.Fatal("historical structure requested a template")
 				return nil
 			})

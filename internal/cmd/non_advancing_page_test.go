@@ -53,10 +53,10 @@ func TestChatReadFailsWhenThePageDoesNotAdvance(t *testing.T) {
 func TestSpecDescribePlaceholderScanFailsWhenThePageDoesNotAdvance(t *testing.T) {
 	body := `{"data":{"findNodes":{"hits":[{"node":{"loc":"msg:010:001","isPlaceholder":false}},{"node":{"loc":"msg:010:002","isPlaceholder":true}}]}}}`
 	srv := offsetIgnoringServer(t, "SpecPlaceholderScan", body, map[string]string{
-		"Memories":        memListJSON,
-		"GetMemory":       memGetJSON(`null`),
-		"FindNodes":       `{"data":{"nodes":[` + specNodeList("msg:010:002", `["spec"]`) + `]}}`,
-		"SpecCorpusState": draftStateJSON,
+		"Memories":   memListJSON,
+		"GetMemory":  memGetJSON(`null`),
+		"FindNodes":  `{"data":{"nodes":[` + specNodeList("msg:010:002", `["spec"]`) + `]}}`,
+		"SpecMemory": memoryExistsJSON,
 	})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)

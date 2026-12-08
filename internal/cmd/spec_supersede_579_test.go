@@ -49,8 +49,8 @@ func server579(t *testing.T) (*httptest.Server, *corpus579) {
 		switch q.OperationName {
 		case "AuthContext":
 			data["authContext"] = nil
-		case "SpecCorpusState", "GetMemory":
-			data["memory"] = map[string]any{"id": "mem1", "urn": "hrn:mem:micromentor.org:platform-specs", "corpusState": "MINTED", "vectorIndexEnabled": true}
+		case "SpecMemory", "GetMemory":
+			data["memory"] = map[string]any{"id": "mem1", "urn": "hrn:mem:micromentor.org:platform-specs", "vectorIndexEnabled": true}
 		case "Memories":
 			var response map[string]any
 			_ = json.Unmarshal([]byte(memListMicromentorJSON), &response)
@@ -171,6 +171,10 @@ func server579(t *testing.T) (*httptest.Server, *corpus579) {
 				}
 			}
 			data["nodeBatch"] = map[string]any{"nodes": ns, "truncated": false, "omitted": []any{}, "unavailable": []any{}}
+		case "SpecPlaceholderScan":
+			data["findNodes"] = map[string]any{"hits": []any{}}
+		case "SpecUnresolvedReferencesPage":
+			data["specUnresolvedReferencesPage"] = map[string]any{"items": []any{}, "total": 0, "hasMore": false}
 		case "SpecLintBatch": // #3127: the server finds nothing to lint here
 			data["nodeBatch"] = map[string]any{"nodes": []any{}, "truncated": false, "omitted": []any{}, "unavailable": []any{}}
 		default:

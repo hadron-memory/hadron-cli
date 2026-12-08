@@ -41,7 +41,7 @@ type specReplaceSkipDTO struct {
 type specReplaceResultDTO struct {
 	// SpecsInScope is how many specs the CLI selected and sent (#659), and
 	// SpecsGoverned counts selected governed nodes. The generic door SKIPS
-	// them; the draft spec door can search nodes governed only as specs.
+	// them; the spec door can search nodes governed only as specs.
 	SpecsInScope      int                  `json:"specsInScope"`
 	SpecsGoverned     int                  `json:"specsGoverned"`
 	SpecsScanned      int                  `json:"specsScanned"`
@@ -50,10 +50,10 @@ type specReplaceResultDTO struct {
 	TotalReplacements int                  `json:"totalReplacements"`
 	DryRun            bool                 `json:"dryRun"`
 	Results           []specReplaceNodeDTO `json:"results"`
-	// Draft-only preview token and node-addressed protected selections.
-	Plan  *string               `json:"plan,omitempty"`
-	Skips *[]specReplaceSkipDTO `json:"skips,omitempty"`
-	Draft bool                  `json:"-"`
+	// Spec-door preview token and node-addressed protected selections.
+	Plan     *string               `json:"plan,omitempty"`
+	Skips    *[]specReplaceSkipDTO `json:"skips,omitempty"`
+	SpecDoor bool                  `json:"-"`
 	// Lint is the post-replace lint of the changed specs — populated only on a
 	// real (non-dry) run. Completeness is carried separately in RelintStatus.
 	Lint         []lintFindingDTO `json:"lint,omitempty"`
@@ -72,12 +72,13 @@ func newCmdReplace(f *cmdutil.Factory) *cobra.Command {
 		Long: `Search-and-replace a token across every spec's body and abstract in one
 call — the spec-scoped, citation-aware analogue of ` + "`hadron replace text`" + `.
 
-In a DRAFT corpus, the server's spec-only bulk door may rewrite governed specs.
+The server's spec-only bulk door may rewrite governed specs.
 A real run first computes the same preview as --dry-run, shows it (or, with
 --yes, just counts it), and then applies exactly that plan: if a spec changed
 in between, the server refuses with no writes and you run it again. --yes
 approves that one run; it does not carry a plan from an earlier --dry-run.
-In a MINTED corpus, governed specs are NOT searched; find their text with ` + "`hadron spec grep`" + ` and edit with ` + "`hadron spec edit`" + `.
+An older server may not offer that door for this selection. The generic bulk
+door is used then, and it does NOT search governed specs; find their text with ` + "`hadron spec grep`" + ` and edit with ` + "`hadron spec edit`" + `.
 The report distinguishes searched and skipped specs so zero matches cannot
 be mistaken for a search of the whole scope.
 
@@ -139,23 +140,16 @@ relintStatus (complete|incomplete) and relintError when incomplete.`,
 			if err != nil {
 				return err
 			}
-			state, err := gen.SpecCorpusState(cmd.Context(), client, memURN)
-			draft := false
-			switch {
-			case err != nil && api.IsGraphQLValidationFor(err, "corpusState"):
-				// Older servers only have the generic, governed-skipping door.
-			case err != nil:
-				return api.MapError(err)
-			case state.Memory != nil:
-				draft = state.Memory.CorpusState == gen.CorpusStateDraft
-			}
+			// The governed spec door, unless the server refuses it at the first
+			// preview (see olderServerRefusesSpecDoor).
+			specDoor := true
 			// Scope the rewrite to the SPEC nodes explicitly: searchReplaceInNodes
 			// with memoryIds would rewrite every live node in the memory (the
 			// register, any non-spec node), but this command is citation-aware. So
 			// list the tag/role union in scope (--prefix narrows here and on
 			// the wire) and pass their ids as nodeIds. Doubles as the id set for
-			// the re-lint below. The draft door can edit spec-governed nodes;
-			// the minted/older generic door still skips them (#659).
+			// the re-lint below. The spec door can edit spec-governed nodes; the
+			// older generic door skips them (#659).
 			var prefixPtr *string
 			if prefix != "" {
 				prefixPtr = &prefix
@@ -181,7 +175,7 @@ relintStatus (complete|incomplete) and relintError when incomplete.`,
 			}
 
 			run := func(dry bool, expectedPlan *string) (specReplaceResultDTO, error) {
-				if draft {
+				if specDoor {
 					input := gen.SpecSearchReplaceInput{
 						AuthoredWith: cmdutil.AuthoredWith(cmd.Context()),
 						MemoryRef:    memURN, NodeRefs: specIDs, OldText: pattern,
@@ -197,15 +191,18 @@ relintStatus (complete|incomplete) and relintError when incomplete.`,
 						input.Reason = &r
 					}
 					resp, err := gen.SearchReplaceInSpecNodes(cmd.Context(), client, &input)
-					if err != nil {
+					switch {
+					case err != nil && dry && expectedPlan == nil && olderServerRefusesSpecDoor(err):
+						specDoor = false // nothing was written; use the generic door
+					case err != nil:
 						return specReplaceResultDTO{}, api.MapError(err)
+					case resp.SearchReplaceInSpecNodes == nil:
+						return specReplaceResultDTO{}, exitcode.Newf(exitcode.Error, "spec replacement returned no report")
+					default:
+						dto := specDoorReplaceDTO(resp.SearchReplaceInSpecNodes)
+						dto.SpecsInScope, dto.SpecsGoverned = len(specIDs), governed
+						return dto, nil
 					}
-					if resp.SearchReplaceInSpecNodes == nil {
-						return specReplaceResultDTO{}, exitcode.Newf(exitcode.Error, "draft spec replacement returned no report")
-					}
-					dto := draftSpecReplaceDTO(resp.SearchReplaceInSpecNodes)
-					dto.SpecsInScope, dto.SpecsGoverned = len(specIDs), governed
-					return dto, nil
 				}
 				oldText, regexFlag := buildReplacePattern(pattern, useRegex, wordBoundary)
 				input := gen.SearchReplaceInNodesInput{
@@ -266,8 +263,8 @@ relintStatus (complete|incomplete) and relintError when incomplete.`,
 					"SEARCH_REPLACE_MAX_NODES_CHANGED: refusing to replace across %d spec(s): exceeds --max-specs=%d — narrow the scope with --prefix, or raise --max-specs",
 					preview.SpecsChanged, maxSpecs)
 			}
-			if draft && (preview.Plan == nil || *preview.Plan == "") {
-				return exitcode.Newf(exitcode.Error, "draft spec replacement preview returned no plan; refusing to apply")
+			if specDoor && (preview.Plan == nil || *preview.Plan == "") {
+				return exitcode.Newf(exitcode.Error, "spec replacement preview returned no plan; refusing to apply")
 			}
 			if yes {
 				fmt.Fprintf(f.IOStreams.ErrOut, "Replacing %d occurrence(s) across %d spec(s) (--yes)...\n",
@@ -398,11 +395,19 @@ func specReplaceDTO(r *gen.SearchReplaceInNodesSearchReplaceInNodesSearchReplace
 	return dto
 }
 
-func draftSpecReplaceDTO(r *gen.SearchReplaceInSpecNodesSearchReplaceInSpecNodesSearchReplaceResult) specReplaceResultDTO {
+// olderServerRefusesSpecDoor reports a server that cannot run the governed spec
+// door on this selection: one without the mutation, or one older than
+// hadron-server#6252 refusing a corpus that is no longer a draft.
+func olderServerRefusesSpecDoor(err error) bool {
+	return api.IsGraphQLValidationFor(err, "searchReplaceInSpecNodes") ||
+		api.HasErrorCode(err, "SEARCH_REPLACE_NOT_DRAFT") || api.HasErrorCode(err, "SEARCH_REPLACE_MIXED_CORPUS")
+}
+
+func specDoorReplaceDTO(r *gen.SearchReplaceInSpecNodesSearchReplaceInSpecNodesSearchReplaceResult) specReplaceResultDTO {
 	dto := specReplaceResultDTO{
 		SpecsScanned: r.NodesScanned, SpecsSkipped: &r.NodesSkipped,
 		SpecsChanged: r.NodesChanged, TotalReplacements: r.TotalReplacements,
-		DryRun: r.DryRun, Plan: r.Plan, Draft: true,
+		DryRun: r.DryRun, Plan: r.Plan, SpecDoor: true,
 		Results: []specReplaceNodeDTO{},
 	}
 	skips := []specReplaceSkipDTO{}
@@ -559,13 +564,13 @@ func isGovernedKind(role *string, isRunnable *bool) bool {
 // are named as the cause, by rule; any remainder is reported as unexplained
 // rather than attributed to a cause the CLI cannot see.
 func renderUnsearchedNote(w io.Writer, dto specReplaceResultDTO) {
-	if dto.Draft {
+	if dto.SpecDoor {
 		skipped := 0
 		if dto.SpecsSkipped != nil {
 			skipped = *dto.SpecsSkipped
 		}
 		if skipped > 0 {
-			fmt.Fprintf(w, "note: %d of %d spec(s) in scope were protected and NOT searched by the draft spec door.\n", skipped, dto.SpecsInScope)
+			fmt.Fprintf(w, "note: %d of %d spec(s) in scope were protected and NOT searched by the spec door.\n", skipped, dto.SpecsInScope)
 			for _, skip := range *dto.Skips {
 				fmt.Fprintf(w, "  %s: %s", skip.Citation, skip.Reason)
 				if len(skip.Kinds) > 0 {

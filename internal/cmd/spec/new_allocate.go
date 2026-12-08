@@ -86,7 +86,7 @@ func pendingCopyPrefix(parentLoc string) *regexp.Regexp {
 //  1. every check that can fail on input runs first (title prefix, content and
 //     abstract reads, edge targets), so a refusal leaves nothing reserved;
 //  2. ONE allocateSpecNode call, never retried: it picks the number and creates
-//     the unminted placeholder in one transaction;
+//     the placeholder in one transaction;
 //  3. ONE revision-guarded updateSpecNode fills that same node on the returned
 //     id and revision (content, abstract, tags, role, data, seq, edges inline).
 //     There is no second create, no createEdge and no client-side number.
@@ -389,7 +389,7 @@ func contractCommand(memURN, loc, title string, tags []string, noEdges bool) str
 	return c
 }
 
-// reservedUnfilled reports a node the server reserved (a real, unminted
+// reservedUnfilled reports a node the server reserved (a real
 // placeholder at loc) whose one guarded fill was refused or lost. It never
 // suggests rerunning `spec new`: that would allocate another number.
 func reservedUnfilled(f *cmdutil.Factory, rc recoveryContext, status string, cause error) error {
@@ -412,7 +412,7 @@ func reservedUnfilled(f *cmdutil.Factory, rc recoveryContext, status string, cau
 		contractNote = fmt.Sprintf(" The feature's contract %s was never attempted: create only that (the last command below) once the feature itself holds your content.", rc.loc+":00")
 	}
 	steps := recoverySteps(rc.loc, rc.abstractFile, rc.contentFile, specSeq(rc.target), len(rc.tags), len(rc.edges), rc.contract != "")
-	msg := fmt.Sprintf("allocated %s but %s. The number is reserved and stays reserved. Read it first (`%s`): if it already holds your content, the fill committed and only what is missing remains; if it is still a placeholder, resume authoring at that citation, restoring what the failed fill carried (title, abstract, body, tags, role, edges; what you typed is not shown):%s\n  %s\nThen, do NOT rerun `spec new`, which would allocate another number. An unfilled placeholder blocks the corpus's next mint (cor:dmo:120:07)",
+	msg := fmt.Sprintf("allocated %s but %s. The number is reserved and stays reserved. Read it first (`%s`): if it already holds your content, the fill committed and only what is missing remains; if it is still a placeholder, resume authoring at that citation, restoring what the failed fill carried (title, abstract, body, tags, role, edges; what you typed is not shown):%s\n  %s\nThen, do NOT rerun `spec new`, which would allocate another number",
 		rc.loc, what, steps[0], contractNote, strings.Join(steps[1:], "\n  "))
 	if f.JSON {
 		if werr := output.Write(f.IOStreams, true, allocatedOutcomeDTO{Citation: rc.loc, MemoryID: rc.memURN, Allocated: true, FillStatus: status, Reason: cause.Error(), Recovery: recovery}, nil); werr != nil {

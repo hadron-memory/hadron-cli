@@ -23,7 +23,7 @@ func TestNoMintCommandOrFlag3739(t *testing.T) {
 		{"node", "mint", "-m", specMem},
 		{"spec", "list", "-m", specMem, "--minted"},
 		{"spec", "list", "-m", specMem, "--unminted"},
-		{"app", "nodes", "--app", "acme.com:eng", "--minted"},
+		{"app", "nodes", "acme.com:team", "--minted"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			gql, captured := captureGraphQL(t, map[string]string{})
@@ -75,7 +75,7 @@ func TestSpecListShowsNoMint3739(t *testing.T) {
 	for _, asJSON := range []bool{true, false} {
 		gql, captured := captureGraphQL(t, map[string]string{
 			"FindNodes":                 `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`,
-			"SpecMemory":                `{"data":{"memory":{"id":"mem1"}}}`,
+			"SpecMemory":                memoryExistsJSON,
 			"SpecPlaceholderScan":       placeholderScanJSON(map[string]bool{}),
 			"NodeLiveRevisionsApproved": strings.Replace(approvedBatch3739, "%ID%", "id-msg:010:02", 1),
 		})
@@ -160,7 +160,7 @@ func TestSpecLintOlderServerMintedCorpusStillLints3739(t *testing.T) {
 			specBatchNode("msg:010:02") + `]}}}`,
 		"Memories":                     memListMicromentorJSON,
 		"GetMemory":                    memGetVectorEnabledJSON,
-		"SpecMemory":                   `{"data":{"memory":{"id":"mem1"}}}`,
+		"SpecMemory":                   memoryExistsJSON,
 		"SpecPlaceholderScan":          placeholderScanJSON(map[string]bool{}),
 		"SpecUnresolvedReferencesPage": `{"errors":[{"message":"refused","extensions":{"code":"SPEC_CORPUS_NOT_DRAFT"}}]}`,
 	})
@@ -183,7 +183,31 @@ var (
 	mintWord3739 = regexp.MustCompile(`(?i)\bminted\b`)
 
 	// Files where "minted" is about a token, key, ticket, run, grant or id.
-	otherMinting3739 = map[string]bool{}
+	otherMinting3739 = map[string]bool{
+		"internal/api/errors.go":                true,
+		"internal/api/queries/auth.graphql":     true,
+		"internal/api/queries/memories.graphql": true,
+		"internal/api/queries/runs.graphql":     true,
+		"internal/api/queries/team.graphql":     true,
+		"internal/cmd/app/keycreate.go":         true,
+		"internal/cmd/auth/token.go":            true,
+		"internal/cmd/chat/chat.go":             true,
+		"internal/cmd/chat/post.go":             true,
+		"internal/cmd/connection/connect.go":    true,
+		"internal/cmd/memory/linkuser.go":       true,
+		"internal/cmd/memory/memory.go":         true,
+		"internal/cmd/node/add.go":              true,
+		"internal/cmd/node/import.go":           true,
+		"internal/cmd/org/signing.go":           true,
+		"internal/cmd/team/host_join.go":        true,
+		"internal/cmd/team/session.go":          true,
+		"internal/cmd/ticket/common.go":         true,
+		"internal/cmd/ticket/ls.go":             true,
+		"internal/cmd/ticket/mint.go":           true,
+		"internal/cmd/ticket/ticket.go":         true,
+		"internal/secretfile/secretfile.go":     true,
+		".github/workflows/schema-drift.yml":    true,
+	}
 
 	// Exact lines kept on purpose.
 	keptMintLines3739 = []*regexp.Regexp{
@@ -192,6 +216,12 @@ var (
 		regexp.MustCompile(`^# @genqlient\(for: "NodeFilter\.minted", omitempty: true\)$`),
 		// A status word of the external decision registry the ledger parses.
 		regexp.MustCompile(`"Codified \(unminted\)"|Codified \(unminted\)`),
+		// The coverage matrix names the deprecated server arguments the CLI does
+		// not send, until hadron-server#6253 drops them.
+		regexp.MustCompile(`^(Mutation\.moveNode\(requireUnminted\)|Query\.(appNodesPage|findNodes)\(filter\.minted\)) +excluded deprecated: `),
+		// agentic-usage.md: unrelated minting (tokens, URNs, tickets, names, keys).
+		// That file is not exempt as a whole; each line is named by its words.
+		regexp.MustCompile(`personal access tokens, minted with|auth token create --help|team host join \[--label|\*\*re-minted\*\*|the minted-name gate|ledger — minted / consumed-by-which-run`),
 	}
 )
 
@@ -249,5 +279,20 @@ func TestNoOperationSelectsMintFields3739(t *testing.T) {
 		if m := field.FindString(doc[1]); m != "" {
 			t.Errorf("an operation still names %q:\n%s", m, doc[1])
 		}
+	}
+}
+
+// The filter input still has the field until hadron-server#6253, so a listing
+// must keep omitting it rather than send "minted": null.
+func TestAppNodesOmitsRemovedFilter3739(t *testing.T) {
+	gql, captured := captureGraphQL(t, map[string]string{"AppNodesPage": emptyAppPage1642})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"app", "nodes", "acme.com:team", "--prefix", "x", "--server", gql.URL})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(captured["AppNodesPage"]), "mint") {
+		t.Errorf("the removed filter reached the wire: %s", captured["AppNodesPage"])
 	}
 }

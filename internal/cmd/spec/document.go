@@ -35,7 +35,6 @@ type specDocumentEntryDTO struct {
 	Content        *string          `json:"content"`
 	IsPlaceholder  bool             `json:"isPlaceholder"`
 	ApprovalStatus *specApprovalDTO `json:"approvalStatus"`
-	MintStatus     *specMintDTO     `json:"mintStatus"`
 }
 
 const specDocumentUnsupported = "this server does not provide the assembled spec document yet (hadron-server#1302); nothing was fetched and no fallback was tried"
@@ -117,9 +116,6 @@ without the assembled document answers exit 7.`,
 				ent := specDocumentEntryDTO{Loc: e.Loc, URN: e.Urn, Name: e.Name, Revision: e.Revision, Content: e.Content, IsPlaceholder: e.IsPlaceholder}
 				if e.ApprovalStatus != nil {
 					ent.ApprovalStatus = specApprovalFrom(&e.ApprovalStatus.NodeApprovalStatusFields)
-				}
-				if e.MintStatus != nil {
-					ent.MintStatus = specMintFrom(&e.MintStatus.NodeMintStatusFields)
 				}
 				dto.Entries = append(dto.Entries, ent)
 			}

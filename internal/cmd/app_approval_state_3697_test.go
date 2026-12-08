@@ -120,28 +120,6 @@ func TestAppNodesApprovalStateSynopsis3697(t *testing.T) {
 	t.Fatal("app nodes synopsis missing")
 }
 
-func TestAppNodesApprovalStateWithMinted3697(t *testing.T) {
-	for _, minted := range []bool{true, false} {
-		t.Run(fmt.Sprint(minted), func(t *testing.T) {
-			srv, calls := captureGraphQL(t, map[string]string{"AppNodesPage": `{"data":{"appNodesPage":{"items":[],"total":0,"hasMore":false}}}`})
-			f, _ := testFactory(t)
-			root := NewRootCmd(f)
-			root.SetArgs([]string{"app", "nodes", "acme.com:team", "--server", srv.URL, "--approval-state", "approved", fmt.Sprintf("--minted=%t", minted)})
-			if err := root.Execute(); err != nil {
-				t.Fatal(err)
-			}
-			vars, ok := varsOf(t, calls, "AppNodesPage")
-			if !ok {
-				t.Fatal("no request")
-			}
-			filter, ok := vars["filter"].(map[string]any)
-			if !ok || filter["approvalState"] != "APPROVED" || filter["minted"] != minted {
-				t.Fatalf("combined filter: %#v", vars)
-			}
-		})
-	}
-}
-
 func TestAppNodesApprovalStateWithContentScope3697(t *testing.T) {
 	for _, scope := range []string{"content", "comments", "all"} {
 		t.Run(scope, func(t *testing.T) {

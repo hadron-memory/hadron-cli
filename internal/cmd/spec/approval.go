@@ -33,102 +33,25 @@ type specApprovalActorDTO struct {
 	URN    *string `json:"urn"`
 }
 
-type specMintDTO struct {
-	Minted       bool                  `json:"minted"`
-	MintedAt     *string               `json:"mintedAt"`
-	MintedBy     *specApprovalActorDTO `json:"mintedBy"`
-	MintedByInfo *string               `json:"mintedByInfo"`
-	Revision     *int                  `json:"revision"`
-	Hash         *string               `json:"hash"`
-}
-
-func specMintFrom(s *gen.NodeMintStatusFields) *specMintDTO {
-	if s == nil {
-		return nil
-	}
-	d := &specMintDTO{Minted: s.Minted, MintedAt: s.MintedAt, MintedByInfo: s.MintedByInfo, Revision: s.Revision, Hash: s.Hash}
-	if s.MintedBy != nil {
-		d.MintedBy = &specApprovalActorDTO{Handle: s.MintedBy.Handle, URN: s.MintedBy.Urn}
-	}
-	return d
-}
-
-func renderSpecMint(w io.Writer, s *specMintDTO) {
-	if s == nil {
-		fmt.Fprintln(w, "Mint: unknown (server predates per-node minting)")
-		return
-	}
-	if !s.Minted {
-		fmt.Fprintln(w, "Mint: unminted")
-		return
-	}
-	if s.Revision == nil {
-		fmt.Fprintln(w, "Mint: minted (backfilled; revision unknown)")
-		return
-	}
-	fmt.Fprintf(w, "Mint: minted revision %d", *s.Revision)
-	if s.MintedAt != nil {
-		fmt.Fprintf(w, " at %s", *s.MintedAt)
-	}
-	fmt.Fprintln(w)
-}
-
-// specStatuses uses one status probe per batch on a mint-aware server. It
-// falls back to approval-only and then no-status on older servers, without
-// dropping the underlying spec read. The nodeBatch cap and spillover apply to
-// each mode; other GraphQL and transport failures remain errors.
-func specStatuses(ctx context.Context, client graphql.Client, ids []string) (map[string]*specApprovalDTO, map[string]*specMintDTO, bool, bool, error) {
+// specStatuses uses one status probe per batch. It falls back to no status on
+// older servers, without dropping the underlying spec read. The nodeBatch cap
+// and spillover apply; other GraphQL and transport failures remain errors.
+func specStatuses(ctx context.Context, client graphql.Client, ids []string) (map[string]*specApprovalDTO, bool, error) {
 	approvals := make(map[string]*specApprovalDTO, len(ids))
-	mints := make(map[string]*specMintDTO, len(ids))
-	approvalSupported, mintSupported := true, true
 	pending := append([]string(nil), ids...)
 	for len(pending) > 0 {
 		end := min(len(pending), api.NodeBatchCap)
 		batch := pending[:end]
 		pending = pending[end:]
-		if mintSupported {
-			resp, err := gen.NodeLiveRevisionsMinted(ctx, client, batch, nil, nil)
-			switch {
-			case err == nil && resp.NodeBatch != nil:
-				for _, n := range resp.NodeBatch.Nodes {
-					if n == nil {
-						continue
-					}
-					if n.ApprovalStatus != nil {
-						approvals[n.Id] = specApprovalFrom(&n.ApprovalStatus.NodeApprovalStatusFields)
-					}
-					if n.MintStatus != nil {
-						mints[n.Id] = specMintFrom(&n.MintStatus.NodeMintStatusFields)
-					}
-				}
-				if resp.NodeBatch.Truncated {
-					if len(resp.NodeBatch.Omitted) == 0 || len(resp.NodeBatch.Omitted) == len(batch) {
-						return nil, nil, false, false, exitcode.Newf(exitcode.Error, "node status batch was truncated without progress")
-					}
-					pending = append(pending, resp.NodeBatch.Omitted...)
-				}
-				continue
-			case err == nil:
-				return nil, nil, false, false, exitcode.Newf(exitcode.Error, "server returned no node mint batch")
-			case api.IsGraphQLValidationFor(err, "mintStatus") || api.IsGraphQLValidationFor(err, "NodeMintStatus"):
-				mintSupported = false
-			case api.IsGraphQLValidationFor(err, "approvalStatus") || api.IsGraphQLValidationFor(err, "NodeApprovalStatus"):
-				return map[string]*specApprovalDTO{}, map[string]*specMintDTO{}, false, false, nil
-			case oldNodeStatusField(err):
-				return map[string]*specApprovalDTO{}, map[string]*specMintDTO{}, false, false, nil
-			default:
-				return nil, nil, false, false, api.MapError(err)
-			}
-		}
 		resp, err := gen.NodeLiveRevisionsApproved(ctx, client, batch, nil, nil)
 		if err != nil {
 			if api.IsGraphQLValidationFor(err, "approvalStatus") || api.IsGraphQLValidationFor(err, "NodeApprovalStatus") || oldNodeStatusField(err) {
-				return map[string]*specApprovalDTO{}, map[string]*specMintDTO{}, false, false, nil
+				return map[string]*specApprovalDTO{}, false, nil
 			}
-			return nil, nil, false, false, api.MapError(err)
+			return nil, false, api.MapError(err)
 		}
 		if resp.NodeBatch == nil {
-			return nil, nil, false, false, exitcode.Newf(exitcode.Error, "server returned no node approval batch")
+			return nil, false, exitcode.Newf(exitcode.Error, "server returned no node approval batch")
 		}
 		for _, n := range resp.NodeBatch.Nodes {
 			if n != nil && n.ApprovalStatus != nil {
@@ -137,12 +60,12 @@ func specStatuses(ctx context.Context, client graphql.Client, ids []string) (map
 		}
 		if resp.NodeBatch.Truncated {
 			if len(resp.NodeBatch.Omitted) == 0 || len(resp.NodeBatch.Omitted) == len(batch) {
-				return nil, nil, false, false, exitcode.Newf(exitcode.Error, "node approval batch was truncated without progress")
+				return nil, false, exitcode.Newf(exitcode.Error, "node approval batch was truncated without progress")
 			}
 			pending = append(pending, resp.NodeBatch.Omitted...)
 		}
 	}
-	return approvals, mints, approvalSupported, mintSupported, nil
+	return approvals, true, nil
 }
 
 func oldNodeStatusField(err error) bool {

@@ -12,7 +12,7 @@ import (
 // transport failures and populated partials are not capability evidence.
 func isUnknownContentValidationProjection(err error) bool {
 	if !api.IsGraphQLValidationOnlyFor(err, "authorCheck", "NodeContentValidationAuthorCheck",
-		"mintStatus", "NodeMintStatus", "approvalStatus", "NodeApprovalStatus", "NodeApproval",
+		"approvalStatus", "NodeApprovalStatus", "NodeApproval",
 		"authorship", "contentValidation", "NodeAuthorship", "NodeContentValidationStatus", "revision", "nodeBatch") {
 		return false
 	}

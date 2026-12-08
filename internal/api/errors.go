@@ -2222,27 +2222,22 @@ func codeForExtension(code string) int {
 	// class: the server has no OAuth client for that provider, so it too stays 1.
 	case code == "MEMORY_CONFIG_TEMPLATE_EXISTS":
 		return exitcode.Conflict
-	// Draft spec corpora (hadron-server#1447; cli#777). These are the
+	// Spec corpus operations (hadron-server#1447; cli#777). These are the
 	// corpus's STATE refusing the operation, so Conflict:
-	//   - SPEC_CORPUS_NOT_DRAFT: reserve/renumber/backlinks/unresolved on a
-	//     minted corpus. Minting is one-way, so no retry changes it; the remedy
-	//     is a different command (spec new, spec supersede).
-	//   - SPEC_CORPUS_MINT_BLOCKED: a real mint while a blocker remains. `spec
-	//     mint` checks first and exits 5 itself when blocked, so this is the
-	//     race where a blocker appeared between the check and the mint — the
-	//     SAME exit either way, so the contract doesn't depend on who refused.
-	//   - SPEC_CORPUS_BUSY: a write to the corpus was in flight when the mint
-	//     tried to fence it. The server refused (it is not 7, which means the
-	//     answer never arrived); retrying after the write lands succeeds.
-	//   - SPEC_CORPUS_ENCRYPTED_UNSUPPORTED: backlinks/unresolved/renumber/mint
+	//   - SPEC_CORPUS_NOT_DRAFT, NODE_MINTED, SEARCH_REPLACE_NOT_DRAFT and
+	//     SEARCH_REPLACE_MIXED_CORPUS: only a server older than
+	//     hadron-server#6252 sends these. No retry changes the answer.
+	//   - SPEC_CORPUS_BUSY: a write to the corpus was in flight. The server
+	//     refused (it is not 7, which means the answer never arrived);
+	//     retrying after the write lands succeeds.
+	//   - SPEC_CORPUS_ENCRYPTED_UNSUPPORTED: backlinks/unresolved/renumber
 	//     scan the corpus text, which the server does not do for an encrypted
-	//     memory yet. The memory's state refuses, like NOT_DRAFT; it is not a
-	//     permission (8) and no argument the caller passes changes it.
-	// Draft spec bulk preview can refuse a minted or mixed selection; apply
-	// refuses a stale exact preview (#1459). All are state conflicts, so
-	// re-preview or choose another corpus rather than retrying blindly.
+	//     memory yet. The memory's state refuses; it is not a permission (8) and
+	//     no argument the caller passes changes it.
+	// A stale exact preview of the bulk replace is a state conflict too (#1459):
+	// preview again rather than retrying blindly.
 	case code == "SEARCH_REPLACE_PLAN_STALE" || code == "SEARCH_REPLACE_NOT_DRAFT" || code == "SEARCH_REPLACE_MIXED_CORPUS" ||
-		code == "SPEC_CORPUS_NOT_DRAFT" || code == "SPEC_CORPUS_MINT_BLOCKED" || code == "SPEC_CORPUS_BUSY" ||
+		code == "SPEC_CORPUS_NOT_DRAFT" || code == "SPEC_CORPUS_BUSY" ||
 		code == "SPEC_CORPUS_ENCRYPTED_UNSUPPORTED" || code == "REVISION_MISMATCH" || code == "TICKER_TEMPLATE_REVISION_MISMATCH" ||
 		code == "NODE_IS_PLACEHOLDER" || code == "NODE_MINTED" ||
 		// An Agent's revision delete (hadron-server#4488, cli#2533): the published

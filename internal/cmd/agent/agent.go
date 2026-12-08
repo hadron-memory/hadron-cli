@@ -1309,8 +1309,7 @@ app agent remove"), another Agent imports it, or another Agent extends it as its
 base. Memories attached to the Agent ("hadron agent memory add") do not block
 the delete, and only the attachment goes with the Agent. The delete is also
 refused (QUESTION_CONTAINED) while the Agent's system memory holds a decision or
-a decision log, and a server that must keep minted content may add its own
-restrictions.
+a decision log, and a server may add its own restrictions.
 
 This removes the whole Agent. To detach one Memory from it, use "hadron agent
 memory rm"; to take the Agent out of one App, use "hadron app agent remove".

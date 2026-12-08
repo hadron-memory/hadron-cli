@@ -95,17 +95,14 @@ func TestSpecListRolePassThrough684(t *testing.T) {
 		name, role string
 		flags      []string
 		approval   any
-		minted     any
 		streams    int
 	}{
-		{"plain", "spec.rule", nil, nil, nil, 1},
-		{"verbatim", "CUSTOM.Role", nil, nil, nil, 1},
-		{"verbatim-spacing", " spec.rule ", nil, nil, nil, 1},
-		{"unapproved-verbatim", "CUSTOM.Role", []string{"--unapproved"}, nil, nil, 2},
-		{"approved", "spec.rule", []string{"--approved"}, "APPROVED", nil, 1},
-		{"unapproved", "spec.rule", []string{"--unapproved"}, nil, nil, 2},
-		{"minted", "spec.rule", []string{"--minted"}, nil, true, 1},
-		{"unminted", "spec.rule", []string{"--unminted"}, nil, false, 1},
+		{"plain", "spec.rule", nil, nil, 1},
+		{"verbatim", "CUSTOM.Role", nil, nil, 1},
+		{"verbatim-spacing", " spec.rule ", nil, nil, 1},
+		{"unapproved-verbatim", "CUSTOM.Role", []string{"--unapproved"}, nil, 2},
+		{"approved", "spec.rule", []string{"--approved"}, "APPROVED", 1},
+		{"unapproved", "spec.rule", []string{"--unapproved"}, nil, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			flags := append([]string{"-m", specMem, "--prefix", "msg:010", "--limit", "1", "--offset", "1"}, tc.flags...)
@@ -132,9 +129,6 @@ func TestSpecListRolePassThrough684(t *testing.T) {
 				}
 				if tc.approval != nil && f["approvalState"] != tc.approval {
 					t.Fatalf("approval lost: %v", f)
-				}
-				if tc.minted != nil && f["minted"] != tc.minted {
-					t.Fatalf("mint lost: %v", f)
 				}
 				if state, ok := f["approvalState"].(string); ok {
 					states[state] = true
@@ -177,7 +171,7 @@ func TestSpecListRoleEmptyAndNoFallback684(t *testing.T) {
 }
 
 func TestSpecListRoleDeduplicates684(t *testing.T) {
-	for _, flags := range [][]string{nil, {"--approved"}, {"--minted"}, {"--unminted"}, {"--unapproved"}} {
+	for _, flags := range [][]string{nil, {"--approved"}, {"--unapproved"}} {
 		out, _, _, err := runSpecListRole684(t, "CUSTOM.Role", flags, "")
 		if err != nil {
 			t.Fatal(err)

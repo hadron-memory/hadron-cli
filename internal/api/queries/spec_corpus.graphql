@@ -1,18 +1,12 @@
-# hadron-server#1447 — draft spec corpora and minting (cli#777).
-#
-# A spec corpus is DRAFT while none of its nodes is minted (derived by the server
-# since hadron-server#1591, not chosen at create) or is MINTED. In a draft,
-# citations are not yet permanent: a citation can be reserved as a placeholder, a spec renumbered (its URN references rewritten),
-# and what refers to a spec read back. Minting is one step for the whole
-# corpus, one-way, and refuses while a blocker remains.
+# hadron-server#1447 — the spec corpus operations (cli#777): reserve a citation
+# as a placeholder, renumber a spec and rewrite the references to it, and read
+# those references back.
 
-# The corpus state of one memory — `spec describe` reads it.
-query SpecCorpusState($ref: ID!) {
+# Does the memory exist and can the caller read it? A fully-qualified -m is
+# never looked up otherwise (#799).
+query SpecMemory($ref: ID!) {
   memory(ref: $ref) {
     id
-    urn
-    corpusState
-    corpusMintedAt
   }
 }
 
@@ -65,54 +59,7 @@ mutation RenumberSpec(
   }
 }
 
-# #1448 — mint the corpus. dryRun returns the full report without minting; a
-# real run refuses SPEC_CORPUS_MINT_BLOCKED while a blocker remains.
-mutation MintSpecCorpus($memoryRef: ID!, $dryRun: Boolean!) {
-  mintSpecCorpus(memoryRef: $memoryRef, dryRun: $dryRun) {
-    memoryId
-    dryRun
-    minted
-    staleAbstractsBlock
-    blockers {
-      kind
-      rule
-      loc
-      targetLoc
-      message
-    }
-    staleAbstracts {
-      kind
-      rule
-      loc
-      targetLoc
-      message
-    }
-    openQuestions {
-      decider
-      questions {
-        loc
-        question
-      }
-    }
-  }
-}
-
-mutation MintMemoryNodes($memoryRef: ID!, $dryRun: Boolean!) {
-  mintMemoryNodes(memoryRef: $memoryRef, dryRun: $dryRun) {
-    memoryId
-    dryRun
-    minted
-    mintedCount
-    mintLocs
-    staleAbstractsBlock
-    blockers { kind rule loc targetLoc message }
-    staleAbstracts { kind rule loc targetLoc message }
-    openQuestions { decider questions { loc question } }
-  }
-}
-
-# #1450 — which specs in a DRAFT corpus are placeholders. A separate, minimal
-# scan run only for a draft, so the shared node projections don't select
+# #1450 — which specs in a corpus are placeholders. A separate, minimal scan, so the shared node projections don't select
 # isPlaceholder: an older server would reject every spec read over it.
 # Keep NodeFilter omission semantics even when genqlient discovers this
 # operation before FindNodes during generation.
@@ -153,7 +100,7 @@ query SpecPlaceholderScan(
   }
 }
 
-# #1294/#1459 — draft-only governed spec replacement. The server binds apply
+# #1294/#1459 — governed spec replacement. The server binds apply
 # to the exact dry-run plan and reports protected selections explicitly.
 # @genqlient(for: "SpecSearchReplaceInput.expectedPlan", omitempty: true)
 # @genqlient(for: "SpecSearchReplaceInput.maxNodesChanged", omitempty: true)

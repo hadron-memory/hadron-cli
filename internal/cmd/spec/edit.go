@@ -1072,7 +1072,7 @@ func validateEditTitle(title, citation string) error {
 // never derived here. The write has already landed, so a failed read is
 // reported on stderr and yields nil rather than failing the command.
 func approvalAfterRetitle(cmd *cobra.Command, client graphql.Client, nodeID string, errOut io.Writer) *specApprovalDTO {
-	approvals, _, supported, _, err := specStatuses(cmd.Context(), client, []string{nodeID})
+	approvals, supported, err := specStatuses(cmd.Context(), client, []string{nodeID})
 	if err != nil {
 		fmt.Fprintf(errOut, "warning: the retitle was saved, but the approval status could not be read: %v\n", err)
 		return nil

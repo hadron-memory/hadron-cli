@@ -25424,7 +25424,7 @@ type AllocateSpecNodeAllocateSpecNode struct {
 	// RESERVED spec citation created by reserveSpecCitation. A placeholder may
 	// exist in any memory; it is never inferred from an empty body. Writing real
 	// nonblank content through the spec door or shared mirror write path clears
-	// it. Placeholders block minting.
+	// it.
 	IsPlaceholder bool `json:"isPlaceholder"`
 }
 
@@ -25449,12 +25449,11 @@ func (v *AllocateSpecNodeAllocateSpecNode) GetIsPlaceholder() bool { return v.Is
 // AllocateSpecNodeResponse is returned by AllocateSpecNode on success.
 type AllocateSpecNodeResponse struct {
 	// #1178 — allocate the next citation under parentLoc and reserve it as a
-	// placeholder, in one transaction: mint-or-refuse, so a client never reads
+	// placeholder, in one transaction, so a client never reads
 	// sibling numbers and writes the next. Numbers follow hadron spec new:
 	// features in tens (010..990), rules and flows by one (01..99), rule 00 never,
-	// after lands strictly above it. A number ever minted is never handed out
-	// again (R216) while a row or alias of it remains, and a loc held by a row of
-	// any state is skipped. Refuses SPEC_PARENT_NOT_FOUND, SPEC_PARENT_NOT_NUMBERED
+	// after lands strictly above it. Locations held by a row or a historical
+	// alias are skipped. Refuses SPEC_PARENT_NOT_FOUND, SPEC_PARENT_NOT_NUMBERED
 	// and SPEC_NUMBER_SPACE_EXHAUSTED; an unreadable memory is not found.
 	AllocateSpecNode *AllocateSpecNodeAllocateSpecNode `json:"allocateSpecNode"`
 }
@@ -29995,7 +29994,7 @@ func (v *ApproveMemoryNodesApproveMemoryNodesApproveMemoryNodesResultApprovedNod
 
 // ApproveMemoryNodesResponse is returned by ApproveMemoryNodes on success.
 type ApproveMemoryNodesResponse struct {
-	// #1591 — approve the current revision of every live node of a memory (ID or fully-qualified URN) in the mint scope (unminted, or minted and changed since or with no recorded minted revision, #1612) that isn't approved yet, in one transaction. Placeholders are skipped and reported.
+	// Approve eligible live nodes in a memory in one transaction. Comments and questions are excluded; placeholders and other ineligible nodes are skipped and reported.
 	ApproveMemoryNodes *ApproveMemoryNodesApproveMemoryNodesApproveMemoryNodesResult `json:"approveMemoryNodes"`
 }
 
@@ -43209,19 +43208,6 @@ func (v *ConversationHistoryResponse) GetChatHistory() []*ConversationHistoryCha
 	return v.ChatHistory
 }
 
-// #1447 — a spec corpus's state, derived from its nodes since #1591: DRAFT while no live node is minted, MINTED once any is.
-type CorpusState string
-
-const (
-	CorpusStateDraft  CorpusState = "DRAFT"
-	CorpusStateMinted CorpusState = "MINTED"
-)
-
-var AllCorpusState = []CorpusState{
-	CorpusStateDraft,
-	CorpusStateMinted,
-}
-
 // CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult includes the requested fields of the GraphQL type CorrectUsageCostsResult.
 type CorrectUsageCostsCorrectUsageCostsCorrectUsageCostsResult struct {
 	// Units corrected by this call.
@@ -53097,7 +53083,6 @@ type DeleteAgentResponse struct {
 	//
 	// Also refused with QUESTION_CONTAINED (#1641) while the Agent's system memory holds a question or a
 	// question log: removing the memory would remove them, so the Agent is kept. Question protection always applies.
-	// If this server requires minted content to be retained, its separate deletion restrictions also apply.
 	//
 	// See hrn:node:hadronmemory.com:specs:cor:dmo:050:14.
 	//
@@ -77495,381 +77480,6 @@ type MintActionTicketsResponse struct {
 // GetMintActionTickets returns MintActionTicketsResponse.MintActionTickets, and is useful for accessing the field via an interface.
 func (v *MintActionTicketsResponse) GetMintActionTickets() int { return v.MintActionTickets }
 
-// MintMemoryNodesMintMemoryNodesSpecCorpusMintReport includes the requested fields of the GraphQL type SpecCorpusMintReport.
-// The GraphQL type's documentation follows.
-//
-// #1448 — the mint report. blockers must all be gone for a mint to succeed.
-// staleAbstracts are listed separately, over every node in this mint's scope
-// (a minted, unchanged node is not counted; spec validate audits the whole
-// memory); they block only when staleAbstractsBlock is true. openQuestions
-// never block.
-type MintMemoryNodesMintMemoryNodesSpecCorpusMintReport struct {
-	MemoryId string `json:"memoryId"`
-	DryRun   bool   `json:"dryRun"`
-	// True when this call stamped nodes in its mint scope; false for a dry run or an empty scope.
-	Minted bool `json:"minted"`
-	// #1591 — how many nodes this call minted (0 on a dry run or refusal).
-	MintedCount int `json:"mintedCount"`
-	// #1591 — the locs of NEW nodes this call minted, or would mint on a dry run, ordered by loc.
-	MintLocs            []string                                                                                `json:"mintLocs"`
-	StaleAbstractsBlock bool                                                                                    `json:"staleAbstractsBlock"`
-	Blockers            []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding            `json:"blockers"`
-	StaleAbstracts      []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding      `json:"staleAbstracts"`
-	OpenQuestions       []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup `json:"openQuestions"`
-}
-
-// GetMemoryId returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.MemoryId, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetMemoryId() string { return v.MemoryId }
-
-// GetDryRun returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.DryRun, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetDryRun() bool { return v.DryRun }
-
-// GetMinted returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.Minted, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetMinted() bool { return v.Minted }
-
-// GetMintedCount returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.MintedCount, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetMintedCount() int {
-	return v.MintedCount
-}
-
-// GetMintLocs returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.MintLocs, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetMintLocs() []string {
-	return v.MintLocs
-}
-
-// GetStaleAbstractsBlock returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.StaleAbstractsBlock, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetStaleAbstractsBlock() bool {
-	return v.StaleAbstractsBlock
-}
-
-// GetBlockers returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.Blockers, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetBlockers() []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding {
-	return v.Blockers
-}
-
-// GetStaleAbstracts returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.StaleAbstracts, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetStaleAbstracts() []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding {
-	return v.StaleAbstracts
-}
-
-// GetOpenQuestions returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReport.OpenQuestions, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) GetOpenQuestions() []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup {
-	return v.OpenQuestions
-}
-
-// MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding includes the requested fields of the GraphQL type SpecMintFinding.
-// The GraphQL type's documentation follows.
-//
-// #1448 — one item in a mint report. loc is where it was found; targetLoc the cited spec, for a reference.
-type MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding struct {
-	Kind      SpecMintFindingKind `json:"kind"`
-	Rule      *string             `json:"rule"`
-	Loc       string              `json:"loc"`
-	TargetLoc *string             `json:"targetLoc"`
-	Message   string              `json:"message"`
-}
-
-// GetKind returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding.Kind, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding) GetKind() SpecMintFindingKind {
-	return v.Kind
-}
-
-// GetRule returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding.Rule, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding) GetRule() *string {
-	return v.Rule
-}
-
-// GetLoc returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding.Loc, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding) GetLoc() string {
-	return v.Loc
-}
-
-// GetTargetLoc returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding.TargetLoc, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetMessage returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding.Message, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportBlockersSpecMintFinding) GetMessage() string {
-	return v.Message
-}
-
-// MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup includes the requested fields of the GraphQL type SpecOpenQuestionGroup.
-// The GraphQL type's documentation follows.
-//
-// #1448 — open questions grouped by who decides; decider null means unassigned.
-type MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup struct {
-	Decider   *string                                                                                                          `json:"decider"`
-	Questions []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion `json:"questions"`
-}
-
-// GetDecider returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup.Decider, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup) GetDecider() *string {
-	return v.Decider
-}
-
-// GetQuestions returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup.Questions, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup) GetQuestions() []*MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion {
-	return v.Questions
-}
-
-// MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion includes the requested fields of the GraphQL type SpecOpenQuestion.
-// The GraphQL type's documentation follows.
-//
-// #1448 — one open question in the corpus (report-only, never blocks minting).
-type MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion struct {
-	Loc      string `json:"loc"`
-	Question string `json:"question"`
-}
-
-// GetLoc returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion.Loc, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion) GetLoc() string {
-	return v.Loc
-}
-
-// GetQuestion returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion.Question, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion) GetQuestion() string {
-	return v.Question
-}
-
-// MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding includes the requested fields of the GraphQL type SpecMintFinding.
-// The GraphQL type's documentation follows.
-//
-// #1448 — one item in a mint report. loc is where it was found; targetLoc the cited spec, for a reference.
-type MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding struct {
-	Kind      SpecMintFindingKind `json:"kind"`
-	Rule      *string             `json:"rule"`
-	Loc       string              `json:"loc"`
-	TargetLoc *string             `json:"targetLoc"`
-	Message   string              `json:"message"`
-}
-
-// GetKind returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding.Kind, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetKind() SpecMintFindingKind {
-	return v.Kind
-}
-
-// GetRule returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding.Rule, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetRule() *string {
-	return v.Rule
-}
-
-// GetLoc returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding.Loc, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetLoc() string {
-	return v.Loc
-}
-
-// GetTargetLoc returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding.TargetLoc, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetMessage returns MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding.Message, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesMintMemoryNodesSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetMessage() string {
-	return v.Message
-}
-
-// MintMemoryNodesResponse is returned by MintMemoryNodes on success.
-type MintMemoryNodesResponse struct {
-	// #1591 — mint the live nodes of a memory in the mint scope, at once,
-	// excluding comment nodes and the question role family. The scope is the
-	// unminted nodes plus (#1612) minted nodes whose content changed since their
-	// minted revision or that have no recorded minted revision; a re-mint keeps
-	// the first mint's time and minter. Each node is
-	// stamped with its current revision and that revision's approval hash
-	// (Node.mintStatus); a minted node's moves then record URN aliases. Refuses
-	// SPEC_CORPUS_MINT_BLOCKED while any blocker remains among the nodes in
-	// scope: a placeholder, an unresolved reference, a structural lint error over
-	// spec-marked or citation-shaped nodes (nodetype-info, tag-spec, serialization-leak,
-	// duplicate-loc), a stale abstract once staleAbstractsBlock is true,
-	// NOT_APPROVED (the current revision is not approved), TAMPERED (approved
-	// text changed outside the revision system), or CITES_UNMINTED (an
-	// edge into another memory's node that is not minted). Minted nodes outside
-	// the scope are not re-checked. dryRun returns the full report without minting. Any
-	// writer of the memory. memoryRef accepts the ID or URN. A real run holds
-	// every write to the memory off while it checks and stamps, and refuses
-	// SPEC_CORPUS_BUSY (retryable) if a write is already in flight. Encrypted
-	// memories are refused (SPEC_CORPUS_ENCRYPTED_UNSUPPORTED). Minting protects
-	// nothing by itself: minted-spec permanence (#1468) is switched off for now.
-	MintMemoryNodes *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport `json:"mintMemoryNodes"`
-}
-
-// GetMintMemoryNodes returns MintMemoryNodesResponse.MintMemoryNodes, and is useful for accessing the field via an interface.
-func (v *MintMemoryNodesResponse) GetMintMemoryNodes() *MintMemoryNodesMintMemoryNodesSpecCorpusMintReport {
-	return v.MintMemoryNodes
-}
-
-// MintSpecCorpusMintSpecCorpusSpecCorpusMintReport includes the requested fields of the GraphQL type SpecCorpusMintReport.
-// The GraphQL type's documentation follows.
-//
-// #1448 — the mint report. blockers must all be gone for a mint to succeed.
-// staleAbstracts are listed separately, over every node in this mint's scope
-// (a minted, unchanged node is not counted; spec validate audits the whole
-// memory); they block only when staleAbstractsBlock is true. openQuestions
-// never block.
-type MintSpecCorpusMintSpecCorpusSpecCorpusMintReport struct {
-	MemoryId string `json:"memoryId"`
-	DryRun   bool   `json:"dryRun"`
-	// True when this call stamped nodes in its mint scope; false for a dry run or an empty scope.
-	Minted              bool                                                                                  `json:"minted"`
-	StaleAbstractsBlock bool                                                                                  `json:"staleAbstractsBlock"`
-	Blockers            []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding            `json:"blockers"`
-	StaleAbstracts      []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding      `json:"staleAbstracts"`
-	OpenQuestions       []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup `json:"openQuestions"`
-}
-
-// GetMemoryId returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.MemoryId, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetMemoryId() string { return v.MemoryId }
-
-// GetDryRun returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.DryRun, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetDryRun() bool { return v.DryRun }
-
-// GetMinted returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.Minted, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetMinted() bool { return v.Minted }
-
-// GetStaleAbstractsBlock returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.StaleAbstractsBlock, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetStaleAbstractsBlock() bool {
-	return v.StaleAbstractsBlock
-}
-
-// GetBlockers returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.Blockers, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetBlockers() []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding {
-	return v.Blockers
-}
-
-// GetStaleAbstracts returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.StaleAbstracts, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetStaleAbstracts() []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding {
-	return v.StaleAbstracts
-}
-
-// GetOpenQuestions returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReport.OpenQuestions, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) GetOpenQuestions() []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup {
-	return v.OpenQuestions
-}
-
-// MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding includes the requested fields of the GraphQL type SpecMintFinding.
-// The GraphQL type's documentation follows.
-//
-// #1448 — one item in a mint report. loc is where it was found; targetLoc the cited spec, for a reference.
-type MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding struct {
-	Kind      SpecMintFindingKind `json:"kind"`
-	Rule      *string             `json:"rule"`
-	Loc       string              `json:"loc"`
-	TargetLoc *string             `json:"targetLoc"`
-	Message   string              `json:"message"`
-}
-
-// GetKind returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding.Kind, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding) GetKind() SpecMintFindingKind {
-	return v.Kind
-}
-
-// GetRule returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding.Rule, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding) GetRule() *string {
-	return v.Rule
-}
-
-// GetLoc returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding.Loc, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding) GetLoc() string {
-	return v.Loc
-}
-
-// GetTargetLoc returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding.TargetLoc, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetMessage returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding.Message, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding) GetMessage() string {
-	return v.Message
-}
-
-// MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup includes the requested fields of the GraphQL type SpecOpenQuestionGroup.
-// The GraphQL type's documentation follows.
-//
-// #1448 — open questions grouped by who decides; decider null means unassigned.
-type MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup struct {
-	Decider   *string                                                                                                        `json:"decider"`
-	Questions []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion `json:"questions"`
-}
-
-// GetDecider returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup.Decider, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup) GetDecider() *string {
-	return v.Decider
-}
-
-// GetQuestions returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup.Questions, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroup) GetQuestions() []*MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion {
-	return v.Questions
-}
-
-// MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion includes the requested fields of the GraphQL type SpecOpenQuestion.
-// The GraphQL type's documentation follows.
-//
-// #1448 — one open question in the corpus (report-only, never blocks minting).
-type MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion struct {
-	Loc      string `json:"loc"`
-	Question string `json:"question"`
-}
-
-// GetLoc returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion.Loc, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion) GetLoc() string {
-	return v.Loc
-}
-
-// GetQuestion returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion.Question, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportOpenQuestionsSpecOpenQuestionGroupQuestionsSpecOpenQuestion) GetQuestion() string {
-	return v.Question
-}
-
-// MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding includes the requested fields of the GraphQL type SpecMintFinding.
-// The GraphQL type's documentation follows.
-//
-// #1448 — one item in a mint report. loc is where it was found; targetLoc the cited spec, for a reference.
-type MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding struct {
-	Kind      SpecMintFindingKind `json:"kind"`
-	Rule      *string             `json:"rule"`
-	Loc       string              `json:"loc"`
-	TargetLoc *string             `json:"targetLoc"`
-	Message   string              `json:"message"`
-}
-
-// GetKind returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding.Kind, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetKind() SpecMintFindingKind {
-	return v.Kind
-}
-
-// GetRule returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding.Rule, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetRule() *string {
-	return v.Rule
-}
-
-// GetLoc returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding.Loc, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetLoc() string {
-	return v.Loc
-}
-
-// GetTargetLoc returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding.TargetLoc, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetTargetLoc() *string {
-	return v.TargetLoc
-}
-
-// GetMessage returns MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding.Message, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusMintSpecCorpusSpecCorpusMintReportStaleAbstractsSpecMintFinding) GetMessage() string {
-	return v.Message
-}
-
-// MintSpecCorpusResponse is returned by MintSpecCorpus on success.
-type MintSpecCorpusResponse struct {
-	// #1448, generalized by #1591 — the same operation as mintMemoryNodes, kept under its original name.
-	MintSpecCorpus *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport `json:"mintSpecCorpus"`
-}
-
-// GetMintSpecCorpus returns MintSpecCorpusResponse.MintSpecCorpus, and is useful for accessing the field via an interface.
-func (v *MintSpecCorpusResponse) GetMintSpecCorpus() *MintSpecCorpusMintSpecCorpusSpecCorpusMintReport {
-	return v.MintSpecCorpus
-}
-
 // ModelFamilyAvailabilitySetInstructedResponse is returned by ModelFamilyAvailabilitySetInstructed on success.
 type ModelFamilyAvailabilitySetInstructedResponse struct {
 	// #1706 — set a model family's availability for work in an App
@@ -81184,7 +80794,7 @@ type NodeFilter struct {
 	MemoryClasses []MemoryClass `json:"memoryClasses,omitempty"`
 	// Memory scope — a mix of memory IDs and fully-qualified URNs; intersected with the caller's access.
 	MemoryRefs []string `json:"memoryRefs,omitempty"`
-	// #1591 — only minted (true) or unminted (false) nodes.
+	// Compatibility filter: true matches no nodes; false matches eligible nodes.
 	Minted *bool `json:"minted,omitempty"`
 	// Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. Two classes of content: knowledge (the default) and instructions for an LLM (type system: tasks, processes, boot prompts, chatbot scripts); asking for instructions (isRunnable true, or a role in an instruction family) lifts system as naming a type does (#5485), and allNodeTypes asks for every type. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
 	NodeType *string `json:"nodeType,omitempty"`
@@ -81713,8 +81323,6 @@ type NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode struct {
 	ContentValidation *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus `json:"contentValidation"`
 	// #1591 — whether the current revision is approved, and the latest approval on record.
 	ApprovalStatus *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeApprovalStatus `json:"approvalStatus"`
-	// #1591 — whether this node is minted, and the record of it.
-	MintStatus *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus `json:"mintStatus"`
 }
 
 // GetId returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode.Id, and is useful for accessing the field via an interface.
@@ -81740,11 +81348,6 @@ func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode) GetCo
 // GetApprovalStatus returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode.ApprovalStatus, and is useful for accessing the field via an interface.
 func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode) GetApprovalStatus() *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeApprovalStatus {
 	return v.ApprovalStatus
-}
-
-// GetMintStatus returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode.MintStatus, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNode) GetMintStatus() *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus {
-	return v.MintStatus
 }
 
 // NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeApprovalStatus includes the requested fields of the GraphQL type NodeApprovalStatus.
@@ -81960,103 +81563,6 @@ func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeContent
 	return &retval, nil
 }
 
-// NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus includes the requested fields of the GraphQL type NodeMintStatus.
-// The GraphQL type's documentation follows.
-//
-// #1591 — whether a node is minted, and the record of it. Encrypted memories read not-minted with all record fields null; not-applicable is distinguished by approvalStatus. Minting protects nothing by itself (permanence is off for now).
-type NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus struct {
-	NodeMintStatusFields `json:"-"`
-}
-
-// GetMinted returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus.Minted, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMinted() bool {
-	return v.NodeMintStatusFields.Minted
-}
-
-// GetMintedAt returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus.MintedAt, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMintedAt() *string {
-	return v.NodeMintStatusFields.MintedAt
-}
-
-// GetMintedBy returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus.MintedBy, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMintedBy() *NodeMintStatusFieldsMintedByNodeRevisionEditor {
-	return v.NodeMintStatusFields.MintedBy
-}
-
-// GetMintedByInfo returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus.MintedByInfo, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMintedByInfo() *string {
-	return v.NodeMintStatusFields.MintedByInfo
-}
-
-// GetRevision returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus.Revision, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) GetRevision() *int {
-	return v.NodeMintStatusFields.Revision
-}
-
-// GetHash returns NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus.Hash, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) GetHash() *string {
-	return v.NodeMintStatusFields.Hash
-}
-
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.NodeMintStatusFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalNodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus struct {
-	Minted bool `json:"minted"`
-
-	MintedAt *string `json:"mintedAt"`
-
-	MintedBy *NodeMintStatusFieldsMintedByNodeRevisionEditor `json:"mintedBy"`
-
-	MintedByInfo *string `json:"mintedByInfo"`
-
-	Revision *int `json:"revision"`
-
-	Hash *string `json:"hash"`
-}
-
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus) __premarshalJSON() (*__premarshalNodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus, error) {
-	var retval __premarshalNodeLiveRevisionsContentCheckedNodeBatchNodeBatchResultNodesNodeMintStatus
-
-	retval.Minted = v.NodeMintStatusFields.Minted
-	retval.MintedAt = v.NodeMintStatusFields.MintedAt
-	retval.MintedBy = v.NodeMintStatusFields.MintedBy
-	retval.MintedByInfo = v.NodeMintStatusFields.MintedByInfo
-	retval.Revision = v.NodeMintStatusFields.Revision
-	retval.Hash = v.NodeMintStatusFields.Hash
-	return &retval, nil
-}
-
 // NodeLiveRevisionsContentCheckedResponse is returned by NodeLiveRevisionsContentChecked on success.
 type NodeLiveRevisionsContentCheckedResponse struct {
 	// Batch read (spec cor:api:040) — the full node projection (select any Node
@@ -82090,432 +81596,6 @@ type NodeLiveRevisionsContentCheckedResponse struct {
 
 // GetNodeBatch returns NodeLiveRevisionsContentCheckedResponse.NodeBatch, and is useful for accessing the field via an interface.
 func (v *NodeLiveRevisionsContentCheckedResponse) GetNodeBatch() *NodeLiveRevisionsContentCheckedNodeBatchNodeBatchResult {
-	return v.NodeBatch
-}
-
-// NodeLiveRevisionsMintedNodeBatchNodeBatchResult includes the requested fields of the GraphQL type NodeBatchResult.
-// The GraphQL type's documentation follows.
-//
-// Spec cor:api:040 — result envelope for the batch node read (nodeBatch).
-// 'nodes' is the authorized, existing subset (input order for a ref set, loc
-// order for a prefix). 'unavailable' and 'omitted' are both lists of REFS, not
-// node objects. 'unavailable' lists the requested refs that were denied OR not
-// found — indistinguishable, so the result never discloses whether an
-// unreadable node exists. 'truncated' is true when the response-size cap was
-// reached, and 'omitted' then carries the refs of the nodes dropped to stay
-// under it. (Over the node-count cap the query errors instead — never a silent
-// short read.) Both lists echo the caller's OWN ref strings for the 'refs'
-// form — pass a URN, get that URN back, not a primary key you never sent — and
-// node ids for the prefix form, which has no caller refs.
-type NodeLiveRevisionsMintedNodeBatchNodeBatchResult struct {
-	Truncated   bool                                                        `json:"truncated"`
-	Omitted     []string                                                    `json:"omitted"`
-	Unavailable []string                                                    `json:"unavailable"`
-	Nodes       []*NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode `json:"nodes"`
-}
-
-// GetTruncated returns NodeLiveRevisionsMintedNodeBatchNodeBatchResult.Truncated, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResult) GetTruncated() bool { return v.Truncated }
-
-// GetOmitted returns NodeLiveRevisionsMintedNodeBatchNodeBatchResult.Omitted, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResult) GetOmitted() []string { return v.Omitted }
-
-// GetUnavailable returns NodeLiveRevisionsMintedNodeBatchNodeBatchResult.Unavailable, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResult) GetUnavailable() []string {
-	return v.Unavailable
-}
-
-// GetNodes returns NodeLiveRevisionsMintedNodeBatchNodeBatchResult.Nodes, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResult) GetNodes() []*NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode {
-	return v.Nodes
-}
-
-// NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode includes the requested fields of the GraphQL type Node.
-type NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode struct {
-	Id string `json:"id"`
-	// #1323 — current live revision. Creation is revision 1; each committed authoring change advances it. NodeRevision.revNo N is the retained snapshot of this node when revision N was current, before the edit that advanced it.
-	Revision int `json:"revision"`
-	// #1326 — attribution of this content state. Null means legacy or unknown. Task identity is redacted unless its memory is independently readable.
-	Authorship *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship `json:"authorship"`
-	// #1326 — advisory validation for this exact revision. A report for an older revision is STALE.
-	ContentValidation *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus `json:"contentValidation"`
-	// #1591 — whether the current revision is approved, and the latest approval on record.
-	ApprovalStatus *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus `json:"approvalStatus"`
-	// #1591 — whether this node is minted, and the record of it.
-	MintStatus *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus `json:"mintStatus"`
-}
-
-// GetId returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode.Id, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode) GetId() string { return v.Id }
-
-// GetRevision returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode.Revision, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode) GetRevision() int {
-	return v.Revision
-}
-
-// GetAuthorship returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode.Authorship, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode) GetAuthorship() *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship {
-	return v.Authorship
-}
-
-// GetContentValidation returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode.ContentValidation, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode) GetContentValidation() *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus {
-	return v.ContentValidation
-}
-
-// GetApprovalStatus returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode.ApprovalStatus, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode) GetApprovalStatus() *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus {
-	return v.ApprovalStatus
-}
-
-// GetMintStatus returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode.MintStatus, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNode) GetMintStatus() *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus {
-	return v.MintStatus
-}
-
-// NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus includes the requested fields of the GraphQL type NodeApprovalStatus.
-// The GraphQL type's documentation follows.
-//
-// #1591 — a node's approval state plus its latest approval.
-type NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus struct {
-	NodeApprovalStatusFields `json:"-"`
-}
-
-// GetState returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus.State, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus) GetState() NodeApprovalState {
-	return v.NodeApprovalStatusFields.State
-}
-
-// GetApproval returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus.Approval, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus) GetApproval() *NodeApprovalStatusFieldsApprovalNodeApproval {
-	return v.NodeApprovalStatusFields.Approval
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.NodeApprovalStatusFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus struct {
-	State NodeApprovalState `json:"state"`
-
-	Approval *NodeApprovalStatusFieldsApprovalNodeApproval `json:"approval"`
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus) __premarshalJSON() (*__premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus, error) {
-	var retval __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeApprovalStatus
-
-	retval.State = v.NodeApprovalStatusFields.State
-	retval.Approval = v.NodeApprovalStatusFields.Approval
-	return &retval, nil
-}
-
-// NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship includes the requested fields of the GraphQL type NodeAuthorship.
-type NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship struct {
-	NodeAuthorshipFields `json:"-"`
-}
-
-// GetKind returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship.Kind, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) GetKind() NodeAuthorshipKind {
-	return v.NodeAuthorshipFields.Kind
-}
-
-// GetAuthoredAt returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship.AuthoredAt, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) GetAuthoredAt() string {
-	return v.NodeAuthorshipFields.AuthoredAt
-}
-
-// GetTaskRef returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship.TaskRef, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) GetTaskRef() *string {
-	return v.NodeAuthorshipFields.TaskRef
-}
-
-// GetTaskRevision returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship.TaskRevision, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) GetTaskRevision() *int {
-	return v.NodeAuthorshipFields.TaskRevision
-}
-
-// GetHuman returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship.Human, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) GetHuman() *NodeAuthorshipFieldsHumanNodeRevisionEditor {
-	return v.NodeAuthorshipFields.Human
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.NodeAuthorshipFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship struct {
-	Kind NodeAuthorshipKind `json:"kind"`
-
-	AuthoredAt string `json:"authoredAt"`
-
-	TaskRef *string `json:"taskRef"`
-
-	TaskRevision *int `json:"taskRevision"`
-
-	Human *NodeAuthorshipFieldsHumanNodeRevisionEditor `json:"human"`
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship) __premarshalJSON() (*__premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship, error) {
-	var retval __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeAuthorship
-
-	retval.Kind = v.NodeAuthorshipFields.Kind
-	retval.AuthoredAt = v.NodeAuthorshipFields.AuthoredAt
-	retval.TaskRef = v.NodeAuthorshipFields.TaskRef
-	retval.TaskRevision = v.NodeAuthorshipFields.TaskRevision
-	retval.Human = v.NodeAuthorshipFields.Human
-	return &retval, nil
-}
-
-// NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus includes the requested fields of the GraphQL type NodeContentValidationStatus.
-type NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus struct {
-	NodeContentValidationFields `json:"-"`
-}
-
-// GetState returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus.State, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus) GetState() NodeContentValidationState {
-	return v.NodeContentValidationFields.State
-}
-
-// GetLatestReport returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus.LatestReport, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus) GetLatestReport() *NodeContentValidationFieldsLatestReportNodeContentValidationReport {
-	return v.NodeContentValidationFields.LatestReport
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.NodeContentValidationFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus struct {
-	State NodeContentValidationState `json:"state"`
-
-	LatestReport *NodeContentValidationFieldsLatestReportNodeContentValidationReport `json:"latestReport"`
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus) __premarshalJSON() (*__premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus, error) {
-	var retval __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeContentValidationNodeContentValidationStatus
-
-	retval.State = v.NodeContentValidationFields.State
-	retval.LatestReport = v.NodeContentValidationFields.LatestReport
-	return &retval, nil
-}
-
-// NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus includes the requested fields of the GraphQL type NodeMintStatus.
-// The GraphQL type's documentation follows.
-//
-// #1591 — whether a node is minted, and the record of it. Encrypted memories read not-minted with all record fields null; not-applicable is distinguished by approvalStatus. Minting protects nothing by itself (permanence is off for now).
-type NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus struct {
-	NodeMintStatusFields `json:"-"`
-}
-
-// GetMinted returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus.Minted, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMinted() bool {
-	return v.NodeMintStatusFields.Minted
-}
-
-// GetMintedAt returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus.MintedAt, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMintedAt() *string {
-	return v.NodeMintStatusFields.MintedAt
-}
-
-// GetMintedBy returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus.MintedBy, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMintedBy() *NodeMintStatusFieldsMintedByNodeRevisionEditor {
-	return v.NodeMintStatusFields.MintedBy
-}
-
-// GetMintedByInfo returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus.MintedByInfo, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) GetMintedByInfo() *string {
-	return v.NodeMintStatusFields.MintedByInfo
-}
-
-// GetRevision returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus.Revision, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) GetRevision() *int {
-	return v.NodeMintStatusFields.Revision
-}
-
-// GetHash returns NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus.Hash, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) GetHash() *string {
-	return v.NodeMintStatusFields.Hash
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.NodeMintStatusFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus struct {
-	Minted bool `json:"minted"`
-
-	MintedAt *string `json:"mintedAt"`
-
-	MintedBy *NodeMintStatusFieldsMintedByNodeRevisionEditor `json:"mintedBy"`
-
-	MintedByInfo *string `json:"mintedByInfo"`
-
-	Revision *int `json:"revision"`
-
-	Hash *string `json:"hash"`
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *NodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus) __premarshalJSON() (*__premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus, error) {
-	var retval __premarshalNodeLiveRevisionsMintedNodeBatchNodeBatchResultNodesNodeMintStatus
-
-	retval.Minted = v.NodeMintStatusFields.Minted
-	retval.MintedAt = v.NodeMintStatusFields.MintedAt
-	retval.MintedBy = v.NodeMintStatusFields.MintedBy
-	retval.MintedByInfo = v.NodeMintStatusFields.MintedByInfo
-	retval.Revision = v.NodeMintStatusFields.Revision
-	retval.Hash = v.NodeMintStatusFields.Hash
-	return &retval, nil
-}
-
-// NodeLiveRevisionsMintedResponse is returned by NodeLiveRevisionsMinted on success.
-type NodeLiveRevisionsMintedResponse struct {
-	// Batch read (spec cor:api:040) — the full node projection (select any Node
-	// fields, including content + edges) for MANY nodes in one call, eliminating
-	// the N+1 of one node(ref:) per node (e.g. 'spec lint --all'). Provide EITHER
-	// 'refs' (explicit set, returned in input order) OR 'memory' + 'locPrefix'
-	// (subtree, loc order) — not both. Each entry of 'refs' is a primary key OR a
-	// fully-qualified node URN (cor:api:140), so a URN-holding caller batches in
-	// ONE call instead of resolving each ref first. The split on a bad ref is by
-	// KIND, not by luck: a ref whose SHAPE is wrong errors the call — unqualified
-	// / relative (UrnNotQualifiedError) or a URN of the wrong entity type, e.g.
-	// 'hrn:mem:...' (BAD_USER_INPUT), which names the FIRST wrong-type entry by
-	// its 0-based index in 'refs' — the message ends '(the ref at index N)' and
-	// the error carries 'extensions.index' (an integer; first occurrence in the
-	// order sent) — while a well-formed ref that names nothing
-	// the caller may read comes back in 'unavailable'. A caller mistake stays
-	// loud instead of hiding among denials. Per-node access is applied
-	// independently AFTER resolution: denied or missing refs come back in
-	// 'unavailable' and never fail the call. Bounded by hard caps — over the
-	// node-count cap throws BAD_USER_INPUT; over the response-size cap returns a
-	// partial result with 'truncated: true' and the dropped refs in 'omitted'
-	// (never a silent short read). Node content is returned raw — Mustache
-	// templates are NOT compiled (unlike the single-node 'node' read), since this
-	// is a bulk source read for lint / audit / migration and compiling per node
-	// would re-introduce the N+1 it eliminates.
-	// Requested edge fields share a 2000-row budget for this batch result; exceeding
-	// it returns BAD_USER_INPUT. Read large edge sets through the paged edges query.
-	// Unselected edges and endpoint bodies are not prefetched by the batch read.
-	NodeBatch *NodeLiveRevisionsMintedNodeBatchNodeBatchResult `json:"nodeBatch"`
-}
-
-// GetNodeBatch returns NodeLiveRevisionsMintedResponse.NodeBatch, and is useful for accessing the field via an interface.
-func (v *NodeLiveRevisionsMintedResponse) GetNodeBatch() *NodeLiveRevisionsMintedNodeBatchNodeBatchResult {
 	return v.NodeBatch
 }
 
@@ -82882,61 +81962,6 @@ var AllNodeMergeField = []NodeMergeField{
 	NodeMergeFieldProperties,
 	NodeMergeFieldTags,
 }
-
-// NodeMintStatusFields includes the GraphQL fields of NodeMintStatus requested by the fragment NodeMintStatusFields.
-// The GraphQL type's documentation follows.
-//
-// #1591 — whether a node is minted, and the record of it. Encrypted memories read not-minted with all record fields null; not-applicable is distinguished by approvalStatus. Minting protects nothing by itself (permanence is off for now).
-type NodeMintStatusFields struct {
-	Minted   bool    `json:"minted"`
-	MintedAt *string `json:"mintedAt"`
-	// The minting user's public identifiers; null when not a user (see mintedByInfo).
-	MintedBy *NodeMintStatusFieldsMintedByNodeRevisionEditor `json:"mintedBy"`
-	// The minting principal when no user is known, e.g. app:<id>, or backfill for nodes minted by the #1591 migration.
-	MintedByInfo *string `json:"mintedByInfo"`
-	// The revision that was minted. Null for nodes backfilled as minted, whose minted revision is unknown.
-	Revision *int `json:"revision"`
-	// The approval hash of the minted revision. Null for backfilled nodes, which were never approved.
-	Hash *string `json:"hash"`
-}
-
-// GetMinted returns NodeMintStatusFields.Minted, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFields) GetMinted() bool { return v.Minted }
-
-// GetMintedAt returns NodeMintStatusFields.MintedAt, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFields) GetMintedAt() *string { return v.MintedAt }
-
-// GetMintedBy returns NodeMintStatusFields.MintedBy, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFields) GetMintedBy() *NodeMintStatusFieldsMintedByNodeRevisionEditor {
-	return v.MintedBy
-}
-
-// GetMintedByInfo returns NodeMintStatusFields.MintedByInfo, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFields) GetMintedByInfo() *string { return v.MintedByInfo }
-
-// GetRevision returns NodeMintStatusFields.Revision, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFields) GetRevision() *int { return v.Revision }
-
-// GetHash returns NodeMintStatusFields.Hash, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFields) GetHash() *string { return v.Hash }
-
-// NodeMintStatusFieldsMintedByNodeRevisionEditor includes the requested fields of the GraphQL type NodeRevisionEditor.
-// The GraphQL type's documentation follows.
-//
-// A revision's editor resolved to PUBLIC IDENTIFIERS ONLY (#617). Deliberately
-// excludes name / email / any PII — resolving editedBy must never widen the
-// disclosure surface. handle + urn are the same public identifiers the users
-// search already exposes, so no per-caller visibility gate applies.
-type NodeMintStatusFieldsMintedByNodeRevisionEditor struct {
-	Handle *string `json:"handle"`
-	Urn    *string `json:"urn"`
-}
-
-// GetHandle returns NodeMintStatusFieldsMintedByNodeRevisionEditor.Handle, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFieldsMintedByNodeRevisionEditor) GetHandle() *string { return v.Handle }
-
-// GetUrn returns NodeMintStatusFieldsMintedByNodeRevisionEditor.Urn, and is useful for accessing the field via an interface.
-func (v *NodeMintStatusFieldsMintedByNodeRevisionEditor) GetUrn() *string { return v.Urn }
 
 type NodeMoveLinkStatus string
 
@@ -94794,9 +93819,8 @@ func (v *RenumberSpecRenumberSpecSpecRenumberResultTextCitationsSpecTextCitation
 
 // RenumberSpecResponse is returned by RenumberSpec on success.
 type RenumberSpecResponse struct {
-	// #1449 — renumber an UNMINTED spec (#1591: draft rights are per node): move
-	// it and its subtree from fromLoc to toLoc with no URN alias, refusing
-	// NODE_MINTED { locs } if any moved node is minted, then rewrite every node
+	// #1449 — renumber a spec: move it and its subtree from fromLoc to toLoc
+	// without creating ordinary node aliases, then rewrite every node
 	// URN in the corpus that cites the moved specs, each as a normal edit. Bare
 	// text citations (labels, names) are reported in textCitations, not
 	// rewritten. dryRun returns the plan and writes nothing. The move is atomic;
@@ -96023,7 +95047,7 @@ type ReserveSpecCitationReserveSpecCitationNode struct {
 	// RESERVED spec citation created by reserveSpecCitation. A placeholder may
 	// exist in any memory; it is never inferred from an empty body. Writing real
 	// nonblank content through the spec door or shared mirror write path clears
-	// it. Placeholders block minting.
+	// it.
 	IsPlaceholder bool `json:"isPlaceholder"`
 }
 
@@ -96044,11 +95068,11 @@ func (v *ReserveSpecCitationReserveSpecCitationNode) GetIsPlaceholder() bool { r
 
 // ReserveSpecCitationResponse is returned by ReserveSpecCitation on success.
 type ReserveSpecCitationResponse struct {
-	// #1450 — reserve a citation as a placeholder, in any memory since #1591: an
-	// unminted spec node at loc (role spec, nodeType info) marked isPlaceholder,
+	// #1450 — reserve a citation as a placeholder in any memory: a
+	// spec node at loc (role spec, nodeType info) marked isPlaceholder,
 	// so links can point at it and the placeholders left are the corpus's to-do
 	// list. Writing real content through updateSpecNode turns it into a real spec
-	// at the same citation; minting refuses while a placeholder remains. Refuses
+	// at the same citation. Refuses
 	// NodeLocConflictError at a live loc. memoryRef accepts the memory's ID or URN.
 	ReserveSpecCitation *ReserveSpecCitationReserveSpecCitationNode `json:"reserveSpecCitation"`
 }
@@ -101587,7 +100611,7 @@ func (v *SearchReplaceInNodesSearchReplaceInNodesSearchReplaceResultResultsSearc
 
 // SearchReplaceInSpecNodesResponse is returned by SearchReplaceInSpecNodes on success.
 type SearchReplaceInSpecNodesResponse struct {
-	// Governed bulk replacement inside one spec corpus, with exact preview binding. Every target must be unminted (#1591); SEARCH_REPLACE_NOT_DRAFT names minted ones.
+	// Governed bulk replacement inside one spec corpus, with exact preview binding.
 	SearchReplaceInSpecNodes *SearchReplaceInSpecNodesSearchReplaceInSpecNodesSearchReplaceResult `json:"searchReplaceInSpecNodes"`
 }
 
@@ -109498,58 +108522,6 @@ func (v *SpecBacklinksPageSpecBacklinksPageSpecReferencePageItemsSpecReference) 
 	return v.Text
 }
 
-// SpecCorpusStateMemory includes the requested fields of the GraphQL type Memory.
-// The GraphQL type's documentation follows.
-//
-// A Hadron memory (git repo + branch settings).
-type SpecCorpusStateMemory struct {
-	Id string `json:"id"`
-	// The memory's URN, grammar v2 (cor:urn:010:01): hrn:mem:<root>:<slug...>,
-	// emitted by safeCanonicalUrn/emitEntityUrnV2 from the stored urn — so a v1
-	// double-colon chain, a legacy single-colon row and an already-v2 row all read
-	// back identically here. <slug...> is one atom for a migrated memory but still
-	// several for a compound pre-Stage-3 per-user one (<root>:<agent>:app-user:<id>).
-	//
-	// The STORED column is the bare form (<root>:<slug>, no scheme prefix — the
-	// chk_memory_urn_not_prefixed guardrail rejects writing a rendered one); this
-	// field is the rendered view of it. When emission throws, the stored value is
-	// served raw and logged, so a bare, unprefixed value is a possible read.
-	Urn string `json:"urn"`
-	// #1447/#1448, derived per node since #1591 — DRAFT while none of this
-	// memory's live nodes is minted, MINTED once any is. Draft rights are per
-	// node: an unminted node can be renumbered, moved without a URN alias, and
-	// bulk-replaced, in any memory (see Node.mintStatus).
-	CorpusState CorpusState `json:"corpusState"`
-	// #1448/#1591 — the latest mint time among this memory's live nodes; null while none is minted.
-	CorpusMintedAt *string `json:"corpusMintedAt"`
-}
-
-// GetId returns SpecCorpusStateMemory.Id, and is useful for accessing the field via an interface.
-func (v *SpecCorpusStateMemory) GetId() string { return v.Id }
-
-// GetUrn returns SpecCorpusStateMemory.Urn, and is useful for accessing the field via an interface.
-func (v *SpecCorpusStateMemory) GetUrn() string { return v.Urn }
-
-// GetCorpusState returns SpecCorpusStateMemory.CorpusState, and is useful for accessing the field via an interface.
-func (v *SpecCorpusStateMemory) GetCorpusState() CorpusState { return v.CorpusState }
-
-// GetCorpusMintedAt returns SpecCorpusStateMemory.CorpusMintedAt, and is useful for accessing the field via an interface.
-func (v *SpecCorpusStateMemory) GetCorpusMintedAt() *string { return v.CorpusMintedAt }
-
-// SpecCorpusStateResponse is returned by SpecCorpusState on success.
-type SpecCorpusStateResponse struct {
-	// Fetch a single Memory (org member, shared-read gate, or platform ADMIN).
-	// Missing and unreadable refs both return null without an error, so a caller
-	// cannot use this field to test whether a private memory exists. Malformed
-	// refs still fail as caller errors, and operational faults still propagate.
-	//
-	// 'ref' accepts the entity's ID or URN.
-	Memory *SpecCorpusStateMemory `json:"memory"`
-}
-
-// GetMemory returns SpecCorpusStateResponse.Memory, and is useful for accessing the field via an interface.
-func (v *SpecCorpusStateResponse) GetMemory() *SpecCorpusStateMemory { return v.Memory }
-
 // SpecDocumentResponse is returned by SpecDocument on success.
 type SpecDocumentResponse struct {
 	// #1302 (R218, hrn:node:hadronmemory.com:specs:cor:spc:030:01) — a Feature's specs as ONE ordered document, built on
@@ -109614,7 +108586,6 @@ type SpecDocumentSpecDocumentEntriesSpecDocumentEntry struct {
 	Content        *string                                                                           `json:"content"`
 	IsPlaceholder  bool                                                                              `json:"isPlaceholder"`
 	ApprovalStatus *SpecDocumentSpecDocumentEntriesSpecDocumentEntryApprovalStatusNodeApprovalStatus `json:"approvalStatus"`
-	MintStatus     *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus         `json:"mintStatus"`
 }
 
 // GetLoc returns SpecDocumentSpecDocumentEntriesSpecDocumentEntry.Loc, and is useful for accessing the field via an interface.
@@ -109640,11 +108611,6 @@ func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntry) GetIsPlaceholder() bo
 // GetApprovalStatus returns SpecDocumentSpecDocumentEntriesSpecDocumentEntry.ApprovalStatus, and is useful for accessing the field via an interface.
 func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntry) GetApprovalStatus() *SpecDocumentSpecDocumentEntriesSpecDocumentEntryApprovalStatusNodeApprovalStatus {
 	return v.ApprovalStatus
-}
-
-// GetMintStatus returns SpecDocumentSpecDocumentEntriesSpecDocumentEntry.MintStatus, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntry) GetMintStatus() *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus {
-	return v.MintStatus
 }
 
 // SpecDocumentSpecDocumentEntriesSpecDocumentEntryApprovalStatusNodeApprovalStatus includes the requested fields of the GraphQL type NodeApprovalStatus.
@@ -109709,103 +108675,6 @@ func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryApprovalStatusNodeAppro
 
 	retval.State = v.NodeApprovalStatusFields.State
 	retval.Approval = v.NodeApprovalStatusFields.Approval
-	return &retval, nil
-}
-
-// SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus includes the requested fields of the GraphQL type NodeMintStatus.
-// The GraphQL type's documentation follows.
-//
-// #1591 — whether a node is minted, and the record of it. Encrypted memories read not-minted with all record fields null; not-applicable is distinguished by approvalStatus. Minting protects nothing by itself (permanence is off for now).
-type SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus struct {
-	NodeMintStatusFields `json:"-"`
-}
-
-// GetMinted returns SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus.Minted, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) GetMinted() bool {
-	return v.NodeMintStatusFields.Minted
-}
-
-// GetMintedAt returns SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus.MintedAt, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) GetMintedAt() *string {
-	return v.NodeMintStatusFields.MintedAt
-}
-
-// GetMintedBy returns SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus.MintedBy, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) GetMintedBy() *NodeMintStatusFieldsMintedByNodeRevisionEditor {
-	return v.NodeMintStatusFields.MintedBy
-}
-
-// GetMintedByInfo returns SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus.MintedByInfo, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) GetMintedByInfo() *string {
-	return v.NodeMintStatusFields.MintedByInfo
-}
-
-// GetRevision returns SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus.Revision, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) GetRevision() *int {
-	return v.NodeMintStatusFields.Revision
-}
-
-// GetHash returns SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus.Hash, and is useful for accessing the field via an interface.
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) GetHash() *string {
-	return v.NodeMintStatusFields.Hash
-}
-
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.NodeMintStatusFields)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalSpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus struct {
-	Minted bool `json:"minted"`
-
-	MintedAt *string `json:"mintedAt"`
-
-	MintedBy *NodeMintStatusFieldsMintedByNodeRevisionEditor `json:"mintedBy"`
-
-	MintedByInfo *string `json:"mintedByInfo"`
-
-	Revision *int `json:"revision"`
-
-	Hash *string `json:"hash"`
-}
-
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *SpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus) __premarshalJSON() (*__premarshalSpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus, error) {
-	var retval __premarshalSpecDocumentSpecDocumentEntriesSpecDocumentEntryMintStatusNodeMintStatus
-
-	retval.Minted = v.NodeMintStatusFields.Minted
-	retval.MintedAt = v.NodeMintStatusFields.MintedAt
-	retval.MintedBy = v.NodeMintStatusFields.MintedBy
-	retval.MintedByInfo = v.NodeMintStatusFields.MintedByInfo
-	retval.Revision = v.NodeMintStatusFields.Revision
-	retval.Hash = v.NodeMintStatusFields.Hash
 	return &retval, nil
 }
 
@@ -109976,35 +108845,30 @@ var AllSpecLintSeverity = []SpecLintSeverity{
 	SpecLintSeverityWarning,
 }
 
-// #1448 — why the mint report lists an item.
-type SpecMintFindingKind string
-
-const (
-	// #1591 — an edge, live pending edge or text citation (a prefixed node URN) into another memory's node that is not minted yet (targetLoc is its URN).
-	SpecMintFindingKindCitesUnminted SpecMintFindingKind = "CITES_UNMINTED"
-	// A structural lint error (rule: nodetype-info | tag-spec | serialization-leak | duplicate-loc).
-	SpecMintFindingKindLint SpecMintFindingKind = "LINT"
-	// #1591 — the node's current revision is not approved.
-	SpecMintFindingKindNotApproved SpecMintFindingKind = "NOT_APPROVED"
-	// A reserved citation with no spec written yet.
-	SpecMintFindingKindPlaceholder SpecMintFindingKind = "PLACEHOLDER"
-	// An abstract written for an earlier body.
-	SpecMintFindingKindStaleAbstract SpecMintFindingKind = "STALE_ABSTRACT"
-	// #1591 — the approved revision's text changed outside the revision system, so it no longer matches its approval hash. Re-approve it.
-	SpecMintFindingKindTampered SpecMintFindingKind = "TAMPERED"
-	// A reference to a spec that does not exist, or to a placeholder (rule: MISSING | PLACEHOLDER).
-	SpecMintFindingKindUnresolvedReference SpecMintFindingKind = "UNRESOLVED_REFERENCE"
-)
-
-var AllSpecMintFindingKind = []SpecMintFindingKind{
-	SpecMintFindingKindCitesUnminted,
-	SpecMintFindingKindLint,
-	SpecMintFindingKindNotApproved,
-	SpecMintFindingKindPlaceholder,
-	SpecMintFindingKindStaleAbstract,
-	SpecMintFindingKindTampered,
-	SpecMintFindingKindUnresolvedReference,
+// SpecMemoryMemory includes the requested fields of the GraphQL type Memory.
+// The GraphQL type's documentation follows.
+//
+// A Hadron memory (git repo + branch settings).
+type SpecMemoryMemory struct {
+	Id string `json:"id"`
 }
+
+// GetId returns SpecMemoryMemory.Id, and is useful for accessing the field via an interface.
+func (v *SpecMemoryMemory) GetId() string { return v.Id }
+
+// SpecMemoryResponse is returned by SpecMemory on success.
+type SpecMemoryResponse struct {
+	// Fetch a single Memory (org member, shared-read gate, or platform ADMIN).
+	// Missing and unreadable refs both return null without an error, so a caller
+	// cannot use this field to test whether a private memory exists. Malformed
+	// refs still fail as caller errors, and operational faults still propagate.
+	//
+	// 'ref' accepts the entity's ID or URN.
+	Memory *SpecMemoryMemory `json:"memory"`
+}
+
+// GetMemory returns SpecMemoryResponse.Memory, and is useful for accessing the field via an interface.
+func (v *SpecMemoryResponse) GetMemory() *SpecMemoryMemory { return v.Memory }
 
 // SpecPlaceholderScanFindNodesFindNodesResult includes the requested fields of the GraphQL type FindNodesResult.
 // The GraphQL type's documentation follows.
@@ -110042,7 +108906,7 @@ type SpecPlaceholderScanFindNodesFindNodesResultHitsNodeHitNode struct {
 	// RESERVED spec citation created by reserveSpecCitation. A placeholder may
 	// exist in any memory; it is never inferred from an empty body. Writing real
 	// nonblank content through the spec door or shared mirror write path clears
-	// it. Placeholders block minting.
+	// it.
 	IsPlaceholder bool `json:"isPlaceholder"`
 }
 
@@ -110206,11 +109070,10 @@ var AllSpecRewriteStatus = []SpecRewriteStatus{
 	SpecRewriteStatusUnchanged,
 }
 
-// Replace text in explicit unminted nodes of one memory. A dry run returns
-// a plan; apply must present that exact plan and refuses if any selected row,
-// protection, match, or mint state changed. A minted target node is refused,
-// even when other nodes in the memory are unminted. Other governed kinds and
-// protected addresses are skipped; ordinary nodes need not carry the spec role.
+// Replace text in explicit nodes of one memory. A dry run returns a plan;
+// apply must present that exact plan and refuses if any selected row,
+// protection, or match changed. Other governed kinds and protected addresses
+// are skipped; ordinary nodes need not carry the spec role.
 // Generic replacement keeps its governed-node protections.
 type SpecSearchReplaceInput struct {
 	// #1328 — one claim for every changed spec. See AuthoredWithInput.
@@ -110291,7 +109154,7 @@ type SpecUnresolvedReferencesPageResponse struct {
 	// a missing loc or a placeholder; edges to a placeholder or to a deleted spec of the corpus; edges
 	// into another memory whose target is a placeholder or deleted there, and every edge into a memory
 	// the caller cannot read (named only by the target id, whatever its state); and pending edges (field
-	// pendingEdge) whose target is not a written node yet. Minting refuses while any remain. One page at
+	// pendingEdge) whose target is not a written node yet. One page at
 	// a time, in a stable order: text references by node id, then field (name, description, abstract,
 	// content), then position; then edges in four groups, each by id: edges to a placeholder spec of
 	// this memory, edges into another memory, edges to a deleted spec of this memory, and pending edges.
@@ -152600,30 +151463,6 @@ type __MintActionTicketsInput struct {
 // GetInput returns __MintActionTicketsInput.Input, and is useful for accessing the field via an interface.
 func (v *__MintActionTicketsInput) GetInput() *MintActionTicketsInput { return v.Input }
 
-// __MintMemoryNodesInput is used internally by genqlient
-type __MintMemoryNodesInput struct {
-	MemoryRef string `json:"memoryRef"`
-	DryRun    bool   `json:"dryRun"`
-}
-
-// GetMemoryRef returns __MintMemoryNodesInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__MintMemoryNodesInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetDryRun returns __MintMemoryNodesInput.DryRun, and is useful for accessing the field via an interface.
-func (v *__MintMemoryNodesInput) GetDryRun() bool { return v.DryRun }
-
-// __MintSpecCorpusInput is used internally by genqlient
-type __MintSpecCorpusInput struct {
-	MemoryRef string `json:"memoryRef"`
-	DryRun    bool   `json:"dryRun"`
-}
-
-// GetMemoryRef returns __MintSpecCorpusInput.MemoryRef, and is useful for accessing the field via an interface.
-func (v *__MintSpecCorpusInput) GetMemoryRef() string { return v.MemoryRef }
-
-// GetDryRun returns __MintSpecCorpusInput.DryRun, and is useful for accessing the field via an interface.
-func (v *__MintSpecCorpusInput) GetDryRun() bool { return v.DryRun }
-
 // __ModelFamilyAvailabilitySetInput is used internally by genqlient
 type __ModelFamilyAvailabilitySetInput struct {
 	Input *SetModelFamilyAvailabilityInput `json:"input,omitempty"`
@@ -152917,22 +151756,6 @@ func (v *__NodeLiveRevisionsInput) GetMemory() *string { return v.Memory }
 
 // GetLocPrefix returns __NodeLiveRevisionsInput.LocPrefix, and is useful for accessing the field via an interface.
 func (v *__NodeLiveRevisionsInput) GetLocPrefix() *string { return v.LocPrefix }
-
-// __NodeLiveRevisionsMintedInput is used internally by genqlient
-type __NodeLiveRevisionsMintedInput struct {
-	Refs      []string `json:"refs,omitempty"`
-	Memory    *string  `json:"memory,omitempty"`
-	LocPrefix *string  `json:"locPrefix,omitempty"`
-}
-
-// GetRefs returns __NodeLiveRevisionsMintedInput.Refs, and is useful for accessing the field via an interface.
-func (v *__NodeLiveRevisionsMintedInput) GetRefs() []string { return v.Refs }
-
-// GetMemory returns __NodeLiveRevisionsMintedInput.Memory, and is useful for accessing the field via an interface.
-func (v *__NodeLiveRevisionsMintedInput) GetMemory() *string { return v.Memory }
-
-// GetLocPrefix returns __NodeLiveRevisionsMintedInput.LocPrefix, and is useful for accessing the field via an interface.
-func (v *__NodeLiveRevisionsMintedInput) GetLocPrefix() *string { return v.LocPrefix }
 
 // __NodeLiveRevisionsStampedInput is used internally by genqlient
 type __NodeLiveRevisionsStampedInput struct {
@@ -155376,14 +154199,6 @@ func (v *__SpecBacklinksPageInput) GetLimit() int { return v.Limit }
 // GetOffset returns __SpecBacklinksPageInput.Offset, and is useful for accessing the field via an interface.
 func (v *__SpecBacklinksPageInput) GetOffset() int { return v.Offset }
 
-// __SpecCorpusStateInput is used internally by genqlient
-type __SpecCorpusStateInput struct {
-	Ref string `json:"ref"`
-}
-
-// GetRef returns __SpecCorpusStateInput.Ref, and is useful for accessing the field via an interface.
-func (v *__SpecCorpusStateInput) GetRef() string { return v.Ref }
-
 // __SpecDocumentInput is used internally by genqlient
 type __SpecDocumentInput struct {
 	MemoryRef string `json:"memoryRef"`
@@ -155403,6 +154218,14 @@ type __SpecLintBatchInput struct {
 
 // GetRefs returns __SpecLintBatchInput.Refs, and is useful for accessing the field via an interface.
 func (v *__SpecLintBatchInput) GetRefs() []string { return v.Refs }
+
+// __SpecMemoryInput is used internally by genqlient
+type __SpecMemoryInput struct {
+	Ref string `json:"ref"`
+}
+
+// GetRef returns __SpecMemoryInput.Ref, and is useful for accessing the field via an interface.
+func (v *__SpecMemoryInput) GetRef() string { return v.Ref }
 
 // __SpecPlaceholderScanInput is used internally by genqlient
 type __SpecPlaceholderScanInput struct {
@@ -190190,130 +189013,6 @@ func MintActionTickets(
 	return data_, err_
 }
 
-// The mutation executed by MintMemoryNodes.
-const MintMemoryNodes_Operation = `
-mutation MintMemoryNodes ($memoryRef: ID!, $dryRun: Boolean!) {
-	mintMemoryNodes(memoryRef: $memoryRef, dryRun: $dryRun) {
-		memoryId
-		dryRun
-		minted
-		mintedCount
-		mintLocs
-		staleAbstractsBlock
-		blockers {
-			kind
-			rule
-			loc
-			targetLoc
-			message
-		}
-		staleAbstracts {
-			kind
-			rule
-			loc
-			targetLoc
-			message
-		}
-		openQuestions {
-			decider
-			questions {
-				loc
-				question
-			}
-		}
-	}
-}
-`
-
-func MintMemoryNodes(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-	dryRun bool,
-) (data_ *MintMemoryNodesResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "MintMemoryNodes",
-		Query:  MintMemoryNodes_Operation,
-		Variables: &__MintMemoryNodesInput{
-			MemoryRef: memoryRef,
-			DryRun:    dryRun,
-		},
-	}
-
-	data_ = &MintMemoryNodesResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The mutation executed by MintSpecCorpus.
-const MintSpecCorpus_Operation = `
-mutation MintSpecCorpus ($memoryRef: ID!, $dryRun: Boolean!) {
-	mintSpecCorpus(memoryRef: $memoryRef, dryRun: $dryRun) {
-		memoryId
-		dryRun
-		minted
-		staleAbstractsBlock
-		blockers {
-			kind
-			rule
-			loc
-			targetLoc
-			message
-		}
-		staleAbstracts {
-			kind
-			rule
-			loc
-			targetLoc
-			message
-		}
-		openQuestions {
-			decider
-			questions {
-				loc
-				question
-			}
-		}
-	}
-}
-`
-
-// #1448 — mint the corpus. dryRun returns the full report without minting; a
-// real run refuses SPEC_CORPUS_MINT_BLOCKED while a blocker remains.
-func MintSpecCorpus(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	memoryRef string,
-	dryRun bool,
-) (data_ *MintSpecCorpusResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "MintSpecCorpus",
-		Query:  MintSpecCorpus_Operation,
-		Variables: &__MintSpecCorpusInput{
-			MemoryRef: memoryRef,
-			DryRun:    dryRun,
-		},
-	}
-
-	data_ = &MintSpecCorpusResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The mutation executed by ModelFamilyAvailabilitySet.
 const ModelFamilyAvailabilitySet_Operation = `
 mutation ModelFamilyAvailabilitySet ($input: SetModelFamilyAvailabilityInput!) {
@@ -191718,9 +190417,6 @@ query NodeLiveRevisionsContentChecked ($refs: [ID!], $memory: ID, $locPrefix: St
 			approvalStatus {
 				... NodeApprovalStatusFields
 			}
-			mintStatus {
-				... NodeMintStatusFields
-			}
 		}
 	}
 }
@@ -191751,17 +190447,6 @@ fragment NodeApprovalStatusFields on NodeApprovalStatus {
 		... NodeApprovalFields
 	}
 }
-fragment NodeMintStatusFields on NodeMintStatus {
-	minted
-	mintedAt
-	mintedBy {
-		handle
-		urn
-	}
-	mintedByInfo
-	revision
-	hash
-}
 fragment NodeApprovalFields on NodeApproval {
 	revision
 	approvedAt
@@ -191775,7 +190460,7 @@ fragment NodeApprovalFields on NodeApproval {
 `
 
 // #1706: a distinct node-get projection; older servers keep the original
-// mint/approval/stamp reads unchanged when authorCheck is unsupported.
+// approval/stamp reads unchanged when authorCheck is unsupported.
 func NodeLiveRevisionsContentChecked(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -191794,111 +190479,6 @@ func NodeLiveRevisionsContentChecked(
 	}
 
 	data_ = &NodeLiveRevisionsContentCheckedResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by NodeLiveRevisionsMinted.
-const NodeLiveRevisionsMinted_Operation = `
-query NodeLiveRevisionsMinted ($refs: [ID!], $memory: ID, $locPrefix: String) {
-	nodeBatch(refs: $refs, memory: $memory, locPrefix: $locPrefix) {
-		truncated
-		omitted
-		unavailable
-		nodes {
-			id
-			revision
-			authorship {
-				... NodeAuthorshipFields
-			}
-			contentValidation {
-				... NodeContentValidationFields
-			}
-			approvalStatus {
-				... NodeApprovalStatusFields
-			}
-			mintStatus {
-				... NodeMintStatusFields
-			}
-		}
-	}
-}
-fragment NodeAuthorshipFields on NodeAuthorship {
-	kind
-	authoredAt
-	taskRef
-	taskRevision
-	human {
-		handle
-		urn
-	}
-}
-fragment NodeContentValidationFields on NodeContentValidationStatus {
-	state
-	latestReport {
-		outcome
-		nodeRevision
-		reportedAt
-		validationTaskRef
-		validationTaskRevision
-	}
-}
-fragment NodeApprovalStatusFields on NodeApprovalStatus {
-	state
-	approval {
-		... NodeApprovalFields
-	}
-}
-fragment NodeMintStatusFields on NodeMintStatus {
-	minted
-	mintedAt
-	mintedBy {
-		handle
-		urn
-	}
-	mintedByInfo
-	revision
-	hash
-}
-fragment NodeApprovalFields on NodeApproval {
-	revision
-	approvedAt
-	approvedBy {
-		handle
-		urn
-	}
-	approvedByInfo
-	hash
-}
-`
-
-// PR 2 adds mintStatus. Keep a distinct operation so a PR 1 server can still
-// answer NodeLiveRevisionsApproved without losing approval or revisions.
-func NodeLiveRevisionsMinted(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	refs []string,
-	memory *string,
-	locPrefix *string,
-) (data_ *NodeLiveRevisionsMintedResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "NodeLiveRevisionsMinted",
-		Query:  NodeLiveRevisionsMinted_Operation,
-		Variables: &__NodeLiveRevisionsMintedInput{
-			Refs:      refs,
-			Memory:    memory,
-			LocPrefix: locPrefix,
-		},
-	}
-
-	data_ = &NodeLiveRevisionsMintedResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -198806,7 +197386,7 @@ mutation SearchReplaceInSpecNodes ($input: SpecSearchReplaceInput!) {
 }
 `
 
-// #1294/#1459 — draft-only governed spec replacement. The server binds apply
+// #1294/#1459 — governed spec replacement. The server binds apply
 // to the exact dry-run plan and reports protected selections explicitly.
 func SearchReplaceInSpecNodes(
 	ctx_ context.Context,
@@ -201785,44 +200365,6 @@ func SpecBacklinksPage(
 	return data_, err_
 }
 
-// The query executed by SpecCorpusState.
-const SpecCorpusState_Operation = `
-query SpecCorpusState ($ref: ID!) {
-	memory(ref: $ref) {
-		id
-		urn
-		corpusState
-		corpusMintedAt
-	}
-}
-`
-
-// The corpus state of one memory — `spec describe` reads it.
-func SpecCorpusState(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	ref string,
-) (data_ *SpecCorpusStateResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "SpecCorpusState",
-		Query:  SpecCorpusState_Operation,
-		Variables: &__SpecCorpusStateInput{
-			Ref: ref,
-		},
-	}
-
-	data_ = &SpecCorpusStateResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by SpecDocument.
 const SpecDocument_Operation = `
 query SpecDocument ($memoryRef: ID!, $loc: String!) {
@@ -201841,9 +200383,6 @@ query SpecDocument ($memoryRef: ID!, $loc: String!) {
 			approvalStatus {
 				... NodeApprovalStatusFields
 			}
-			mintStatus {
-				... NodeMintStatusFields
-			}
 		}
 	}
 }
@@ -201852,17 +200391,6 @@ fragment NodeApprovalStatusFields on NodeApprovalStatus {
 	approval {
 		... NodeApprovalFields
 	}
-}
-fragment NodeMintStatusFields on NodeMintStatus {
-	minted
-	mintedAt
-	mintedBy {
-		handle
-		urn
-	}
-	mintedByInfo
-	revision
-	hash
 }
 fragment NodeApprovalFields on NodeApproval {
 	revision
@@ -201972,6 +200500,42 @@ func SpecLintBatch(
 	return data_, err_
 }
 
+// The query executed by SpecMemory.
+const SpecMemory_Operation = `
+query SpecMemory ($ref: ID!) {
+	memory(ref: $ref) {
+		id
+	}
+}
+`
+
+// Does the memory exist and can the caller read it? A fully-qualified -m is
+// never looked up otherwise (#799).
+func SpecMemory(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	ref string,
+) (data_ *SpecMemoryResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SpecMemory",
+		Query:  SpecMemory_Operation,
+		Variables: &__SpecMemoryInput{
+			Ref: ref,
+		},
+	}
+
+	data_ = &SpecMemoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by SpecPlaceholderScan.
 const SpecPlaceholderScan_Operation = `
 query SpecPlaceholderScan ($filter: NodeFilter!, $sort: NodeSort!, $limit: Int!, $offset: Int!) {
@@ -201986,8 +200550,7 @@ query SpecPlaceholderScan ($filter: NodeFilter!, $sort: NodeSort!, $limit: Int!,
 }
 `
 
-// #1450 — which specs in a DRAFT corpus are placeholders. A separate, minimal
-// scan run only for a draft, so the shared node projections don't select
+// #1450 — which specs in a corpus are placeholders. A separate, minimal scan, so the shared node projections don't select
 // isPlaceholder: an older server would reject every spec read over it.
 // Keep NodeFilter omission semantics even when genqlient discovers this
 // operation before FindNodes during generation.

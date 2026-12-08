@@ -1,9 +1,9 @@
 # How to maintain product specs
 
 `hadron spec` runs a Hadron memory like a legal code: a spec's `loc` **is** its
-citation. Minted nodes cannot be renumbered through the spec door (to replace a
-spec you `supersede` it; a brand-new corpus can be built as a draft first, see
-[Building a new corpus as a draft](#building-a-new-corpus-as-a-draft)), and `lint` checks a spec's structure (not its content sections, which depend on
+citation. To replace a spec you `supersede` it (see
+[Building a new corpus](#building-a-new-corpus) for numbering that is still
+taking shape), and `lint` checks a spec's structure (not its content sections, which depend on
 its type). A loc implies no parent: a spec's edges are the ones it was given.
 
 Every subcommand takes `-m/--memory hrn:mem:<root>:<slug>`.
@@ -35,9 +35,7 @@ that server refusal. Legacy numbering and `--new-path` do not take `--role`.
 Spec reads recognize the union of the legacy `spec` tag and the `spec` / dotted
 `spec.*` role family. This includes `list`, `get --prefix`,
 `find --match-exactly`, `grep`, `check-tools` and `replace`; an overlapping node
-appears once. In a minted corpus, the generic bulk replace still skips
-governed specs, including role-only specs, and reports how many it did not
-search (#659). A draft corpus uses the spec-only bulk door described below.
+appears once. `replace` uses the spec-only bulk door described below.
 
 `spec lint` accepts either marker; a node with a `spec.*` role needs no `spec`
 tag and gets no missing-tag finding.
@@ -60,8 +58,7 @@ product:  <product>:<module>:<feature>:<rule>[:<flow>]   cli:cha:010:01:02
 
 This is a convention, not a rule: nothing refuses or flags a spec at any other
 loc, and a memory no longer has a "scheme". It may mix both forms, or use
-neither (#709). In a minted corpus, codes and numbers are still never
-renumbered; to replace a spec you `supersede` it.
+neither (#709). To replace a spec you `supersede` it.
 
 ### See what a memory holds
 
@@ -74,7 +71,7 @@ hadron spec describe -m hrn:mem:hadronmemory.com:specs
 - their root segments;
 - the deepest loc;
 - how many specs are in the legacy numbering, and how many are outside it.
-- the corpus state, and a separate count and sorted citation list of reserved
+- a separate count and sorted citation list of reserved
   placeholders when the server supports their marker.
 
 It classifies nothing. `--declare` is retired: it is refused and writes
@@ -102,7 +99,7 @@ A new sibling automatically gets an inheritance edge to the contract when it
 exists.
 
 **You rarely create one by hand.** Creating a root — `--new-product`,
-`--new-module`, `--new-feature`, or any root minted by `--new-path` — *also*
+`--new-module`, `--new-feature`, or any root created by `--new-path` — *also*
 scaffolds that tier's contract, titled `<title> general provisions` and wired
 back to the root, so the root's children have an inheritance target from the
 start. Pass `--no-contract` to suppress it; the root is still created, and still
@@ -313,12 +310,13 @@ other bulk writes (prompt / `--yes`, `--max-specs N` to cap blast radius), saves
 every change to version history, and re-lints the rewritten specs so a body edit
 that leaves an abstract stale is surfaced immediately.
 
-In a **draft** corpus, `spec replace` uses the server's spec-only bulk door and
-can edit governed specs. A real run first previews the exact plan, then applies
-that plan; a concurrent change makes apply refuse with a stale-plan conflict
-and no writes. The dry-run JSON includes the opaque `plan`, searched/skipped
-counts, and node-addressed skip reasons. In a **minted** corpus, the generic
-bulk door still skips governed specs; the report names that shortfall.
+`spec replace` uses the server's spec-only bulk door and can edit governed
+specs. A real run first previews the exact plan, then applies that plan; a
+concurrent change makes apply refuse with a stale-plan conflict and no writes.
+The dry-run JSON includes the opaque `plan`, searched/skipped counts, and
+node-addressed skip reasons. Where an older server does not offer that door for
+the selection, the generic bulk door is used; it skips governed specs and the
+report names that shortfall.
 
 ## Editing and splitting specs
 
@@ -504,41 +502,26 @@ A spec that is linked to a successor but not retired (left by an earlier release
 multi-request supersede) cannot be finished by the CLI: the server refuses it, and
 it needs manual review. The CLI makes no automatic repair.
 
-## Building a new corpus as a draft
+## Building a new corpus
 
-A corpus can be built as a **draft** (hadron-server#1447): reserve numbers,
-renumber unminted nodes, and fix forward references while it takes shape.
-Since hadron-server#1591 draft rights are **per node**, not per corpus: every
-new node starts unminted, in any memory, until its first mint, so no special
-memory is needed (`memory set --draft-corpus` is accepted but ignored).
-Minting stamps eligible nodes individually; it currently does not enforce
-citation permanence.
+While a corpus takes shape you can reserve numbers, renumber specs and fix
+forward references (hadron-server#1447). `memory set --draft-corpus` is
+accepted but ignored.
 
 ```sh
 hadron memory set --org acme.com --name "Product specs"
 hadron spec reserve pas:010:04 -m $M            # a placeholder others can link to
-hadron spec describe -m $M                     # state and placeholder citations
+hadron spec describe -m $M                      # counts and placeholder citations
 hadron spec backlinks pas:010:04 -m $M          # what refers to it
 hadron spec renumber pas:010:04 pas:010:02 -m $M --dry-run
 hadron spec unresolved -m $M                    # references with no written spec
-hadron spec replace old new -m $M --dry-run     # governed specs are editable in draft
-hadron spec mint -m $M --dry-run                # the report: what still blocks
-hadron spec mint -m $M --yes                    # mint eligible approved nodes
+hadron spec replace old new -m $M --dry-run     # preview a bulk rewrite
 ```
 
 A renumber rewrites every node URN that names the moved specs, including
 inside portal URLs. A citation written only as text — a link label like
 `[pas:010:04]`, or a spec's own name — is reported, never rewritten: review
 those yourself.
-
-Minting refuses while an unminted node is unapproved, its approved text has
-changed outside the revision system, a placeholder or unresolved reference
-remains, a citation points into an unminted node in another memory, or a
-structural lint error remains (nodetype-info, tag-spec, serialization-leak,
-duplicate-loc). Stale abstracts and open questions are
-reported; open questions are grouped by the "<Name> decides." at the end of
-each bullet under an "Open Questions" heading. After minting, the rest of this
-guide applies unchanged.
 
 ## Citations in source, and keeping them honest
 
