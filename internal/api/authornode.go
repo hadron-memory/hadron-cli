@@ -417,7 +417,7 @@ type AllocatedSpec struct {
 }
 
 // AllocateSpecNode asks the server for the next citation under parentLoc and
-// reserves it as an unminted placeholder in the same transaction. It is called
+// reserves it as a placeholder in the same transaction. It is called
 // ONCE per `spec new`: there is no taken refusal to retry past, concurrent
 // callers serialize on the server, and a repeated call would reserve a second
 // number. `after` raises the start (never lowers it); nil leaves it unsent.

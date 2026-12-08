@@ -118,7 +118,6 @@ type nodeDetailDTO struct {
 	// ApprovalStatus is the server's current-revision approval state (#1591).
 	// A null value means an older server cannot report it.
 	ApprovalStatus *approvalStatusDTO `json:"approvalStatus"`
-	MintStatus     *mintStatusDTO     `json:"mintStatus"`
 	// Rendered says which body `content` is (#736). true: the single-node
 	// read COMPILED its Mustache {{…}} templates against the node's data, so
 	// placeholders are gone — never edit and write that text back. false: the
@@ -249,7 +248,6 @@ Deletion and recovery
 Approval and signing
   approve     record that someone approved the current version
   verify      check the content still matches its approval
-  mint        record approved notes as permanent citations
   sign        ask a person for a passkey signature
   signatures  show who signed
   signing-request  see or withdraw a signature request
@@ -281,7 +279,6 @@ Maintainers
 	cmd.AddCommand(newCmdApprove(f))
 	cmd.AddCommand(newCmdValidation(f))
 	cmd.AddCommand(newCmdVerify(f))
-	cmd.AddCommand(newCmdMint(f))
 	cmd.AddCommand(newCmdSign(f))
 	cmd.AddCommand(newCmdSignatures(f))
 	cmd.AddCommand(newCmdSigningRequest(f))

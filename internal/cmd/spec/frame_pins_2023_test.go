@@ -43,7 +43,7 @@ func TestFrameTemplateCacheIsPerInvocation2023(t *testing.T) {
 	second := first
 	second.Loc = "cor:acl:140:06"
 	reads := 0
-	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+	client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 		if ref := frameRef2023(t, req); ref != "hrn:node:hadronmemory.com:specs-engineer-system:authoring:rule:template" {
 			t.Fatalf("unexpected ref %s", ref)
 		}
@@ -67,7 +67,7 @@ func TestFrameTargetCacheKeepsMissingEvidence2023(t *testing.T) {
 			body := "[[cor:acl:140:99|Rule: Other]] [[cor:acl:140:99|Rule: Other]]"
 			nodes := []specNode{{Loc: "cor:acl:140:04", Content: &body}, {Loc: "cor:acl:140:06", Content: &body}}
 			reads := 0
-			client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+			client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 				if ref := frameRef2023(t, req); ref != "hrn:node:hadronmemory.com:specs:cor:acl:140:99" {
 					t.Fatalf("unexpected ref %s", ref)
 				}
@@ -102,7 +102,7 @@ func TestFrameTemplateKindMustMatchRole2023(t *testing.T) {
 	// than merely lint the node against the wrong section requirements.
 	source = strings.Replace(source, "# Rule Spec:", "# Flow Spec:", 1)
 	reads := 0
-	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+	client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 		if ref := frameRef2023(t, req); ref != "hrn:node:hadronmemory.com:specs-engineer-system:authoring:rule:template" {
 			t.Fatalf("unexpected ref %s", ref)
 		}
@@ -125,7 +125,7 @@ func TestFrameRetiredUntypedStructureExemption2023(t *testing.T) {
 			if retired {
 				n.Tags = []string{supersededTag}
 			}
-			client := draftReadClient(func(*graphql.Request, *graphql.Response) error {
+			client := corpusReadClient(func(*graphql.Request, *graphql.Response) error {
 				t.Fatal("untyped node requested a template")
 				return nil
 			})
@@ -166,7 +166,7 @@ func TestFrameLegacyBoundaryAndEmptyDate2023(t *testing.T) {
 				n.Content = &body
 			}
 			reads := 0
-			client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+			client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 				if ref := frameRef2023(t, req); ref != "hrn:node:hadronmemory.com:specs-engineer-system:authoring:rule:template" {
 					t.Fatalf("unexpected ref %s", ref)
 				}
@@ -198,7 +198,7 @@ func TestFrameBasicsExactlyOnceAcrossMemoryKinds2023(t *testing.T) {
 	for _, mem := range []string{"hrn:mem:hadronmemory.com:specs", "hrn:mem:example.test:custom"} {
 		t.Run(mem, func(t *testing.T) {
 			reads := 0
-			client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+			client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 				if ref := frameRef2023(t, req); ref != "hrn:node:hadronmemory.com:specs-engineer-system:authoring:rule:template" {
 					t.Fatalf("unexpected ref %s", ref)
 				}

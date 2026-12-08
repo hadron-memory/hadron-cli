@@ -20,43 +20,6 @@ fragment NodeApprovalStatusFields on NodeApprovalStatus {
   }
 }
 
-fragment NodeMintStatusFields on NodeMintStatus {
-  minted
-  mintedAt
-  mintedBy {
-    handle
-    urn
-  }
-  mintedByInfo
-  revision
-  hash
-}
-
-# PR 2 adds mintStatus. Keep a distinct operation so a PR 1 server can still
-# answer NodeLiveRevisionsApproved without losing approval or revisions.
-query NodeLiveRevisionsMinted(
-  # @genqlient(omitempty: true)
-  $refs: [ID!]
-  # @genqlient(omitempty: true)
-  $memory: ID
-  # @genqlient(omitempty: true)
-  $locPrefix: String
-) {
-  nodeBatch(refs: $refs, memory: $memory, locPrefix: $locPrefix) {
-    truncated
-    omitted
-    unavailable
-    nodes {
-      id
-      revision
-      authorship { ...NodeAuthorshipFields }
-      contentValidation { ...NodeContentValidationFields }
-      approvalStatus { ...NodeApprovalStatusFields }
-      mintStatus { ...NodeMintStatusFields }
-    }
-  }
-}
-
 # `node get` uses this in its before/after revision bracket. The AFTER result
 # supplies the approval because it may change without advancing the revision.
 # Spec reads can use it in 200-node windows to attach status without N+1 reads.

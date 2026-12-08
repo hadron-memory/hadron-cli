@@ -469,9 +469,9 @@ Apps:
 	}
 	cmd.Flags().StringVar(&org, "org", "", "organization ID or URN (create only)")
 	// Hidden and inert since hadron-server#1591: the server accepts and ignores the
-	// argument (a memory's draft or minted state is derived from its nodes), so the CLI
+	// argument, so the CLI
 	// reads the flag, sends nothing for it and refuses it nowhere (cli#3292).
-	cmd.Flags().Bool("draft-corpus", false, "has no effect; accepted for compatibility (a memory's draft or minted state is derived from its nodes)")
+	cmd.Flags().Bool("draft-corpus", false, "has no effect; accepted for compatibility")
 	// Still accepted so old scripts keep working, but it does nothing, so the
 	// help no longer offers it (cli#1051 slice 5).
 	_ = cmd.Flags().MarkHidden("draft-corpus")

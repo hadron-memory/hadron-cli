@@ -31,42 +31,6 @@ type approvalStatusDTO struct {
 	Approval *approvalDTO `json:"approval"`
 }
 
-type mintStatusDTO struct {
-	Minted       bool               `json:"minted"`
-	MintedAt     *string            `json:"mintedAt"`
-	MintedBy     *revisionEditorDTO `json:"mintedBy"`
-	MintedByInfo *string            `json:"mintedByInfo"`
-	Revision     *int               `json:"revision"`
-	Hash         *string            `json:"hash"`
-}
-
-func mintStatusFrom(s *gen.NodeMintStatusFields) *mintStatusDTO {
-	if s == nil {
-		return nil
-	}
-	d := &mintStatusDTO{Minted: s.Minted, MintedAt: s.MintedAt, MintedByInfo: s.MintedByInfo, Revision: s.Revision, Hash: s.Hash}
-	if s.MintedBy != nil {
-		d.MintedBy = &revisionEditorDTO{Handle: s.MintedBy.Handle, URN: s.MintedBy.Urn}
-	}
-	return d
-}
-
-func renderMintStatus(w io.Writer, indent string, s *mintStatusDTO) {
-	if s == nil {
-		fmt.Fprintf(w, "%smint: unknown (server predates per-node minting)\n", indent)
-		return
-	}
-	if !s.Minted {
-		fmt.Fprintf(w, "%smint: unminted\n", indent)
-		return
-	}
-	if s.Revision == nil {
-		fmt.Fprintf(w, "%smint: minted (backfilled; revision unknown)\n", indent)
-		return
-	}
-	fmt.Fprintf(w, "%smint: minted revision %d\n", indent, *s.Revision)
-}
-
 type approvalReceiptDTO struct {
 	LintWarnings **lintWarningPageDTO `json:"lintWarnings,omitempty"`
 	NodeID       string               `json:"nodeId"`
@@ -120,8 +84,7 @@ func newCmdApprove(f *cmdutil.Factory) *cobra.Command {
 		Short: "Approve a node's current revision",
 		Long: `Record that you approved the node's current version: that you reviewed this
 exact text and accept it. node verify later checks whether the content still
-matches what was approved, and node mint (spec memories) needs it. The server
-records the approver, the time and a hash (SHA-256) of the title, abstract
+matches what was approved. The server records the approver, the time and a hash (SHA-256) of the title, abstract
 and content. A later change to the title, abstract or content supersedes the
 approval; a metadata-only change (tags, properties, role, description,
 alias, loc, edges) leaves it valid.

@@ -23,10 +23,10 @@ func TestSpecDescribePlaceholderScanPastAClampedPage(t *testing.T) {
 			return `{"data":{"findNodes":{"hits":[` + strings.Join(page, ",") + `]}}}`
 		}},
 	}, map[string]string{
-		"Memories":        memListJSON,
-		"GetMemory":       memGetJSON(`null`),
-		"FindNodes":       `{"data":{"nodes":[` + specNodeList("msg:010:100", `["spec"]`) + `]}}`,
-		"SpecCorpusState": draftStateJSON,
+		"Memories":   memListJSON,
+		"GetMemory":  memGetJSON(`null`),
+		"FindNodes":  `{"data":{"nodes":[` + specNodeList("msg:010:100", `["spec"]`) + `]}}`,
+		"SpecMemory": memoryExistsJSON,
 	})
 	f, out := testFactory(t)
 	root := NewRootCmd(f)

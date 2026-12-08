@@ -16,17 +16,14 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/output"
 )
 
-// Draft spec corpora and minting (hadron-server#1447, cli#777).
-//
-// A corpus is DRAFT while none of its nodes is minted (derived by the server,
-// hadron-server#1591). These
-// commands reserve citations, renumber unminted specs and rewrite references,
-// inspect references, and mint eligible nodes. The server owns each operation's
-// state checks and refuses incompatible writes with typed errors (exit 5).
+// The spec corpus operations (hadron-server#1447, cli#777): reserve a citation,
+// renumber a spec and rewrite the references to it, and inspect references.
+// The server owns each operation's state checks and refuses incompatible writes
+// with typed errors (exit 5).
 
 const memoryFlagHelp = "memory ID or fully-qualified URN (defaults to the memory set by hadron spec use, then the active memory)"
 
-// referenceDTO is one reference to a spec in a draft corpus (the --json shape
+// referenceDTO is one reference to a spec in a corpus (the --json shape
 // shared by `spec backlinks` and `spec unresolved`).
 type referenceDTO struct {
 	// Kind is URN (a node URN in the corpus text, inside URLs too) or EDGE
@@ -101,16 +98,13 @@ func newCmdReserve(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "reserve <citation>",
 		Short: "Reserve a citation as a placeholder spec",
-		Long: `Reserve a citation in any spec corpus: the server creates an unminted
-placeholder spec at <citation>, marked as a placeholder by the server (not by
-an empty body). Draft rights are per node: every new node starts unminted,
-in any memory, until its first mint. Other specs can link to the
-placeholder now, so ` + "`spec backlinks`" + ` sees those links, and the
-placeholders still left are the corpus's to-do list.
+		Long: `Reserve a citation in any spec corpus: the server creates a placeholder
+spec at <citation>, marked as a placeholder by the server (not by an empty
+body). Other specs can link to the placeholder now, so ` + "`spec backlinks`" + ` sees
+those links, and the placeholders still left are the corpus's to-do list.
 
 Writing the spec — ` + "`spec edit <citation>`" + ` with real content — turns the
-placeholder into a real spec at the same citation. ` + "`spec mint`" + ` refuses while
-any placeholder remains.
+placeholder into a real spec at the same citation.
 
 A citation that already holds a live node is refused (exit 5).`,
 		Example: `  hadron spec reserve pas:010:04 -m hrn:mem:micromentor.org:specs-draft
@@ -184,9 +178,7 @@ included. A citation written only as bare text (a link label like
 Results are read to completion in pages of 20 before output; a failed page
 fails the command. A server too old to serve these pages fails it too, as a
 version mismatch (exit 2); the CLI never reads the whole list in one call.
-Pages are not a cross-request snapshot.
-
-Any memory answers, minted or not.`,
+Pages are not a cross-request snapshot.`,
 		Example: `  hadron spec backlinks pas:010:01 -m hrn:mem:micromentor.org:specs-draft
   hadron spec backlinks pas:010:01 --json`,
 		Args: cobra.ExactArgs(1),
@@ -238,16 +230,13 @@ a node URN or edge naming a citation with no spec (MISSING), or one that is
 only a placeholder (PLACEHOLDER), and pending edges whose target isn't a
 written node yet.
 
-These are the corpus's open references. ` + "`spec mint`" + ` refuses while any remain;
-this lists them on their own. It exits 0 either way — listing them is not a
-failure; ` + "`spec mint --dry-run`" + ` is the gate.
+These are the corpus's open references. It exits 0 either way: listing them is
+not a failure.
 
 Results are read to completion in pages of 20 before output; a failed page
 fails the command. A server too old to serve these pages fails it too, as a
 version mismatch (exit 2); the CLI never reads the whole list in one call.
-Pages are not a cross-request snapshot.
-
-Any memory answers, minted or not.`,
+Pages are not a cross-request snapshot.`,
 		Example: `  hadron spec unresolved -m hrn:mem:micromentor.org:specs-draft
   hadron spec unresolved --json`,
 		Args: cobra.NoArgs,
@@ -324,13 +313,12 @@ func newCmdRenumber(f *cmdutil.Factory) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "renumber <from-citation> <to-citation>",
-		Short: "Renumber an unminted spec and rewrite the references to it",
-		Long: `Renumber an UNMINTED spec, in any memory: move the spec at <from-citation>,
-and its subtree, to <to-citation>, then rewrite every node URN in the corpus
-that names one of the moved specs. Each rewrite is a normal edit with revision
-history. Draft rights are per node: a node is a draft until its first
-mint, so the move records no URN alias for the old citation —
-nothing may cite an unminted spec as permanent yet.
+		Short: "Renumber a spec and rewrite the references to it",
+		Long: `Renumber a spec, in any memory: move the spec at <from-citation>, and its
+subtree, to <to-citation>, then rewrite every node URN in the corpus that names
+one of the moved specs. Each rewrite is a normal edit with revision history.
+The move records no URN alias for the old citation, so a reference the rewrite
+cannot see stops resolving.
 
 A citation that appears only as TEXT — a link label like "[pas:010:01]", a
 node's name, prose — can't be told apart from other characters, so it is
@@ -345,12 +333,7 @@ After exit 1 the spec is already at its new citation; running the command
 again does not undo it. Recover by hand: the report names each FAILED node, so
 open it (` + "`hadron spec get <citation>`" + `), fix the old citation in its text with
 ` + "`hadron spec edit`" + `, and use ` + "`hadron spec unresolved`" + ` and ` + "`hadron spec backlinks <new-citation>`" + `
-to confirm nothing still points at the old one.
-
-If any node in the moved subtree is minted, the renumber refuses with
-NODE_MINTED (exit 5) and prints how to go on: ` + "`hadron node move`" + ` moves a minted
-node and keeps its old address resolving, and ` + "`hadron spec supersede`" + ` replaces
-what a rule means.`,
+to confirm nothing still points at the old one.`,
 		Example: `  hadron spec renumber pas:010:04 pas:010:02 -m hrn:mem:micromentor.org:specs-draft --dry-run
   hadron spec renumber pas:010:04 pas:010:02 --json`,
 		Args: cobra.ExactArgs(2),
@@ -376,9 +359,6 @@ what a rule means.`,
 			}
 			resp, err := gen.RenumberSpec(cmd.Context(), client, memID, from, to, dryRun)
 			if err != nil {
-				if api.HasErrorCode(err, "NODE_MINTED") {
-					return renumberMintedError(err)
-				}
 				return api.MapError(err)
 			}
 			r := resp.RenumberSpec
@@ -466,420 +446,33 @@ func renderRenumber(w io.Writer, d renumberDTO) error {
 	return nil
 }
 
-// ── spec mint ────────────────────────────────────────────────────────────
+// ── placeholder awareness for the read commands (cli#777 slice 2) ────────
 
-type mintFindingDTO struct {
-	Kind      string `json:"kind"`
-	Rule      string `json:"rule,omitempty"`
-	Loc       string `json:"loc"`
-	TargetLoc string `json:"targetLoc,omitempty"`
-	Message   string `json:"message"`
-}
-
-type openQuestionDTO struct {
-	Loc      string `json:"loc"`
-	Question string `json:"question"`
-}
-
-type openQuestionGroupDTO struct {
-	// Decider is who decides; "" when no "<Name> decides." was written
-	// (reported as unassigned).
-	Decider   string            `json:"decider"`
-	Questions []openQuestionDTO `json:"questions"`
-}
-
-type mintDTO struct {
-	Memory string `json:"memory"`
-	DryRun bool   `json:"dryRun"`
-	// Minted is true only when this call minted the corpus.
-	Minted      bool      `json:"minted"`
-	MintedCount *int      `json:"mintedCount"`
-	MintLocs    *[]string `json:"mintLocs"`
-	Legacy      bool      `json:"-"`
-	// Blocked is true when a blocker remains, so the corpus can't be minted.
-	Blocked  bool             `json:"blocked"`
-	Blockers []mintFindingDTO `json:"blockers"`
-	// StaleAbstracts block only when StaleAbstractsBlock is true.
-	StaleAbstracts      []mintFindingDTO       `json:"staleAbstracts"`
-	StaleAbstractsBlock bool                   `json:"staleAbstractsBlock"`
-	OpenQuestions       []openQuestionGroupDTO `json:"openQuestions"`
-}
-
-func mintDTOFrom(memURN string, r *gen.MintSpecCorpusMintSpecCorpusSpecCorpusMintReport) mintDTO {
-	d := mintDTO{
-		Memory: memURN, DryRun: r.DryRun, Minted: r.Minted, Legacy: true,
-		StaleAbstractsBlock: r.StaleAbstractsBlock,
-		Blockers:            []mintFindingDTO{}, StaleAbstracts: []mintFindingDTO{}, OpenQuestions: []openQuestionGroupDTO{},
-	}
-	finding := func(f *gen.MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding) mintFindingDTO {
-		m := mintFindingDTO{Kind: string(f.Kind), Loc: f.Loc, Message: f.Message}
-		if f.Rule != nil {
-			m.Rule = *f.Rule
-		}
-		if f.TargetLoc != nil {
-			m.TargetLoc = *f.TargetLoc
-		}
-		return m
-	}
-	for _, b := range r.Blockers {
-		if b != nil {
-			d.Blockers = append(d.Blockers, finding(b))
-		}
-	}
-	for _, s := range r.StaleAbstracts {
-		if s != nil {
-			d.StaleAbstracts = append(d.StaleAbstracts, finding((*gen.MintSpecCorpusMintSpecCorpusSpecCorpusMintReportBlockersSpecMintFinding)(s)))
-		}
-	}
-	for _, g := range r.OpenQuestions {
-		if g == nil {
-			continue
-		}
-		grp := openQuestionGroupDTO{Questions: []openQuestionDTO{}}
-		if g.Decider != nil {
-			grp.Decider = *g.Decider
-		}
-		for _, q := range g.Questions {
-			if q != nil {
-				grp.Questions = append(grp.Questions, openQuestionDTO{Loc: q.Loc, Question: q.Question})
-			}
-		}
-		d.OpenQuestions = append(d.OpenQuestions, grp)
-	}
-	d.Blocked = len(d.Blockers) > 0 || (d.StaleAbstractsBlock && len(d.StaleAbstracts) > 0)
-	return d
-}
-
-func mintDTOFromNew(memURN string, r *gen.MintMemoryNodesMintMemoryNodesSpecCorpusMintReport) mintDTO {
-	count := r.MintedCount
-	locs := append([]string{}, r.MintLocs...)
-	d := mintDTO{Memory: memURN, DryRun: r.DryRun, Minted: r.Minted,
-		MintedCount: &count, MintLocs: &locs, StaleAbstractsBlock: r.StaleAbstractsBlock,
-		Blockers: []mintFindingDTO{}, StaleAbstracts: []mintFindingDTO{}, OpenQuestions: []openQuestionGroupDTO{}}
-	for _, b := range r.Blockers {
-		if b != nil {
-			d.Blockers = append(d.Blockers, mintFindingDTO{Kind: string(b.Kind), Rule: deref(b.Rule), Loc: b.Loc, TargetLoc: deref(b.TargetLoc), Message: b.Message})
-		}
-	}
-	for _, b := range r.StaleAbstracts {
-		if b != nil {
-			d.StaleAbstracts = append(d.StaleAbstracts, mintFindingDTO{Kind: string(b.Kind), Rule: deref(b.Rule), Loc: b.Loc, TargetLoc: deref(b.TargetLoc), Message: b.Message})
-		}
-	}
-	for _, g := range r.OpenQuestions {
-		if g == nil {
-			continue
-		}
-		group := openQuestionGroupDTO{Decider: deref(g.Decider), Questions: []openQuestionDTO{}}
-		for _, q := range g.Questions {
-			if q != nil {
-				group.Questions = append(group.Questions, openQuestionDTO{Loc: q.Loc, Question: q.Question})
-			}
-		}
-		d.OpenQuestions = append(d.OpenQuestions, group)
-	}
-	d.Blocked = len(d.Blockers) > 0 || (d.StaleAbstractsBlock && len(d.StaleAbstracts) > 0)
-	return d
-}
-
-func deref(s *string) string {
-	if s != nil {
-		return *s
-	}
-	return ""
-}
-
-func newCmdMint(f *cmdutil.Factory) *cobra.Command {
-	var (
-		memory string
-		dryRun bool
-		yes    bool
-	)
-	cmd := &cobra.Command{
-		Use:   "mint",
-		Short: "Mint every approved, unminted node of a memory (not only specs)",
-		Long: `Mint the approved, unminted nodes of the whole memory. One call covers
-every eligible node of the memory, not only specs: a fact
-node, an object node or a spec alike; only comments are outside it. The
-report's "eligible nodes" line lists what this call would mint, with any
-blockers. Minting records a per-node
-state; most citation-permanence checks are currently off, but a minted spec
-can no longer be renumbered by "spec renumber", so treat a mint as not
-freely reversible.
-
-Approval comes first: a node's CURRENT text must be approved (any later edit
-to its title, abstract or body needs a fresh approval). Approve with
-` + "`hadron node approve <node-urn>`" + `; check one with ` + "`hadron node verify <node-urn>`" + `
-and see what is unapproved with ` + "`hadron spec list --unapproved`" + `.
-
-The command always checks first and prints the mint report:
-  blockers         a placeholder, unresolved reference, structural lint
-                   error, unapproved current revision, tampered approval,
-                   or a citation into an unminted node in another memory.
-                   Any blocker refuses the mint.
-  stale abstracts  an abstract written for an earlier body. Reported; they
-                   block only once the server says so (staleAbstractsBlock).
-  open questions   grouped by who decides — a bullet under an "Open
-                   Questions" heading ending "<Name> decides.". Never block.
-
-With blockers, nothing is minted and the command exits 5. Without them it
-asks for confirmation on a terminal (non-interactively --yes is required),
-then mints. --dry-run prints the report and stops, exiting 5 if blocked.
-
-A write in flight to the memory makes the server refuse the mint for the
-moment (exit 5); retry. A writer of the memory can mint. Encrypted memories
-are refused until the server supports their mint scan.`,
-		Example: `  hadron spec mint -m hrn:mem:micromentor.org:specs-draft --dry-run
-  hadron spec mint -m hrn:mem:micromentor.org:specs-draft --yes --json`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// A mint is irreversible, so an explicitly blank -m (an unset "$M"
-			// in a script) is refused rather than falling back to the spec use /
-			// active memory the way an omitted -m does.
-			if cmd.Flags().Changed("memory") && strings.TrimSpace(memory) == "" {
-				return exitcode.Newf(exitcode.Usage, "-m/--memory is blank; name the corpus to mint (omit -m to use the spec use / active memory). Nothing was minted")
-			}
-			client, err := f.GraphQLClient()
-			if err != nil {
-				return err
-			}
-			memID, memURN, err := specMemoryID(f, cmd, client, memory)
-			if err != nil {
-				return err
-			}
-			// Always check first: a mint is irreversible, so the report is shown
-			// before anything is asked, and a mint already known to be blocked is
-			// never offered (review:confirm-prompt-tells-the-truth).
-			modernUnsupported := false
-			call := func(dry bool) (mintDTO, error) {
-				if !modernUnsupported {
-					modern, err := gen.MintMemoryNodes(cmd.Context(), client, memID, dry)
-					if err == nil {
-						if modern.MintMemoryNodes == nil {
-							return mintDTO{}, exitcode.Newf(exitcode.Error, "server returned no mint report")
-						}
-						return mintDTOFromNew(memURN, modern.MintMemoryNodes), nil
-					}
-					if !api.IsGraphQLValidationFor(err, "mintMemoryNodes") {
-						return mintDTO{}, api.MapError(err)
-					}
-					modernUnsupported = true
-				}
-				// Older servers expose only the whole-corpus mutation. Its static
-				// document has no PR-2 fields, so this path keeps working there.
-				legacy, err := gen.MintSpecCorpus(cmd.Context(), client, memID, dry)
-				if err != nil {
-					return mintDTO{}, api.MapError(err)
-				}
-				if legacy.MintSpecCorpus == nil {
-					return mintDTO{}, exitcode.Newf(exitcode.Error, "server returned no mint report")
-				}
-				return mintDTOFrom(memURN, legacy.MintSpecCorpus), nil
-			}
-			report, err := call(true)
-			if err != nil {
-				return err
-			}
-
-			if dryRun || report.Blocked {
-				if err := writeMint(f, report); err != nil {
-					return err
-				}
-				if report.Blocked {
-					return exitcode.Silent(exitcode.Conflict)
-				}
-				return nil
-			}
-
-			// Printed before the prompt so the caller confirms having seen it.
-			// With --json, stdout carries only the final document, so the report
-			// goes to stderr, where the prompt is — and only when a prompt
-			// follows (--yes asks nothing).
-			// The report is the dry run's, but this call is a real one: it must
-			// not tell the caller to "run without --dry-run" (cli#1906), so the
-			// hint is switched off by the explicit argument, not by editing a
-			// copy of the report (cli#3220).
-			switch {
-			case !f.JSON:
-				if err := renderMint(f.IOStreams.Out, report, false); err != nil {
-					return err
-				}
-			case !yes:
-				if err := renderMint(f.IOStreams.ErrOut, report, false); err != nil {
-					return err
-				}
-			}
-			prompt := fmt.Sprintf("Mint %d approved node(s) in %s?", mintLocCount(report), memURN)
-			if report.Legacy {
-				prompt = fmt.Sprintf("Mint the draft corpus %s? This is one-way and makes its citations permanent.", memURN)
-			}
-			if err := cmdutil.Confirm(f.IOStreams, yes, prompt); err != nil {
-				return err
-			}
-			minted, err := call(false)
-			if err != nil {
-				return err
-			}
-			if f.JSON {
-				return writeMint(f, minted)
-			}
-			if minted.Legacy {
-				_, err = fmt.Fprintf(f.IOStreams.Out, "✓ minted %s\n", memURN)
-			} else {
-				_, err = fmt.Fprintf(f.IOStreams.Out, "✓ minted %d node(s) in %s\n", *minted.MintedCount, memURN)
-			}
-			return err
-		},
-	}
-	cmd.Flags().StringVarP(&memory, "memory", "m", "", memoryFlagHelp)
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the mint report and mint nothing (exits 5 if blocked)")
-	cmd.Flags().BoolVar(&yes, "yes", false, "skip the confirmation prompt (required in non-interactive use)")
-	return cmd
-}
-
-func writeMint(f *cmdutil.Factory, d mintDTO) error {
-	return output.Write(f.IOStreams, f.JSON, d, func(w io.Writer) error {
-		return renderMint(w, d, d.DryRun)
-	})
-}
-
-// renderMint prints the mint report. showDryRunHint says whether a mintable report ends
-// with "run without --dry-run to mint": true only when the reader should go run the real
-// mint. The real-mint call sites pass false for the dry run's report, whose own DryRun is
-// true, so the report's flag is not what decides it.
-func renderMint(w io.Writer, d mintDTO, showDryRunHint bool) error {
-	fmt.Fprintf(w, "Mint report — %s\n", d.Memory)
-	if d.MintLocs != nil {
-		fmt.Fprintf(w, "  eligible nodes: %d", len(*d.MintLocs))
-		if len(*d.MintLocs) > 0 {
-			fmt.Fprintf(w, " (%s)", strings.Join(*d.MintLocs, ", "))
-		}
-		fmt.Fprintln(w)
-	}
-	if len(d.Blockers) == 0 {
-		fmt.Fprintln(w, "  blockers: none")
-	} else {
-		fmt.Fprintf(w, "  blockers: %d\n", len(d.Blockers))
-		t := output.NewTable(w, "LOC", "KIND", "RULE", "TARGET", "MESSAGE")
-		kinds := make([]string, 0, len(d.Blockers))
-		for _, b := range d.Blockers {
-			t.Row(output.SafeCell(b.Loc), output.SafeCell(b.Kind), output.SafeCell(b.Rule), output.SafeCell(b.TargetLoc), output.SafeCell(b.Message))
-			kinds = append(kinds, b.Kind)
-		}
-		if err := t.Flush(); err != nil {
-			return err
-		}
-		cmdutil.WriteMintApproveHint(w, d.Memory, kinds...)
-		writeNotApprovedTargets(w, d)
-	}
-	block := "reported only"
-	if d.StaleAbstractsBlock {
-		block = "these block"
-	}
-	fmt.Fprintf(w, "  stale abstracts: %d (%s) — this mint's scope only; whole-memory audit: hadron spec validate --all -m %s\n", len(d.StaleAbstracts), block, cmdutil.ShellQuote(d.Memory))
-	for _, s := range d.StaleAbstracts {
-		fmt.Fprintf(w, "    %s  %s\n", s.Loc, s.Message)
-	}
-	n := 0
-	for _, g := range d.OpenQuestions {
-		n += len(g.Questions)
-	}
-	fmt.Fprintf(w, "  open questions: %d (never block)\n", n)
-	for _, g := range d.OpenQuestions {
-		who := g.Decider
-		if who == "" {
-			who = "unassigned"
-		}
-		fmt.Fprintf(w, "    %s decides:\n", who)
-		for _, q := range g.Questions {
-			fmt.Fprintf(w, "      %s  %s\n", q.Loc, q.Question)
-		}
-	}
-	switch {
-	case d.Minted:
-		if d.MintedCount != nil {
-			fmt.Fprintf(w, "✓ minted %d node(s)\n", *d.MintedCount)
-		} else {
-			fmt.Fprintln(w, "✓ minted")
-		}
-	case d.Blocked:
-		fmt.Fprintf(w, "✗ not mintable: %d blocker(s) remain\n", len(d.Blockers))
-	case showDryRunHint:
-		fmt.Fprintln(w, "✓ mintable — run without --dry-run to mint")
-	}
-	return nil
-}
-
-// writeNotApprovedTargets names, per NOT_APPROVED blocker, the node to approve
-// (cli#1307). The table's LOC cell is empty for a memory's root node — which
-// `spec list` hides — so the blocker alone gives the user nothing to act on.
-// Human output only; the --json report keeps its shape.
-func writeNotApprovedTargets(w io.Writer, d mintDTO) {
-	for _, b := range d.Blockers {
-		if b.Kind != cmdutil.MintBlockerNotApproved {
-			continue
-		}
-		if strings.TrimSpace(b.Loc) == "" {
-			fmt.Fprintf(w, "  not approved: the memory's root node (no loc; %s) — approve it with: hadron memory approve-all -m %s\n",
-				output.SafeCell(b.Message), cmdutil.ShellQuote(d.Memory))
-			continue
-		}
-		if urn := cmdutil.NodeURN(d.Memory, b.Loc); urn != "" {
-			fmt.Fprintf(w, "  not approved: %s — hadron node approve %s --revision <n>\n", output.SafeCell(b.Loc), cmdutil.ShellQuote(urn))
-		}
-	}
-}
-
-func mintLocCount(d mintDTO) int {
-	if d.MintLocs == nil {
-		return 0
-	}
-	return len(*d.MintLocs)
-}
-
-// ── draft awareness for the read commands (cli#777 slice 2) ─────────────
-
-// draftInfo is what lint/list/get need to know about a corpus's draft state.
-type draftInfo struct {
-	// State and MintedAt are reported by spec describe even when an older
-	// server cannot scan placeholders. A nil State means it could not say.
-	State    *string
-	MintedAt string
-	// Draft is true only when the server says DRAFT and supports the
-	// placeholder scan. Minted corpora and older server slices take the
-	// generic read path.
-	Draft bool
-	// Placeholders are the locs of reserved, unwritten specs (draft only).
+// corpusInfo is what lint/list/get/describe need to know about a corpus.
+type corpusInfo struct {
+	// ScansPlaceholders is false only on a server too old to say which specs
+	// are placeholders; the generic read path is taken there.
+	ScansPlaceholders bool
+	// Placeholders are the locs of reserved, unwritten specs.
 	Placeholders map[string]bool
 	// Missing: the server answered but no memory exists (or is readable) at
 	// the ref — a fully-qualified -m is never looked up otherwise (#799).
 	Missing bool
 }
 
-// loadDraftInfo reads the corpus state and, for a draft, its placeholders
-// under prefix ("" = the whole corpus). One extra request for a minted corpus
-// or an older server; the placeholder scan runs only for a draft.
-func loadDraftInfo(ctx context.Context, client graphql.Client, memRef, prefix string) (draftInfo, error) {
-	info := draftInfo{Placeholders: map[string]bool{}}
-	st, err := gen.SpecCorpusState(ctx, client, memRef)
+// loadCorpusInfo checks the memory exists and reads its placeholders under
+// prefix ("" = the whole corpus).
+func loadCorpusInfo(ctx context.Context, client graphql.Client, memRef, prefix string) (corpusInfo, error) {
+	info := corpusInfo{Placeholders: map[string]bool{}}
+	mem, err := gen.SpecMemory(ctx, client, memRef)
 	switch {
-	case err != nil && api.IsGraphQLValidationFor(err, "corpusState"):
-		return info, nil
 	case err != nil:
 		return info, api.MapError(err)
-	case st.Memory == nil:
+	case mem.Memory == nil:
 		info.Missing = true
 		return info, nil
 	}
-	state := string(st.Memory.CorpusState)
-	info.State = &state
-	if st.Memory.CorpusMintedAt != nil {
-		info.MintedAt = *st.Memory.CorpusMintedAt
-	}
-	if st.Memory.CorpusState != gen.CorpusStateDraft {
-		return info, nil
-	}
-	info.Draft = true
+	info.ScansPlaceholders = true
 	var prefixArg *string
 	if prefix != "" {
 		prefixArg = &prefix
@@ -891,13 +484,11 @@ func loadDraftInfo(ctx context.Context, client graphql.Client, memRef, prefix st
 	for offset := 0; ; {
 		resp, err := gen.SpecPlaceholderScan(ctx, client, filter, gen.NodeSortLoc, nodesPageSize, offset)
 		if err != nil {
-			// #1451 exposed corpusState before #1452 added isPlaceholder.
-			// Keep the older server's generic read behavior rather than fail
-			// list/get/lint for a draft whose placeholders it cannot report.
+			// A server older than #1452 has no isPlaceholder. Keep its generic
+			// read behaviour rather than fail list/get/lint over a marker it
+			// cannot report.
 			if api.IsGraphQLValidationFor(err, "isPlaceholder") {
-				info.Draft = false
-				info.Placeholders = map[string]bool{}
-				return info, nil
+				return corpusInfo{Placeholders: map[string]bool{}}, nil
 			}
 			return info, api.MapError(err)
 		}
@@ -928,16 +519,20 @@ func loadDraftInfo(ctx context.Context, client graphql.Client, memRef, prefix st
 	}
 }
 
-// unresolvedFindings turns a draft corpus's unresolved references into lint
-// warnings at the citing spec, for the specs in scope. Warnings, not errors:
-// in a draft an open reference is work in progress, and `spec mint` is the
-// gate that refuses it (`--strict` escalates them like any warning).
+// unresolvedFindings turns a corpus's unresolved references into lint warnings
+// at the citing spec, for the specs in scope. Warnings, not errors: an open
+// reference is work in progress (`--strict` escalates them like any warning).
 func unresolvedFindings(ctx context.Context, client graphql.Client, memRef string, inScope map[string]bool) ([]lintFindingDTO, error) {
 	refs, err := readReferences(ctx, client, memRef, referenceUnresolved, "")
 	if err != nil {
-		// No ordinary-rules-only fallback (cli#1766): a server that cannot
-		// serve the report fails the lint as a version mismatch, so a draft
-		// is never reported clean without its references checked.
+		// A server older than hadron-server#6252 may refuse this report for a
+		// corpus that is no longer a draft; lint never reported it there.
+		if api.OnlyErrorCodes(err, "SPEC_CORPUS_NOT_DRAFT") {
+			return nil, nil
+		}
+		// No other ordinary-rules-only fallback (cli#1766): a server that
+		// cannot serve the report fails the lint as a version mismatch, so a
+		// corpus is never reported clean without its references checked.
 		return nil, api.MapError(err)
 	}
 	var out []lintFindingDTO
@@ -957,7 +552,7 @@ func unresolvedFindings(ctx context.Context, client graphql.Client, memRef strin
 			how = "a pending edge"
 		}
 		out = append(out, lintFindingDTO{Citation: r.SourceLoc, Rule: "unresolved-reference", Severity: sevWarning,
-			Message: fmt.Sprintf("refers to %s, %s (%s) — `spec mint` refuses while it remains", r.TargetLoc, what, how)})
+			Message: fmt.Sprintf("refers to %s, %s (%s)", r.TargetLoc, what, how)})
 	}
 	return out, nil
 }
@@ -966,7 +561,7 @@ func unresolvedFindings(ctx context.Context, client graphql.Client, memRef strin
 // lint` and `spec get` alike.
 func placeholderFinding(loc string) lintFindingDTO {
 	return lintFindingDTO{Citation: loc, Rule: "placeholder", Severity: sevWarning,
-		Message: fmt.Sprintf("reserved placeholder, not yet written — write it with `hadron spec edit %s`; `spec mint` refuses while it remains", loc)}
+		Message: fmt.Sprintf("reserved placeholder, not yet written — write it with `hadron spec edit %s`", loc)}
 }
 
 // placeholderLabel is a list row's NAME, marked when the spec is a placeholder.
@@ -975,14 +570,4 @@ func placeholderLabel(s specDTO) string {
 		return s.Name + "  [placeholder]"
 	}
 	return s.Name
-}
-
-// renumberMintedError adds the CLI's own recovery to the server's NODE_MINTED
-// refusal. The server text says "Move it instead" and is shared with GraphQL, MCP
-// and the portal, so it names no command; `spec` has no move verb, and the
-// command that moves a node is `hadron node move` (cli#1906). The code and the
-// exit stay the mapped ones.
-func renumberMintedError(err error) error {
-	mapped := api.MapError(err)
-	return api.WithServerCode(exitcode.Newf(exitcode.FromError(mapped), "%s\nA minted spec cannot be renumbered. To move it so its old address keeps resolving, use `hadron node move`; to change what a rule means, use `hadron spec supersede`.", output.SafeLine(mapped.Error(), 2000)), err)
 }

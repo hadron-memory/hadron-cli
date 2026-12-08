@@ -1,5 +1,7 @@
 # Design as built: draft spec corpora and minting (cli#777, slice 1)
 
+> **Superseded (cli#3739):** minting was removed from the platform; the mint surface described here no longer exists. See [remove-minting-3739.md](remove-minting-3739.md).
+
 > **Superseded in part.** hadron-server#1591 made draft rights per node and
 > derives a memory's draft or minted state from its nodes, so the server now
 > ignores `createMemory(draftCorpus:)`. `memory set --draft-corpus` described

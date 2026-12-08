@@ -42,10 +42,8 @@ func lintLoc(loc, title string) []lintFindingDTO {
 // #605: the abstract-length threshold is shared across tiers — the server's cap
 // binds them all — and only the REMEDY differs. There are three, not two.
 //
-// At rule/flow tier a split is right. At index tier it is the most expensive
-// operation the corpus supports, recommended automatically: a split cannot move
-// children, because a citation is never renumbered, so @Vera's `cor:agt:020`
-// would have cost twelve live citations. And a CONTRACT is neither — it indexes
+// At rule/flow tier a split is right. At index tier it would move every child,
+// so @Vera's `cor:agt:020` would have moved twelve live citations. And a CONTRACT is neither — it indexes
 // nothing, and its loc is a reserved atom with one per tier, so a split has
 // nowhere to put a second one (@codex + @copilot on PR #609, independently).
 func TestAbstractLengthRemedyIsTierAware(t *testing.T) {
@@ -56,37 +54,37 @@ func TestAbstractLengthRemedyIsTierAware(t *testing.T) {
 		wantNot []string // fragments it must NOT contain
 	}{
 		{"rule keeps the split remedy", "cor:agt:020:03",
-			[]string{"supersede-level split", "granularity signal"},
+			[]string{"remedy is a split", "granularity signal"},
 			[]string{"INDEX", "CONTRACT"}},
 		{"flow keeps the split remedy", "cor:agt:020:03:01",
-			[]string{"supersede-level split"},
+			[]string{"remedy is a split"},
 			[]string{"INDEX", "CONTRACT"}},
 
 		{"feature routes, and its children are rules", "cor:agt:020",
-			[]string{"INDEX", "ROUTING", "feature abstract", "cannot move rules"},
-			[]string{"supersede-level split", "CONTRACT"}},
+			[]string{"INDEX", "ROUTING", "feature abstract", "could move rules"},
+			[]string{"remedy is a split", "CONTRACT"}},
 
 		// The level-1 ambiguity. ParseCitation reads a lone atom as a flat
 		// module, so a bare PRODUCT root arrives indistinguishable from a
 		// module — and their children differ (modules vs features). The message
 		// must not name either, rather than name the wrong one.
 		{"module does not claim to know its children", "cor:agt",
-			[]string{"INDEX", "ROUTING", "product or module", "cannot move its children"},
-			[]string{"supersede-level split", "cannot move features", "cannot move rules"}},
+			[]string{"INDEX", "ROUTING", "product or module", "could move its children"},
+			[]string{"remedy is a split", "could move features", "could move rules"}},
 		{"bare product root gets the same honest wording", "cor",
-			[]string{"product or module", "cannot move its children"},
-			[]string{"cannot move features", "supersede-level split"}},
+			[]string{"product or module", "could move its children"},
+			[]string{"could move features", "remedy is a split"}},
 
 		// Contracts parse to an INDEX level but index nothing.
 		{"product contract", "cor:gen",
 			[]string{"CONTRACT", "reserved atom", "inherited by its siblings"},
-			[]string{"supersede-level split", "INDEX of its children"}},
+			[]string{"remedy is a split", "INDEX of its children"}},
 		{"module contract", "cor:api:000",
 			[]string{"CONTRACT", "reserved atom"},
-			[]string{"supersede-level split", "INDEX of its children"}},
+			[]string{"remedy is a split", "INDEX of its children"}},
 		{"feature contract falls in the RULE band and still must not split", "cor:api:240:00",
 			[]string{"CONTRACT", "reserved atom"},
-			[]string{"supersede-level split"}},
+			[]string{"remedy is a split"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

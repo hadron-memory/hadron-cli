@@ -284,7 +284,7 @@ worker  command team worker get
 workerWakeSettings  command team wake-settings get
 workers  command team worker get
 
-[Mutation] 387: 360 command, 9 gap, 18 excluded
+[Mutation] 385: 358 command, 9 gap, 18 excluded
 acceptInvitation  command org invite accept
 acknowledgeAlarm  command team alarm ack
 acknowledgeDeliveryBatches  command team chat inbox
@@ -477,8 +477,6 @@ mergeMemories  command memory merge
 mergeNodes  command node merge
 mergeUsers  command user merge
 mintActionTickets  command ticket mint
-mintMemoryNodes  command node mint
-mintSpecCorpus  command spec mint
 moveNode  command node move
 parkAgentTask  command team task park
 planNodeMove  command node move
@@ -673,7 +671,7 @@ withdrawReviewVerdict  command coding pr withdraw
 withdrawSecretChangeRequest  command secret change withdraw
 withdrawSigningRequest  command node signing-request withdraw
 
-[Arguments] 20: 2 gap, 18 excluded
+[Arguments] 21: 2 gap, 19 excluded
 Mutation.createApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createApp(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createApp(aiProvider)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
@@ -683,8 +681,9 @@ Mutation.createAppWithGrantReport(aiApiKey)  excluded deprecated: legacy shim; a
 Mutation.createAppWithGrantReport(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createAppWithGrantReport(aiProvider)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.createAppWithGrantReport(role)  excluded deprecated: @deprecated: Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.
-Mutation.createMemory(draftCorpus)  excluded deprecated: @deprecated: Accepted and ignored since #1591: a memory's draft or minted state is derived from its nodes.
+Mutation.createMemory(draftCorpus)  excluded deprecated: @deprecated: Accepted and ignored; corpus state is always DRAFT.
 Mutation.mergeUsers(input.consentProof)  gap #1304
+Mutation.moveNode(requireUnminted)  excluded deprecated: accepted and ignored since hadron-server#6252; the server drops it in hadron-server#6253
 Mutation.reportExternalTasks(instruction)  gap #3039: no --instruction flag; the gate scopes the command to a thin client with no holder claim
 Mutation.updateApp(aiApiKey)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
 Mutation.updateApp(aiModel)  excluded deprecated: legacy shim; ai-config create/update reach the App's AI config; Proposed class unruled under #1334 (33-row review)
@@ -695,7 +694,7 @@ Query.exchangeMessages(filter)  excluded deprecated: the server says raw provide
 Query.node(memoryRef)  excluded not-a-capability: the CLI composes -m and a bare loc into the full node URN, which the SDL documents as the equivalent address (the one case memoryRef adds, forcing loc reading of an unprefixed 3+-segment ref, the hrn:node: form already removes); Proposed class unruled under #1334 (33-row review)
 Query.webPollsPage(offset)  excluded not-a-capability: offset is the server's exclusive alternative to the after cursor (never combined with it); the CLI pages by the opaque cursor only (cli#2032); Proposed class unruled under #1334 (33-row review)
 
-[Filters] 80: 73 flag, 7 excluded
+[Filters] 80: 71 flag, 9 excluded
 Query.agentTasksPage(reference.kind)  flag team task list --ref-kind
 Query.agentTasksPage(reference.target)  flag team task list --ref
 Query.agents(filter.ownedByMe)  flag agent list --owned-by-me
@@ -715,7 +714,7 @@ Query.appNodesPage(filter.locPrefix)  flag app nodes --prefix
 Query.appNodesPage(filter.locs)  excluded not-a-capability: appNodesPage refuses this selector (hadron-server#5568); use node list --locs
 Query.appNodesPage(filter.memoryClasses)  excluded not-a-capability: appNodesPage refuses this selector (SDL/source); use node list; Proposed class unruled under #1334 (33-row review)
 Query.appNodesPage(filter.memoryRefs)  excluded not-a-capability: appNodesPage refuses this selector (SDL/source); use node list; Proposed class unruled under #1334 (33-row review)
-Query.appNodesPage(filter.minted)  flag app nodes --minted
+Query.appNodesPage(filter.minted)  excluded deprecated: minting is removed (cli#3739); the server drops it in hadron-server#6253
 Query.appNodesPage(filter.nodeType)  flag app nodes --type
 Query.appNodesPage(filter.nodeTypes)  flag app nodes --types
 Query.appNodesPage(filter.objectType)  flag app nodes --object-type
@@ -750,7 +749,7 @@ Query.findNodes(filter.locPrefix)  flag node list --prefix
 Query.findNodes(filter.locs)  flag node list --locs
 Query.findNodes(filter.memoryClasses)  flag node list --memory-class
 Query.findNodes(filter.memoryRefs)  flag node list --memory
-Query.findNodes(filter.minted)  flag spec list --minted --unminted
+Query.findNodes(filter.minted)  excluded deprecated: minting is removed (cli#3739); the server drops it in hadron-server#6253
 Query.findNodes(filter.nodeType)  flag node list --type
 Query.findNodes(filter.nodeTypes)  flag node list --types
 Query.findNodes(filter.objectType)  flag node list --object-type

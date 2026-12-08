@@ -271,7 +271,7 @@ func TestSpecNewFillFailuresReportReservation398(t *testing.T) {
 			if fk.count("CreateSpecNode") != 0 {
 				t.Error("a failed fill must not fall back to a create")
 			}
-			for _, s := range []string{"msg:010:07", "spec edit msg:010:07", "do NOT rerun `spec new`", "cor:dmo:120:07", "spec get msg:010:07"} {
+			for _, s := range []string{"msg:010:07", "spec edit msg:010:07", "do NOT rerun `spec new`", "spec get msg:010:07"} {
 				if !strings.Contains(errText, s) {
 					t.Errorf("message missing %q: %s", s, errText)
 				}

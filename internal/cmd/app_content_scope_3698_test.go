@@ -103,25 +103,3 @@ func TestAppNodesContentScopeSynopsis3698(t *testing.T) {
 	}
 	t.Fatal("app nodes synopsis missing")
 }
-
-func TestAppNodesContentScopeWithMinted3698(t *testing.T) {
-	for _, value := range []string{"true", "false"} {
-		t.Run(value, func(t *testing.T) {
-			srv, calls := captureGraphQL(t, map[string]string{"AppNodesPage": `{"data":{"appNodesPage":{"items":[],"total":0,"hasMore":false}}}`})
-			f, _ := testFactory(t)
-			root := NewRootCmd(f)
-			root.SetArgs([]string{"app", "nodes", appNodesRef1626, "--server", srv.URL, "--content-scope=comments", "--minted=" + value})
-			if err := root.Execute(); err != nil {
-				t.Fatal(err)
-			}
-			vars, ok := varsOf(t, calls, "AppNodesPage")
-			if !ok {
-				t.Fatal("no request")
-			}
-			filter, _ := vars["filter"].(map[string]any)
-			if filter["contentScope"] != "COMMENTS" || filter["minted"] != (value == "true") {
-				t.Fatalf("filter=%v", filter)
-			}
-		})
-	}
-}

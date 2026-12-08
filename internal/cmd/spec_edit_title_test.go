@@ -21,7 +21,7 @@ const (
 
 func titleMocks(write string) map[string][]string {
 	m := guardMocks(write)
-	m["NodeLiveRevisionsMinted"] = []string{titleStatusSuperseded}
+	m["NodeLiveRevisionsApproved"] = []string{titleStatusSuperseded}
 	return m
 }
 
@@ -115,7 +115,7 @@ func TestSpecEditOmittedTitlePreservesName(t *testing.T) {
 	if _, ok := sentTitleEditInput(t, captured["UpdateSpecNode"][0])["name"]; ok {
 		t.Fatal("name must be omitted (preserve) when --title is absent")
 	}
-	if len(captured["NodeLiveRevisionsMinted"]) != 0 {
+	if len(captured["NodeLiveRevisionsApproved"]) != 0 {
 		t.Fatal("no approval read for a non-title edit")
 	}
 }
@@ -150,7 +150,7 @@ func TestSpecEditTitleDryRunWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(captured["UpdateSpecNode"]) != 0 || len(captured["NodeLiveRevisionsMinted"]) != 0 {
+	if len(captured["UpdateSpecNode"]) != 0 || len(captured["NodeLiveRevisionsApproved"]) != 0 {
 		t.Fatalf("dry run must make no write and no status read: %v", captured)
 	}
 	var res struct {
@@ -278,7 +278,7 @@ func TestSpecEditTitleLostWriteIsNotSuccess(t *testing.T) {
 
 func TestSpecEditTitleStatusReadFailureDoesNotFailSavedWrite(t *testing.T) {
 	m := guardMocks(titleWriteOK)
-	m["NodeLiveRevisionsMinted"] = []string{`{"errors":[{"message":"boom"}]}`}
+	m["NodeLiveRevisionsApproved"] = []string{`{"errors":[{"message":"boom"}]}`}
 	out, _, err := runSpecEdit(t, m, "", "--title", "New title")
 	if err != nil {
 		t.Fatalf("a saved retitle must not fail on the status read: %v", err)

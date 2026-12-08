@@ -50,7 +50,7 @@ func TestSpecReplaceUnionsRoleOnlySpecsBeforeDryRunAndNoMatch(t *testing.T) {
 				}
 				var resp string
 				switch req.OperationName {
-				case "SpecCorpusState":
+				case "SpecMemory":
 					resp, _ = unstubbedDefault(req.OperationName)
 				case "FindNodes":
 					var vars findNodesVars
@@ -72,6 +72,8 @@ func TestSpecReplaceUnionsRoleOnlySpecsBeforeDryRunAndNoMatch(t *testing.T) {
 						t.Errorf("unexpected find filter: %+v", vars.Filter)
 						return
 					}
+				case "SearchReplaceInSpecNodes": // an older server on a corpus that is no longer a draft
+					resp = `{"errors":[{"message":"refused","extensions":{"code":"SEARCH_REPLACE_NOT_DRAFT"}}]}`
 				case "SearchReplaceInNodes":
 					searchCalls++
 					var vars struct {

@@ -594,7 +594,7 @@ hadron memory list [--shared-with-me | [--owned-by-me] [--include-agent-system] 
 # notes moved off the `hadron memory` surface line above (cli#3302), by verb: `get`: cli#1014: shows the stored last-sync outcome, Memory.lastSyncReport v1, v2 or v3 (cli#3506; v4+ unavailable); `--json` adds `lastSyncedAt`, `syncError` (URL credentials and well-known token formats masked), `syncReport` (the parsed object {version,outcome,recordedAt,entries[{kind,loc,fromLoc?,code}],code?} — the wire version is carried through; v2 adds the `attestation_refused` kind with AUTHORING_ATTESTATION_MISSING, AUTHORING_ATTESTATION_WRONG_TASK, AUTHORING_ATTESTATION_STALE, AUTHOR_TASK_BROKEN, closed per version so v1 refuses that kind; v3 adds the `oversize` kind with NODE_CONTENT_TOO_LARGE (text label `too large`) and the report-level code OWNER_LIMIT_REACHED, both refused in v1 and v2; every entry; unknown kind, code, code belonging to another kind or report-level code makes the whole report unavailable) and `syncReportStatus` recorded|none|unavailable; an unreadable report is `syncReport: null` + `unavailable`, never clean; text prints a `sync:` block only for a memory with a source or sync history, quoting server strings and capping at 50 entries; `--schema-file <path>]`: update only, cli#592: the opt-in marketplace catalogue flag, cor:acl:080:04, advertisement not access; omitted preserves it; `get` shows it as `marketplace: listed|not listed` and `--json` `listedOnMarketplace`, also on a `set` update's receipt; `sync push`: cli#2513: writes the memory's live nodes, data nodes included, to its repository's write branch: the remote changes; one PushMemoryToGit, never retried; no count or commit reported; `--json` {memory,operation:"push",pushed:true}; `sync set-token`: cli#2511: write-only source token read from a file or stdin, never argv; stores only, starts no pull or push; never in output, --json or errors; --json {memory,operation:"set-token",tokenSet,expiresAt}
 # memory share list (cli#3565, hadron-server#5840, cor:dmo:060:08): reads Memory.canSeeShares because Memory.shares answers [] to everyone but the memory's owner. Visible: unchanged (the share array, `[]` when shared with nobody, exit 0). Not visible: exit 8 (Forbidden) and NO share list: text mode writes nothing to stdout and the message `memory share list: only this memory's owner can see who it is shared with (exit 8)` to stderr; `--json` follows the CLI-wide error rule (#334): stderr empty and the standard envelope `{"error":{"code":8,"message":"…"}}` on stdout, never an array — so a script that read the old `[]` as "shared with nobody" now gets a non-zero exit instead. A server without the field fails through the usual GraphQL mapping and is never turned into `[]`. share create|set-role|rm do not read the field and keep the server's own refusals. Needs a server containing hadron-server#5840.
 # node list inheritance (cli#1708): server-provided canonical urn is retained; inherited rows add inheritedFrom:{agentId,agentUrn} in JSON. Mixed/inherited tables add URN / INHERITED FROM; projected blocks add metadata lines, own-only table layout stays unchanged. Source identity is never inferred from memoryId or composed under the requested child. Base addresses do not grant base read/write access; writing through a child still makes its own override. Both list documents and seq/projection modes preserve this metadata, without per-node lookup or changing scope/refusal rules.
-hadron node list [--has-unresolved-comments[=false]] [-m <memory>] [--prefix <loc>] [--children-of <loc>|""] [--locs <loc,loc>]... [--type <t>] [--types <t,t>]... [--object-type <t>] [--tag <t>]... [--where <json>] [--sort-property <json>] [--with-properties] [--with-data] [--sort-seq asc|desc] [--seq-gt N] [--created-by <user>] [--role <family>] [--updated-after <rfc3339>] [--updated-before <rfc3339>] [--include-deleted] [--all-types] [--memory-class <c>]... | get <urn>... [--raw] | get <loc>... -m <memory> [--raw] | get <urn>|<loc> -m <memory> --body-only | get --prefix <loc> -m <memory> | add [--allow-empty] [--type <t>] [--object-type <t>] [--data <json>|--data-file <path>] [--properties <json>|--properties-file <path>] [--edge <name>=<target>|<json>]... [--id <id>] | update <urn> [--expected-revision N] [--content <text|-> | --content-file <path|-> [--allow-empty]] [--force] [--dry-run] [--type <t>] [--object-type <t>|""] [--data <json>|--data-file <path>|--data-merge <json>|--data-merge-file <path>] [--properties <json>|--properties-file <path>] [--edge <name>=<target>|<json>... --replace-edges] | set-properties <urn>|<loc> -m <memory> (--patch <json>|--patch-file <path>) [--reason <text>] | move <urn> (--to-urn <urn> | --to-memory <memory>) | clone <urn> (--to-urn <urn> | --to-memory <memory>) | merge <urn> --into <urn> [--field <f>]... [--delete-source] --yes | rm <urn> [--hard [--cascade-cross-memory-edges]] [--recursive|-r] | export <urn> [-o <file>] [--format md|json|pdf] [--section abstract|content|data|edges|metadata|properties]... | import <file|-|--url <u>> [-m <memory>] [--with-edges] [--task <ref> [--task-args <json>] [--app <ref>] [--agent <ref>]] | approve <node-ref> [-m <memory>] [--revision N] [--as-worker] | verify <node-ref> [-m <memory>] | mint -m <memory> [--dry-run] [--yes] | sign <node-ref> [-m <memory>] [--revision N] [--signer <user-id>] | signatures <node-ref> [-m <memory>] [--check] | signing-request get <request-id> | signing-request list <node-ref> [-m <memory>] [--state open|completed|declined|expired|stale|withdrawn] [--limit <n>] [--after <cursor>] | signing-request withdraw <request-id> | revision list <node-ref> [-m <memory>] [--limit N] | revision get <revision-id> | revision restore <revision-id> [--truncate [--yes]] | revision label <revision-id> --label <text> | revision delete <revision-id> [--yes] | revision clear <node-ref> [-m <memory>] [--yes] | recovery list -m <memory> [--limit 1-200] [--offset N | --all] | recovery get <node-urn>|<node-id>|<loc> [-m <memory>] [--content] | recovery graph -m <memory> [--edge <id>]... [--limit 1-200] [--offset N | --all] | restore <node-urn>|<node-id>|<loc> [-m <memory>] | next <parent> [--after <current>] [-m <memory>] [--raw] | authoring-check <node-ref> [-m <memory>] [--role <role>] [--runnable[=false]] [--no-content-change] [--authored-with <task> --authored-revision <n>] | check-schema <node-ref> [-m <memory>] [--fail-on-violation] | open <node-ref> [-m <memory>] [--print] | edge-removals <node-ref> [-m <memory>] [--limit N]
+hadron node list [--has-unresolved-comments[=false]] [-m <memory>] [--prefix <loc>] [--children-of <loc>|""] [--locs <loc,loc>]... [--type <t>] [--types <t,t>]... [--object-type <t>] [--tag <t>]... [--where <json>] [--sort-property <json>] [--with-properties] [--with-data] [--sort-seq asc|desc] [--seq-gt N] [--created-by <user>] [--role <family>] [--updated-after <rfc3339>] [--updated-before <rfc3339>] [--include-deleted] [--all-types] [--memory-class <c>]... | get <urn>... [--raw] | get <loc>... -m <memory> [--raw] | get <urn>|<loc> -m <memory> --body-only | get --prefix <loc> -m <memory> | add [--allow-empty] [--type <t>] [--object-type <t>] [--data <json>|--data-file <path>] [--properties <json>|--properties-file <path>] [--edge <name>=<target>|<json>]... [--id <id>] | update <urn> [--expected-revision N] [--content <text|-> | --content-file <path|-> [--allow-empty]] [--force] [--dry-run] [--type <t>] [--object-type <t>|""] [--data <json>|--data-file <path>|--data-merge <json>|--data-merge-file <path>] [--properties <json>|--properties-file <path>] [--edge <name>=<target>|<json>... --replace-edges] | set-properties <urn>|<loc> -m <memory> (--patch <json>|--patch-file <path>) [--reason <text>] | move <urn> (--to-urn <urn> | --to-memory <memory>) | clone <urn> (--to-urn <urn> | --to-memory <memory>) | merge <urn> --into <urn> [--field <f>]... [--delete-source] --yes | rm <urn> [--hard [--cascade-cross-memory-edges]] [--recursive|-r] | export <urn> [-o <file>] [--format md|json|pdf] [--section abstract|content|data|edges|metadata|properties]... | import <file|-|--url <u>> [-m <memory>] [--with-edges] [--task <ref> [--task-args <json>] [--app <ref>] [--agent <ref>]] | approve <node-ref> [-m <memory>] [--revision N] [--as-worker] | verify <node-ref> [-m <memory>] | sign <node-ref> [-m <memory>] [--revision N] [--signer <user-id>] | signatures <node-ref> [-m <memory>] [--check] | signing-request get <request-id> | signing-request list <node-ref> [-m <memory>] [--state open|completed|declined|expired|stale|withdrawn] [--limit <n>] [--after <cursor>] | signing-request withdraw <request-id> | revision list <node-ref> [-m <memory>] [--limit N] | revision get <revision-id> | revision restore <revision-id> [--truncate [--yes]] | revision label <revision-id> --label <text> | revision delete <revision-id> [--yes] | revision clear <node-ref> [-m <memory>] [--yes] | recovery list -m <memory> [--limit 1-200] [--offset N | --all] | recovery get <node-urn>|<node-id>|<loc> [-m <memory>] [--content] | recovery graph -m <memory> [--edge <id>]... [--limit 1-200] [--offset N | --all] | restore <node-urn>|<node-id>|<loc> [-m <memory>] | next <parent> [--after <current>] [-m <memory>] [--raw] | authoring-check <node-ref> [-m <memory>] [--role <role>] [--runnable[=false]] [--no-content-change] [--authored-with <task> --authored-revision <n>] | check-schema <node-ref> [-m <memory>] [--fail-on-violation] | open <node-ref> [-m <memory>] [--print] | edge-removals <node-ref> [-m <memory>] [--limit N]
 # node add|update --role: cli#3586, hadron-server#5489 (server 0.87.0): a task-family role (task, task.*) on a node that is not runnable is refused with TASK_ROLE_NOT_RUNNABLE, exit 2 (usage), the server's fixed one-line message printed unchanged (it names neither node type nor role); fix it with --runnable or another --role. An older server never sends the code.
 hadron object create -m <memory> --type <t> --fields <json>|--fields-file <path> [--key <k>] [--name <n>] | get <ref> | update <ref> --fields <json>|--fields-file <path> [--reason <r>] | delete <ref> [--hard] --yes | find -m <memory> --type <t> [--match <json>] [--where <json>] [--sort <json>] [--limit N] [--offset N]
 hadron asset list -m <memory> | --all [-m <memory>]... [--org <org>] [--scan-status PENDING|CLEAN|BLOCKED] [--mine] [--mime <type>] [--include-deleted] [--limit N] [--offset N] | get <asset-ref> [-o <path>|-] [--force] | url <asset-ref> [-m <memory>] | upload <file> -m <memory> [--mime <t>] [--name <n>] [--description <d>] [--agent-request <id>] | rm <asset-ref> [--yes] | restore <asset-ref> | public-link <asset-ref> (--on | --off) [--yes] | link <asset-ref> --node <new-node-urn> [--name <n>] [--description <d>]
@@ -635,7 +635,7 @@ hadron app member roles [--app <ref>] | agent compile <app> <agent> [--as-worker
     rotate keeps `create`'s secret-file contract (--out 0600 opened first, raw key never in stdout/--json unless --print-key, never retried: a lost answer (exit 7/1) says every key may be revoked and to run `app key list <app-ref>`), --json {appId,appUrn,out,allOtherKeysRevoked};
     rotate stays person-only (exit 8); revoke also accepts --instruction, see Instructed credential acts (cli#1595)
 
-hadron app nodes <app-ref> [--content-scope <content|comments|all>] [--prefix <loc>] [--type <type>] [--types <type,...>] [--object-type <collection>] [--tag <tag>] [--runnable[=false]] [--minted[=false]] [--created-by <user-id>] [--role <family>] [--updated-after <RFC3339>] [--updated-before <RFC3339>] [--approval-state <state>] [--include-deleted] [--limit N] [--offset N]   # cli#1626: appNodesPage over the App's readable node scope; required App ID/URN (or root:slug), one page ordered loc then id across memories; default20, cap200,0/negative count-only,negative offset0; table loc/name/type/memory ID and stderr total/more/next-page edit; JSON {items:[{id,memoryId,loc,name,nodeType}],total,hasMore}, [] not null. Memory filters, children-of and where are local usage2/no request: use app memories then node list -m for those. --approval-state accepts APPROVED, NOT_APPLICABLE, NOT_APPROVED, SUPERSEDED case-insensitively; server excludes comments with it. No content/properties/data fan-out, no writes; server not-found/permission refusal unchanged (4/8 by code).
+hadron app nodes <app-ref> [--content-scope <content|comments|all>] [--prefix <loc>] [--type <type>] [--types <type,...>] [--object-type <collection>] [--tag <tag>] [--runnable[=false]] [--created-by <user-id>] [--role <family>] [--updated-after <RFC3339>] [--updated-before <RFC3339>] [--approval-state <state>] [--include-deleted] [--limit N] [--offset N]   # cli#1626: appNodesPage over the App's readable node scope; required App ID/URN (or root:slug), one page ordered loc then id across memories; default20, cap200,0/negative count-only,negative offset0; table loc/name/type/memory ID and stderr total/more/next-page edit; JSON {items:[{id,memoryId,loc,name,nodeType}],total,hasMore}, [] not null. Memory filters, children-of and where are local usage2/no request: use app memories then node list -m for those. --approval-state accepts APPROVED, NOT_APPLICABLE, NOT_APPROVED, SUPERSEDED case-insensitively; server excludes comments with it. No content/properties/data fan-out, no writes; server not-found/permission refusal unchanged (4/8 by code).
 hadron app list --agent <agent-id-or-URN> [--org <org> | --owned-by-me]   # cli#1626: filter.agentId matches the installed-Agent join, not a primary-agent label; no Agent pre-resolution; an unreadable/missing Agent gives []; filters AND, no active-org inference; follows pages <=20 to the complete selected list, existing bare-array --json unchanged; empty --agent is usage2/no request.
 hadron app memories [<app-ref>] [--limit N] [--offset N] (uses --app)   # cli#1209 over server#2190 appMemoryScope (cor:dmo:050:17): the memories App-wide reads (appNodes) cover for you, one row per memory with every source kind (AGENT_SYSTEM|AGENT_LINK|INHERITED_BASE|TEAM_SPACE|APP_MEMORY; APP_MEMORY is the App's own tenant memory) and the agent name only when you may read that Agent; one page ordered by memory URN, --limit 1..200 (default 20), next-page hint on stderr; WRITE (ADVISORY) yes|no|inherited, "inherited" = viewerCanWrite true but in scope only as an inherited base, so not a write target; --json {items[{memoryId,memoryUrn,name,class,sources[{kind,agentId,agentName}],viewerCanWrite,writeTarget}],total}; refusals are appNodes' (exit 8/4 by code)
 hadron app attachable-memories [<app-ref>] [--query TEXT] [--limit N] [--offset N] [--all] (uses --app)   # cli#3335 over Query.attachableMemories (cor:api:120:02, cor:dmo:060:22): the memories you could attach to the App ("memory attach"), lists only and creates no attachment. ATTACHABLE is not readable: an attachment gives the App no read (an App reads another memory only through a signed memory.read grant). A memory already linked to the App (even inactive) is never offered. One page ordered by name then id, --limit 0..200 (default 20; 0 = total only, sent as 0), --query = case-insensitive contains on name/URN, --all walks offsets to the end (not with --limit/--offset; it reads page after page, so no drop and no duplicate only while the list is stable: an attachment made meanwhile can shift rows); next-page hint on stderr; --json {items[{id,urn,name,class}],total}, [] not null. It lists for the same callers memory attach admits: a member of the App, or the owner of a user-owned App with no membership row (hadron-server#5584). An older server refuses that owner with FORBIDDEN (exit 8). An unknown or deleted App, or one you neither belong to nor own, is refused alike by the server (FORBIDDEN, exit 8, cor:api:140:03; server text shown); an uninstalled App answers APP_UNINSTALLED. The next-page hint says to repeat the command (App, --query) with the new --offset/--limit.
@@ -957,8 +957,8 @@ Conventions:
   replace result tables apply this rendering to server-derived string cells
   (#1103), including formatted and joined cells. This is not a guarantee for
   every text mode: static counts and labels, local citation-scan fields, JSON,
-  document/block output, and non-table diagnostics (including renumber moves
-  and mint stale-abstract/open-question lines) keep their existing behavior.
+  document/block output, and non-table diagnostics (including renumber moves)
+  keep their existing behavior.
   The remaining command groups' table cells are tracked in #1093.
 
 A memory ID on `-m` (cli#3000): the CLI reads that memory first through the memory
@@ -1611,18 +1611,16 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
     approval still covers the title, abstract and content, so a metadata-only
     revision (tags, properties, role, description, alias, loc, edges) keeps it
     and `approval.revision` — where it was recorded — can be older than the
-    node's `revision`. SUPERSEDED means that text changed after approval;
-    `mintStatus` reports
-    whether that node is minted and, when known, the minted revision, hash,
-    time and principal. A null status means the server predates that feature.
+    node's `revision`. SUPERSEDED means that text changed after approval.
+    A null status means the server predates that feature.
     `node approve <ref> [--revision N]` stamps the current revision, with the
     optional expected revision refusing a changed node (REVISION_MISMATCH,
-    exit 5). `memory approve-all -m <memory> --yes` stamps eligible unminted
-    nodes in bulk. `node verify <ref>` returns INTACT, NOT_APPROVED,
-    SUPERSEDED or TAMPERED (content changed outside the write path, never
-    reported as merely superseded); non-INTACT exits 5. `spec get` and `spec list`
-    expose the same statuses, `spec describe` counts them, and `spec list`
-    accepts `--approved|--unapproved` or `--minted|--unminted` filters.
+    exit 5). `memory approve-all -m <memory> --yes` stamps eligible nodes in
+    bulk. `node verify <ref>` returns INTACT, NOT_APPROVED, SUPERSEDED or
+    TAMPERED (content changed outside the write path, never reported as merely
+    superseded); non-INTACT exits 5. `spec get` and `spec list` expose the same
+    statuses, `spec describe` counts them, and `spec list` accepts
+    `--approved|--unapproved` filters.
   - **Passkey signatures** (hadron-server#1632; cli#818). The CLI asks for a
     signature and reads the outcome; it never signs and never takes an
     assertion or key material. `node sign <ref> [--revision N] [--signer
@@ -2457,7 +2455,7 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   legacy-tag stream or fallback on a server without that filter. A supplied blank
   role is a usage error (exit 2), before any request. With no --role, the existing
   paged legacy-spec-tag / spec-role union is unchanged. --role retains memory,
-  citation-prefix, approval/mint filters and the display page; --json shape is
+  citation-prefix, approval filters and the display page; --json shape is
   unchanged (cli#684 Slice A). `spec list`/`spec find` run unscoped when no
   memory is given (`-m`, `HADRON_SPEC_MEMORY`, `spec use`, then the active
   memory), and since citations and names collide across corpora, results
@@ -2473,13 +2471,14 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   `--word-boundary=false` for substring, `--regex` for a pattern with `$1`
   backrefs), gated like other bulk writes (`--dry-run` previews per-citation
   counts, `--yes` non-interactively, `--max-specs N` caps blast radius) and
-  **re-lints the changed specs** afterward. In a DRAFT corpus it uses the
-  spec-only server door to rewrite governed specs and binds apply to the exact
-  preview `plan`; a stale plan exits 5 and writes nothing. Draft JSON also
-  reports `specsSkipped` and node-addressed `skips`. In a MINTED corpus the
-  generic bulk door skips governed specs (cor:acl:130:02), so the report
-  carries `specsInScope` / `specsGoverned` / `specsScanned` and a zero never
-  reads as "not found" (#659) — change those with `spec grep` + `spec edit`;
+  **re-lints the changed specs** afterward. It uses the spec-only server door
+  to rewrite governed specs and binds apply to the exact preview `plan`; a
+  stale plan exits 5 and writes nothing, and JSON also reports `specsSkipped`
+  and node-addressed `skips`. Where an older server does not offer that door
+  for the selection, the generic bulk door is used and skips governed specs
+  (cor:acl:130:02), so the report carries `specsInScope` / `specsGoverned` /
+  `specsScanned` and a zero never reads as "not found" (#659) — change those
+  with `spec grep` + `spec edit`;
   `spec supersede` prints its "update the register" reminder on stderr only when the
   corpus HAS a register node (a failed lookup after the write prints a note and never
   fails or retries the supersede); `spec register` labels a module's `:000` and a
@@ -2503,11 +2502,9 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   the approval state SUPERSEDED, whose value is never relabelled: it is the
   approval state of the current text (text changed since the last approval), so
   it also reads on a rescinded spec and on a revision awaiting approval, and
-  `spec get` says so beside it. A real `spec mint` does not print the dry-run
-  hint ("run without --dry-run to mint"); the dry run keeps it. `spec renumber`
-  refusing a minted spec (NODE_MINTED, exit 5) adds the CLI's own recovery:
-  `hadron node move` keeps the old address resolving, `hadron spec supersede`
-  replaces what a rule means. `spec lint` is
+  `spec get` says so beside it. A `spec renumber` an older server refuses
+  (NODE_MINTED) is exit 5; `hadron node move` keeps the old address resolving,
+  and `hadron spec supersede` replaces what a rule means. `spec lint` is
   STRUCTURAL: since #708 its generic checks enforce no old content rubric (no missing
   abstract, "what invalidates", `data.version`, scaffold-body or
   placeholder-contract finding), because the sections a spec needs depend on
@@ -2673,23 +2670,18 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   decision rather than a convention each call site keeps. Re-running is not a
   repair: edit with `spec edit`, or supersede. The refusal is a
   NodeLocConflictError, exit 5.
-  **Draft corpora and per-node minting (hadron-server#1447/#1591).** Draft
-  rights are PER NODE since hadron-server#1591: every new node starts unminted,
-  with draft rights, in any memory, until its first mint; `corpusState` is
-  derived (DRAFT while no live node is minted). `memory set --draft-corpus` is
+  **Corpus operations (hadron-server#1447).** `memory set --draft-corpus` is
   a hidden no-op, accepted for compatibility (cli#3292): the server ignores it
   and so does the CLI. A create sends no `draftCorpus` argument and reads no
   corpus state back, and an update or an App-scoped create is not refused for
   it (it was exit 2 before).
-  `spec describe` reports `corpusState` (`DRAFT` | `MINTED`, plus `mintedAt`
-  for a former draft; a present `null` when the server predates draft
-  corpora and cannot say). It also lists reserved placeholder citations and
-  `placeholderCount` separately from the total `specs`; if the older server
+  `spec describe` lists reserved placeholder citations and
+  `placeholderCount` separately from the total `specs`; if an older server
   lacks the placeholder marker, those fields are omitted. In any memory:
   `spec reserve <citation> [--name]` creates a server-marked placeholder spec
   (`{memory,id,loc,name,role,placeholder}`) — write it with `spec edit`;
-  `spec renumber <from> <to> [--dry-run]` moves an unminted spec and its
-  subtree (a minted node in it refuses `NODE_MINTED`, exit 5) and
+  `spec renumber <from> <to> [--dry-run]` moves a spec and its
+  subtree and
   rewrites every node URN in the corpus naming them
   (`{memory,from,to,dryRun,moved[],rewrites[],textCitations[],failed}`) —
   a citation written only as TEXT (a link label, a name) is reported in
@@ -2698,12 +2690,12 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   spec (`references[]` of `{kind: URN|EDGE, field, sourceLoc, sourceNodeId,
   targetLoc, text}`, exact citation only); `spec unresolved` lists references
   that reach no written spec (`reason: MISSING|PLACEHOLDER`), exit 0 either
-  way. Backlinks/unresolved and draft-lint reference enrichment drain 20-row
+  way. Backlinks/unresolved and lint reference enrichment drain 20-row
   pages by served count/hasMore before rendering or deciding; provider order
   and duplicate rows survive. A failed/malformed/later-refused page fails with
   no partial output or all-clear. There is no full-list fallback (cli#1766): a
   server without the page fields is schema skew, exit 2 with no output, and
-  draft lint fails the same way rather than skip the reference check. Paging
+  lint fails the same way rather than skip the reference check. Paging
   bounds responses, not whole-corpus scan work; totals defend against some
   changes, not same-count edits or a snapshot.
   `spec document <citation> [-m] [-o <file>]` prints a feature's specs as
@@ -2712,37 +2704,22 @@ memory URN or the short `<org>:<slug>` form with `-m`, not an ID.
   terminal); `-o <file>` writes exactly those bytes atomically after the fetch
   and prints one `✓ wrote <citation> to <file> (<n> bytes)` line to stderr;
   `--json` is `{loc,memoryId,renderedAt,markdown,entries[{loc,urn,name,
-  revision,content,isPlaceholder,approvalStatus{state,approval},mintStatus}]}`
+  revision,content,isPlaceholder,approvalStatus{state,approval}}]}`
   with entries in the server's document order; `--json` with `-o <file>` is
   exit 2 before any request. A missing or unreadable memory is one answer
   (exit 4), no live spec at the citation is exit 4, an encrypted memory exit
   5, a feature over the server's cap exit 2 (never a partial document), and a
   server without the query exit 7 with no fallback to `spec get --prefix`.
-  `spec mint [--dry-run] [--yes]` mints every approved, unminted node of the memory, not only specs (cor:dmo:120:06). It always checks first and prints the report
-  (`{memory,dryRun,minted,mintedCount,mintLocs[],blocked,blockers[],staleAbstracts[],staleAbstractsBlock,openQuestions[{decider,questions[{loc,question}]}]}`,
-  `decider` "" = unassigned). Blockers include placeholders, unresolved
-  references, structural lint errors, NOT_APPROVED current revisions,
-  TAMPERED approvals, and CITES_UNMINTED cross-memory citations. Stale abstracts block only when
-  `staleAbstractsBlock` is true; open questions never block. Blocked → exit 5
-  and the real mint is never sent; `--dry-run` stops after the report (exit 5
-  if blocked); otherwise it asks on a TTY, and non-interactively REQUIRES
-  `--yes` (exit 2); an explicitly blank `-m` is refused (exit 2) rather than
-  falling back to the ambient memory. With `--json` on a terminal the report
-  goes to stderr before the prompt and stdout carries only the final
-  document. `node mint -m <memory>` uses the same per-node server gate and
-  report. Minting records state but currently enforces no citation permanence.
-  A minted node cannot be renumbered (NODE_MINTED, exit 5); draft-only
-  reserve and reference operations can refuse SPEC_CORPUS_NOT_DRAFT. An encrypted corpus refuses the
-  scanning ones (SPEC_CORPUS_ENCRYPTED_UNSUPPORTED, exit 5). In a draft the
-  READ commands know it too: `spec list` / `spec get` mark a reserved spec
+  Reserve and reference operations on an older server can refuse
+  SPEC_CORPUS_NOT_DRAFT (exit 5). An encrypted corpus refuses the scanning
+  ones (SPEC_CORPUS_ENCRYPTED_UNSUPPORTED, exit 5). The READ commands mark
+  placeholders: `spec list` / `spec get` mark a reserved spec
   `"placeholder": true` (omitted otherwise; `[placeholder]` in the table), a
   placeholder's lint is the single `placeholder` warning, and `spec lint`
   reports each `placeholder` and each in-scope `unresolved-reference` as a
-  WARNING at the citing spec (`--strict` escalates them; `spec mint` is the
-  gate) — a minted corpus or an older server costs one state read and is
-  otherwise untouched; a mint racing a new blocker
-  (SPEC_CORPUS_MINT_BLOCKED) or a write in flight (SPEC_CORPUS_BUSY,
-  retryable) is exit 5 too.
+  WARNING at the citing spec (`--strict` escalates them). An older server that
+  refuses the reference report with SPEC_CORPUS_NOT_DRAFT is linted without
+  it. A write in flight (SPEC_CORPUS_BUSY, retryable) is exit 5 too.
 - `ai-config list --owner-type <type> --owner-id <ref>` reaches the uniform
   masked owner list, including disabled configs; `--all-owners` asks for the
   server's platform ADMIN/OWNER cross-owner view. These are explicit modes:
@@ -3881,7 +3858,7 @@ withheld or deleted. The URN is read from `Worker.agent.urn`, never composed.
   and unchanged worker/session/App binding. An ambient App context, if present,
   must resolve to that App. Destination-memory access remains server-authorized;
   writing another authorized memory does not imply another author. Queries,
-  approval/mint maintenance and raw `api` calls keep their existing contexts.
+  approval maintenance and raw `api` calls keep their existing contexts.
   Rebinds or missing provenance leave subsequent writes headerless. The server
   validates principal ownership and ignores ended/expired session headers.
   No write is replayed for attribution. Worker/agent stamping requires server
@@ -7689,9 +7666,7 @@ under concurrent changes. Subscription-list commands remain unimplemented
 
 App read flag edges (cli#1642): nonblank `app list --agent` values are forwarded verbatim, not trimmed; supply refs without surrounding whitespace. Empty/whitespace-only Agent refs refuse locally (exit2, zero requests). `app nodes --prefix=`, `--type=`, `--object-type=` forward empty strings (no narrowing on their own); `--type` still conflicts with `--types`. Repeated `--tag` requires all supplied tags; `--tag=` forwards a literal empty tag, not omission. Values remain untrimmed. Empty identity/date selectors (`--created-by`, `--role`, `--updated-after`, `--updated-before`) refuse locally. Absent filters and explicit false booleans keep their existing wire semantics. Agent-filtered App listing drains all pages, requesting at most20 per call under cor:api:120:04, not an Agent-specific server cap.
 
-App content scope (cli#3698): `app nodes --content-scope content|comments|all` sends CONTENT, COMMENTS or ALL; omitted sends no scope and the server defaults to content. Invalid values fail locally (exit 2, no request). With approval-state or minted filters, the server excludes comments regardless of scope.
-
-App node mint filter (cli#3699): `app nodes --minted` sends true; `--minted=false` sends false; omission sends no minted key. The server filters before paging, excludes comments for either value, and counts nodes in encrypted memories as unminted. Other filters combine; JSON is unchanged.
+App content scope (cli#3698): `app nodes --content-scope content|comments|all` sends CONTENT, COMMENTS or ALL; omitted sends no scope and the server defaults to content. Invalid values fail locally (exit 2, no request). With the approval-state filter, the server excludes comments regardless of scope.
 
 App node type unions: `app nodes --types` matches `node list --types`: repeatable/comma-separated CSV, parsed case/spaces/order/duplicates preserved, unset omitted, explicit empty sends []. The server judges empty/comment/--type conflicts/over-20 lists (BAD_USER_INPUT, exit 2); no local type policy. Other App node filter gaps are tracked in cli#1697.
 

@@ -47,18 +47,12 @@ Some corpora use a legacy numbering, <module>:<feature>:<rule>:<flow>
 number ledger. "spec new"'s allocation flags, "spec register" and "spec
 extract" work in that numbering; nothing else requires it.
 
-Mint state is recorded per node. Minted nodes cannot be renumbered by the
-spec door; other citation permanence enforcement is currently off.
-
-Draft rights are per node: every new node starts unminted, in any memory,
-until its first mint. "spec reserve" holds a citation
-as a placeholder, "spec renumber" moves an unminted spec and
-rewrites references to it, and "spec backlinks" and "spec unresolved" read
-the references. "spec mint" stamps approved, unminted nodes. Approve one first
-with "hadron node approve <node-urn> --revision <n>", which approves only the
-revision you reviewed; "hadron memory approve-all" approves every unapproved
-node's current content at once, with no revision check. "spec describe" shows
-the derived corpus state and counts per-node approval and mint status.
+"spec reserve" holds a citation as a placeholder, "spec renumber" moves a spec
+and rewrites references to it, and "spec backlinks" and "spec unresolved" read
+the references. Approve a spec with "hadron node approve <node-urn> --revision
+<n>", which approves only the revision you reviewed; "hadron memory
+approve-all" approves every unapproved node's current content at once, with no
+revision check. "spec describe" counts approval states.
 
 Every subcommand takes -m/--memory.`,
 	}
@@ -83,12 +77,11 @@ Every subcommand takes -m/--memory.`,
 	cmd.AddCommand(newCmdRescind(f))
 	cmd.AddCommand(newCmdImport(f))
 	cmd.AddCommand(newCmdUse(f))
-	// hadron-server#1447 — draft corpora and minting (cli#777).
+	// hadron-server#1447 — the corpus operations (cli#777).
 	cmd.AddCommand(newCmdReserve(f))
 	cmd.AddCommand(newCmdRenumber(f))
 	cmd.AddCommand(newCmdBacklinks(f))
 	cmd.AddCommand(newCmdUnresolved(f))
-	cmd.AddCommand(newCmdMint(f))
 	return cmd
 }
 
@@ -112,14 +105,12 @@ type specDTO struct {
 	NodeType  string   `json:"nodeType"`
 	Tags      []string `json:"tags"`
 	UpdatedAt string   `json:"updatedAt"`
-	// Placeholder marks a reserved, unwritten spec in a DRAFT corpus
-	// (hadron-server#1450). omitempty: only a draft holds placeholders, so
-	// every other listing's shape is untouched.
+	// Placeholder marks a reserved, unwritten spec
+	// (hadron-server#1450). omitempty: a written spec's shape is untouched.
 	Placeholder bool `json:"placeholder,omitempty"`
 	// `spec find` shares this DTO but does not fetch statuses. Omit unset
 	// fields so adding status to `spec list` does not change find's JSON shape.
 	ApprovalStatus *specApprovalDTO `json:"approvalStatus,omitempty"`
-	MintStatus     *specMintDTO     `json:"mintStatus,omitempty"`
 }
 
 // tagsOrEmpty normalizes a node's tags for a DTO: a nil slice marshals to
@@ -162,7 +153,6 @@ type specDetailDTO struct {
 	// `placeholder` finding — an unwritten spec is not a malformed one.
 	Placeholder    bool             `json:"placeholder,omitempty"`
 	ApprovalStatus *specApprovalDTO `json:"approvalStatus"`
-	MintStatus     *specMintDTO     `json:"mintStatus"`
 }
 
 // specBodyDTO is the --json shape for `spec get --body-only`: just the
@@ -1218,20 +1208,6 @@ func scanAllSpecNodesWithApproval(ctx context.Context, client graphql.Client, me
 	return nodes, nil
 }
 
-func scanAllSpecNodesWithMint(ctx context.Context, client graphql.Client, memory, prefix *string, minted bool) ([]*api.ListNode, error) {
-	nodes, err := collectSpecNodes(memory, prefix, func(filter *gen.NodeFilter) ([]*api.ListNode, error) {
-		if filter == nil {
-			filter = &gen.NodeFilter{}
-		}
-		filter.Minted = &minted
-		return scanAllNodesFiltered(ctx, client, filter)
-	})
-	if err != nil {
-		return nil, api.MapError(err)
-	}
-	return nodes, nil
-}
-
 func collectSpecNodes(memory, prefix *string, fetch func(*gen.NodeFilter) ([]*api.ListNode, error)) ([]*api.ListNode, error) {
 	tagged, err := fetch(newNodeFilter(memory, prefix, []string{"spec"}))
 	if err != nil {
@@ -1408,9 +1384,6 @@ type specNode struct {
 	UpdatedAt string
 	MemoryID  string // the node's own memory, which local targets share
 	OutEdges  []specEdge
-	// InDraft says the node's corpus is a DRAFT (hadron-server#1447), where a
-	// citation is not yet permanent — only lint's advice reads it.
-	InDraft bool
 }
 
 func nodeFromGQL(n *gen.GetNodeNode) specNode {
