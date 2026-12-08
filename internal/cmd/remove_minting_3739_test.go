@@ -109,7 +109,6 @@ func TestSpecListShowsNoMint3739(t *testing.T) {
 func TestSpecReplaceOlderServerRefusalUsesGenericDoor3739(t *testing.T) {
 	for _, refusal := range []string{
 		`{"errors":[{"message":"refused","extensions":{"code":"SEARCH_REPLACE_NOT_DRAFT"}}]}`,
-		`{"errors":[{"message":"refused","extensions":{"code":"SEARCH_REPLACE_MIXED_CORPUS"}}]}`,
 		`{"errors":[{"message":"Cannot query field \"searchReplaceInSpecNodes\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`,
 	} {
 		gql, captured := captureGraphQL(t, map[string]string{
@@ -133,21 +132,30 @@ func TestSpecReplaceOlderServerRefusalUsesGenericDoor3739(t *testing.T) {
 }
 
 // Any other refusal of the governed door is the answer, never a reason to try
-// the other door.
+// the other door. MIXED_CORPUS is one: it means the selection is not (or is no
+// longer) wholly in the memory, and the generic door has no memory scope.
 func TestSpecReplaceOtherRefusalDoesNotChangeDoor3739(t *testing.T) {
-	gql, captured := captureGraphQL(t, map[string]string{
-		"FindNodes":                `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
-		"SearchReplaceInSpecNodes": `{"errors":[{"message":"refused","extensions":{"code":"SPEC_CORPUS_BUSY"}}]}`,
-		"SearchReplaceInNodes":     noMatchReplaceResp(0),
-	})
-	f, _ := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--dry-run", "--server", gql.URL})
-	if got := exitCodeFor(root.Execute()); got != exitcode.Conflict {
-		t.Errorf("exit = %d, want %d", got, exitcode.Conflict)
-	}
-	if _, sent := captured["SearchReplaceInNodes"]; sent {
-		t.Error("a busy refusal must not fall back to the generic door")
+	for code, want := range map[string]int{
+		"SPEC_CORPUS_BUSY":            exitcode.Conflict,
+		"SEARCH_REPLACE_MIXED_CORPUS": 0, // any failure
+	} {
+		for _, mode := range []string{"--dry-run", "--yes"} {
+			gql, captured := captureGraphQL(t, map[string]string{
+				"FindNodes":                `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
+				"SearchReplaceInSpecNodes": `{"errors":[{"message":"refused","extensions":{"code":"` + code + `"}}]}`,
+				"SearchReplaceInNodes":     noMatchReplaceResp(0),
+			})
+			f, _ := testFactory(t)
+			root := NewRootCmd(f)
+			root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, mode, "--server", gql.URL})
+			got := exitCodeFor(root.Execute())
+			if got == exitcode.OK || (want != 0 && got != want) {
+				t.Errorf("%s %s: exit = %d", code, mode, got)
+			}
+			if _, sent := captured["SearchReplaceInNodes"]; sent {
+				t.Errorf("%s %s: must not fall back to the generic door", code, mode)
+			}
+		}
 	}
 }
 
@@ -179,7 +187,8 @@ func TestSpecLintOlderServerMintedCorpusStillLints3739(t *testing.T) {
 // documents inside the generated code are checked separately.
 var (
 	mintSurface3739 = regexp.MustCompile(`mintStatus|MintStatus|corpusState|CorpusState|corpusMintedAt|CorpusMintedAt|` +
-		`[mM]intMemoryNodes|[mM]intSpecCorpus|SpecCorpusMint|SpecMint|NodeMint|spec mint\b|node mint\b|[uU]nminted`)
+		`[mM]intMemoryNodes|[mM]intSpecCorpus|SpecCorpusMint|SpecMint|NodeMint|spec mint\b|node mint\b|[uU]nminted|` +
+		`\| mint -m|approval/mint|, mint$|\bmint (record|stale|filter|state|status|mark|report|check|maintenance)`)
 	mintWord3739 = regexp.MustCompile(`(?i)\bminted\b`)
 
 	// Files where "minted" is about a token, key, ticket, run, grant or id.

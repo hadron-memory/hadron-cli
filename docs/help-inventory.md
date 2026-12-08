@@ -744,7 +744,7 @@ section between the markers.
 | `spec check-tools` |  |  | y | #1055 | 47114400e0bc |  | unread |  |
 | `spec citations` | check-citations |  | y | #1055 | c70c0c2f8857 | Cloe | pass | hrn:node:hadronmemory.com:hadron-dev-team-cloe:sprints:sprint-2:reviews:hadron-cli-1055:cloe-pass2 |
 | `spec describe` | desc |  | y | #1055 | 7d983fc3bb5e |  | unread |  |
-| `spec document` |  |  | y | #1055 | 942a2484ef17 |  | unread |  |
+| `spec document` |  |  | y | #1055 | 7a960c48592e |  | unread |  |
 | `spec edit` |  |  | y | #1055 | 569970b0cc97 |  | unread |  |
 | `spec extract` |  |  | y | #1055 | e39082d68d8e |  | unread |  |
 | `spec find` |  |  | y | #1055 | 394a26503004 | Cloe | pass | hrn:node:hadronmemory.com:hadron-dev-team-cloe:sprints:sprint-2:reviews:hadron-cli-1055:cloe-pass3 |

@@ -58,8 +58,8 @@ terminal when the text lacks one, never into a pipe or file.
 receipt line to stderr. The document is fetched first, so a refusal or a network
 failure never creates, truncates or replaces the file; the write is atomic and
 refuses a symlink. -o - means stdout. --json prints the Markdown plus every entry
-in document order (citation, URN, name, revision, body, approval record, mint
-record, placeholder flag); --json with -o <file> is a usage error, because the
+in document order (citation, URN, name, revision, body, approval record,
+placeholder flag); --json with -o <file> is a usage error, because the
 file's format would be a guess.
 
 The bytes depend on the caller's access (a spec you cannot read is not included)

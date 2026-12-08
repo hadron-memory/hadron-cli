@@ -400,7 +400,7 @@ func specReplaceDTO(r *gen.SearchReplaceInNodesSearchReplaceInNodesSearchReplace
 // hadron-server#6252 refusing a corpus that is no longer a draft.
 func olderServerRefusesSpecDoor(err error) bool {
 	return api.IsGraphQLValidationFor(err, "searchReplaceInSpecNodes") ||
-		api.HasErrorCode(err, "SEARCH_REPLACE_NOT_DRAFT") || api.HasErrorCode(err, "SEARCH_REPLACE_MIXED_CORPUS")
+		api.HasErrorCode(err, "SEARCH_REPLACE_NOT_DRAFT")
 }
 
 func specDoorReplaceDTO(r *gen.SearchReplaceInSpecNodesSearchReplaceInSpecNodesSearchReplaceResult) specReplaceResultDTO {
