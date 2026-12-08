@@ -21,7 +21,8 @@ ship between the two.
   preview, the generic door is used. A refused apply is never retried on the
   other door. `SEARCH_REPLACE_MIXED_CORPUS` is not such a refusal: it means the
   selection is not wholly in the memory, and the generic door has no memory
-  scope.
+  scope. A compatibility refusal counts only when every error in the answer is
+  one; the same holds for the lint refusal below.
 - `spec lint` always asks for unresolved references. A refusal with
   `SPEC_CORPUS_NOT_DRAFT` means no such findings, as before.
 - `spec lint` and `spec describe` scan for placeholders on every corpus now that

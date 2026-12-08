@@ -397,10 +397,11 @@ func specReplaceDTO(r *gen.SearchReplaceInNodesSearchReplaceInNodesSearchReplace
 
 // olderServerRefusesSpecDoor reports a server that cannot run the governed spec
 // door on this selection: one without the mutation, or one older than
-// hadron-server#6252 refusing a corpus that is no longer a draft.
+// hadron-server#6252 refusing a corpus past draft. It must be the whole answer:
+// any other error beside it is reported, not stepped around.
 func olderServerRefusesSpecDoor(err error) bool {
-	return api.IsGraphQLValidationFor(err, "searchReplaceInSpecNodes") ||
-		api.HasErrorCode(err, "SEARCH_REPLACE_NOT_DRAFT")
+	return api.IsGraphQLValidationOnlyFor(err, "searchReplaceInSpecNodes", "SpecSearchReplaceInput") ||
+		api.OnlyErrorCodes(err, "SEARCH_REPLACE_NOT_DRAFT")
 }
 
 func specDoorReplaceDTO(r *gen.SearchReplaceInSpecNodesSearchReplaceInSpecNodesSearchReplaceResult) specReplaceResultDTO {

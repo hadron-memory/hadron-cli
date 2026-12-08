@@ -527,7 +527,7 @@ func unresolvedFindings(ctx context.Context, client graphql.Client, memRef strin
 	if err != nil {
 		// A server older than hadron-server#6252 may refuse this report for a
 		// corpus that is no longer a draft; lint never reported it there.
-		if api.HasErrorCode(err, "SPEC_CORPUS_NOT_DRAFT") {
+		if api.OnlyErrorCodes(err, "SPEC_CORPUS_NOT_DRAFT") {
 			return nil, nil
 		}
 		// No other ordinary-rules-only fallback (cli#1766): a server that

@@ -308,3 +308,70 @@ func TestAppNodesOmitsRemovedFilter3739(t *testing.T) {
 		t.Errorf("the removed filter reached the wire: %s", captured["AppNodesPage"])
 	}
 }
+
+// A compatibility refusal counts only when it is the whole answer: another
+// error beside it is a failure to report, never a reason to change door.
+func TestSpecReplaceMixedEnvelopeDoesNotChangeDoor3739(t *testing.T) {
+	const notDraft = `{"message":"refused","extensions":{"code":"SEARCH_REPLACE_NOT_DRAFT"}}`
+	const noMutation = `{"message":"Cannot query field \"searchReplaceInSpecNodes\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}`
+	for _, envelope := range []string{
+		notDraft + `,{"message":"no","extensions":{"code":"FORBIDDEN"}}`,
+		notDraft + `,{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}`,
+		noMutation + `,{"message":"no","extensions":{"code":"FORBIDDEN"}}`,
+	} {
+		gql, captured := captureGraphQL(t, map[string]string{
+			"FindNodes":                `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
+			"SearchReplaceInSpecNodes": `{"errors":[` + envelope + `]}`,
+			"SearchReplaceInNodes":     noMatchReplaceResp(0),
+		})
+		f, _ := testFactory(t)
+		root := NewRootCmd(f)
+		root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--yes", "--server", gql.URL})
+		if exitCodeFor(root.Execute()) == exitcode.OK {
+			t.Errorf("%s: exit 0", envelope)
+		}
+		if _, sent := captured["SearchReplaceInNodes"]; sent {
+			t.Errorf("%s: fell back to the generic door", envelope)
+		}
+	}
+}
+
+// A server without the governed mutation also rejects its input type; both
+// errors together are still only that absence.
+func TestSpecReplaceServerWithoutTheDoorStillFallsBack3739(t *testing.T) {
+	gql, captured := captureGraphQL(t, map[string]string{
+		"FindNodes": `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
+		"SearchReplaceInSpecNodes": `{"errors":[{"message":"Unknown type \"SpecSearchReplaceInput\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}},` +
+			`{"message":"Cannot query field \"searchReplaceInSpecNodes\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`,
+		"SearchReplaceInNodes": noMatchReplaceResp(0),
+	})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--dry-run", "--server", gql.URL})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, sent := captured["SearchReplaceInNodes"]; !sent {
+		t.Error("the generic door was not used")
+	}
+}
+
+func TestSpecLintMixedRefusalStillFails3739(t *testing.T) {
+	gql := fakeGraphQL(t, map[string]string{
+		"FindNodes": `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec","p1"]`) + `]}}`,
+		"NodeBatch": `{"data":{"nodeBatch":{"truncated":false,"omitted":[],"unavailable":[],"nodes":[` +
+			specBatchNode("msg:010:02") + `]}}}`,
+		"Memories":            memListMicromentorJSON,
+		"GetMemory":           memGetVectorEnabledJSON,
+		"SpecMemory":          memoryExistsJSON,
+		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{}),
+		"SpecUnresolvedReferencesPage": `{"errors":[{"message":"refused","extensions":{"code":"SPEC_CORPUS_NOT_DRAFT"}},` +
+			`{"message":"boom","extensions":{"code":"INTERNAL_SERVER_ERROR"}}]}`,
+	})
+	f, out := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"spec", "lint", "--all", "-m", specMem, "--json", "--server", gql.URL})
+	if err := root.Execute(); err == nil {
+		t.Fatalf("lint reported success:\n%s", out.String())
+	}
+}
