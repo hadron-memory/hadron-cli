@@ -209,6 +209,11 @@ var (
 		".github/workflows/schema-drift.yml":    true,
 	}
 
+	// agentic-usage.md: unrelated minting (tokens, URNs, tickets, names, keys).
+	// That file is not exempt as a whole; each line is named by its words, and
+	// only the bare word is excused, never an identifier of the mint surface.
+	otherMintingLines3739 = regexp.MustCompile(`personal access tokens, minted with|auth token create --help|team host join \[--label|\*\*re-minted\*\*|the minted-name gate|ledger — minted / consumed-by-which-run`)
+
 	// Exact lines kept on purpose.
 	keptMintLines3739 = []*regexp.Regexp{
 		// Until the schema drops NodeFilter.minted, genqlient must be told to
@@ -219,9 +224,6 @@ var (
 		// The coverage matrix names the deprecated server arguments the CLI does
 		// not send, until hadron-server#6253 drops them.
 		regexp.MustCompile(`^(Mutation\.moveNode\(requireUnminted\)|Query\.(appNodesPage|findNodes)\(filter\.minted\)) +excluded deprecated: `),
-		// agentic-usage.md: unrelated minting (tokens, URNs, tickets, names, keys).
-		// That file is not exempt as a whole; each line is named by its words.
-		regexp.MustCompile(`personal access tokens, minted with|auth token create --help|team host join \[--label|\*\*re-minted\*\*|the minted-name gate|ledger — minted / consumed-by-which-run`),
 	}
 )
 
@@ -244,7 +246,7 @@ func TestNoMintSurfaceRemains3739(t *testing.T) {
 			}
 		lines:
 			for i, line := range strings.Split(string(body), "\n") {
-				word := mintWord3739.MatchString(line) && !otherMinting3739[rel]
+				word := mintWord3739.MatchString(line) && !otherMinting3739[rel] && !otherMintingLines3739.MatchString(line)
 				if !mintSurface3739.MatchString(line) && !word {
 					continue
 				}
