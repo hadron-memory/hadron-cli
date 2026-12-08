@@ -294,6 +294,9 @@ type Poller struct {
 	// Tick and task wakes (cli#906 row 1): off unless EnableWakes.
 	wakes         WakeSource
 	wakeDeliverer WakeDeliverer
+	// Verify-then-wake (hadron-cli#3740): off unless EnableStallChecks.
+	stallSource   StallSource
+	stallVerifier StallVerifier
 	// budgetLogged is the UTC day an exhausted wake budget was last logged.
 	budgetLogged string
 	// accountHolds is guarded by mu: the workers whose held-for-account-tool episode was said (cli#3534).

@@ -162,6 +162,9 @@ type Deliverer struct {
 	// StopDrops is the dropped-halt outbox (hadron-cli#1629). nil records
 	// nothing, and a drop is then logged as unrecorded.
 	StopDrops *StopOutbox
+	// StallRecords holds verify-then-wake verdicts (hadron-cli#3740),
+	// host-side only. nil refuses every stall check.
+	StallRecords *StallRecords
 
 	mu sync.Mutex
 	// reported is the last hold reason reported per batch, so a hold is
@@ -256,11 +259,12 @@ func (d *Deliverer) pruneScreens(terms []orcaterm.Terminal) {
 func New(server Server, orca Terminals, stateDir string) *Deliverer {
 	return &Deliverer{
 		Server: server, Orca: orca,
-		Records:     &Records{Dir: filepath.Join(stateDir, "delivery", "records")},
-		WakeRecords: &WakeRecords{Dir: filepath.Join(stateDir, "delivery", "wakes")},
-		StopDrops:   &StopOutbox{Dir: StopOutboxDir(stateDir)},
-		LockDir:     filepath.Join(stateDir, "delivery", "locks"),
-		Bound:       BoundWorker, Now: time.Now, Budget: DefaultBudget,
+		Records:      &Records{Dir: filepath.Join(stateDir, "delivery", "records")},
+		WakeRecords:  &WakeRecords{Dir: filepath.Join(stateDir, "delivery", "wakes")},
+		StopDrops:    &StopOutbox{Dir: StopOutboxDir(stateDir)},
+		StallRecords: &StallRecords{Dir: StallRecordsDir(stateDir)},
+		LockDir:      filepath.Join(stateDir, "delivery", "locks"),
+		Bound:        BoundWorker, Now: time.Now, Budget: DefaultBudget,
 		Caps: Proven(),
 	}
 }

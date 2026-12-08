@@ -88,9 +88,14 @@ type TaskReason struct {
 	// printed first on the TASK line ahead of the short id. Empty falls back
 	// to the full id and is never invented.
 	Handle string
-	// AlarmType is a task-less alarm's closed type code from the server
-	// (e.g. delivery.stuck), shown as given.
+	// AlarmType is an alarm's closed type code from the server (e.g.
+	// delivery.stuck, stall.no-progress), shown as given for a task-less
+	// alarm.
 	AlarmType string
+	// SubjectWorkerID is the worker an alarm concerns (the stalled or dark
+	// worker), not the chain position it woke. It starts a verify-then-wake
+	// check (hadron-cli#3740); "" starts none and is never guessed.
+	SubjectWorkerID string
 	// QuestionCode is, for an ANSWERED event, the code of the question that
 	// was answered (DueTaskReason.questionCode, e.g. QA3). Never the answer:
 	// the server does not send it. Empty for every other event.

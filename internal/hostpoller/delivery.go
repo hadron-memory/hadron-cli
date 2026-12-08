@@ -135,6 +135,7 @@ func (p *Poller) wakeStep(ctx context.Context) string {
 		key := fmt.Sprintf("wake:%s:%d", w.WorkerID, i)
 		p.enqueue(w.WorkerID, key, func() { p.wakeDeliverer.DeliverWake(ctx, w, r) })
 	}
+	p.stallStep(ctx, page.Wakes)
 	return delivery.StepRead
 }
 
