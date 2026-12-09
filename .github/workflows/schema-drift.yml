@@ -356,7 +356,10 @@ jobs:
           persist-credentials: false
           # server_sha may be a commit from before or after hadron-server#6153 (src/ moved into
           # per-module folders): the two files the export imports are listed at both paths, and
-          # a path that commit does not have checks out nothing.
+          # a path that commit does not have checks out nothing. #6153 also holds the schema text
+          # in one file per module, each a typeDefs.ts in an api/graphql/schema folder, joined by
+          # the composition's: the patterns with * take every module's part, so a module that is
+          # cut out later needs no change here (* stays inside one path segment).
           sparse-checkout: |
             scripts/export-graphql-sdl.mjs
             src/api/graphql/schema/typeDefs.ts
@@ -365,6 +368,9 @@ jobs:
             src/lib/hostOperations/types.ts
             src/lib/agentTasks/teamMetricsCaps.ts
             src/composition/api/graphql/schema/typeDefs.ts
+            src/shared/api/graphql/schema/typeDefs.ts
+            src/modules/*/api/graphql/schema/typeDefs.ts
+            src/tools/*/api/graphql/schema/typeDefs.ts
             src/modules/team/lib/agentTasks/teamMetricsCaps.ts
           sparse-checkout-cone-mode: false
       - name: Export at that commit
