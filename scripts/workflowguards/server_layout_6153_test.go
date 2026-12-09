@@ -2,7 +2,8 @@ package workflowguards
 
 // hadron-server#6153 moves every file under the server's src/ into per-module folders (src/composition,
 // src/modules/<name>, src/tools/<name>), keeping the rest of each path. The drift workflow reads server files
-// in two jobs, and each must accept a commit from before the move and one from after it: `schema-drift` checks
+// in two jobs, and each must accept a commit from before the move and one from after it (and one from after the
+// schema text was cut into one file per module, which #6153 does next): `schema-drift` checks
 // out server main, `snapshot-reproduces` the commit schema/SOURCE records, which stays an older one until the
 // snapshot is refreshed. Both sparse lists are applied here by git itself, in non-cone mode as the workflow
 // sets it, to a fixture repository in each layout.
@@ -54,6 +55,31 @@ var serverLayouts6153 = []serverLayout6153{
 			"src/composition/api/graphql/schema/resolvers.ts",
 			// a folder named like a registry, deeper than a module's own
 			"src/modules/auth/test/mcp/fixture.ts", "src/modules/auth/test/lib/runner/tools/fixture.ts",
+		},
+	},
+	{
+		// The schema text is one file per module, joined by the composition's (the manifest lists each part).
+		name: "after the schema text was cut into parts",
+		manifest: []string{
+			"scripts/export-graphql-sdl.mjs", "src/composition/api/graphql/schema/typeDefs.ts",
+			"src/shared/api/graphql/schema/typeDefs.ts", "src/modules/auth/api/graphql/schema/typeDefs.ts",
+			// a module whose part is cut out later, and a tool's
+			"src/modules/later/api/graphql/schema/typeDefs.ts", "src/tools/gh/api/graphql/schema/typeDefs.ts",
+			"src/modules/team/lib/agentTasks/teamMetricsCaps.ts",
+		},
+		read: []string{
+			"src/composition/mcp/server.ts", "src/modules/core/mcp/nodeTools.ts", "src/tools/gh/mcp/extra/nestedTools.ts",
+			"src/composition/lib/runner/tools/a.ts", "src/modules/platform/lib/runner/tools/read.ts",
+			"src/modules/team/lib/hostOperations/types.ts",
+		},
+		other: []string{
+			"README.md", "src/composition/server.ts", "src/modules/core/lib/other.ts",
+			// beside a part of the schema text, and not one
+			"src/composition/api/graphql/schema/resolvers.ts", "src/modules/auth/api/graphql/schema/resolvers.ts",
+			"src/modules/auth/api/graphql/schema/typeDefs.test.ts", "src/modules/auth/module.ts",
+			// a file of the same name, deeper than a module's own schema folder or outside one
+			"src/modules/auth/test/api/graphql/schema/typeDefs.ts", "src/modules/auth/lib/typeDefs.ts",
+			"src/modules/a/b/api/graphql/schema/typeDefs.ts",
 		},
 	},
 }
