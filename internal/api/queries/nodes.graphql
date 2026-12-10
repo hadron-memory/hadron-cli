@@ -13,7 +13,6 @@
 # @genqlient(for: "NodeFilter.allNodeTypes", omitempty: true)
 # @genqlient(for: "NodeFilter.memoryRefs", omitempty: true)
 # @genqlient(for: "NodeFilter.approvalState", omitempty: true)
-# @genqlient(for: "NodeFilter.minted", omitempty: true)
 # @genqlient(for: "NodeFilter.memoryClasses", omitempty: true)
 # @genqlient(for: "NodeFilter.nodeType", omitempty: true)
 # @genqlient(for: "NodeFilter.nodeTypes", omitempty: true, bind: "github.com/hadron-memory/hadron-cli/internal/api/gqltypes.NodeTypeList")

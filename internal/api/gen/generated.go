@@ -40529,7 +40529,7 @@ var AllCommentAuthorKind = []CommentAuthorKind{
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type CommentFields struct {
 	Id  string `json:"id"`
@@ -41399,7 +41399,7 @@ func (v *CommentThreadsCommentThreadsCommentThreadPageItemsCommentThread) GetRep
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type CommentThreadsCommentThreadsCommentThreadPageItemsCommentThreadRepliesComment struct {
 	CommentFields `json:"-"`
@@ -41643,7 +41643,7 @@ func (v *CommentThreadsCommentThreadsCommentThreadPageItemsCommentThreadRepliesC
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type CommentThreadsCommentThreadsCommentThreadPageItemsCommentThreadRootComment struct {
 	CommentFields `json:"-"`
@@ -47796,7 +47796,7 @@ func (v *CreateChannelResponse) GetCreateChannel() *CreateChannelCreateChannel {
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type CreateCommentCreateComment struct {
 	CommentFields `json:"-"`
@@ -53234,7 +53234,7 @@ func (v *DeleteChannelResponse) GetDeleteChannel() bool { return v.DeleteChannel
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type DeleteCommentDeleteComment struct {
 	CommentFields `json:"-"`
@@ -55897,7 +55897,7 @@ func (v *EdgeFilter) GetTargetRef() *string { return v.TargetRef }
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type EditCommentEditComment struct {
 	CommentFields `json:"-"`
@@ -60014,7 +60014,7 @@ func (v *GetChannelResponse) GetChannel() *GetChannelChannel { return v.Channel 
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type GetCommentComment struct {
 	CommentFields `json:"-"`
@@ -80794,8 +80794,6 @@ type NodeFilter struct {
 	MemoryClasses []MemoryClass `json:"memoryClasses,omitempty"`
 	// Memory scope — a mix of memory IDs and fully-qualified URNs; intersected with the caller's access.
 	MemoryRefs []string `json:"memoryRefs,omitempty"`
-	// Compatibility filter: true matches no nodes; false matches eligible nodes.
-	Minted *bool `json:"minted,omitempty"`
 	// Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. Two classes of content: knowledge (the default) and instructions for an LLM (type system: tasks, processes, boot prompts, chatbot scripts); asking for instructions (isRunnable true, or a role in an instruction family) lifts system as naming a type does (#5485), and allNodeTypes asks for every type. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
 	NodeType *string `json:"nodeType,omitempty"`
 	// #3113 — an explicit list of node types, a union: only nodes whose type is in the list
@@ -80854,9 +80852,6 @@ func (v *NodeFilter) GetMemoryClasses() []MemoryClass { return v.MemoryClasses }
 
 // GetMemoryRefs returns NodeFilter.MemoryRefs, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetMemoryRefs() []string { return v.MemoryRefs }
-
-// GetMinted returns NodeFilter.Minted, and is useful for accessing the field via an interface.
-func (v *NodeFilter) GetMinted() *bool { return v.Minted }
 
 // GetNodeType returns NodeFilter.NodeType, and is useful for accessing the field via an interface.
 func (v *NodeFilter) GetNodeType() *string { return v.NodeType }
@@ -93839,7 +93834,7 @@ func (v *RenumberSpecResponse) GetRenumberSpec() *RenumberSpecRenumberSpecSpecRe
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type ReopenCommentThreadReopenCommentThreadComment struct {
 	CommentFields `json:"-"`
@@ -94362,7 +94357,7 @@ func (v *RepairAgentSystemMemoryResponse) GetRepairAgentSystemMemory() *RepairAg
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type ReplyToCommentReplyToComment struct {
 	CommentFields `json:"-"`
@@ -95762,7 +95757,7 @@ func (v *ResolveAiServiceConfigsWithUrnResponse) GetResolveAiServiceConfigs() []
 //
 // #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 // `comment` in its target's memory, readable by exactly who can read that
-// memory. It is never part of its target's content, never approved or minted,
+// memory. It is never part of its target's content, never approved,
 // and never authoritative.
 type ResolveCommentThreadResolveCommentThreadComment struct {
 	CommentFields `json:"-"`
@@ -108531,8 +108526,8 @@ type SpecDocumentResponse struct {
 	// specBacklinksPage: an unreadable and a missing memory answer alike, and an encrypted readable one refuses with
 	// SPEC_CORPUS_ENCRYPTED_UNSUPPORTED. A readable memory with no live spec at loc answers NODE_NOT_FOUND (a deleted spec
 	// and a never-written loc alike). Over 300 specs it refuses with SPEC_DOCUMENT_TOO_LARGE and extensions.cap, and never
-	// returns part of the document. Reads only: nothing is stored, approved or minted. The render time is the only part of
-	// the text that differs between two calls over the same specs, approval and mint state, includes, caller access and
+	// returns part of the document. Reads only: nothing is stored or approved. The render time is the only part of
+	// the text that differs between two calls over the same specs, approval state, includes, caller access and
 	// portal origin. No MCP tool offers this.
 	SpecDocument *SpecDocumentSpecDocument `json:"specDocument"`
 }
