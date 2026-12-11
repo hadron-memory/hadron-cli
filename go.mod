@@ -1,6 +1,6 @@
 module github.com/hadron-memory/hadron-cli
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/Khan/genqlient v0.8.1
