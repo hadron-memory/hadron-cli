@@ -4973,7 +4973,7 @@ type CloneAgentWithGrantReportPayload {
 """
 #1606 — feedback about a node (hrn:node:hadronmemory.com:specs:cor:dmo:110). A comment is a node of type
 `comment` in its target's memory, readable by exactly who can read that
-memory. It is never part of its target's content, never approved or minted,
+memory. It is never part of its target's content, never approved,
 and never authoritative.
 """
 type Comment {
@@ -5435,12 +5435,6 @@ input ContextResetStepInput {
   """
   lateStopMs: Int
   resetId: ID!
-}
-
-"""Compatibility state: corpusState always returns DRAFT."""
-enum CorpusState {
-  DRAFT
-  MINTED
 }
 
 """
@@ -8561,12 +8555,6 @@ type Memory {
   memory with no rules yet reads as the empty config (id null, no rules).
   """
   config: MemoryConfig
-
-  """Compatibility field: always null."""
-  corpusMintedAt: DateTime
-
-  """Compatibility field: always DRAFT."""
-  corpusState: CorpusState!
   createdAt: DateTime!
 
   """
@@ -10647,7 +10635,7 @@ type Mutation {
     description: String
 
     """#1447/#1448 — accepted for compatibility and ignored."""
-    draftCorpus: Boolean @deprecated(reason: "Accepted and ignored; corpus state is always DRAFT.")
+    draftCorpus: Boolean @deprecated(reason: "Accepted and ignored.")
     embeddingSource: EmbeddingSource
     heroUrl: String
     homeUrl: String
@@ -12177,7 +12165,7 @@ type Mutation {
   every edge URN the move changes keeps its old URN resolving; select
   Node.moveEdgeUrnChanges to see them.
   """
-  moveNode(requireUnminted: Boolean, sourceRef: ID!, targetMemoryRef: ID, targetUrn: String): Node!
+  moveNode(sourceRef: ID!, targetMemoryRef: ID, targetUrn: String): Node!
 
   """
   #1754 — park a queued task in the backlog (hrn:node:hadronmemory.com:specs:cor:agt:050:02): pending
@@ -14586,11 +14574,6 @@ type Node {
   memoryId: String!
 
   """
-  Compatibility field: always unminted; retained mint records are ignored.
-  """
-  mintStatus: NodeMintStatus!
-
-  """
   #2947 - the edges whose URN this move changed (each old URN still resolves). Null on other Node reads; [] when the move changed no edge URN.
   """
   moveEdgeUrnChanges: [NodeMoveEdgeUrnChange!]
@@ -15164,11 +15147,6 @@ input NodeFilter {
   memoryRefs: [ID!]
 
   """
-  Compatibility filter: true matches no nodes; false matches eligible nodes.
-  """
-  minted: Boolean
-
-  """
   Without it, system and chat-message nodes are left out (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming one of them returns it. Two classes of content: knowledge (the default) and instructions for an LLM (type system: tasks, processes, boot prompts, chatbot scripts); asking for instructions (isRunnable true, or a role in an instruction family) lifts system as naming a type does (#5485), and allNodeTypes asks for every type. record nodes are never left out. An explicit 'comment' with no contentScope searches comments (as COMMENTS).
   """
   nodeType: String
@@ -15342,31 +15320,6 @@ enum NodeMergeField {
 
   """Union the tag sets (target order first, then new source tags)."""
   TAGS
-}
-
-"""Compatibility field: always unminted, with null record fields."""
-type NodeMintStatus {
-  """
-  The approval hash of the minted revision. Null for backfilled nodes, which were never approved.
-  """
-  hash: String
-  minted: Boolean!
-  mintedAt: DateTime
-
-  """
-  The minting user's public identifiers; null when not a user (see mintedByInfo).
-  """
-  mintedBy: NodeRevisionEditor
-
-  """
-  The minting principal when no user is known, e.g. app:<id>, or backfill for nodes minted by the #1591 migration.
-  """
-  mintedByInfo: String
-
-  """
-  The revision that was minted. Null for nodes backfilled as minted, whose minted revision is unknown.
-  """
-  revision: Int
 }
 
 """
@@ -17021,14 +16974,14 @@ type Query {
   result; this is not every memory linked to any installed Agent.
   
   Accepts the App's ID or fully qualified URN. NodeFilter narrows node fields,
-  including objectType, approvalState and minted. Nonempty memoryRefs or
+  including objectType and approvalState. Nonempty memoryRefs or
   memoryClasses are rejected with BAD_USER_INPUT: the App scope is authoritative.
   where and childrenOf are rejected with BAD_USER_INPUT too (#3427, #2832); use findNodes.
   Unlike findNodes, system-node types are not excluded by default. Deleted
   content remains subject to recovery authority. NodeFilter.contentScope
   COMMENTS or ALL can select comments. When contentScope is omitted,
   nodeType=comment selects COMMENTS; otherwise the default CONTENT excludes
-  comments. Filters on approvalState or minted always exclude comments.
+  comments. A filter on approvalState always excludes comments.
   """
   appNodes(appRef: ID!, filter: NodeFilter, limit: Int): [Node!]!
 
@@ -19058,8 +19011,8 @@ type Query {
   specBacklinksPage: an unreadable and a missing memory answer alike, and an encrypted readable one refuses with
   SPEC_CORPUS_ENCRYPTED_UNSUPPORTED. A readable memory with no live spec at loc answers NODE_NOT_FOUND (a deleted spec
   and a never-written loc alike). Over 300 specs it refuses with SPEC_DOCUMENT_TOO_LARGE and extensions.cap, and never
-  returns part of the document. Reads only: nothing is stored, approved or minted. The render time is the only part of
-  the text that differs between two calls over the same specs, approval and mint state, includes, caller access and
+  returns part of the document. Reads only: nothing is stored or approved. The render time is the only part of
+  the text that differs between two calls over the same specs, approval state, includes, caller access and
   portal origin. No MCP tool offers this.
   """
   specDocument(loc: String!, memoryRef: ID!): SpecDocument!
@@ -22655,44 +22608,6 @@ enum SortDirection {
   desc
 }
 
-"""
-Compatibility report type retained for installed clients; no operation returns it.
-"""
-type SpecCorpusMintReport {
-  blockers: [SpecMintFinding!]!
-  dryRun: Boolean!
-  memoryId: ID!
-
-  """
-  #1591 — the locs of NEW nodes this call minted, or would mint on a dry run, ordered by loc.
-  """
-  mintLocs: [String!]!
-
-  """
-  True when this call stamped nodes in its mint scope; false for a dry run or an empty scope.
-  """
-  minted: Boolean!
-
-  """#1591 — how many nodes this call minted (0 on a dry run or refusal)."""
-  mintedCount: Int!
-  openQuestions: [SpecOpenQuestionGroup!]!
-
-  """
-  #1612 — the locs of already-minted nodes this call re-minted (edited since, or minted with no recorded revision), or would on a dry run, ordered by loc. A re-mint keeps the first mint's time and minter.
-  """
-  remintLocs: [String!]!
-
-  """#1612 — how many of mintedCount were re-mints."""
-  remintedCount: Int!
-  staleAbstracts: [SpecMintFinding!]!
-  staleAbstractsBlock: Boolean!
-
-  """
-  #1607 — nodes in mintLocs with open discussion: a WARNING, never a blocker (hrn:node:hadronmemory.com:specs:cor:dmo:110:07). Ordered by loc.
-  """
-  unresolvedFeedback: [UnresolvedFeedback!]!
-}
-
 """#1302 — a Feature's specs as one document (see Query.specDocument)."""
 type SpecDocument {
   """
@@ -22725,7 +22640,6 @@ type SpecDocumentEntry {
   content: String
   isPlaceholder: Boolean!
   loc: String!
-  mintStatus: NodeMintStatus!
   name: String!
   revision: Int!
   urn: String!
@@ -22770,65 +22684,6 @@ enum SpecLintRule {
 enum SpecLintSeverity {
   ERROR
   WARNING
-}
-
-"""
-#1448 — one item in a mint report. loc is where it was found; targetLoc the cited spec, for a reference.
-"""
-type SpecMintFinding {
-  kind: SpecMintFindingKind!
-  loc: String!
-  message: String!
-  rule: String
-  targetLoc: String
-}
-
-"""#1448 — why the mint report lists an item."""
-enum SpecMintFindingKind {
-  """
-  #1591 — an edge, live pending edge or text citation (a prefixed node URN) into another memory's node that is not minted yet (targetLoc is its URN).
-  """
-  CITES_UNMINTED
-
-  """
-  A structural lint error (rule: nodetype-info | tag-spec | serialization-leak | duplicate-loc).
-  """
-  LINT
-
-  """#1591 — the node's current revision is not approved."""
-  NOT_APPROVED
-
-  """A reserved citation with no spec written yet."""
-  PLACEHOLDER
-
-  """An abstract written for an earlier body."""
-  STALE_ABSTRACT
-
-  """
-  #1591 — the approved revision's text changed outside the revision system, so it no longer matches its approval hash. Re-approve it.
-  """
-  TAMPERED
-
-  """
-  A reference to a spec that does not exist, or to a placeholder (rule: MISSING | PLACEHOLDER).
-  """
-  UNRESOLVED_REFERENCE
-}
-
-"""
-#1448 — one open question in the corpus (report-only, never blocks minting).
-"""
-type SpecOpenQuestion {
-  loc: String!
-  question: String!
-}
-
-"""
-#1448 — open questions grouped by who decides; decider null means unassigned.
-"""
-type SpecOpenQuestionGroup {
-  decider: String
-  questions: [SpecOpenQuestion!]!
 }
 
 """
@@ -24236,7 +24091,7 @@ type UninstallAgentFromAppPayload {
 }
 
 """
-#1607 — a node with open feedback, reported as a WARNING by mint and approval reports, never a blocker (hrn:node:hadronmemory.com:specs:cor:dmo:110:07).
+#1607 — a node with open feedback, reported as a WARNING by approval reports, never a blocker (hrn:node:hadronmemory.com:specs:cor:dmo:110:07).
 """
 type UnresolvedFeedback {
   loc: String!

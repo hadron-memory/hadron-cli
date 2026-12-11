@@ -182,13 +182,12 @@ func TestSpecLintOlderServerMintedCorpusStillLints3739(t *testing.T) {
 
 // The issue's Done-when, as a grep: no reference to the mint surface outside
 // the allowlist below. Tests are not scanned (they hold the old names to prove
-// the CLI ignores them), nor are the schema snapshot and generated code, which
-// mirror the server until hadron-server#6253 removes the fields; the operation
-// documents inside the generated code are checked separately.
+// the CLI ignores them), nor are the schema snapshot and generated code; the
+// operation documents inside the generated code are checked separately.
 var (
 	mintSurface3739 = regexp.MustCompile(`mintStatus|MintStatus|corpusState|CorpusState|corpusMintedAt|CorpusMintedAt|` +
 		`[mM]intMemoryNodes|[mM]intSpecCorpus|SpecCorpusMint|SpecMint|NodeMint|spec mint\b|node mint\b|[uU]nminted|` +
-		`\| mint -m|approval/mint|, mint$|\bmint (record|stale|filter|state|status|mark|report|check|maintenance)`)
+		`\| mint -m|\| mint( \[[^]]*\])*$|approval/mint|, mint$|\bmint (record|stale|filter|state|status|mark|report|check|maintenance)`)
 	mintWord3739 = regexp.MustCompile(`(?i)\bminted\b`)
 
 	// Files where "minted" is about a token, key, ticket, run, grant or id.
@@ -225,14 +224,8 @@ var (
 
 	// Exact lines kept on purpose.
 	keptMintLines3739 = []*regexp.Regexp{
-		// Until the schema drops NodeFilter.minted, genqlient must be told to
-		// omit it; without this line the CLI would send "minted": null.
-		regexp.MustCompile(`^# @genqlient\(for: "NodeFilter\.minted", omitempty: true\)$`),
 		// A status word of the external decision registry the ledger parses.
 		regexp.MustCompile(`"Codified \(unminted\)"|Codified \(unminted\)`),
-		// The coverage matrix names the deprecated server arguments the CLI does
-		// not send, until hadron-server#6253 drops them.
-		regexp.MustCompile(`^(Mutation\.moveNode\(requireUnminted\)|Query\.(appNodesPage|findNodes)\(filter\.minted\)) +excluded deprecated: `),
 	}
 )
 
@@ -294,8 +287,8 @@ func TestNoOperationSelectsMintFields3739(t *testing.T) {
 	}
 }
 
-// The filter input still has the field until hadron-server#6253, so a listing
-// must keep omitting it rather than send "minted": null.
+// A listing never sends the removed filter (cli#3742: the server dropped the
+// field in hadron-server#6253, so sending even "minted": null would be refused).
 func TestAppNodesOmitsRemovedFilter3739(t *testing.T) {
 	gql, captured := captureGraphQL(t, map[string]string{"AppNodesPage": emptyAppPage1642})
 	f, _ := testFactory(t)
