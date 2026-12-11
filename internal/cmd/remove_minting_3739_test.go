@@ -187,7 +187,7 @@ func TestSpecLintOlderServerMintedCorpusStillLints3739(t *testing.T) {
 var (
 	mintSurface3739 = regexp.MustCompile(`mintStatus|MintStatus|corpusState|CorpusState|corpusMintedAt|CorpusMintedAt|` +
 		`[mM]intMemoryNodes|[mM]intSpecCorpus|SpecCorpusMint|SpecMint|NodeMint|spec mint\b|node mint\b|[uU]nminted|` +
-		`\| mint -m|\| mint \[--dry-run\]|approval/mint|, mint$|\bmint (record|stale|filter|state|status|mark|report|check|maintenance)`)
+		`\| mint -m|\| mint( \[[^]]*\])*$|approval/mint|, mint$|\bmint (record|stale|filter|state|status|mark|report|check|maintenance)`)
 	mintWord3739 = regexp.MustCompile(`(?i)\bminted\b`)
 
 	// Files where "minted" is about a token, key, ticket, run, grant or id.
