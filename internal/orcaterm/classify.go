@@ -366,9 +366,12 @@ func resendHintDraft(draft string) bool {
 	return draft == resendCursorCell || squash(draft) == "Resend your message to try again"
 }
 
-// apiError529Head is the harness's own error line for an overloaded API,
-// starting in column 0 (a reply that quotes it does not).
-var apiError529Head = regexp.MustCompile(`^● API Error: 529\b`)
+// apiError529Head is the harness's own error line for an overloaded API: the
+// column-0 `● ` block the 429 captures show (a reply that quotes it is
+// indented), or the `⎿` result line under a tool row. No 529 screen has been
+// captured byte for byte (testdata/api-529-3750/README.md), so both draws are
+// accepted.
+var apiError529Head = regexp.MustCompile(`^(?:● |\s+⎿\s+)API Error: 529\b`)
 
 // endsIn529ResendHint is true when a Claude screen proves an empty composer box
 // (PromptLineIsEmpty, so any text a person typed would show in it), the only

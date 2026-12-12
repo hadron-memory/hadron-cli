@@ -122,3 +122,14 @@ func TestPushLiftsTheHintUnderAn529Only3750(t *testing.T) {
 		t.Fatal("hint lifted with no composer box proven")
 	}
 }
+
+// The error may be drawn as a tool result row (`⎿`) rather than a `●` block.
+func TestAnErrorDrawnAsAToolResultLiftsTheHint3750(t *testing.T) {
+	sc := with3750(capture3750(t), resendHint3750, func(tail []string) []string {
+		tail[2] = "  ⎿  API Error: 529 Overloaded. This is a server-side issue, usually temporary"
+		return tail
+	})
+	if st, _ := ReadComposerAt(sc, "claude", time.Now()); st != ComposerEmpty {
+		t.Fatalf("ReadComposerAt = %s, want empty", st)
+	}
+}
