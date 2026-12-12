@@ -123,13 +123,45 @@ func TestPushLiftsTheHintUnderAn529Only3750(t *testing.T) {
 	}
 }
 
-// The error may be drawn as a tool result row (`⎿`) rather than a `●` block.
-func TestAnErrorDrawnAsAToolResultLiftsTheHint3750(t *testing.T) {
+// A `⎿` tool-result row carrying the same words is ordinary tool output, not
+// the harness's 529 (cli#3751 review): the hint under it stays a draft.
+func TestAToolResultRowDoesNotLiftTheHint3750(t *testing.T) {
 	sc := with3750(capture3750(t), resendHint3750, func(tail []string) []string {
 		tail[2] = "  ⎿  API Error: 529 Overloaded. This is a server-side issue, usually temporary"
 		return tail
 	})
-	if st, _ := ReadComposerAt(sc, "claude", time.Now()); st != ComposerEmpty {
-		t.Fatalf("ReadComposerAt = %s, want empty", st)
+	if st, _ := ReadComposerAt(sc, "claude", time.Now()); st != ComposerDraft {
+		t.Fatalf("ReadComposerAt = %s, want draft", st)
+	}
+}
+
+// A person who types exactly the hint, or its letter, shows it on the prompt
+// line: that is a draft, whatever Orca reports.
+func TestTypingTheExactHintIsADraft3750(t *testing.T) {
+	for _, typed := range []string{resendHint3750, "R"} {
+		for _, draft := range []string{typed, ""} {
+			sc := with3750(capture3750(t), draft, func(tail []string) []string {
+				tail[4] = "❯ " + typed
+				return tail
+			})
+			if st, _ := ReadComposerAt(sc, "claude", time.Now()); st != ComposerDraft {
+				t.Fatalf("typed %q (draft %q): %s, want draft", typed, draft, st)
+			}
+		}
+	}
+}
+
+// Liveness: the lift reads Unknown as Idle and never clears Busy.
+func TestTheHintLiftKeepsBusyAndIdles3750(t *testing.T) {
+	sc := with3750(capture3750(t), resendHint3750, nil)
+	now := time.Now()
+	if _, l := liftedPlaceholderReading(sc, "claude", now, ComposerDraft, Busy); l != Busy {
+		t.Fatalf("busy became %v", l)
+	}
+	if st, l := liftedPlaceholderReading(sc, "claude", now, ComposerDraft, Unknown); st != ComposerEmpty || l != Idle {
+		t.Fatalf("got %v/%v, want empty/idle", st, l)
+	}
+	if l, _ := IdleProofAt(sc, "claude", now); l != Idle {
+		t.Fatalf("IdleProofAt = %v, want idle", l)
 	}
 }

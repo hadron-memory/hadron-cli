@@ -45,3 +45,15 @@ func TestAnActualDraftAfterAn529StaysHeld_3750(t *testing.T) {
 		t.Fatalf("after the draft cleared: %+v", o)
 	}
 }
+
+// A person who types exactly the hint shows it on the prompt line: held.
+func TestTypedExactHintAfterAn529StaysHeld_3750(t *testing.T) {
+	for _, typed := range []string{resendHint, "R"} {
+		h := newHarness(t)
+		tail := append([]string(nil), claude529...)
+		tail[3] = "❯ " + typed
+		h.orca.screens["term_j"] = []*orcaterm.Screen{{Source: "screen", Tail: tail, Draft: typed}}
+		h.wantHold(h.deliver(h.batch()), HoldDraft)
+		h.wantNoSend()
+	}
+}
