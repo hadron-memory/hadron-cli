@@ -16,9 +16,16 @@ const TickerSubscribeMinServer = "server 2026-12-03 (hadron-server#5899)"
 // field; it may append a suggestion after a space.
 const tickerExclusionRefusal = `Cannot query field "exclusion" on type "SubscribeResult".`
 
+// tickerExclusionTypeRefusal is the validator's second message on a server
+// older than hadron-server#5899: the documents spread a fragment on
+// WorkerTickerExclusion, a type introduced with the field, so a real older
+// server answers with both errors (QA P1 on cli#3736).
+const tickerExclusionTypeRefusal = `Unknown type "WorkerTickerExclusion".`
+
 // isTickerExclusionRefusal reports whether every error in err is the validator
-// refusing SubscribeResult.exclusion: code GRAPHQL_VALIDATION_FAILED, no path,
-// that exact message. A 5xx is never diagnosed (cli#3603).
+// refusing SubscribeResult.exclusion or the WorkerTickerExclusion type: code
+// GRAPHQL_VALIDATION_FAILED, no path, those exact messages, and at least one is
+// the field refusal. A 5xx is never diagnosed (cli#3603).
 func isTickerExclusionRefusal(err error) bool {
 	if FromNon200Envelope(err) {
 		return false
@@ -27,15 +34,20 @@ func isTickerExclusionRefusal(err error) bool {
 	if len(list) == 0 {
 		return false
 	}
+	sawField := false
 	for _, e := range list {
 		if e == nil || len(e.Path) != 0 || extensionCode(e) != "GRAPHQL_VALIDATION_FAILED" {
 			return false
 		}
-		if e.Message != tickerExclusionRefusal && !strings.HasPrefix(e.Message, tickerExclusionRefusal+" ") {
+		switch {
+		case e.Message == tickerExclusionRefusal || strings.HasPrefix(e.Message, tickerExclusionRefusal+" "):
+			sawField = true
+		case e.Message == tickerExclusionTypeRefusal || strings.HasPrefix(e.Message, tickerExclusionTypeRefusal+" "):
+		default:
 			return false
 		}
 	}
-	return true
+	return sawField
 }
 
 // MapTickerSubscribeError is MapError for `ticker subscribe` and `ticker
