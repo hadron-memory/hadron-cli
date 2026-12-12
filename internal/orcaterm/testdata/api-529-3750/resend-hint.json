@@ -1,0 +1,18 @@
+{
+ "ok": true,
+ "result": {
+  "terminal": {
+   "source": "screen",
+   "draft": "Resend your message to try again",
+   "tail": [
+    "✻ Brewed for 1m 55s · done 7:15 AM",
+    "❯ [hadron task] child finished: #3392 LOCAL carry at d293c3d6 (AT0.11506.1.7, 01a22a03ea80)",
+    "● API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment.",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⏵⏵ bypass permissions on (shift+tab to cycle)"
+   ]
+  }
+ }
+}

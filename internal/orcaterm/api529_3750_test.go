@@ -1,0 +1,95 @@
+package orcaterm
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	ts "github.com/hadron-memory/hadron-cli/internal/terminalstatus"
+)
+
+// cli#3750: after a failed turn (API 529 Overloaded) Claude Code draws its dim
+// "Resend your message to try again" placeholder in an EMPTY composer, and Orca
+// reports it as the draft. That hint is not text a person typed; the poller held
+// the worker as `draft` for days. The screen is reconstructed from the issue's
+// evidence (testdata/api-529-3750/README.md).
+
+const resendHint3750 = "Resend your message to try again"
+
+func capture3750(t *testing.T) *Screen {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "api-529-3750", "resend-hint.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := NewClient(func(context.Context, []string) Result { return Result{Stdout: string(b)} }).ReadScreen(context.Background(), "h")
+	if sc == nil {
+		t.Fatal("unreadable capture")
+	}
+	return sc
+}
+
+func with3750(sc *Screen, draft string, edit func(tail []string) []string) *Screen {
+	tail := append([]string(nil), sc.Tail...)
+	if edit != nil {
+		tail = edit(tail)
+	}
+	return &Screen{Source: sc.Source, Tail: tail, Draft: draft}
+}
+
+func TestResendHintUnderAn529IsAnEmptyComposer3750(t *testing.T) {
+	now := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
+	for _, draft := range []string{resendHint3750, "R"} {
+		t.Run(draft, func(t *testing.T) {
+			sc := with3750(capture3750(t), draft, nil)
+			if st, left := ReadComposerAt(sc, "claude", now); st != ComposerEmpty || left != "" {
+				t.Fatalf("ReadComposerAt = %s %q, want empty", st, left)
+			}
+			if got := Classify(agent("claude"), sc, now); got.Prompt != ts.PromptEmpty {
+				t.Fatalf("prompt = %s (%s/%q), want empty", got.Prompt, got.Status, got.Reason)
+			}
+		})
+	}
+}
+
+// A person's own text keeps the protection, in every shape the hint could be
+// confused with.
+func TestADraftAfterAn529StaysADraft3750(t *testing.T) {
+	now := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
+	base := capture3750(t)
+	typed := func(tail []string) []string {
+		for i, l := range tail {
+			if l == "❯" {
+				tail[i] = "❯ please retry the build"
+			}
+		}
+		return tail
+	}
+	noError := func(tail []string) []string {
+		return append(tail[:2:2], tail[3:]...)
+	}
+	cases := map[string]*Screen{
+		"typed text, Orca's draft":         with3750(base, "please retry the build", typed),
+		"typed text on the line, no draft": with3750(base, "", typed),
+		"hint text typed after the error":  with3750(base, resendHint3750, typed),
+		"hint with no error above":         with3750(base, resendHint3750, noError),
+		"other draft text under the error": with3750(base, "retry", nil),
+	}
+	for name, sc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if st, _ := ReadComposerAt(sc, "claude", now); st != ComposerDraft {
+				t.Fatalf("ReadComposerAt = %s, want draft", st)
+			}
+		})
+	}
+}
+
+// The reading is Claude's: a Codex screen is untouched.
+func TestResendHintIsNotLiftedForCodex3750(t *testing.T) {
+	sc := with3750(capture3750(t), resendHint3750, nil)
+	if st, _ := ReadComposerAt(sc, "codex", time.Now()); st == ComposerEmpty {
+		t.Fatalf("codex read empty")
+	}
+}
