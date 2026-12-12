@@ -308,13 +308,16 @@ func (a *pushTerminal) observe(ctx context.Context) (guardedpush.Frame, error) {
 		if strings.ContainsRune(draft, utf8.RuneError) {
 			return guardedpush.Frame{}, errPushUnknown
 		}
-		// A lifted usage limit's placeholder is no draft (cli#3406).
+		// A lifted usage limit's placeholder (cli#3406) and the resend hint under
+		// a harness 529 (cli#3750) are no draft. The idle proof reads the draft
+		// Orca reported, before the lift: the 529 reading is keyed on it (cli#3756).
 		now := a.clock()
+		reported := draft
 		if orcaterm.LiftedPlaceholderDraft(sc.Tail, draft, family, now) {
 			draft = ""
 		}
 		state := guardedpush.Unknown
-		live, _ := orcaterm.IdleProofAt(&orcaterm.Screen{Source: sc.Source, Tail: sc.Tail}, family, now)
+		live, _ := orcaterm.IdleProofAt(&orcaterm.Screen{Source: sc.Source, Tail: sc.Tail, Draft: reported}, family, now)
 		if live == orcaterm.Idle {
 			state = guardedpush.Idle
 		}
