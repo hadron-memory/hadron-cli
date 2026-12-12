@@ -109,6 +109,13 @@ func orcaShellRcfile(argv []string) bool {
 // running in it and nothing can be typed over a start (#3752). Anything it
 // cannot read, or cannot positively place in that class, is not idle: the
 // start fails closed, as #1474 intends.
+//
+// Accepted limit (coordinator ruling on #3757): work done by a shell builtin
+// (a loop, `read`) creates no child and keeps the shell the foreground job,
+// so it reads as idle. The scan cannot tell it from the prompt without
+// reading the shell's own state, and a false refusal of Orca's idle shell is
+// the defect this fixes. What it does refuse: a child, a non-bare or
+// non-Orca shell, and any process it cannot read.
 func idleOrcaShell(pid int, entries []os.DirEntry) bool {
 	dir := strconv.Itoa(pid)
 	argv, ok := argvFromCmdline(readProcFile(dir, "cmdline"))
@@ -116,7 +123,7 @@ func idleOrcaShell(pid int, entries []os.DirEntry) bool {
 		return false
 	}
 	stat := string(readProcFile(dir, "stat"))
-	if !foregroundOfItsTerminal(stat) || !promptWaiting(pid, stat) {
+	if !foregroundOfItsTerminal(stat) {
 		return false
 	}
 	pids := make([]int, 0, len(entries))

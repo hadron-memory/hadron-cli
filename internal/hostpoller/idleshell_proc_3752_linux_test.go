@@ -14,7 +14,6 @@ import (
 	"sync"
 	"syscall"
 	"testing"
-	"time"
 )
 
 // cli#3752, the real /proc scan: an interactive bash on a pty of its own, as
@@ -147,46 +146,6 @@ func TestStartScanIgnoresOnlyAnIdleOrcaShell3752(t *testing.T) {
 			t.Errorf("a shell with a background job must refuse the start, got %q", got)
 		}
 	})
-	t.Run("a shell busy in a builtin refuses", func(t *testing.T) {
-		// No child, still the foreground group: only the prompt state tells it
-		// from an idle shell (blind F1, local P2 on #3757).
-		tree := workTree(t)
-		c, master, out := shellOnPTY(t, tree, "--rcfile", orcaRcfile(t))
-		typeAndWait(t, master, out, "echo go-$((3+3)); while :; do :; done", "go-6")
-		time.Sleep(200 * time.Millisecond)
-		if hasChild(c.Process.Pid) {
-			t.Fatal("the loop must be a builtin, with no child")
-		}
-		if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
-			t.Errorf("a shell running a builtin loop must refuse the start, got %q", got)
-		}
-	})
-	t.Run("a shell waiting in the read builtin refuses", func(t *testing.T) {
-		tree := workTree(t)
-		c, master, out := shellOnPTY(t, tree, "--rcfile", orcaRcfile(t))
-		typeAndWait(t, master, out, "echo go-$((4+4)); read -r answer", "go-8")
-		time.Sleep(200 * time.Millisecond)
-		if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
-			t.Errorf("a shell blocked in read must refuse the start, got %q", got)
-		}
-	})
-	// Each terminal-mode guard is pinned alone: a builtin that leaves the
-	// terminal looking like a prompt in every respect but one.
-	for name, line := range map[string]string{
-		"echo left on (read -n1)":          "read -rn1",
-		"canonical mode left on (read -s)": "read -rs",
-		"running, in raw mode, echo off":   "stty -icanon -echo; while :; do :; done",
-	} {
-		t.Run("a shell in a builtin with "+name+" refuses", func(t *testing.T) {
-			tree := workTree(t)
-			c, master, out := shellOnPTY(t, tree, "--rcfile", orcaRcfile(t))
-			typeAndWait(t, master, out, "echo go-$((5+5)); "+line, "go-10")
-			time.Sleep(300 * time.Millisecond)
-			if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
-				t.Errorf("must refuse the start, got %q", got)
-			}
-		})
-	}
 	t.Run("a non-interactive command on a terminal refuses", func(t *testing.T) {
 		tree := workTree(t)
 		c, _, _ := spawnOnPTY(t, tree, "--rcfile", orcaRcfile(t), "-c", "read -rsn1")
