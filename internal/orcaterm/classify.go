@@ -359,10 +359,47 @@ func endsInLiftedLimit(tail []string, now time.Time) bool {
 	return ok && !at.After(now)
 }
 
+// resendHintDraft is a draft that is only Claude Code's dim "Resend your message
+// to try again" placeholder: the whole phrase, or the cursor cell Orca keeps of
+// it (resendCursorCell).
+func resendHintDraft(draft string) bool {
+	return draft == resendCursorCell || squash(draft) == "Resend your message to try again"
+}
+
+// apiError529Head is the harness's own error line for an overloaded API,
+// starting in column 0 (a reply that quotes it does not).
+var apiError529Head = regexp.MustCompile(`^● API Error: 529\b`)
+
+// endsIn529ResendHint is true when a Claude screen proves an empty composer box
+// (PromptLineIsEmpty, so any text a person typed would show in it), the only
+// draft Orca reports is the resend placeholder, and the newest thing above the
+// box is the harness's API 529 error line (cli#3750). Anything else, a person's
+// text included, is not this reading.
+func endsIn529ResendHint(sc *Screen, family string) bool {
+	if family != "claude" || !resendHintDraft(sc.Draft) || !PromptLineIsEmpty(sc.Tail, "claude") {
+		return false
+	}
+	rules := ruleIndexes(sc.Tail)
+	above := logicalLines(sc.Tail[:rules[len(rules)-2]])
+	// The raw line: column 0, as the harness draws it, not a quoting reply.
+	return len(above) > 0 && apiError529Head.MatchString(sc.Tail[above[len(above)-1].first])
+}
+
 // liftedLimitReading applies the cli#3090 reading to a composer state and an
 // idle proof already taken: under a lifted limit the placeholder's cursor cell
 // is no draft, and the failed turn is over.
 func liftedLimitReading(sc *Screen, family string, now time.Time, state Composer, live Liveness) (Composer, Liveness) {
+	if endsIn529ResendHint(sc, family) {
+		// cli#3750: the failed turn is over and the composer is empty; the
+		// "draft" is the harness's own hint. A caller that asks only for
+		// liveness (state not a draft) still gets the idle reading.
+		if state == ComposerDraft {
+			state = ComposerEmpty
+		}
+		if live != Busy {
+			live = Idle
+		}
+	}
 	if family != "claude" || !endsInLiftedLimit(sc.Tail, now) {
 		return state, live
 	}
@@ -406,7 +443,7 @@ func IdleProofAt(sc *Screen, family string, now time.Time) (Liveness, string) {
 // person typed (cli#3406).
 func LiftedPlaceholderDraft(tail []string, draft, family string, now time.Time) bool {
 	sc := &Screen{Source: SourceScreen, Tail: tail, Draft: draft}
-	if !sc.usable() || draft != resendCursorCell {
+	if !sc.usable() || !resendHintDraft(draft) {
 		return false
 	}
 	state, _ := liftedLimitReading(sc, family, now, ComposerDraft, Unknown)

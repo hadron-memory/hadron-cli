@@ -93,3 +93,32 @@ func TestResendHintIsNotLiftedForCodex3750(t *testing.T) {
 		t.Fatalf("codex read empty")
 	}
 }
+
+// A reply that quotes the error line is indented: it is not the harness's.
+func TestAQuotedErrorLineDoesNotLiftTheHint3750(t *testing.T) {
+	sc := with3750(capture3750(t), resendHint3750, func(tail []string) []string {
+		tail[2] = "  " + tail[2]
+		return tail
+	})
+	if st, _ := ReadComposerAt(sc, "claude", time.Now()); st != ComposerDraft {
+		t.Fatalf("ReadComposerAt = %s, want draft", st)
+	}
+}
+
+// The guarded push reads the same draft: under the 529 the hint is no draft,
+// text a person typed still is.
+func TestPushLiftsTheHintUnderAn529Only3750(t *testing.T) {
+	base := capture3750(t)
+	now := time.Now()
+	for _, d := range []string{resendHint3750, "R"} {
+		if !LiftedPlaceholderDraft(base.Tail, d, "claude", now) {
+			t.Fatalf("draft %q not lifted under the 529", d)
+		}
+	}
+	if LiftedPlaceholderDraft(base.Tail, "retry", "claude", now) {
+		t.Fatal("typed text lifted")
+	}
+	if LiftedPlaceholderDraft(base.Tail[:2], resendHint3750, "claude", now) {
+		t.Fatal("hint lifted with no composer box proven")
+	}
+}
