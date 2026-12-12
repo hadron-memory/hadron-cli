@@ -32,3 +32,5 @@ func processAlive(pid int) bool {
 
 // occupied cannot tell on Windows; it reports none.
 func occupied(string) (string, error) { return "", nil }
+
+func occupiedForStart(string) (string, error) { return "", nil }

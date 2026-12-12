@@ -140,6 +140,9 @@ type fakeHost struct {
 	prompts  [][]string
 	agent    *fakeAgent
 	occupant string
+	// idleShell marks occupant as the idle shell Orca opens (#3752): start
+	// does not see it, worktree.remove does.
+	idleShell bool
 	// occupantErr fails Occupied (a scan the host cannot answer).
 	occupantErr error
 	// launchErr / promptErr fail Launch / Prompt; promptEnvs records each
@@ -210,6 +213,15 @@ func (h *fakeHost) StopAgents(_ context.Context, path string, authorize Authoriz
 func (h *fakeHost) Occupied(context.Context, string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.occupant, h.occupantErr
+}
+
+func (h *fakeHost) OccupiedForStart(context.Context, string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.idleShell {
+		return "", h.occupantErr
+	}
 	return h.occupant, h.occupantErr
 }
 

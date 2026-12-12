@@ -295,7 +295,7 @@ func (p *Poller) workerStart(ctx context.Context, op Operation) {
 	// argv, and fails closed when it cannot tell. Best-effort by nature: a
 	// process can start between this scan and the launch, and the grant's
 	// lifetime plus the recorded-agent guard bound what that window costs.
-	if who, err := p.host.Occupied(ctx, dir); err != nil {
+	if who, err := p.host.OccupiedForStart(ctx, dir); err != nil {
 		p.finish(ctx, op, Failed, "", fmt.Sprintf("could not tell whether a process is working in %s: %s; nothing was launched", token, err.Error()))
 		return
 	} else if who != "" {

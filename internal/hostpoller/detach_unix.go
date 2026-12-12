@@ -35,8 +35,15 @@ func processAlive(pid int) bool {
 // it by pid and argv (#1474: an operator must be able to tell WHICH process
 // holds the tree — the comm name alone cannot). Only processes this user may
 // inspect are seen, which covers agents the holder's user runs. Without /proc
-// (macOS) it reports none.
-func occupied(path string) (string, error) {
+// (macOS) it reports none. worktree.remove uses this scan unchanged.
+func occupied(path string) (string, error) { return scanOccupied(path, false) }
+
+// occupiedForStart is occupied for worker.start (#3752): the same scan, but
+// the idle shell Orca opens beside a worktree is not an occupant (see
+// idleOrcaShell). Everything else still refuses.
+func occupiedForStart(path string) (string, error) { return scanOccupied(path, true) }
+
+func scanOccupied(path string, ignoreIdleShell bool) (string, error) {
 	root, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", err
@@ -59,10 +66,139 @@ func occupied(path string) (string, error) {
 			continue // gone, or not ours to inspect
 		}
 		if cwd == root || strings.HasPrefix(cwd, root+string(os.PathSeparator)) {
+			if ignoreIdleShell && idleOrcaShell(pid, entries) {
+				continue
+			}
 			return fmt.Sprintf("pid %d, %s", pid, processArgv(e.Name())), nil
 		}
 	}
 	return "", nil
+}
+
+// orcaShellRcfile reports whether argv is an interactive bash that Orca
+// opened: its shell wrapper passes `--rcfile <...>/shell-wrappers/<id>/
+// shell-ready/<shell>/rcfile`. A human-typed bash, an agent's own shell and
+// any other process lack that argument, so none is taken for Orca's.
+func orcaShellRcfile(argv []string) bool {
+	if len(argv) < 3 || filepath.Base(argv[0]) != "bash" {
+		return false
+	}
+	rcfile := false
+	for i := 1; i < len(argv); i++ {
+		switch argv[i] {
+		case "-i", "-l", "--login":
+		case "--rcfile":
+			if i+1 >= len(argv) || rcfile {
+				return false
+			}
+			rc := filepath.ToSlash(argv[i+1])
+			if !strings.Contains(rc, "/shell-wrappers/") || !strings.Contains(rc, "/shell-ready/") {
+				return false
+			}
+			rcfile = true
+			i++
+		default:
+			return false // -c, a script, anything else: not a bare interactive shell
+		}
+	}
+	return rcfile
+}
+
+// idleOrcaShell is true only for a shell Orca opened (orcaShellRcfile) that
+// has no child process and is the foreground job of its terminal: nothing is
+// running in it and nothing can be typed over a start (#3752). Anything it
+// cannot read, or cannot positively place in that class, is not idle: the
+// start fails closed, as #1474 intends.
+//
+// Accepted limit (coordinator ruling on #3757): work done by a shell builtin
+// (a loop, `read`) creates no child and keeps the shell the foreground job,
+// so it reads as idle. The scan cannot tell it from the prompt without
+// reading the shell's own state, and a false refusal of Orca's idle shell is
+// the defect this fixes. What it does refuse: a child, a non-bare or
+// non-Orca shell, and any process it cannot read.
+func idleOrcaShell(pid int, entries []os.DirEntry) bool {
+	dir := strconv.Itoa(pid)
+	argv, ok := argvFromCmdline(readProcFile(dir, "cmdline"))
+	if !ok || !orcaShellRcfile(argv) {
+		return false
+	}
+	stat := string(readProcFile(dir, "stat"))
+	if !foregroundOfItsTerminal(stat) {
+		return false
+	}
+	pids := make([]int, 0, len(entries))
+	for _, e := range entries {
+		if n, err := strconv.Atoi(e.Name()); err == nil {
+			pids = append(pids, n)
+		}
+	}
+	return childFree(pid, pids, readPPID)
+}
+
+// foregroundOfItsTerminal reads one /proc/<pid>/stat line: the process has a
+// controlling terminal (tty_nr, field 7) whose foreground process group
+// (tpgid, field 8) is the process's own group (pgrp, field 5). A process with
+// no terminal reads as not foreground.
+func foregroundOfItsTerminal(stat string) bool {
+	i := strings.LastIndexByte(stat, ')')
+	if i < 0 {
+		return false
+	}
+	f := strings.Fields(stat[i+1:])
+	if len(f) < 6 {
+		return false
+	}
+	pgrp, err1 := strconv.Atoi(f[2])
+	tty, err2 := strconv.Atoi(f[4])
+	tpgid, err3 := strconv.Atoi(f[5])
+	return err1 == nil && err2 == nil && err3 == nil && tty != 0 && tpgid > 0 && tpgid == pgrp
+}
+
+// childFree reports whether no process in pids has pid as its parent, with
+// the answer PROVEN: a process that has vanished (not-exist) is skipped, but
+// one whose stat cannot be read or parsed is not evidence of anything, so
+// childlessness is not established (#3752 local P2).
+func childFree(pid int, pids []int, readPPID func(int) (int, error)) bool {
+	for _, other := range pids {
+		if other == pid {
+			continue
+		}
+		ppid, err := readPPID(other)
+		switch {
+		case errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH):
+			continue // left between the directory read and now
+		case err != nil:
+			return false // alive but unreadable: not proven childless
+		case ppid == pid:
+			return false
+		}
+	}
+	return true
+}
+
+// readPPID is childFree's /proc read: the parent pid of one process, the
+// read error kept (procStat folds every failure into "not ok").
+func readPPID(pid int) (int, error) {
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return 0, err
+	}
+	// Not parseStatLine: it refuses ppid 0, which pid 1 and kernel threads
+	// legitimately have.
+	stat := string(b)
+	i := strings.LastIndexByte(stat, ')')
+	if i < 0 {
+		return 0, fmt.Errorf("unreadable stat for pid %d", pid)
+	}
+	f := strings.Fields(stat[i+1:])
+	if len(f) < 2 {
+		return 0, fmt.Errorf("unreadable stat for pid %d", pid)
+	}
+	ppid, err := strconv.Atoi(f[1])
+	if err != nil {
+		return 0, fmt.Errorf("unreadable stat for pid %d: %w", pid, err)
+	}
+	return ppid, nil
 }
 
 // processArgv names a process by its command line (/proc/<pid>/cmdline,
