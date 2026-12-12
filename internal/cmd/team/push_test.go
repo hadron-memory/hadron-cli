@@ -254,3 +254,53 @@ func TestPushAdapterUsageLimit3406(t *testing.T) {
 		}
 	})
 }
+
+// cli#3754: the guarded-push entry reads a harness API 529 as the status
+// command does: the whole resend phrase is no draft, any other draft holds.
+func TestPushAdapterResendHint529(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "orcaterm", "testdata", "api-529-3750", "resend-hint.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env struct {
+		Result struct {
+			Terminal map[string]any `json:"terminal"`
+		} `json:"result"`
+	}
+	if err = json.Unmarshal(raw, &env); err != nil {
+		t.Fatal(err)
+	}
+	observe := func(t *testing.T, draft string) guardedpush.Frame {
+		s := map[string]any{}
+		for k, v := range env.Result.Terminal {
+			s[k] = v
+		}
+		s["draft"] = draft
+		a := pushTerminal{now: time.Now, verify: func(context.Context, string, string) (string, error) { return "session", nil },
+			run: func(_ context.Context, args []string) orcaterm.Result {
+				if args[1] == "list" {
+					return envelope(map[string]any{"terminals": []any{map[string]any{"handle": "term", "worktreePath": "/repo/iris", "agentIdentity": "claude", "connected": true, "writable": true}}})
+				}
+				return envelope(map[string]any{"terminal": s})
+			}}
+		f, err := a.observe(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	// The frame's State is not pinned here: push builds the idle proof without
+	// the draft, so the 529 lift does not reach it (cli#3754 follow-up).
+	t.Run("the placeholder is no draft", func(t *testing.T) {
+		if f := observe(t, "Resend your message to try again"); f.Draft != "" || !f.Empty {
+			t.Fatalf("%+v", f)
+		}
+	})
+	for _, draft := range []string{"R", "retry the build"} {
+		t.Run("a real draft holds: "+draft, func(t *testing.T) {
+			if f := observe(t, draft); f.Draft != draft || f.Empty {
+				t.Fatalf("%+v", f)
+			}
+		})
+	}
+}
