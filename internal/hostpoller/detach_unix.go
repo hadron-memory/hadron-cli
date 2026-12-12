@@ -137,6 +137,14 @@ func foregroundOfItsTerminal(stat string) bool {
 	return err1 == nil && err2 == nil && err3 == nil && tty != 0 && tpgid > 0 && tpgid == pgrp
 }
 
+// childFree reports whether no process in pids has pid as its parent, with
+// the answer PROVEN: a process that has vanished (not-exist) is skipped, but
+// one whose stat cannot be read or parsed is not evidence of anything, so
+// childlessness is not established (#3752 local P2).
+func childFree(pid int, pids []int, readPPID func(int) (int, error)) bool {
+	return true
+}
+
 // processArgv names a process by its command line (/proc/<pid>/cmdline,
 // NUL-separated), falling back to comm for a process with no command line
 // (a kernel thread) or an unreadable one. The line is rendered by

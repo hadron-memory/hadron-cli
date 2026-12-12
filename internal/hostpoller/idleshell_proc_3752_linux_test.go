@@ -14,6 +14,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // cli#3752, the real /proc scan: an interactive bash on a pty of its own, as
@@ -41,6 +42,14 @@ func (o *ptyOutput) String() string {
 // it has printed its prompt and answered a command (idle, at its prompt).
 func shellOnPTY(t *testing.T, dir string, args ...string) (*exec.Cmd, *os.File, *ptyOutput) {
 	t.Helper()
+	c, master, out := spawnOnPTY(t, dir, args...)
+	typeAndWait(t, master, out, "echo ready-$((1+1))", "ready-2")
+	return c, master, out
+}
+
+// spawnOnPTY starts bash on a fresh pty without waiting for it.
+func spawnOnPTY(t *testing.T, dir string, args ...string) (*exec.Cmd, *os.File, *ptyOutput) {
+	t.Helper()
 	requireProc(t, procRoot)
 	master, slave, err := openPTY()
 	if err != nil {
@@ -62,7 +71,6 @@ func shellOnPTY(t *testing.T, dir string, args ...string) (*exec.Cmd, *os.File, 
 		_ = c.Wait()
 		_ = master.Close()
 	})
-	typeAndWait(t, master, out, "echo ready-$((1+1))", "ready-2")
 	return c, master, out
 }
 
@@ -139,6 +147,37 @@ func TestStartScanIgnoresOnlyAnIdleOrcaShell3752(t *testing.T) {
 			t.Errorf("a shell with a background job must refuse the start, got %q", got)
 		}
 	})
+	t.Run("a shell busy in a builtin refuses", func(t *testing.T) {
+		// No child, still the foreground group: only the prompt state tells it
+		// from an idle shell (blind F1, local P2 on #3757).
+		tree := workTree(t)
+		c, master, out := shellOnPTY(t, tree, "--rcfile", orcaRcfile(t))
+		typeAndWait(t, master, out, "echo go-$((3+3)); while :; do :; done", "go-6")
+		time.Sleep(200 * time.Millisecond)
+		if hasChild(c.Process.Pid) {
+			t.Fatal("the loop must be a builtin, with no child")
+		}
+		if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
+			t.Errorf("a shell running a builtin loop must refuse the start, got %q", got)
+		}
+	})
+	t.Run("a shell waiting in the read builtin refuses", func(t *testing.T) {
+		tree := workTree(t)
+		c, master, out := shellOnPTY(t, tree, "--rcfile", orcaRcfile(t))
+		typeAndWait(t, master, out, "echo go-$((4+4)); read -r answer", "go-8")
+		time.Sleep(200 * time.Millisecond)
+		if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
+			t.Errorf("a shell blocked in read must refuse the start, got %q", got)
+		}
+	})
+	t.Run("a non-interactive command on a terminal refuses", func(t *testing.T) {
+		tree := workTree(t)
+		c, _, _ := spawnOnPTY(t, tree, "--rcfile", orcaRcfile(t), "-c", "while :; do :; done")
+		waitFor(t, "the shell", func() bool { got, _ := occupied(tree); return got != "" })
+		if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
+			t.Errorf("a non-interactive shell is not an idle prompt and must refuse, got %q", got)
+		}
+	})
 	t.Run("a shell that is not Orca's refuses", func(t *testing.T) {
 		tree := workTree(t)
 		c, _, _ := shellOnPTY(t, tree, "--norc", "--noprofile", "-i")
@@ -203,4 +242,29 @@ func mustLookPath(t *testing.T, name string) string {
 		t.Skip(err)
 	}
 	return p
+}
+
+// Childlessness must be PROVEN: a live process whose stat cannot be read is
+// not evidence of "no child" (local P2 on #3757); only a process that has
+// vanished is skipped.
+func TestChildFreeFailsClosedOnAnUnreadableStat3752(t *testing.T) {
+	read := func(m map[int]error, ppids map[int]int) func(int) (int, error) {
+		return func(pid int) (int, error) { return ppids[pid], m[pid] }
+	}
+	pids := []int{10, 11, 12}
+	if !childFree(10, pids, read(nil, map[int]int{11: 1, 12: 1})) {
+		t.Error("unrelated processes leave the shell childless")
+	}
+	if childFree(10, pids, read(nil, map[int]int{11: 10, 12: 1})) {
+		t.Error("a child must be seen")
+	}
+	if !childFree(10, pids, read(map[int]error{11: fmt.Errorf("gone: %w", os.ErrNotExist)}, map[int]int{12: 1})) {
+		t.Error("a process that vanished is not a child")
+	}
+	if childFree(10, pids, read(map[int]error{11: syscall.EACCES}, map[int]int{12: 1})) {
+		t.Error("an unreadable live process must fail closed")
+	}
+	if childFree(10, pids, read(map[int]error{11: fmt.Errorf("malformed stat")}, map[int]int{12: 1})) {
+		t.Error("an unparsable stat must fail closed")
+	}
 }
