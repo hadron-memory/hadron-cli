@@ -70,7 +70,7 @@ reads the spec for its revision, then sends one retireSpec request. In one
 transaction the server tags it "superseded", writes the banner and the abstract,
 and ends its approval. The server composes that text; the CLI sends only --reason
 and --summary. No edge is written: a spec retired in favour of another one uses
-` + "`hadron spec supersede`" + `. Nothing is allocated, minted or re-linked, and
+` + "`hadron spec supersede`" + `. Nothing is allocated or re-linked, and
 the specs that cite this one are not rewritten (that is a corpus task).
 
 --reason and --summary are required; there is no inferred "in force" status, so say
@@ -207,7 +207,7 @@ func renderRescind(w io.Writer, r rescindResultDTO) error {
 		if r.Wording != nil {
 			say("  %s\n", output.SafeLine(*r.Wording, 200))
 		}
-		say("  tags: %v\n  its approval has ended; re-approval or re-mint is a separate step\n", r.Tags)
+		say("  tags: %v\n  its approval has ended; re-approval is a separate step\n", r.Tags)
 	case retireOutcomeRefused:
 		say("✗ retirement refused: %s\n", r.Loc)
 	default:

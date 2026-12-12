@@ -27,7 +27,14 @@ SDL_EXPORT ?= pnpm -s tsx scripts/export-graphql-sdl.mjs
 # src/ into per-module folders (src/composition, src/modules/<name>,
 # src/tools/<name>), keeping the rest of each path. A path the checkout does
 # not have matches nothing and reports nothing.
-SDL_SOURCES   ?= src/api/graphql/schema/typeDefs.ts src/composition/api/graphql/schema/typeDefs.ts scripts/export-graphql-sdl.mjs
+#
+# hadron-server#6153 also holds the schema text in one file per module (each a
+# typeDefs.ts in an api/graphql/schema folder, joined by the composition's), so
+# the SDL list takes every module's part by pattern, as the tool lists do.
+SDL_SOURCES   ?= src/api/graphql/schema/typeDefs.ts src/composition/api/graphql/schema/typeDefs.ts \
+  src/shared/api/graphql/schema/typeDefs.ts \
+  ':(glob)src/modules/*/api/graphql/schema/typeDefs.ts' ':(glob)src/tools/*/api/graphql/schema/typeDefs.ts' \
+  scripts/export-graphql-sdl.mjs
 # BOTH registries gen-tools-manifest.sh reads: the MCP server.tool() calls in
 # every module under src/mcp (registration is split across modules, #901) and
 # the RunToolDef names under the runner-tools directory. Listing only part of

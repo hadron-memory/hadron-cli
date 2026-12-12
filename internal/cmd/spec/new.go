@@ -104,7 +104,7 @@ Features are numbered in tens (010, 020, …); rules and flows by one. Use
 
 The SERVER picks the number for --new-feature and for --feature without
 --rule/--flow (allocateSpecNode): one call reserves the next free number as an
-unminted placeholder, then the CLI fills that same node once, guarded on the
+placeholder, then the CLI fills that same node once, guarded on the
 revision it was handed. --rule-after <n> raises the start (the number lands
 strictly above n). There is no retry and no local fallback: a server without
 the operation refuses. If the fill fails, the number stays reserved (the output

@@ -305,7 +305,6 @@ func TestMapError(t *testing.T) {
 		// #1325 part c (cli#716 slice 2).
 		{"template name taken", gqlErr("MEMORY_CONFIG_TEMPLATE_EXISTS"), exitcode.Conflict},
 		{"spec corpus not draft", gqlErr("SPEC_CORPUS_NOT_DRAFT"), exitcode.Conflict},
-		{"spec corpus mint blocked", gqlErr("SPEC_CORPUS_MINT_BLOCKED"), exitcode.Conflict},
 		{"spec corpus busy", gqlErr("SPEC_CORPUS_BUSY"), exitcode.Conflict},
 		{"draft bulk plan stale", gqlErr("SEARCH_REPLACE_PLAN_STALE"), exitcode.Conflict},
 		{"draft bulk minted", gqlErr("SEARCH_REPLACE_NOT_DRAFT"), exitcode.Conflict},

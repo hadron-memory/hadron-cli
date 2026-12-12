@@ -16,7 +16,7 @@ import (
 func newCmdLs(f *cmdutil.Factory) *cobra.Command {
 	var memory, prefix, role string
 	var limit, offset int
-	var approved, unapproved, minted, unminted bool
+	var approved, unapproved bool
 	cmd := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
@@ -62,12 +62,6 @@ the normal tag/role union. An empty --role is refused.`,
 			if approved && unapproved {
 				return exitcode.Newf(exitcode.Usage, "--approved and --unapproved are mutually exclusive")
 			}
-			if minted && unminted {
-				return exitcode.Newf(exitcode.Usage, "--minted and --unminted are mutually exclusive")
-			}
-			if (minted || unminted) && (approved || unapproved) {
-				return exitcode.Newf(exitcode.Usage, "combine either an approval filter or a mint filter, not both")
-			}
 			prefix, err := validateSpecPrefix(prefix, cmd.Flags().Changed("prefix"))
 			if err != nil {
 				return err
@@ -107,9 +101,6 @@ the normal tag/role union. An empty --role is refused.`,
 					filter = &gen.NodeFilter{}
 				}
 				filter.Role = &role // Provider owns matching; do not normalise or widen.
-				if minted || unminted {
-					filter.Minted = &minted
-				}
 				if approved {
 					state := gen.NodeApprovalStateApproved
 					filter.ApprovalState = &state
@@ -141,8 +132,6 @@ the normal tag/role union. An empty --role is refused.`,
 						"this server does not support --role: its node filter has no role field. Upgrade the server, or omit --role to list the tagged specs. Nothing was listed and no fallback was tried")
 				}
 				err = api.MapError(err)
-			case minted || unminted:
-				rawNodes, err = scanAllSpecNodesWithMint(cmd.Context(), client, memoryArg, prefixArg, minted)
 			case approved:
 				rawNodes, err = scanAllSpecNodesWithApproval(cmd.Context(), client, memoryArg, prefixArg, gen.NodeApprovalStateApproved)
 			case unapproved:
@@ -162,15 +151,15 @@ the normal tag/role union. An empty --role is refused.`,
 				return err
 			}
 
-			// Only a scoped listing can be a draft corpus; an unscoped one
-			// spans memories and marks nothing.
-			draft := draftInfo{}
+			// Only a scoped listing marks placeholders; an unscoped one spans
+			// memories and marks nothing.
+			corpus := corpusInfo{}
 			if memoryArg != nil {
-				draft, err = loadDraftInfo(cmd.Context(), client, cmdutil.CanonicalMemoryRef(*memoryArg), prefix)
+				corpus, err = loadCorpusInfo(cmd.Context(), client, cmdutil.CanonicalMemoryRef(*memoryArg), prefix)
 				if err != nil {
 					return err
 				}
-				if draft.Missing {
+				if corpus.Missing {
 					return exitcode.Newf(exitcode.NotFound,
 						"no memory found (the ref given is not shown) — expected a memory id or a URN: hrn:mem:<root>:<slug>")
 				}
@@ -182,7 +171,7 @@ the normal tag/role union. An empty --role is refused.`,
 					ids = append(ids, n.Id)
 				}
 			}
-			statuses, mintStatuses, _, _, err := specStatuses(cmd.Context(), client, ids)
+			statuses, _, err := specStatuses(cmd.Context(), client, ids)
 			if err != nil {
 				return err
 			}
@@ -204,9 +193,8 @@ the normal tag/role union. An empty --role is refused.`,
 					NodeType:       n.NodeType,
 					Tags:           tagsOrEmpty(n.Tags),
 					UpdatedAt:      n.UpdatedAt,
-					Placeholder:    draft.Placeholders[n.Loc],
+					Placeholder:    corpus.Placeholders[n.Loc],
 					ApprovalStatus: statuses[n.Id],
-					MintStatus:     mintStatuses[n.Id],
 				})
 			}
 
@@ -247,8 +235,6 @@ the normal tag/role union. An empty --role is refused.`,
 	cmd.Flags().IntVar(&offset, "offset", 0, "pagination offset (implies a single page)")
 	cmd.Flags().BoolVar(&approved, "approved", false, "show only specs whose current text is approved (a metadata-only revision keeps the approval)")
 	cmd.Flags().BoolVar(&unapproved, "unapproved", false, "show specs never approved, or whose title, abstract or content changed since approval")
-	cmd.Flags().BoolVar(&minted, "minted", false, "show minted specs")
-	cmd.Flags().BoolVar(&unminted, "unminted", false, "show unminted specs")
 	return cmd
 }
 
@@ -269,16 +255,13 @@ type specListDTO struct {
 // Only this listing has an approval column. Other callers of writeSpecTable
 // (notably `spec find`) keep their established columns and JSON shapes.
 func writeSpecListTable(w io.Writer, specs []specDTO) error {
-	withApproval, withMint := false, false
+	withApproval := false
 	for _, s := range specs {
 		if s.ApprovalStatus != nil {
 			withApproval = true
 		}
-		if s.MintStatus != nil {
-			withMint = true
-		}
 	}
-	if !withApproval && !withMint {
+	if !withApproval {
 		return writeSpecTable(w, specs)
 	}
 	cols := []string{"CITATION"}
@@ -290,9 +273,6 @@ func writeSpecListTable(w io.Writer, specs []specDTO) error {
 	if withApproval {
 		cols = append(cols, "APPROVAL")
 	}
-	if withMint {
-		cols = append(cols, "MINT")
-	}
 	t := output.NewTable(w, cols...)
 	for _, s := range specs {
 		row := []string{output.SafeCell(s.Citation)}
@@ -303,22 +283,9 @@ func writeSpecListTable(w io.Writer, specs []specDTO) error {
 		if withApproval {
 			row = append(row, output.SafeCell(specApprovalLabel(s.ApprovalStatus)))
 		}
-		if withMint {
-			row = append(row, specMintLabel(s.MintStatus))
-		}
 		t.Row(row...)
 	}
 	return t.Flush()
-}
-
-func specMintLabel(s *specMintDTO) string {
-	if s == nil {
-		return "unknown"
-	}
-	if s.Minted {
-		return "MINTED"
-	}
-	return "UNMINTED"
 }
 
 func specApprovalLabel(s *specApprovalDTO) string {

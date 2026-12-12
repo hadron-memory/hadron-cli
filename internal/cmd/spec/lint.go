@@ -119,8 +119,8 @@ on-subject, cutting one drops a contract. What to do instead depends on the
 TIER. On a rule or flow it is a granularity signal and the fix is a
 supersede-level split. On a product, module or feature the abstract is an INDEX
 of its children, so carrying many subjects is its job and a split is not even
-available — it cannot move the children, because a citation is never renumbered
-(an unminted one can, with "spec renumber", but routing is still the fix).
+available — it cannot move the children, because a citation is rarely worth renumbering
+("spec renumber" can move one, but routing is still the fix).
 There, length means the abstract is restating its children instead of routing to
 them, and the fix is to rewrite it as one clause per child.
 
@@ -141,14 +141,13 @@ finding prints the exact command that adds the edge ("spec link", or "edge
 create" when the target is not a spec); lint itself writes nothing. Info never fails --strict: a spec created at a loc on purpose, with no
 edges, is not an error.
 
-In a DRAFT corpus (one with no minted node yet), a reserved placeholder is
-reported once as "placeholder" instead of being linted, and a
-reference to a spec that doesn't exist or is only a placeholder is reported as
-"unresolved-reference" at the citing spec. Both are warnings: "spec mint" is
-the gate that refuses them. Reference pages (20 rows) are fully collected
-before lint decides; a failed page fails the command without partial findings.
-A server too old to serve these pages fails lint as a version mismatch (exit
-2): the CLI never reads the whole list in one call, and never skips the check.
+A reserved placeholder is reported once as "placeholder" instead of being
+linted, and a reference to a spec that doesn't exist or is only a placeholder
+is reported as "unresolved-reference" at the citing spec. Both are warnings.
+Reference pages (20 rows) are fully collected before lint decides; a failed
+page fails the command without partial findings. A server too old to serve
+these pages fails lint as a version mismatch (exit 2): the CLI never reads the
+whole list in one call, and never skips the check.
 Pages are not a cross-request snapshot.
 
 Two content checks come from the server, not the CLI: a Rule spec with no
@@ -313,20 +312,19 @@ clean result, and everything else still runs.`, abstractSoftMax, abstractHardMax
 			}
 			nodes = governedOrMalformed
 
-			// Draft corpora (hadron-server#1447, cli#777 slice 2). One state read;
-			// only a DRAFT is scanned for placeholders and unresolved references.
-			// A placeholder is a reserved citation, not a malformed spec, so it
-			// is reported once as `placeholder` instead of tripping the rules an
-			// empty body would; the linted set keeps every scoped loc so an
-			// unresolved reference FROM a placeholder is still in scope.
+			// Placeholders and unresolved references (hadron-server#1447, cli#777
+			// slice 2). A placeholder is a reserved citation, not a malformed
+			// spec, so it is reported once as `placeholder` instead of tripping
+			// the rules an empty body would; the linted set keeps every scoped
+			// loc so an unresolved reference FROM a placeholder is still in scope.
 			memRef := cmdutil.CanonicalMemoryRef(memURN)
-			draft, err := loadDraftInfo(cmd.Context(), client, memRef, "")
+			info, err := loadCorpusInfo(cmd.Context(), client, memRef, "")
 			if err != nil {
 				return err
 			}
 
 			scoped := len(nodes)
-			nodes, placeholders, inScope := partitionDraftLintNodes(nodes, draft)
+			nodes, placeholders, inScope := partitionLintNodes(nodes, info)
 
 			findings := []lintFindingDTO{}
 			if corpus {
@@ -356,7 +354,7 @@ clean result, and everything else still runs.`, abstractSoftMax, abstractHardMax
 			findings = append(findings, serverFs...)
 			findings = append(findings, ungovernedFindings...)
 			findings = append(findings, placeholders...)
-			if draft.Draft {
+			if info.ScansPlaceholders {
 				unresolved, err := unresolvedFindings(cmd.Context(), client, memRef, inScope)
 				if err != nil {
 					return err
@@ -432,20 +430,19 @@ clean result, and everything else still runs.`, abstractSoftMax, abstractHardMax
 	return cmd
 }
 
-// partitionDraftLintNodes keeps unreadable listed nodes in the lint set even
+// partitionLintNodes keeps unreadable listed nodes in the lint set even
 // when the separate placeholder scan reports the same citation. The failed
 // detail read is an error, not a placeholder warning.
-func partitionDraftLintNodes(nodes []specNode, draft draftInfo) ([]specNode, []lintFindingDTO, map[string]bool) {
+func partitionLintNodes(nodes []specNode, info corpusInfo) ([]specNode, []lintFindingDTO, map[string]bool) {
 	inScope := map[string]bool{}
 	var placeholders []lintFindingDTO
 	written := make([]specNode, 0, len(nodes))
 	for _, n := range nodes {
 		inScope[n.Loc] = true
-		if !n.Unavailable && draft.Placeholders[n.Loc] {
+		if !n.Unavailable && info.Placeholders[n.Loc] {
 			placeholders = append(placeholders, placeholderFinding(n.Loc))
 			continue
 		}
-		n.InDraft = draft.Draft
 		written = append(written, n)
 	}
 	return written, placeholders, inScope
@@ -469,7 +466,7 @@ func lintScopeError(hasCitationArg bool, prefixFlag, product, module string, all
 }
 
 // lintReadNode distinguishes legacy candidates from law for the lint command.
-// Other consumers (get/mint compatibility checks) retain lintNode's behavior.
+// Other consumers (get compatibility checks) retain lintNode's behavior.
 func lintReadNode(n specNode, memURN string) []lintFindingDTO {
 	if !n.Unavailable && isTagOnlySpec(n.Tags, n.Role) {
 		ref := cmdutil.NodeURN(memURN, n.Loc)
@@ -557,7 +554,7 @@ func lintNode(n specNode, memURN string) []lintFindingDTO {
 	// ADVISORY soft bound tiers down.
 	if abstractWritten(n.Abstract) {
 		if l := abstractLength(n.Abstract); abstractNearCap(l) {
-			add("abstract-length", sevError, nearCapMessage(l, n.Name, c, err == nil, n.InDraft))
+			add("abstract-length", sevError, nearCapMessage(l, n.Name, c, err == nil))
 		}
 	}
 
@@ -1042,7 +1039,7 @@ func withoutCode(s string) string {
 		// A CRLF-authored body splits into lines ending in "\r", which the
 		// close check below reads as a non-blank remainder — so every CRLF
 		// fence stayed open and its documented marker was reported (cli#777;
-		// the server's mint check splits on \r?\n, and the shared fixture
+		// the server's own check splits on \r?\n, and the shared fixture
 		// pins the case). The fence decisions use the line without it; the
 		// kept text is unchanged.
 		indent, trimmed := splitIndent(strings.TrimSuffix(line, "\r"))
@@ -1208,14 +1205,8 @@ func indexTier(c Citation) bool { return c.Level() <= 2 && !c.IsContract() }
 // (the server's cap binds them all); only the advice differs (#605).
 const (
 	// A rule or flow states one rule, so many subjects really is a granularity
-	// signal and a supersede-level split really is the remedy.
-	splitRemedy = " Do not distill: on a spec whose sentences are all on-subject, cutting one drops a contract. This is a granularity signal — the node carries more than one subject, and the remedy is a supersede-level split"
-
-	// splitRemedyDraft is splitRemedy in a DRAFT corpus (hadron-server#1447):
-	// nothing is superseded before minting, so the split is a plain edit —
-	// reserve the new citation, move the second subject there, renumber if the
-	// numbering needs it.
-	splitRemedyDraft = " Do not distill: on a spec whose sentences are all on-subject, cutting one drops a contract. This is a granularity signal — the node carries more than one subject, and the remedy is a split. This corpus is a DRAFT, so split it directly: `spec reserve` a citation for the second subject, move that subject there, and `spec renumber` if the numbering needs it — nothing is superseded before minting"
+	// signal and a split really is the remedy.
+	splitRemedy = " Do not distill: on a spec whose sentences are all on-subject, cutting one drops a contract. This is a granularity signal — the node carries more than one subject, and the remedy is a split: `spec reserve` a citation for the second subject, move that subject there, and `spec renumber` if the numbering needs it"
 
 	// A contract is NEITHER. It indexes nothing, so it cannot be told to route;
 	// and a split is not available to it either, because its loc is a RESERVED
@@ -1231,11 +1222,9 @@ const (
 // indexRemedy is the advice for a product root, module or feature — a node
 // whose abstract is an INDEX of its children.
 //
-// Following the rule-shaped advice here would be the single most expensive
-// operation the corpus supports: a "split" cannot move children, because a
-// citation is never renumbered, so it means superseding every one of them into
-// a tombstone. @Vera hit this on `cor:agt:020` — 12 live rules, several cited
-// the same day from other specs and from hadron-server#553.
+// Following the rule-shaped advice here would be expensive: a "split" would
+// move every child. @Vera hit this on `cor:agt:020` — 12 live rules, several
+// cited the same day from other specs and from hadron-server#553.
 //
 // And it was the wrong diagnosis anyway. Measured across all 81 features,
 // length did not track rule count: `cor:dmo:060` has MORE rules (14) and a
@@ -1244,11 +1233,7 @@ const (
 // reproducing each child's own abstract. That is a duplication defect, and it
 // had already begun to drift: `020:09` was edited without its parent. Rewriting
 // to route took it to 1427 with zero citations touched.
-//
-// In a DRAFT corpus (hadron-server#1447) a citation is not yet permanent, so
-// the split IS available — `spec renumber` moves children — but routing is
-// still the fix, and the advice says both rather than a false impossibility.
-func indexRemedy(c Citation, draft bool) string {
+func indexRemedy(c Citation) string {
 	// At level 1 the children CANNOT be named, and saying so is the honest
 	// option (@codex on #609). `ParseCitation` reads a lone atom as a flat
 	// module, so a bare PRODUCT root — whose children are modules — arrives
@@ -1261,15 +1246,12 @@ func indexRemedy(c Citation, draft bool) string {
 	if c.Level() == 2 {
 		tier, children = "feature", "rules"
 	}
-	why := fmt.Sprintf("a split cannot move %s — a citation is never renumbered, so it would mean superseding every one of them", children)
-	if draft {
-		why = fmt.Sprintf("this corpus is a DRAFT, so a split could move %s with `spec renumber`, but it would still be the wrong fix", children)
-	}
+	why := fmt.Sprintf("a split could move %s with `spec renumber`, but it would still be the wrong fix", children)
 	return fmt.Sprintf(" Do NOT split and do NOT distill: a %s abstract is an INDEX of its children, so carrying many subjects is its job, and %s. At this tier length is a DUPLICATION signal: the abstract is probably restating what its children already say instead of ROUTING to them. Rewrite it as one clause per child naming what that child is, and check none is missing",
 		tier, why)
 }
 
-func nearCapMessage(l int, title string, c Citation, legacy, draft bool) string {
+func nearCapMessage(l int, title string, c Citation, legacy bool) string {
 	// One decision, two consequences. The conjunction hint below is SPLIT-SHAPED,
 	// so it must be tied to the remedy actually chosen rather than re-derived
 	// from the tier — deriving it separately is how a contract ended up being
@@ -1280,15 +1262,12 @@ func nearCapMessage(l int, title string, c Citation, legacy, draft bool) string 
 	// citation gets them; any other loc gets the generic split remedy, never
 	// index guidance for a zero-value Citation (@copilot on #710).
 	remedy, splitShaped := splitRemedy, true
-	if draft {
-		remedy = splitRemedyDraft
-	}
 	switch {
 	case !legacy:
 	case c.IsContract():
 		remedy, splitShaped = contractRemedy, false
 	case indexTier(c):
-		remedy, splitShaped = indexRemedy(c, draft), false
+		remedy, splitShaped = indexRemedy(c), false
 	}
 	var msg string
 	switch headroom := abstractHardMax - l; {

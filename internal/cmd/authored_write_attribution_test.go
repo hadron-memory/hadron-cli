@@ -202,7 +202,7 @@ func writeTestPtr(s string) *string { return &s }
 
 func TestAuthoredEdgeWriteAndMaintenanceHaveDifferentContexts(t *testing.T) {
 	writeTeamBinding(t)
-	responses := map[string]string{"CreateEdge": `{"data":{}}`, "ApproveNode": `{"data":{}}`, "MintMemoryNodes": `{"data":{}}`}
+	responses := map[string]string{"CreateEdge": `{"data":{}}`, "ApproveNode": `{"data":{}}`}
 	srv, calls := attnServer(t, responses)
 	setTeamBindingServer(t, srv.URL)
 	f, _ := testFactory(t)
@@ -215,7 +215,6 @@ func TestAuthoredEdgeWriteAndMaintenanceHaveDifferentContexts(t *testing.T) {
 	for _, req := range []*graphql.Request{
 		{OpName: "CreateEdge", Query: gen.CreateEdge_Operation},
 		{OpName: "ApproveNode", Query: gen.ApproveNode_Operation},
-		{OpName: "MintMemoryNodes", Query: gen.MintMemoryNodes_Operation},
 	} {
 		if err := client.MakeRequest(context.Background(), req, &graphql.Response{}); err != nil {
 			t.Fatal(err)

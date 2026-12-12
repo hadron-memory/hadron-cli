@@ -158,9 +158,8 @@ var nodeMutationExclusions1152 = map[string]string{
 	// Not evaluated in #1152 (its scope is the set above): whether the provider
 	// carries plain-pin advice for these three is its own check.
 	"extractParentNodeToMemory": "UNVERIFIED: not evaluated for advice",
-	"mintMemoryNodes":           "UNVERIFIED: not evaluated for advice",
 	"updateNodeProperties":      "UNVERIFIED: not evaluated for advice (properties, not content)",
-	// cli#398: spec new's allocation creates an EMPTY unminted placeholder; the
+	// cli#398: spec new's allocation creates an EMPTY placeholder; the
 	// authored content is written by its one guarded updateSpecNode fill, which
 	// is in the advice set. Whether the provider attaches plain-pin advice to
 	// the allocation call itself was not checked.

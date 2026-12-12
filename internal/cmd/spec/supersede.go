@@ -121,11 +121,9 @@ memory: a denied caller gets exit 8. A server without retireSpec is refused; the
 is no fallback to separate writes, and create mode on such a server leaves the
 successor it created.
 
-The replacement starts unminted and unapproved: its body is the scaffold
-(or a copy of the old body with --copy-body). Edit it (` + "`hadron spec edit`" + `),
-approve it (` + "`hadron node approve`" + `) and mint it (` + "`hadron spec mint`" + `) afterwards;
-until then it is not a permanent citation. Use supersede when the old spec is
-minted and cannot be renumbered.
+The replacement starts unapproved: its body is the scaffold (or a copy of the
+old body with --copy-body). Edit it (` + "`hadron spec edit`" + `) and approve it
+(` + "`hadron node approve`" + `) afterwards. Use supersede to change what a rule means.
 
 Name the replacement's loc with --to <loc> (any valid loc; it must be free).
 Without --to, a legacy rule or flow citation gets the next free number in the

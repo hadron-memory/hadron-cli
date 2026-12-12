@@ -38,8 +38,6 @@ func TestSpecReplaceDraftBindsApplyToPreview(t *testing.T) {
 		}
 		var resp string
 		switch req.OperationName {
-		case "SpecCorpusState":
-			resp = draftStateJSON
 		case "FindNodes":
 			resp = `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`
 		case "SearchReplaceInSpecNodes":
@@ -108,7 +106,6 @@ func TestSpecReplaceDraftBindsApplyToPreview(t *testing.T) {
 
 func TestSpecReplaceDraftReportsProtectedNoMatch(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
-		"SpecCorpusState":          draftStateJSON,
 		"FindNodes":                `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
 		"SearchReplaceInSpecNodes": `{"data":{"searchReplaceInSpecNodes":{"nodesSelected":1,"nodesScanned":0,"nodesSkipped":1,"nodesChanged":0,"totalReplacements":0,"dryRun":true,"plan":"p","results":[],"skips":[{"nodeId":"id-msg:010:02","loc":"msg:010:02","reason":"OTHER_GOVERNED_KIND","governedKinds":["review"]}]}}}`,
 	})
@@ -130,7 +127,6 @@ func TestSpecReplaceDraftReportsProtectedNoMatch(t *testing.T) {
 
 func TestSpecReplaceDraftRefusesApplyWithoutPlan(t *testing.T) {
 	gql, captured := captureGraphQL(t, map[string]string{
-		"SpecCorpusState":          draftStateJSON,
 		"FindNodes":                `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`,
 		"SearchReplaceInSpecNodes": draftReplaceResponse(true, "", 1),
 	})
@@ -145,57 +141,8 @@ func TestSpecReplaceDraftRefusesApplyWithoutPlan(t *testing.T) {
 	}
 }
 
-func TestSpecReplaceDraftDoesNotDowngradeToGenericDoor(t *testing.T) {
-	gql, captured := captureGraphQL(t, map[string]string{
-		"SpecCorpusState":          draftStateJSON,
-		"FindNodes":                `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
-		"SearchReplaceInSpecNodes": `{"errors":[{"message":"Cannot query field \"searchReplaceInSpecNodes\" on type \"Mutation\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`,
-	})
-	f, _ := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--dry-run", "--server", gql.URL})
-	if err := root.Execute(); err == nil {
-		t.Error("a draft server without the governed door must fail")
-	}
-	if _, ok := captured["SearchReplaceInNodes"]; ok {
-		t.Error("a draft must never fall back to generic replacement")
-	}
-	var vars struct {
-		Input map[string]json.RawMessage `json:"input"`
-	}
-	if err := json.Unmarshal(captured["SearchReplaceInSpecNodes"], &vars); err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"expectedPlan", "maxNodesChanged", "reason"} {
-		if _, present := vars.Input[key]; present {
-			t.Errorf("unset optional %s must be omitted, got %s", key, captured["SearchReplaceInSpecNodes"])
-		}
-	}
-}
-
-func TestSpecReplaceMintedRetainsGenericDoor(t *testing.T) {
-	gql, captured := captureGraphQL(t, map[string]string{
-		"SpecCorpusState":      mintedStateJSON,
-		"FindNodes":            `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
-		"SearchReplaceInNodes": noMatchReplaceResp(0),
-	})
-	f, _ := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--dry-run", "--server", gql.URL})
-	if err := root.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := captured["SearchReplaceInSpecNodes"]; ok {
-		t.Error("minted replacement must retain the generic protected door")
-	}
-	if _, ok := captured["SearchReplaceInNodes"]; !ok {
-		t.Error("minted replacement did not call the generic door")
-	}
-}
-
 func TestSpecReplaceDraftLimitRefusesBeforeApply(t *testing.T) {
 	gql, captured := captureGraphQL(t, map[string]string{
-		"SpecCorpusState":          draftStateJSON,
 		"FindNodes":                `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`,
 		"SearchReplaceInSpecNodes": strings.Replace(draftReplaceResponse(true, "plan-two", 2), `"nodesChanged":1`, `"nodesChanged":2`, 1),
 	})
@@ -214,5 +161,45 @@ func TestSpecReplaceDraftLimitRefusesBeforeApply(t *testing.T) {
 	}
 	if vars.Input["dryRun"] != true || vars.Input["maxNodesChanged"] != float64(1) {
 		t.Errorf("only capped preview should be sent: %v", vars.Input)
+	}
+}
+
+// The preview chooses the door once. A refusal of the APPLY is never retried on
+// the generic door, and the preview's optional inputs are omitted when unset.
+func TestSpecReplaceApplyRefusalDoesNotChangeDoor(t *testing.T) {
+	gql, captured := captureGraphQL(t, map[string]string{
+		"FindNodes":                `{"data":{"nodes":[` + specNodeListWithRole("msg:010:02", `["spec"]`) + `]}}`,
+		"SearchReplaceInSpecNodes": `{"errors":[{"message":"refused","extensions":{"code":"SEARCH_REPLACE_PLAN_STALE"}}]}`,
+	})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--dry-run", "--server", gql.URL})
+	if got := exitCodeFor(root.Execute()); got != exitcode.Conflict {
+		t.Errorf("exit = %d, want %d", got, exitcode.Conflict)
+	}
+	var vars struct {
+		Input map[string]json.RawMessage `json:"input"`
+	}
+	if err := json.Unmarshal(captured["SearchReplaceInSpecNodes"], &vars); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"expectedPlan", "maxNodesChanged", "reason"} {
+		if _, present := vars.Input[key]; present {
+			t.Errorf("unset optional %s must be omitted, got %s", key, captured["SearchReplaceInSpecNodes"])
+		}
+	}
+}
+
+func TestSpecReplaceApplyNotDraftIsNotRetried(t *testing.T) {
+	gql, _ := queueGraphQL(t, map[string][]string{
+		"FindNodes": {`{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`, `{"data":{"nodes":[]}}`},
+		"SearchReplaceInSpecNodes": {draftReplaceResponse(true, "plan-one", 1),
+			`{"errors":[{"message":"refused","extensions":{"code":"SEARCH_REPLACE_NOT_DRAFT"}}]}`},
+	})
+	f, _ := testFactory(t)
+	root := NewRootCmd(f)
+	root.SetArgs([]string{"spec", "replace", "x", "y", "-m", specMem, "--yes", "--server", gql.URL})
+	if got := exitCodeFor(root.Execute()); got != exitcode.Conflict {
+		t.Errorf("exit = %d, want %d", got, exitcode.Conflict)
 	}
 }

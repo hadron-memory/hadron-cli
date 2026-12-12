@@ -268,13 +268,20 @@ func TestAuthoredCommandFlows1685(t *testing.T) {
 		})
 		for _, draft := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%t/spec-replace/%t", claim, draft), func(t *testing.T) {
-				state, op := mintedStateJSON, "SearchReplaceInNodes"
+				op := "SearchReplaceInNodes"
 				answers := []string{searchReplaceDryJSON, searchReplaceRealJSON}
+				queued := map[string][]string{}
 				if draft {
-					state, op = draftStateJSON, "SearchReplaceInSpecNodes"
+					op = "SearchReplaceInSpecNodes"
 					answers = []string{draftReplaceResponse(true, "plan-one", 1), draftReplaceResponse(false, "plan-one", 1)}
 				}
-				inner, _ := queueGraphQL(t, map[string][]string{"SpecCorpusState": {state}, "FindNodes": {`{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`, `{"data":{"nodes":[]}}`}, op: answers, "NodeBatch": {specBatchResp("msg:010:02")}})
+				queued["FindNodes"] = []string{`{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`, `{"data":{"nodes":[]}}`}
+				queued["NodeBatch"] = []string{specBatchResp("msg:010:02")}
+				queued[op] = answers
+				if !draft { // an older server refuses the spec door once
+					queued["SearchReplaceInSpecNodes"] = []string{`{"errors":[{"message":"refused","extensions":{"code":"SEARCH_REPLACE_NOT_DRAFT"}}]}`}
+				}
+				inner, _ := queueGraphQL(t, queued)
 				run(t, inner, []string{"spec", "replace", "cat", "dog", "-m", specMem, "--yes"}, "", op)
 			})
 		}

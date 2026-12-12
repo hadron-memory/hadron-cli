@@ -1,5 +1,7 @@
 # Node approvals, verification, and per-node minting in the CLI
 
+> **Superseded (cli#3739):** minting was removed from the platform; the mint surface described here no longer exists. See [remove-minting-3739.md](remove-minting-3739.md).
+
 > **Status: implemented.** hadron-cli#802 consumes hadron-server#1591
 > through merged server PRs #1592 and #1593. The schema snapshot is exported
 > from server main at `88a0a4b2`.

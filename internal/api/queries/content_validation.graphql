@@ -1,5 +1,5 @@
 # #1706: a distinct node-get projection; older servers keep the original
-# mint/approval/stamp reads unchanged when authorCheck is unsupported.
+# approval/stamp reads unchanged when authorCheck is unsupported.
 query NodeLiveRevisionsContentChecked(
   # @genqlient(omitempty: true)
   $refs: [ID!]
@@ -15,7 +15,6 @@ query NodeLiveRevisionsContentChecked(
       authorship { ...NodeAuthorshipFields }
       contentValidation { ...NodeContentValidationCheckedFields }
       approvalStatus { ...NodeApprovalStatusFields }
-      mintStatus { ...NodeMintStatusFields }
     }
   }
 }

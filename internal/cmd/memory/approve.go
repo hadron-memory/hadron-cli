@@ -52,10 +52,10 @@ func newCmdApproveAll(f *cmdutil.Factory) *cobra.Command {
 approved, in one step instead of one node approve per node.
 
 An approval records that someone checked a node's current title, abstract and
-content (see node approve). Minting, which makes a node's citation permanent
-(node mint), needs it. Use approve-all when a reviewed memory is ready to mint.
+content (see node approve). Use approve-all when a whole memory has been
+reviewed.
 
-It covers only live nodes that have never been minted. It skips placeholders:
+It covers every live node except comments and questions. It skips placeholders:
 citations reserved for a spec that is not written yet, which cannot be
 approved. An existing approval of the current revision is kept unchanged. The
 server does it in one transaction and reports the nodes it approved and the
@@ -73,7 +73,7 @@ It asks for confirmation on a terminal; without a terminal, pass --yes.`,
 			}
 			ref := cmdutil.CanonicalMemoryRef(memory)
 			if err := cmdutil.Confirm(f.IOStreams, yes,
-				fmt.Sprintf("Approve every eligible, unminted current node revision in %s?", ref)); err != nil {
+				fmt.Sprintf("Approve every eligible current node revision in %s?", ref)); err != nil {
 				return err
 			}
 			client, err := f.GraphQLClient()

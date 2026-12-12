@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
 // cli#1906 items 1-4: the labels `spec` prints say what the stored state says.
@@ -69,60 +67,7 @@ func TestSpecListActiveSpecHasNullRetirement(t *testing.T) {
 	}
 }
 
-// Item 2: a real mint confirms after the report, and the report does not tell
-// the caller to "run without --dry-run": they just did.
-func TestSpecRealMintDoesNotPrintTheDryRunHint(t *testing.T) {
-	url, _ := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--yes", "--server", url})
-	if err := root.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(out.String(), "run without --dry-run") || strings.Contains(out.String(), "mintable") {
-		t.Fatalf("a real mint printed the dry-run hint:\n%s", out.String())
-	}
-	if !strings.Contains(out.String(), "✓ minted") {
-		t.Fatalf("no outcome line:\n%s", out.String())
-	}
-}
-
-// The dry run keeps its hint.
-func TestSpecMintDryRunKeepsTheHint(t *testing.T) {
-	url, _ := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--dry-run", "--server", url})
-	if err := root.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), "run without --dry-run to mint") {
-		t.Fatalf("\n%s", out.String())
-	}
-}
-
-// Item 3: spec has no move command, so the CLI adds its own hint to the
-// server's NODE_MINTED refusal, keeping the code and the exit.
-func TestSpecRenumberMintedRefusalNamesNodeMove(t *testing.T) {
-	gql, _ := captureGraphQL(t, map[string]string{
-		"Memories":     memListJSON,
-		"RenumberSpec": `{"errors":[{"message":"pas:010:02 is minted, so only an unminted node can be renumbered. Move it instead, which keeps its old address resolving.","extensions":{"code":"NODE_MINTED"}}]}`,
-	})
-	f, _ := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "renumber", "pas:010:02", "pas:010:05", "-m", "mem1", "--server", gql.URL})
-	err := root.Execute()
-	if exitCodeFor(err) != exitcode.Conflict {
-		t.Fatalf("exit %d: %v", exitCodeFor(err), err)
-	}
-	for _, want := range []string{"hadron node move", "hadron spec supersede"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Fatalf("hint lacks %q: %v", want, err)
-		}
-	}
-}
-
-// Other refusals are unchanged: no hint.
+// A refusal carries no CLI hint.
 func TestSpecRenumberOtherRefusalGetsNoHint(t *testing.T) {
 	gql, _ := captureGraphQL(t, map[string]string{
 		"Memories":     memListJSON,

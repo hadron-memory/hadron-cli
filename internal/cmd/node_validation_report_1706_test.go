@@ -18,7 +18,7 @@ func TestNodeGetContentValidationAuthorCheck1706(t *testing.T) {
 					"ResolveUrn":                      `{"data":{"resolveUrn":{"id":"n1","kind":"node","memoryId":"mem1"}}}`,
 					"GetNode":                         nodeGetJSON(testNodeURL),
 					"NodeLiveRevisionsContentChecked": stampedLive(7, taskAuthorship, checked),
-					"NodeLiveRevisionsMinted":         stampedLive(7, taskAuthorship, cv),
+					"NodeLiveRevisionsApproved":       stampedLive(7, taskAuthorship, cv),
 				})
 				raw := nodeGetOut(t, srv.URL, true)
 				var dto struct {
@@ -58,7 +58,7 @@ func TestNodeGetContentValidationOlderAuthorCheck1706(t *testing.T) {
 		case "NodeLiveRevisionsContentChecked":
 			probes++
 			return `{"errors":[{"message":"Cannot query field \"authorCheck\" on type \"NodeContentValidationReport\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`
-		case "NodeLiveRevisionsMinted":
+		case "NodeLiveRevisionsApproved":
 			return stampedLive(7, taskAuthorship, validation("PASS", "PASS", 7))
 		}
 		return ""

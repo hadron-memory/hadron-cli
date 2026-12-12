@@ -44,7 +44,6 @@ func TestSlice3SafeTableCommands(t *testing.T) {
 			{"spec backlinks", []string{"spec", "backlinks", "msg:010:02", "-m", "mem1"}, map[string]string{"Memories": memListJSON, "SpecBacklinksPage": referencePage1766("specBacklinksPage", `{"kind":"URN","field":"content","sourceNodeId":"n1","sourceLoc":"msg:010:01","targetLoc":"msg:010:02","text":`+v+`}`)}},
 			{"spec unresolved", []string{"spec", "unresolved", "-m", "mem1"}, map[string]string{"Memories": memListJSON, "SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage", `{"kind":"URN","field":"content","reason":"MISSING","sourceNodeId":"n1","sourceLoc":"msg:010:01","targetLoc":"msg:010:02","text":`+v+`}`)}},
 			{"spec renumber", []string{"spec", "renumber", "msg:010:02", "msg:010:03", "-m", "mem1", "--dry-run"}, map[string]string{"Memories": memListJSON, "RenumberSpec": `{"data":{"renumberSpec":{"dryRun":true,"moved":[],"rewrites":[{"nodeId":"n1","loc":"msg:010:01","status":"PLANNED","count":1,"fields":["content"],"error":` + v + `}],"textCitations":[{"sourceLoc":"msg:010:01","field":"content","citation":"msg:010:02","excerpt":` + v + `}]}}}`}},
-			{"spec mint", []string{"spec", "mint", "-m", "mem1", "--dry-run"}, map[string]string{"Memories": memListJSON, "MintMemoryNodes": `{"data":{"mintMemoryNodes":{"memoryId":"mem1","dryRun":true,"minted":false,"mintLocs":[],"blockers":[{"kind":"PLACEHOLDER","loc":"msg:010:02","message":` + v + `}],"staleAbstracts":[],"openQuestions":[]}}}`}},
 		}
 		listed := strings.Replace(specNodeList("msg:010:02", `["spec"]`), q("msg:010:02 — T"), v, 1)
 		listResp := `{"data":{"nodes":[` + listed + `]}}`
@@ -91,7 +90,7 @@ func TestSlice3SafeTableCommands(t *testing.T) {
 					}
 					root.SetArgs(args)
 					err := root.Execute()
-					allowsConflict := tc.name == "spec lint" || tc.name == "spec check-tools" || tc.name == "spec citations" || tc.name == "spec mint"
+					allowsConflict := tc.name == "spec lint" || tc.name == "spec check-tools" || tc.name == "spec citations"
 					if err != nil && (!allowsConflict || exitCodeFor(err) != exitcode.Conflict) {
 						t.Fatalf("execute: %v", err)
 					}
@@ -186,7 +185,6 @@ var slice3ExpectedLines = map[string]int{
 	"spec find":                 2,
 	"spec lint":                 2,
 	"spec list":                 2,
-	"spec mint":                 8,
 	"spec renumber":             7,
 	"spec replace":              3,
 	"spec unresolved":           2,

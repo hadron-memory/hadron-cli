@@ -18,7 +18,6 @@ func TestSlice3AlternateSafeTables(t *testing.T) {
 		specs := []specDTO{{Citation: v, Name: v, MemoryID: "m1", MemoryURN: v, ApprovalStatus: &specApprovalDTO{State: v}}, {Citation: v, Name: v, MemoryID: "m2", MemoryURN: v}}
 		refs := []referenceDTO{{SourceLoc: v, Kind: v, Field: v, TargetLoc: v, Reason: v, Text: v}}
 		rn := renumberDTO{From: "a:1", To: "a:2", Rewrites: []renumberRewriteDTO{{Loc: v, Status: v, Fields: []string{v}, Error: v}}, TextCitations: []textCitationDTO{{SourceLoc: v, Field: v, Citation: v, Excerpt: v}}}
-		mint := mintDTO{Memory: "memory", Blockers: []mintFindingDTO{{Loc: v, Kind: v, Rule: v, TargetLoc: v, Message: v}}}
 		replace := specReplaceResultDTO{Results: []specReplaceNodeDTO{{Citation: v, Fields: []specReplaceFieldDTO{{Field: v, Matches: 1}}}}, Lint: []lintFindingDTO{{Citation: v, Severity: "error", Rule: "rule", Message: v}}}
 		cases := []struct {
 			name   string
@@ -31,7 +30,6 @@ func TestSlice3AlternateSafeTables(t *testing.T) {
 			{"references", refs, func(w io.Writer) error { return renderReferences(w, refs, false) }},
 			{"references problem", refs, func(w io.Writer) error { return renderReferences(w, refs, true) }},
 			{"renumber nested", rn, func(w io.Writer) error { return renderRenumber(w, rn) }},
-			{"mint blockers", mint, func(w io.Writer) error { return renderMint(w, mint, mint.DryRun) }},
 			{"replace relint", replace, func(w io.Writer) error { return renderSpecReplaceReport(w, replace) }},
 		}
 		for _, tc := range cases {
@@ -66,31 +64,6 @@ func TestSlice3AlternateSafeTables(t *testing.T) {
 					}
 				}
 			})
-		}
-	}
-}
-
-// Mint metadata strings never enter the MINTED column: it is a closed label
-// selected from the boolean, unlike approvalStatus.state's remote string.
-func TestSlice3MintLabelsAreClosed(t *testing.T) {
-	hostile := "remote\n\x1b[31m\u202e" + strings.Repeat("日", 1000)
-	for _, tc := range []struct {
-		status *specMintDTO
-		want   string
-	}{
-		{nil, "unknown"},
-		{&specMintDTO{Minted: true, MintedAt: &hostile, MintedByInfo: &hostile, Hash: &hostile}, "MINTED"},
-		{&specMintDTO{Minted: false, MintedAt: &hostile, MintedByInfo: &hostile, Hash: &hostile}, "UNMINTED"},
-	} {
-		if got := specMintLabel(tc.status); got != tc.want {
-			t.Fatalf("label = %q, want %q", got, tc.want)
-		}
-		var b bytes.Buffer
-		if err := writeSpecListTable(&b, []specDTO{{Citation: "msg:010:02", Name: "Title", MintStatus: tc.status}}); err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(b.String(), hostile) {
-			t.Fatal("mint metadata leaked into list")
 		}
 	}
 }

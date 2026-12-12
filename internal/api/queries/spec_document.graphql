@@ -17,9 +17,6 @@ query SpecDocument($memoryRef: ID!, $loc: String!) {
       approvalStatus {
         ...NodeApprovalStatusFields
       }
-      mintStatus {
-        ...NodeMintStatusFields
-      }
     }
   }
 }

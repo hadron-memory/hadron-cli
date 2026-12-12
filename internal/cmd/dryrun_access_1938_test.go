@@ -97,7 +97,7 @@ func runDry1938(t *testing.T, c dryCase1938, mocks map[string]string, asJSON boo
 
 func noWrites1938(t *testing.T, calls []string) {
 	t.Helper()
-	allowed := map[string]bool{"ResolveUrn": true, "GetNode": true, "GetSpecNodeForEdit": true, "GetNodeRaw": true, "GetSpecNodeRaw": true, "FindNodes": true, "NodeBatch": true, "SpecCorpusState": true, "GetMemory": true, "Memories": true, "AuthContext": true, "EffectiveAccess": true, "DryRunMemoryIdentity": true}
+	allowed := map[string]bool{"ResolveUrn": true, "GetNode": true, "GetSpecNodeForEdit": true, "GetNodeRaw": true, "GetSpecNodeRaw": true, "FindNodes": true, "NodeBatch": true, "SpecMemory": true, "SpecPlaceholderScan": true, "SearchReplaceInSpecNodes": true, "GetMemory": true, "Memories": true, "AuthContext": true, "EffectiveAccess": true, "DryRunMemoryIdentity": true}
 	for _, op := range calls {
 		if !allowed[op] {
 			t.Errorf("dry run sent unexpected operation %s", op)

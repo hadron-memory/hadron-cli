@@ -12,19 +12,19 @@ import (
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-type draftReadClient func(*graphql.Request, *graphql.Response) error
+type corpusReadClient func(*graphql.Request, *graphql.Response) error
 
-func (f draftReadClient) MakeRequest(_ context.Context, req *graphql.Request, resp *graphql.Response) error {
+func (f corpusReadClient) MakeRequest(_ context.Context, req *graphql.Request, resp *graphql.Response) error {
 	return f(req, resp)
 }
 
 func TestDraftReadsFallBackAcrossServerSlices(t *testing.T) {
 	var ops []string
-	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+	client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 		ops = append(ops, req.OpName)
 		switch req.OpName {
-		case "SpecCorpusState":
-			resp.Data.(*gen.SpecCorpusStateResponse).Memory = &gen.SpecCorpusStateMemory{CorpusState: gen.CorpusStateDraft}
+		case "SpecMemory":
+			resp.Data.(*gen.SpecMemoryResponse).Memory = &gen.SpecMemoryMemory{Id: "mem1"}
 			return nil
 		case "SpecPlaceholderScan":
 			return gqlerror.List{{Message: `Cannot query field "isPlaceholder" on type "Node".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}}
@@ -33,11 +33,11 @@ func TestDraftReadsFallBackAcrossServerSlices(t *testing.T) {
 			return nil
 		}
 	})
-	info, err := loadDraftInfo(context.Background(), client, "hrn:mem:example:specs", "")
-	if err != nil || info.Draft || len(info.Placeholders) != 0 {
-		t.Fatalf("pre-#1452 draft should use generic reads: info=%+v err=%v", info, err)
+	info, err := loadCorpusInfo(context.Background(), client, "hrn:mem:example:specs", "")
+	if err != nil || info.ScansPlaceholders || len(info.Placeholders) != 0 {
+		t.Fatalf("a pre-#1452 server should use generic reads: info=%+v err=%v", info, err)
 	}
-	if len(ops) != 2 || ops[0] != "SpecCorpusState" || ops[1] != "SpecPlaceholderScan" {
+	if len(ops) != 2 || ops[0] != "SpecMemory" || ops[1] != "SpecPlaceholderScan" {
 		t.Fatalf("unexpected draft-read operations: %v", ops)
 	}
 }
@@ -47,7 +47,7 @@ func TestDraftReadsFallBackAcrossServerSlices(t *testing.T) {
 // schema skew (exit 2), from one request.
 func TestUnresolvedFindingsSkewIsExit2(t *testing.T) {
 	var ops []string
-	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+	client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
 		ops = append(ops, req.OpName)
 		if req.OpName == "SpecUnresolvedReferencesPage" {
 			return gqlerror.List{{Message: `Cannot query field "specUnresolvedReferencesPage" on type "Query".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}}
@@ -66,14 +66,14 @@ func TestUnresolvedFindingsSkewIsExit2(t *testing.T) {
 
 func TestDraftReadsDoNotHideOtherErrors(t *testing.T) {
 	refusal := gqlerror.List{{Message: `Cannot query field "isPlaceholder" on type "Node".`, Extensions: map[string]any{"code": "FORBIDDEN"}}}
-	client := draftReadClient(func(req *graphql.Request, resp *graphql.Response) error {
-		if req.OpName == "SpecCorpusState" {
-			resp.Data.(*gen.SpecCorpusStateResponse).Memory = &gen.SpecCorpusStateMemory{CorpusState: gen.CorpusStateDraft}
+	client := corpusReadClient(func(req *graphql.Request, resp *graphql.Response) error {
+		if req.OpName == "SpecMemory" {
+			resp.Data.(*gen.SpecMemoryResponse).Memory = &gen.SpecMemoryMemory{Id: "mem1"}
 			return nil
 		}
 		return refusal
 	})
-	if _, err := loadDraftInfo(context.Background(), client, "hrn:mem:example:specs", ""); err == nil {
+	if _, err := loadCorpusInfo(context.Background(), client, "hrn:mem:example:specs", ""); err == nil {
 		t.Fatal("placeholder scan refusal must propagate")
 	}
 	if _, err := unresolvedFindings(context.Background(), client, "hrn:mem:example:specs", nil); err == nil {
@@ -85,21 +85,21 @@ func TestDraftReadsDoNotHideOtherErrors(t *testing.T) {
 // an empty body would trip are not run on an unwritten spec.
 func TestSpecDetailOfAPlaceholder(t *testing.T) {
 	n := &gen.GetNodeNode{Loc: "pas:010:04", Name: "pas:010:04", NodeType: "info"}
-	d := specDetailFromNode(n, true, nil, "", draftInfo{Draft: true, Placeholders: map[string]bool{"pas:010:04": true}})
+	d := specDetailFromNode(n, true, nil, "", corpusInfo{ScansPlaceholders: true, Placeholders: map[string]bool{"pas:010:04": true}})
 	if !d.Placeholder || len(d.Lint) != 1 || d.Lint[0].Rule != "placeholder" {
 		t.Errorf("want the placeholder marker and exactly the placeholder finding, got %+v", d)
 	}
-	d = specDetailFromNode(n, true, nil, "", draftInfo{})
+	d = specDetailFromNode(n, true, nil, "", corpusInfo{})
 	if d.Placeholder {
-		t.Errorf("outside a draft nothing is a placeholder: %+v", d)
+		t.Errorf("without the scan nothing is a placeholder: %+v", d)
 	}
 }
 
 func TestDraftLintKeepsUnreadablePlaceholderAsError(t *testing.T) {
 	loc := "pas:010:04"
-	nodes, placeholders, inScope := partitionDraftLintNodes(
+	nodes, placeholders, inScope := partitionLintNodes(
 		[]specNode{{Loc: loc, Unavailable: true}},
-		draftInfo{Draft: true, Placeholders: map[string]bool{loc: true}},
+		corpusInfo{ScansPlaceholders: true, Placeholders: map[string]bool{loc: true}},
 	)
 	if !inScope[loc] || len(placeholders) != 0 || len(nodes) != 1 {
 		t.Fatalf("unreadable placeholder was dropped: nodes=%v, placeholders=%v, inScope=%v", nodes, placeholders, inScope)
@@ -111,36 +111,27 @@ func TestDraftLintKeepsUnreadablePlaceholderAsError(t *testing.T) {
 
 	// A readable placeholder still gets its single warning instead of the
 	// content rules for an unwritten spec.
-	nodes, placeholders, _ = partitionDraftLintNodes(
+	nodes, placeholders, _ = partitionLintNodes(
 		[]specNode{{Loc: loc}},
-		draftInfo{Draft: true, Placeholders: map[string]bool{loc: true}},
+		corpusInfo{ScansPlaceholders: true, Placeholders: map[string]bool{loc: true}},
 	)
 	if len(nodes) != 0 || len(placeholders) != 1 || placeholders[0].Rule != "placeholder" {
 		t.Fatalf("readable placeholder classification changed: nodes=%v, placeholders=%v", nodes, placeholders)
 	}
 }
 
-// In a DRAFT a split is available (spec renumber), so the index advice must
-// not claim it is impossible; in a minted corpus it still says so.
-func TestIndexAdviceIsStateAware(t *testing.T) {
+// A split is available (spec renumber), so the index advice must not claim it
+// is impossible, and the rule-tier advice names the way to split.
+func TestSplitAdviceNamesRenumber(t *testing.T) {
 	c, err := ParseCitation("msg:010")
 	if err != nil {
 		t.Fatal(err)
 	}
-	minted, draft := indexRemedy(c, false), indexRemedy(c, true)
-	if !strings.Contains(minted, "never renumbered") || strings.Contains(minted, "spec renumber") {
-		t.Errorf("minted advice: %q", minted)
+	if got := indexRemedy(c); strings.Contains(got, "never renumbered") || !strings.Contains(got, "spec renumber") {
+		t.Errorf("index advice: %q", got)
 	}
-	if strings.Contains(draft, "never renumbered") || !strings.Contains(draft, "spec renumber") {
-		t.Errorf("draft advice: %q", draft)
-	}
-	// The generic split remedy likewise drops "supersede-level" in a draft.
 	rule, _ := ParseCitation("msg:010:02")
-	long := abstractHardMax - 10
-	if msg := nearCapMessage(long, "T", rule, true, true); !strings.Contains(msg, "nothing is superseded before minting") {
-		t.Errorf("draft split advice: %q", msg)
-	}
-	if msg := nearCapMessage(long, "T", rule, true, false); !strings.Contains(msg, "supersede-level split") {
-		t.Errorf("minted split advice: %q", msg)
+	if msg := nearCapMessage(abstractHardMax-10, "T", rule, true); !strings.Contains(msg, "spec reserve") || !strings.Contains(msg, "spec renumber") {
+		t.Errorf("split advice: %q", msg)
 	}
 }

@@ -46,14 +46,6 @@ type describeDTO struct {
 	// isn't mistaken for policy, and it is never read as one; the stored
 	// value is left in place.
 	RetiredDeclaration string `json:"retiredDeclaration,omitempty"`
-	// CorpusState is DRAFT or MINTED (hadron-server#1447): in a draft,
-	// citations are not yet permanent. A present null means the server
-	// predates draft corpora and cannot say — distinct from an older CLI that
-	// never asked, which omits the key.
-	CorpusState *string `json:"corpusState"`
-	// MintedAt is when a former draft was minted; omitted for a corpus that
-	// was never a draft.
-	MintedAt string `json:"mintedAt,omitempty"`
 	// Placeholders lists reserved, unwritten citations separately from the
 	// total spec inventory. Omitted when an older server cannot report them.
 	PlaceholderCount *int      `json:"placeholderCount,omitempty"`
@@ -61,13 +53,6 @@ type describeDTO struct {
 	// ApprovalStates counts current-revision statuses for the spec nodes in
 	// this inventory. Null means the server predates approvals.
 	ApprovalStates *approvalCountsDTO `json:"approvalStates"`
-	MintStates     *mintCountsDTO     `json:"mintStates"`
-}
-
-type mintCountsDTO struct {
-	Minted   int `json:"minted"`
-	Unminted int `json:"unminted"`
-	Unknown  int `json:"unknown"`
 }
 
 type approvalCountsDTO struct {
@@ -97,8 +82,8 @@ as not governed and do not count as specs. JSON reports notGoverned and
 notGovernedNodes separately. Repair with hadron node update
 <node-urn> --role spec.
 
-In a draft, reserved placeholder citations are listed separately from the
-total spec count. A minted corpus has none.
+Reserved placeholder citations are listed separately from the total spec
+count.
 
 Nothing is classified: a spec is valid at any loc, at any depth, and no
 tier is assigned to a depth. A memory no longer has a flat or product-rooted
@@ -151,7 +136,7 @@ shown as retired and ignored.`,
 			dto := describeInventory(memURN, locs)
 			dto.NotGovernedNodes = ungoverned
 			dto.NotGoverned = len(ungoverned)
-			statuses, minted, supported, mintSupported, err := specStatuses(cmd.Context(), client, specIDs)
+			statuses, supported, err := specStatuses(cmd.Context(), client, specIDs)
 			if err != nil {
 				return err
 			}
@@ -176,26 +161,12 @@ shown as retired and ignored.`,
 				}
 				dto.ApprovalStates = counts
 			}
-			if mintSupported {
-				counts := &mintCountsDTO{}
-				for _, id := range specIDs {
-					if s := minted[id]; s == nil {
-						counts.Unknown++
-					} else if s.Minted {
-						counts.Minted++
-					} else {
-						counts.Unminted++
-					}
-				}
-				dto.MintStates = counts
-			}
 			dto.RetiredDeclaration = schemeFromData(data)
-			info, err := loadDraftInfo(cmd.Context(), client, memID, "")
+			info, err := loadCorpusInfo(cmd.Context(), client, memID, "")
 			if err != nil {
 				return err
 			}
-			dto.CorpusState, dto.MintedAt = info.State, info.MintedAt
-			if info.State != nil && (*info.State == string(gen.CorpusStateMinted) || info.Draft) {
+			if info.ScansPlaceholders {
 				locs := make([]string, 0, len(info.Placeholders))
 				for loc := range info.Placeholders {
 					locs = append(locs, loc)
@@ -268,20 +239,6 @@ func renderDescribe(w io.Writer, d describeDTO) error {
 		}
 	}
 	fmt.Fprintf(w, "Spec corpus — %s\n", d.Memory)
-	state := ""
-	if d.CorpusState != nil {
-		state = *d.CorpusState
-	}
-	switch state {
-	case string(gen.CorpusStateDraft):
-		fmt.Fprintln(w, "  state:     DRAFT")
-	case string(gen.CorpusStateMinted):
-		if d.MintedAt != "" {
-			fmt.Fprintf(w, "  state:     MINTED (%s)\n", d.MintedAt)
-		} else {
-			fmt.Fprintln(w, "  state:     MINTED")
-		}
-	}
 	if d.Specs == 0 {
 		fmt.Fprintln(w, "  no specs yet — create one with `hadron spec new <loc> --title <title>`")
 	} else {
@@ -295,7 +252,7 @@ func renderDescribe(w io.Writer, d describeDTO) error {
 			fmt.Fprintf(w, " (%s)", strings.Join(*d.Placeholders, ", "))
 		}
 		fmt.Fprintln(w)
-	} else if state == string(gen.CorpusStateDraft) {
+	} else {
 		fmt.Fprintln(w, "  placeholders: unavailable (server does not expose the placeholder marker)")
 	}
 	if d.ApprovalStates != nil {
@@ -304,13 +261,6 @@ func renderDescribe(w io.Writer, d describeDTO) error {
 			a.Approved, a.NotApproved, a.Superseded)
 		if a.Unknown > 0 {
 			fmt.Fprintf(w, ", %d unknown", a.Unknown)
-		}
-		fmt.Fprintln(w)
-	}
-	if d.MintStates != nil {
-		fmt.Fprintf(w, "  mint: %d minted, %d unminted", d.MintStates.Minted, d.MintStates.Unminted)
-		if d.MintStates.Unknown > 0 {
-			fmt.Fprintf(w, ", %d unknown", d.MintStates.Unknown)
 		}
 		fmt.Fprintln(w)
 	}

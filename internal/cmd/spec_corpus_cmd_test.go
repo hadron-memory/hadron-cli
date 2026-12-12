@@ -7,115 +7,17 @@ import (
 	"net/http/httptest"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/hadron-memory/hadron-cli/internal/exitcode"
 )
 
-// Draft spec corpora and minting (hadron-server#1447, cli#777).
+// The spec corpus operations (hadron-server#1447, cli#777).
 
 const notDraftErr = `{"errors":[{"message":"Only a draft spec corpus can reserve a citation: this memory is minted.","extensions":{"code":"SPEC_CORPUS_NOT_DRAFT"}}]}`
 
-// mintReport is a mintSpecCorpus response. blockers is raw JSON (an array).
-func mintReport(dryRun, minted bool, blockers string) string {
-	b := func(v bool) string {
-		if v {
-			return "true"
-		}
-		return "false"
-	}
-	return `{"data":{"mintSpecCorpus":{"memoryId":"mem1","dryRun":` + b(dryRun) + `,"minted":` + b(minted) + `,` +
-		`"staleAbstractsBlock":false,"blockers":` + blockers + `,` +
-		`"staleAbstracts":[{"kind":"STALE_ABSTRACT","rule":null,"loc":"pas:010:01","targetLoc":null,"message":"abstract written for an earlier body"}],` +
-		`"openQuestions":[{"decider":"Duygu","questions":[{"loc":"pas:030:01","question":"What does Log out do?"}]},` +
-		`{"decider":null,"questions":[{"loc":"pas:030:01","question":"Which help centre?"}]}]}}}`
-}
-
-const placeholderBlocker = `[{"kind":"PLACEHOLDER","rule":null,"loc":"pas:010:04","targetLoc":null,"message":"reserved, not written"}]`
-
-// mintServer answers MintSpecCorpus per call and records each call's dryRun,
-// so a test can prove the real (dryRun:false) mint was or was not sent — a
-// static map keeps only the LAST call's variables, which cannot tell.
-func mintServer(t *testing.T, check, real string) (url string, calls func() []bool) {
-	t.Helper()
-	var mu sync.Mutex
-	var dry []bool
-	srv := newVarServer(t, func(op string, vars json.RawMessage) string {
-		switch op {
-		case "Memories":
-			return memListJSON
-		case "MintMemoryNodes":
-			resp, _ := unstubbedDefault(op)
-			return resp
-		case "MintSpecCorpus":
-			var v struct {
-				DryRun bool `json:"dryRun"`
-			}
-			_ = json.Unmarshal(vars, &v)
-			mu.Lock()
-			dry = append(dry, v.DryRun)
-			mu.Unlock()
-			if v.DryRun {
-				return check
-			}
-			return real
-		}
-		t.Errorf("unexpected operation %q", op)
-		return `{"errors":[{"message":"unexpected operation"}]}`
-	})
-	return srv.URL, func() []bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]bool(nil), dry...)
-	}
-}
-
-func TestSpecMintModernUsesPerNodeReportWithoutLegacyMutation(t *testing.T) {
-	var calls []bool
-	srv := newVarServer(t, func(op string, raw json.RawMessage) string {
-		switch op {
-		case "Memories":
-			return memListJSON
-		case "MintMemoryNodes":
-			var vars struct {
-				DryRun bool `json:"dryRun"`
-			}
-			_ = json.Unmarshal(raw, &vars)
-			calls = append(calls, vars.DryRun)
-			if vars.DryRun {
-				return `{"data":{"mintMemoryNodes":{"memoryId":"mem1","dryRun":true,"minted":false,"mintedCount":0,"mintLocs":["pas:010:01"],"blockers":[],"staleAbstracts":[],"staleAbstractsBlock":false,"openQuestions":[]}}}`
-			}
-			return `{"data":{"mintMemoryNodes":{"memoryId":"mem1","dryRun":false,"minted":true,"mintedCount":1,"mintLocs":["pas:010:01"],"blockers":[],"staleAbstracts":[],"staleAbstractsBlock":false,"openQuestions":[]}}}`
-		default:
-			t.Errorf("unexpected operation %q", op)
-			return `{}`
-		}
-	})
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--yes", "--json", "--server", srv.URL})
-	if err := root.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if len(calls) != 2 || !calls[0] || calls[1] {
-		t.Errorf("mint calls = %v", calls)
-	}
-	var got struct {
-		MintedCount *int     `json:"mintedCount"`
-		MintLocs    []string `json:"mintLocs"`
-	}
-	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.MintedCount == nil || *got.MintedCount != 1 || len(got.MintLocs) != 1 || got.MintLocs[0] != "pas:010:01" {
-		t.Errorf("report = %+v", got)
-	}
-}
-
 // newVarServer is a fake GraphQL server whose answer depends on the request's
-// variables as well as its operation — what the mint flow needs, since the
-// check and the real mint are the SAME operation told apart by dryRun.
+// variables as well as its operation.
 func newVarServer(t *testing.T, respond func(op string, vars json.RawMessage) string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +74,7 @@ func TestSpecReserveBlankNameRefusedOffline(t *testing.T) {
 
 // A minted corpus refuses every draft-only command with SPEC_CORPUS_NOT_DRAFT;
 // the corpus's state refuses, and no retry changes a one-way mint: exit 5.
-func TestSpecDraftCommandsOnMintedCorpusExit5(t *testing.T) {
+func TestSpecCorpusCommandsOlderServerRefusalExit5(t *testing.T) {
 	for _, c := range []struct {
 		op   string
 		args []string
@@ -181,14 +83,13 @@ func TestSpecDraftCommandsOnMintedCorpusExit5(t *testing.T) {
 		{"SpecBacklinksPage", []string{"spec", "backlinks", "pas:010:04"}},
 		{"SpecUnresolvedReferencesPage", []string{"spec", "unresolved"}},
 		{"RenumberSpec", []string{"spec", "renumber", "pas:010:04", "pas:010:05"}},
-		{"MintSpecCorpus", []string{"spec", "mint", "--dry-run"}},
 	} {
 		gql := fakeGraphQL(t, map[string]string{"Memories": memListJSON, c.op: notDraftErr})
 		f, _ := testFactory(t)
 		root := NewRootCmd(f)
 		root.SetArgs(append(c.args, "-m", "mem1", "--server", gql.URL))
 		if got := exitCodeFor(root.Execute()); got != exitcode.Conflict {
-			t.Errorf("%s on a minted corpus should exit 5, got %d", c.op, got)
+			t.Errorf("%s refused by an older server should exit 5, got %d", c.op, got)
 		}
 	}
 }
@@ -311,141 +212,12 @@ func TestSpecRenumberDryRunSendsDryRun(t *testing.T) {
 	}
 }
 
-// A blocked corpus is never offered a mint: the check reports it, the real
-// mint is never sent, and the exit is 5 — with or without --dry-run/--yes.
-func TestSpecMintBlockedNeverSendsTheRealMint(t *testing.T) {
-	for _, extra := range [][]string{{"--dry-run"}, {"--yes"}} {
-		url, calls := mintServer(t, mintReport(true, false, placeholderBlocker), mintReport(false, true, `[]`))
-		f, out := testFactory(t)
-		root := NewRootCmd(f)
-		root.SetArgs(append([]string{"spec", "mint", "-m", "mem1", "--json", "--server", url}, extra...))
-		if got := exitCodeFor(root.Execute()); got != exitcode.Conflict {
-			t.Errorf("%v: a blocked corpus should exit 5, got %d", extra, got)
-		}
-		if c := calls(); len(c) != 1 || !c[0] {
-			t.Errorf("%v: only the dry-run check may be sent, got dryRun calls %v", extra, c)
-		}
-		var got map[string]any
-		if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
-			t.Fatalf("%v: the report must be written: %v (%q)", extra, err, out.String())
-		}
-		if got["blocked"] != true || got["minted"] != false || len(got["blockers"].([]any)) != 1 {
-			t.Errorf("%v: unexpected report: %v", extra, got)
-		}
-	}
-}
-
-func TestSpecMintDryRunCleanExits0AndMintsNothing(t *testing.T) {
-	url, calls := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--dry-run", "--server", url})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("a clean dry run exits 0: %v", err)
-	}
-	if c := calls(); len(c) != 1 || !c[0] {
-		t.Errorf("--dry-run must send only the check, got %v", c)
-	}
-	s := out.String()
-	for _, want := range []string{"mintable — run without --dry-run", "Duygu decides:", "unassigned decides:", "stale abstracts: 1 (reported only)"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("report missing %q:\n%s", want, s)
-		}
-	}
-}
-
-// Minting is irreversible, so a non-interactive caller must pass --yes.
-func TestSpecMintNonInteractiveWithoutYesRefused(t *testing.T) {
-	url, calls := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, _ := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--server", url})
-	if got := exitCodeFor(root.Execute()); got != exitcode.Usage {
-		t.Errorf("mint without --yes non-interactively should exit 2, got %d", got)
-	}
-	if c := calls(); len(c) != 1 || !c[0] {
-		t.Errorf("only the check may be sent, got %v", c)
-	}
-}
-
-func TestSpecMintWithYesChecksThenMints(t *testing.T) {
-	url, calls := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--yes", "--json", "--server", url})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("mint --yes: %v", err)
-	}
-	if c := calls(); len(c) != 2 || !c[0] || c[1] {
-		t.Errorf("want the check then the real mint (dryRun true, false), got %v", c)
-	}
-	var got map[string]any
-	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
-		t.Fatalf("--json must be ONE document: %v (%q)", err, out.String())
-	}
-	if got["minted"] != true || got["dryRun"] != false {
-		t.Errorf("unexpected result: %v", got)
-	}
-}
-
-func TestSpecMintTTYDeclineMintsNothing(t *testing.T) {
-	url, calls := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, _, errOut := testFactoryTTY(t, "n\n")
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--server", url})
-	if got := exitCodeFor(root.Execute()); got != exitcode.Cancelled {
-		t.Errorf("declining should exit 6, got %d", got)
-	}
-	if c := calls(); len(c) != 1 {
-		t.Errorf("a declined mint must send only the check, got %v", c)
-	}
-	if !strings.Contains(errOut.String(), "one-way") {
-		t.Errorf("the legacy prompt must state its consequence: %q", errOut.String())
-	}
-}
-
-// The race between the check and the mint: the server refuses, and the exit
-// matches the CLI's own blocked exit so the contract doesn't depend on who
-// refused.
-func TestSpecMintServerRefusalExits5(t *testing.T) {
-	for _, code := range []string{"SPEC_CORPUS_MINT_BLOCKED", "SPEC_CORPUS_BUSY"} {
-		url, _ := mintServer(t, mintReport(true, false, `[]`),
-			`{"errors":[{"message":"refused","extensions":{"code":"`+code+`"}}]}`)
-		f, _ := testFactory(t)
-		root := NewRootCmd(f)
-		root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--yes", "--server", url})
-		if got := exitCodeFor(root.Execute()); got != exitcode.Conflict {
-			t.Errorf("%s should exit 5, got %d", code, got)
-		}
-	}
-}
-
-func TestSpecDescribeShowsCorpusState(t *testing.T) {
-	gql := fakeGraphQL(t, map[string]string{
-		"Memories":  memListJSON,
-		"GetMemory": memGetJSON(`null`),
-		"FindNodes": `{"data":{"nodes":[` + specNodeList("cli", `["spec"]`) + `]}}`,
-		"SpecCorpusState": `{"data":{"memory":{"id":"mem1","urn":"hadronmemory.com:platform-specs",` +
-			`"corpusState":"DRAFT","corpusMintedAt":null}}}`,
-		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{"cli": false}),
-	})
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "describe", "-m", "mem1", "--json", "--server", gql.URL})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("describe: %v", err)
-	}
-	if !strings.Contains(out.String(), `"corpusState": "DRAFT"`) {
-		t.Errorf("describe must report the corpus state: %s", out.String())
-	}
-}
-
 func TestSpecDescribeSeparatesDraftPlaceholders(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
-		"Memories":        memListJSON,
-		"GetMemory":       memGetJSON(`null`),
-		"FindNodes":       `{"data":{"nodes":[` + specNodeListWithRole("msg:010:01", `["spec"]`) + `,` + specNodeListWithRole("msg:010:02", `["spec"]`) + `,` + specNodeListWithRole("msg:010:03", `["spec"]`) + `]}}`,
-		"SpecCorpusState": draftStateJSON,
+		"Memories":   memListJSON,
+		"GetMemory":  memGetJSON(`null`),
+		"FindNodes":  `{"data":{"nodes":[` + specNodeListWithRole("msg:010:01", `["spec"]`) + `,` + specNodeListWithRole("msg:010:02", `["spec"]`) + `,` + specNodeListWithRole("msg:010:03", `["spec"]`) + `]}}`,
+		"SpecMemory": memoryExistsJSON,
 		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{
 			"msg:010:02": true, "msg:010:03": false, "msg:010:01": true,
 		}),
@@ -484,15 +256,15 @@ func TestSpecDescribePlaceholderAvailability(t *testing.T) {
 		name, state, scan string
 		wantKnown         bool
 	}{
-		{"minted", mintedStateJSON, "", true},
-		{"older placeholder slice", draftStateJSON,
+		{"no placeholders", memoryExistsJSON, placeholderScanJSON(map[string]bool{}), true},
+		{"older placeholder slice", memoryExistsJSON,
 			`{"errors":[{"message":"Cannot query field \"isPlaceholder\" on type \"Node\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			responses := map[string]string{
 				"Memories": memListJSON, "GetMemory": memGetJSON(`null`),
-				"FindNodes":       `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`,
-				"SpecCorpusState": tc.state,
+				"FindNodes":  `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `]}}`,
+				"SpecMemory": tc.state,
 			}
 			if tc.scan != "" {
 				responses["SpecPlaceholderScan"] = tc.scan
@@ -513,32 +285,12 @@ func TestSpecDescribePlaceholderAvailability(t *testing.T) {
 				t.Errorf("placeholder availability = %v, want %v: %s", known, tc.wantKnown, out.String())
 			}
 			if tc.wantKnown && (got["placeholderCount"] != float64(0) || len(got["placeholders"].([]any)) != 0) {
-				t.Errorf("minted inventory must report known empty placeholders: %s", out.String())
+				t.Errorf("an inventory without placeholders must report known empty placeholders: %s", out.String())
 			}
 			if tc.wantKnown && !strings.Contains(out.String(), `"placeholders": []`) {
 				t.Errorf("known empty placeholder list must be [], not null: %s", out.String())
 			}
 		})
-	}
-}
-
-// A server that predates draft corpora can't say; the inventory is still
-// reported, and the state is left out rather than guessed.
-func TestSpecDescribeOnOlderServerOmitsState(t *testing.T) {
-	gql := fakeGraphQL(t, map[string]string{
-		"Memories":  memListJSON,
-		"GetMemory": memGetJSON(`null`),
-		"FindNodes": `{"data":{"nodes":[` + specNodeList("cli", `["spec"]`) + `]}}`,
-		// SpecCorpusState unstubbed: the default answers as an older server.
-	})
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "describe", "-m", "mem1", "--json", "--server", gql.URL})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("describe must still succeed on an older server: %v", err)
-	}
-	if !strings.Contains(out.String(), `"corpusState": null`) {
-		t.Errorf("an unknown state must be a present null, not guessed or omitted: %s", out.String())
 	}
 }
 
@@ -583,7 +335,7 @@ func TestMemorySetDraftCorpusIsInertOnCreate3292(t *testing.T) {
 				t.Errorf("no draftCorpus may be sent: %v", vars)
 			}
 			for op := range captured {
-				if strings.Contains(op, "Draft") || op == "SpecCorpusState" {
+				if strings.Contains(op, "Draft") || op == "SpecMemory" {
 					t.Errorf("the flag must not select %s (no draft-only operation, no state read-back)", op)
 				}
 			}
@@ -718,68 +470,11 @@ func TestSpecCorpusEmptyCollectionsAreArrays(t *testing.T) {
 			}
 		}
 	}
-
-	clean := `{"data":{"mintSpecCorpus":{"memoryId":"mem1","dryRun":true,"minted":false,"staleAbstractsBlock":false,` +
-		`"blockers":[],"staleAbstracts":[],"openQuestions":[]}}}`
-	url, _ := mintServer(t, clean, clean)
-	f, out := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--dry-run", "--json", "--server", url})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("mint --dry-run: %v", err)
-	}
-	for _, k := range []string{`"blockers": []`, `"staleAbstracts": []`, `"openQuestions": []`} {
-		if !strings.Contains(out.String(), k) {
-			t.Errorf("mint: want %s in %s", k, out.String())
-		}
-	}
-}
-
-// An unset "$M" in `spec mint -m "$M" --yes` must not fall back to the
-// ambient memory: the mint is irreversible. Refused before any request.
-func TestSpecMintBlankMemoryRefused(t *testing.T) {
-	url, calls := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, _ := testFactory(t)
-	// An ambient spec memory the fallback WOULD resolve to — without it, a
-	// fallback also fails with a usage error and the guard goes unmeasured.
-	t.Setenv("HADRON_SPEC_MEMORY", "mem1")
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", " ", "--yes", "--server", url})
-	if got := exitCodeFor(root.Execute()); got != exitcode.Usage {
-		t.Errorf("a blank -m should exit 2, got %d", got)
-	}
-	if c := calls(); len(c) != 0 {
-		t.Errorf("a blank -m must be refused before any request, got mint calls %v", c)
-	}
-}
-
-// With --json on a terminal, stdout carries only the final document; the
-// report the caller confirms against is shown on stderr, before the prompt.
-func TestSpecMintJSONOnTTYShowsReportOnStderr(t *testing.T) {
-	url, calls := mintServer(t, mintReport(true, false, `[]`), mintReport(false, true, `[]`))
-	f, out, errOut := testFactoryTTY(t, "y\n")
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "mint", "-m", "mem1", "--json", "--server", url})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("mint: %v", err)
-	}
-	if c := calls(); len(c) != 2 {
-		t.Errorf("want the check and the mint, got %v", c)
-	}
-	var got map[string]any
-	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
-		t.Fatalf("stdout must be exactly one JSON document: %v (%q)", err, out.String())
-	}
-	e := errOut.String()
-	if !strings.Contains(e, "Mint report") || strings.Index(e, "Mint report") > strings.Index(e, "one-way") {
-		t.Errorf("the report must be on stderr before the prompt: %q", e)
-	}
 }
 
 // ── slice 2: draft awareness in lint / list / get ──
 
-const draftStateJSON = `{"data":{"memory":{"id":"mem1","urn":"micromentor.org:platform-specs","corpusState":"DRAFT","corpusMintedAt":null}}}`
-const mintedStateJSON = `{"data":{"memory":{"id":"mem1","urn":"micromentor.org:platform-specs","corpusState":"MINTED","corpusMintedAt":null}}}`
+const memoryExistsJSON = `{"data":{"memory":{"id":"mem1"}}}`
 
 func placeholderScanJSON(locs map[string]bool) string {
 	var hits []string
@@ -804,7 +499,7 @@ func TestSpecLintDraftReportsPlaceholdersAndUnresolved(t *testing.T) {
 			specBatchNode(written) + `,` + specBatchNodeWithTags(placeholder, `[]`) + `]}}}`,
 		"Memories":            memListMicromentorJSON,
 		"GetMemory":           memGetVectorEnabledJSON,
-		"SpecCorpusState":     draftStateJSON,
+		"SpecMemory":          memoryExistsJSON,
 		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{written: false, placeholder: true}),
 		"SpecUnresolvedReferencesPage": referencePage1766("specUnresolvedReferencesPage",
 			`{"kind":"URN","field":"content","reason":"MISSING","sourceLoc":"`+written+`","sourceNodeId":"n1","targetLoc":"msg:010:09","text":"x"}`,
@@ -847,35 +542,11 @@ func TestSpecLintDraftReportsPlaceholdersAndUnresolved(t *testing.T) {
 	}
 }
 
-// A minted corpus holds no placeholders: after the one state read, neither
-// the placeholder scan nor the reference scan is sent.
-func TestSpecLintMintedCorpusSkipsTheDraftScans(t *testing.T) {
-	gql, captured := captureGraphQL(t, map[string]string{
-		"FindNodes": `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec","p1"]`) + `]}}`,
-		"NodeBatch": `{"data":{"nodeBatch":{"truncated":false,"omitted":[],"unavailable":[],"nodes":[` +
-			specBatchNode("msg:010:02") + `]}}}`,
-		"Memories":        memListMicromentorJSON,
-		"GetMemory":       memGetVectorEnabledJSON,
-		"SpecCorpusState": mintedStateJSON,
-	})
-	f, _ := testFactory(t)
-	root := NewRootCmd(f)
-	root.SetArgs([]string{"spec", "lint", "--all", "-m", specMem, "--json", "--server", gql.URL})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("lint: %v", err)
-	}
-	for _, op := range []string{"SpecPlaceholderScan", "SpecUnresolvedReferencesPage"} {
-		if _, sent := captured[op]; sent {
-			t.Errorf("a minted corpus must not be scanned with %s", op)
-		}
-	}
-}
-
 func TestSpecListMarksPlaceholdersInADraft(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
 		"FindNodes":           `{"data":{"nodes":[` + specNodeList("msg:010:02", `["spec"]`) + `,` + specNodeList("msg:010:03", `["spec"]`) + `]}}`,
 		"Memories":            memListMicromentorJSON,
-		"SpecCorpusState":     draftStateJSON,
+		"SpecMemory":          memoryExistsJSON,
 		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{"msg:010:02": false, "msg:010:03": true}),
 	})
 	f, out := testFactory(t)
@@ -914,9 +585,9 @@ func TestSpecListMarksPlaceholdersInADraft(t *testing.T) {
 // A -m naming no memory must not read as an empty corpus (#799).
 func TestSpecListMissingMemoryIsNotFound(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
-		"FindNodes":       `{"data":{"nodes":[]}}`,
-		"Memories":        memListMicromentorJSON,
-		"SpecCorpusState": `{"data":{"memory":null}}`,
+		"FindNodes":  `{"data":{"nodes":[]}}`,
+		"Memories":   memListMicromentorJSON,
+		"SpecMemory": `{"data":{"memory":null}}`,
 	})
 	f, _ := testFactory(t)
 	root := NewRootCmd(f)
@@ -936,7 +607,7 @@ func TestSpecListExistingEmptyMemoryIsEmpty(t *testing.T) {
 	gql := fakeGraphQL(t, map[string]string{
 		"FindNodes":           `{"data":{"nodes":[]}}`,
 		"Memories":            memListMicromentorJSON,
-		"SpecCorpusState":     draftStateJSON,
+		"SpecMemory":          memoryExistsJSON,
 		"SpecPlaceholderScan": placeholderScanJSON(map[string]bool{}),
 	})
 	f, out := testFactory(t)
