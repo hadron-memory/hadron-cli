@@ -44,3 +44,39 @@ func TestMapTickerSubscribeErrorGuards3723(t *testing.T) {
 		t.Fatal("nil stays nil")
 	}
 }
+
+// cli#3723 QA P1: a real pre-#5899 server answers with TWO validation errors,
+// the missing field and the missing fragment type.
+func TestMapTickerSubscribeErrorTwoErrorEnvelope3723(t *testing.T) {
+	field := runFieldRejectionOn("exclusion", "SubscribeResult")
+	typ := &gqlerror.Error{
+		Message:    `Unknown type "WorkerTickerExclusion".`,
+		Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"},
+	}
+	for name, in := range map[string]error{
+		"field then type": gqlerror.List{field, typ},
+		"type then field": gqlerror.List{typ, field},
+		"over HTTP 400":   &graphql.HTTPError{StatusCode: 400, Response: graphql.Response{Errors: gqlerror.List{field, typ}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := MapTickerSubscribeError(in, nil, "subscribe")
+			if !strings.Contains(got.Error(), "hadron-server#5899") {
+				t.Fatalf("two-error envelope must name the minimum server: %v", got)
+			}
+		})
+	}
+	other := &gqlerror.Error{Message: `Unknown type "Other".`, Extensions: map[string]any{"code": "GRAPHQL_VALIDATION_FAILED"}}
+	for name, in := range map[string]error{
+		"type alone":           gqlerror.List{typ},
+		"with an unrelated":    gqlerror.List{field, typ, other},
+		"type with a path":     gqlerror.List{field, {Message: typ.Message, Path: ast.Path{ast.PathName("x")}, Extensions: typ.Extensions}},
+		"type with other code": gqlerror.List{field, {Message: typ.Message, Extensions: map[string]any{"code": "FORBIDDEN"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := MapTickerSubscribeError(in, nil, "subscribe")
+			if strings.Contains(got.Error(), "hadron-server#5899") {
+				t.Fatalf("must not be diagnosed: %v", got)
+			}
+		})
+	}
+}
