@@ -394,9 +394,11 @@ func endsIn529ResendHint(sc *Screen, family string) bool {
 	return len(above) > 0 && apiError529Head.MatchString(sc.Tail[above[len(above)-1].first])
 }
 
-// liftedPlaceholderReading applies the cli#3090 reading to a composer state and an
-// idle proof already taken: under a lifted limit the placeholder's cursor cell
-// is no draft, and the failed turn is over.
+// liftedPlaceholderReading applies the cli#3090 and cli#3750 readings to a
+// composer state and an idle proof already taken. Under a lifted usage limit the
+// placeholder's cursor cell `R` is no draft; under a harness API 529 the whole
+// phrase "Resend your message to try again" is no draft (`R` is not lifted
+// there). In both the failed turn is over, so a proof that is not Busy reads Idle.
 func liftedPlaceholderReading(sc *Screen, family string, now time.Time, state Composer, live Liveness) (Composer, Liveness) {
 	if endsIn529ResendHint(sc, family) {
 		// cli#3750: the failed turn is over and the composer is empty; the
@@ -447,9 +449,12 @@ func IdleProofAt(sc *Screen, family string, now time.Time) (Liveness, string) {
 	return live, reason
 }
 
-// LiftedPlaceholderDraft reports whether draft is only the cursor cell of
-// Claude Code's placeholder under a lifted usage limit, so it is not text a
-// person typed (cli#3406).
+// LiftedPlaceholderDraft reports whether draft is treated as Claude Code's
+// placeholder rather than text a person typed: the cursor cell `R` under a
+// lifted usage limit (cli#3406), or the whole resend phrase under a harness
+// API 529 (cli#3750). Any other draft is not lifted. This is a reading, not a
+// proof: Orca blanks typed text in the tail, so a person who typed exactly the
+// resend phrase reads the same, a limit recorded in cli#3751 and #3754.
 func LiftedPlaceholderDraft(tail []string, draft, family string, now time.Time) bool {
 	sc := &Screen{Source: SourceScreen, Tail: tail, Draft: draft}
 	if !sc.usable() || (draft != resendCursorCell && !resendHintPhrase(draft)) {
