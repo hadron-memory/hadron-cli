@@ -35,8 +35,15 @@ func processAlive(pid int) bool {
 // it by pid and argv (#1474: an operator must be able to tell WHICH process
 // holds the tree — the comm name alone cannot). Only processes this user may
 // inspect are seen, which covers agents the holder's user runs. Without /proc
-// (macOS) it reports none.
-func occupied(path string) (string, error) {
+// (macOS) it reports none. worktree.remove uses this scan unchanged.
+func occupied(path string) (string, error) { return scanOccupied(path, false) }
+
+// occupiedForStart is occupied for worker.start (#3752): the same scan, but
+// the idle shell Orca opens beside a worktree is not an occupant (see
+// idleOrcaShell). Everything else still refuses.
+func occupiedForStart(path string) (string, error) { return scanOccupied(path, true) }
+
+func scanOccupied(path string, ignoreIdleShell bool) (string, error) {
 	root, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", err
@@ -59,14 +66,76 @@ func occupied(path string) (string, error) {
 			continue // gone, or not ours to inspect
 		}
 		if cwd == root || strings.HasPrefix(cwd, root+string(os.PathSeparator)) {
+			if ignoreIdleShell && idleOrcaShell(pid, entries) {
+				continue
+			}
 			return fmt.Sprintf("pid %d, %s", pid, processArgv(e.Name())), nil
 		}
 	}
 	return "", nil
 }
 
-// occupiedForStart is the scan worker.start uses (#3752).
-func occupiedForStart(path string) (string, error) { return occupied(path) }
+// orcaShellRcfile reports whether argv is an interactive bash that Orca
+// opened: its shell wrapper passes `--rcfile <...>/shell-wrappers/<id>/
+// shell-ready/<shell>/rcfile`. A human-typed bash, an agent's own shell and
+// any other process lack that argument, so none is taken for Orca's.
+func orcaShellRcfile(argv []string) bool {
+	if len(argv) < 3 || filepath.Base(argv[0]) != "bash" {
+		return false
+	}
+	for i := 1; i+1 < len(argv); i++ {
+		if argv[i] == "--rcfile" {
+			rc := filepath.ToSlash(argv[i+1])
+			return strings.Contains(rc, "/shell-wrappers/") && strings.Contains(rc, "/shell-ready/")
+		}
+	}
+	return false
+}
+
+// idleOrcaShell is true only for a shell Orca opened (orcaShellRcfile) that
+// has no child process and is the foreground job of its terminal: nothing is
+// running in it and nothing can be typed over a start (#3752). Anything it
+// cannot read, or cannot positively place in that class, is not idle: the
+// start fails closed, as #1474 intends.
+func idleOrcaShell(pid int, entries []os.DirEntry) bool {
+	dir := strconv.Itoa(pid)
+	argv, ok := argvFromCmdline(readProcFile(dir, "cmdline"))
+	if !ok || !orcaShellRcfile(argv) {
+		return false
+	}
+	if !foregroundOfItsTerminal(string(readProcFile(dir, "stat"))) {
+		return false
+	}
+	for _, e := range entries {
+		other, err := strconv.Atoi(e.Name())
+		if err != nil || other == pid {
+			continue
+		}
+		if ppid, _, ok := procStat(other); ok && ppid == pid {
+			return false // a running child, foreground or background
+		}
+	}
+	return true
+}
+
+// foregroundOfItsTerminal reads one /proc/<pid>/stat line: the process has a
+// controlling terminal (tty_nr, field 7) whose foreground process group
+// (tpgid, field 8) is the process's own group (pgrp, field 5). A process with
+// no terminal reads as not foreground.
+func foregroundOfItsTerminal(stat string) bool {
+	i := strings.LastIndexByte(stat, ')')
+	if i < 0 {
+		return false
+	}
+	f := strings.Fields(stat[i+1:])
+	if len(f) < 6 {
+		return false
+	}
+	pgrp, err1 := strconv.Atoi(f[2])
+	tty, err2 := strconv.Atoi(f[4])
+	tpgid, err3 := strconv.Atoi(f[5])
+	return err1 == nil && err2 == nil && err3 == nil && tty != 0 && tpgid > 0 && tpgid == pgrp
+}
 
 // processArgv names a process by its command line (/proc/<pid>/cmdline,
 // NUL-separated), falling back to comm for a process with no command line

@@ -157,18 +157,25 @@ func TestStartScanIgnoresOnlyAnIdleOrcaShell3752(t *testing.T) {
 			t.Errorf("only Orca's wrapper rcfile counts; got %q", got)
 		}
 	})
-	t.Run("an Orca shell with no terminal refuses", func(t *testing.T) {
+	t.Run("an Orca-argv shell with no terminal refuses", func(t *testing.T) {
 		requireProc(t, procRoot)
 		tree := workTree(t)
-		c := exec.Command("bash", "--rcfile", orcaRcfile(t), "-c", "sleep 300")
+		// bash reading a script from a pipe nobody writes to: Orca's argv, no
+		// child, no controlling terminal, so not "the foreground of a terminal".
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+		c := exec.Command("bash", "--rcfile", orcaRcfile(t))
 		c.Dir = tree
-		c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		c.Stdin = r
+		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		startFixture2078(t, c)
-		// bash -c with one command execs it: the process is now sleep, whose
-		// argv is not an Orca shell's either way.
-		waitFor(t, "the process", func() bool { got, _ := occupied(tree); return got != "" })
-		if got, _ := occupiedForStart(tree); got == "" {
-			t.Error("a process that is not an idle terminal shell must refuse the start")
+		var got string
+		waitFor(t, "the shell", func() bool { got, _ = occupied(tree); return got != "" })
+		if got, _ := occupiedForStart(tree); !strings.Contains(got, fmt.Sprintf("pid %d,", c.Process.Pid)) {
+			t.Errorf("a shell with no terminal is not an idle terminal shell and must refuse, got %q", got)
 		}
 	})
 	t.Run("an agent process refuses", func(t *testing.T) {
