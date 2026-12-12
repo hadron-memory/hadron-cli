@@ -41,7 +41,7 @@ func with3750(sc *Screen, draft string, edit func(tail []string) []string) *Scre
 
 func TestResendHintUnderAn529IsAnEmptyComposer3750(t *testing.T) {
 	now := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
-	for _, draft := range []string{resendHint3750, "R"} {
+	for _, draft := range []string{resendHint3750} {
 		t.Run(draft, func(t *testing.T) {
 			sc := with3750(capture3750(t), draft, nil)
 			if st, left := ReadComposerAt(sc, "claude", now); st != ComposerEmpty || left != "" {
@@ -110,10 +110,8 @@ func TestAQuotedErrorLineDoesNotLiftTheHint3750(t *testing.T) {
 func TestPushLiftsTheHintUnderAn529Only3750(t *testing.T) {
 	base := capture3750(t)
 	now := time.Now()
-	for _, d := range []string{resendHint3750, "R"} {
-		if !LiftedPlaceholderDraft(base.Tail, d, "claude", now) {
-			t.Fatalf("draft %q not lifted under the 529", d)
-		}
+	if !LiftedPlaceholderDraft(base.Tail, resendHint3750, "claude", now) {
+		t.Fatal("the phrase not lifted under the 529")
 	}
 	if LiftedPlaceholderDraft(base.Tail, "retry", "claude", now) {
 		t.Fatal("typed text lifted")
@@ -163,5 +161,20 @@ func TestTheHintLiftKeepsBusyAndIdles3750(t *testing.T) {
 	}
 	if l, _ := IdleProofAt(sc, "claude", now); l != Idle {
 		t.Fatalf("IdleProofAt = %v, want idle", l)
+	}
+}
+
+// Orca blanks a person's composer text in the tail and reports it only as the
+// draft (screen.go): under a 529 the single letter `R`, or any text but the whole
+// phrase, is a draft however bare the box looks (cli#3751 LOCAL F1).
+func TestABlankedBoxWithAnyOtherDraftIsADraft3750(t *testing.T) {
+	for _, draft := range []string{"R", "r", "Resend", "please retry the build"} {
+		sc := with3750(capture3750(t), draft, nil)
+		if st, _ := ReadComposerAt(sc, "claude", time.Now()); st != ComposerDraft {
+			t.Fatalf("draft %q under a blank box: %s, want draft", draft, st)
+		}
+		if LiftedPlaceholderDraft(sc.Tail, draft, "claude", time.Now()) {
+			t.Fatalf("draft %q lifted by the push under a 529", draft)
+		}
 	}
 }

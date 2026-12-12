@@ -18,7 +18,7 @@ var claude529 = []string{
 const resendHint = "Resend your message to try again"
 
 func TestDeliversPastTheResendHintAfterAn529_3750(t *testing.T) {
-	for _, draft := range []string{resendHint, "R"} {
+	for _, draft := range []string{resendHint} {
 		t.Run(draft, func(t *testing.T) {
 			h := newHarness(t)
 			h.orca.screens["term_j"] = []*orcaterm.Screen{{Source: "screen", Tail: claude529, Draft: draft}}
@@ -53,6 +53,18 @@ func TestTypedExactHintAfterAn529StaysHeld_3750(t *testing.T) {
 		tail := append([]string(nil), claude529...)
 		tail[3] = "❯ " + typed
 		h.orca.screens["term_j"] = []*orcaterm.Screen{{Source: "screen", Tail: tail, Draft: typed}}
+		h.wantHold(h.deliver(h.batch()), HoldDraft)
+		h.wantNoSend()
+	}
+}
+
+// Orca blanks a person's text in the tail and reports it only as the draft: the
+// single letter, or any other text, under a 529 and a bare box is held and
+// never typed beside (cli#3751 LOCAL F1).
+func TestABlankedBoxWithADraftAfterAn529StaysHeld_3750(t *testing.T) {
+	for _, draft := range []string{"R", "please retry the build"} {
+		h := newHarness(t)
+		h.orca.screens["term_j"] = []*orcaterm.Screen{{Source: "screen", Tail: claude529, Draft: draft}}
 		h.wantHold(h.deliver(h.batch()), HoldDraft)
 		h.wantNoSend()
 	}

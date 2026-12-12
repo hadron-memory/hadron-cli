@@ -359,11 +359,11 @@ func endsInLiftedLimit(tail []string, now time.Time) bool {
 	return ok && !at.After(now)
 }
 
-// resendHintDraft is a draft that is only Claude Code's dim "Resend your message
-// to try again" placeholder: the whole phrase, or the cursor cell Orca keeps of
-// it (resendCursorCell).
-func resendHintDraft(draft string) bool {
-	return draft == resendCursorCell || squash(draft) == "Resend your message to try again"
+// resendHintPhrase reports whether draft is the whole of Claude Code's dim
+// "Resend your message to try again" placeholder. A person who typed that exact
+// sentence reads the same: a known limit (cli#3751).
+func resendHintPhrase(draft string) bool {
+	return squash(draft) == "Resend your message to try again"
 }
 
 // apiError529Head is the harness's own error line for an overloaded API: the
@@ -375,12 +375,16 @@ func resendHintDraft(draft string) bool {
 var apiError529Head = regexp.MustCompile(`^● API Error: 529\b`)
 
 // endsIn529ResendHint is true when a Claude screen proves an empty composer box
-// (PromptLineIsEmpty, so any text a person typed would show in it), the only
-// draft Orca reports is the resend placeholder, and the newest thing above the
-// box is the harness's API 529 error line (cli#3750). Anything else, a person's
-// text included, is not this reading.
+// (PromptLineIsEmpty), the only draft Orca reports is the whole resend
+// placeholder phrase, and the newest thing above the box is the harness's API
+// 529 error line (cli#3750). Orca blanks a person's composer text in the tail and
+// reports it only as Screen.Draft, so an empty box proves nothing about the draft:
+// the draft text itself must be the phrase. The single cell `R` is NOT accepted
+// here (a person's letter reads the same; no 529 evidence shows it); only the
+// lifted usage limit takes it (cli#3090). A person who typed the exact phrase
+// reads the same: a known limit.
 func endsIn529ResendHint(sc *Screen, family string) bool {
-	if family != "claude" || !resendHintDraft(sc.Draft) || !PromptLineIsEmpty(sc.Tail, "claude") {
+	if family != "claude" || !resendHintPhrase(sc.Draft) || !PromptLineIsEmpty(sc.Tail, "claude") {
 		return false
 	}
 	// PromptLineIsEmpty (claude) returned true, so there are at least two rules.
@@ -448,7 +452,7 @@ func IdleProofAt(sc *Screen, family string, now time.Time) (Liveness, string) {
 // person typed (cli#3406).
 func LiftedPlaceholderDraft(tail []string, draft, family string, now time.Time) bool {
 	sc := &Screen{Source: SourceScreen, Tail: tail, Draft: draft}
-	if !sc.usable() || !resendHintDraft(draft) {
+	if !sc.usable() || (draft != resendCursorCell && !resendHintPhrase(draft)) {
 		return false
 	}
 	state, _ := liftedPlaceholderReading(sc, family, now, ComposerDraft, Unknown)
