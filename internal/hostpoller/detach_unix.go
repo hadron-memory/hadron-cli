@@ -83,13 +83,25 @@ func orcaShellRcfile(argv []string) bool {
 	if len(argv) < 3 || filepath.Base(argv[0]) != "bash" {
 		return false
 	}
-	for i := 1; i+1 < len(argv); i++ {
-		if argv[i] == "--rcfile" {
+	rcfile := false
+	for i := 1; i < len(argv); i++ {
+		switch argv[i] {
+		case "-i", "-l", "--login":
+		case "--rcfile":
+			if i+1 >= len(argv) || rcfile {
+				return false
+			}
 			rc := filepath.ToSlash(argv[i+1])
-			return strings.Contains(rc, "/shell-wrappers/") && strings.Contains(rc, "/shell-ready/")
+			if !strings.Contains(rc, "/shell-wrappers/") || !strings.Contains(rc, "/shell-ready/") {
+				return false
+			}
+			rcfile = true
+			i++
+		default:
+			return false // -c, a script, anything else: not a bare interactive shell
 		}
 	}
-	return false
+	return rcfile
 }
 
 // idleOrcaShell is true only for a shell Orca opened (orcaShellRcfile) that
@@ -103,19 +115,17 @@ func idleOrcaShell(pid int, entries []os.DirEntry) bool {
 	if !ok || !orcaShellRcfile(argv) {
 		return false
 	}
-	if !foregroundOfItsTerminal(string(readProcFile(dir, "stat"))) {
+	stat := string(readProcFile(dir, "stat"))
+	if !foregroundOfItsTerminal(stat) || !promptWaiting(pid, stat) {
 		return false
 	}
+	pids := make([]int, 0, len(entries))
 	for _, e := range entries {
-		other, err := strconv.Atoi(e.Name())
-		if err != nil || other == pid {
-			continue
-		}
-		if ppid, _, ok := procStat(other); ok && ppid == pid {
-			return false // a running child, foreground or background
+		if n, err := strconv.Atoi(e.Name()); err == nil {
+			pids = append(pids, n)
 		}
 	}
-	return true
+	return childFree(pid, pids, readPPID)
 }
 
 // foregroundOfItsTerminal reads one /proc/<pid>/stat line: the process has a
@@ -142,7 +152,46 @@ func foregroundOfItsTerminal(stat string) bool {
 // one whose stat cannot be read or parsed is not evidence of anything, so
 // childlessness is not established (#3752 local P2).
 func childFree(pid int, pids []int, readPPID func(int) (int, error)) bool {
+	for _, other := range pids {
+		if other == pid {
+			continue
+		}
+		ppid, err := readPPID(other)
+		switch {
+		case errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH):
+			continue // left between the directory read and now
+		case err != nil:
+			return false // alive but unreadable: not proven childless
+		case ppid == pid:
+			return false
+		}
+	}
 	return true
+}
+
+// readPPID is childFree's /proc read: the parent pid of one process, the
+// read error kept (procStat folds every failure into "not ok").
+func readPPID(pid int) (int, error) {
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return 0, err
+	}
+	// Not parseStatLine: it refuses ppid 0, which pid 1 and kernel threads
+	// legitimately have.
+	stat := string(b)
+	i := strings.LastIndexByte(stat, ')')
+	if i < 0 {
+		return 0, fmt.Errorf("unreadable stat for pid %d", pid)
+	}
+	f := strings.Fields(stat[i+1:])
+	if len(f) < 2 {
+		return 0, fmt.Errorf("unreadable stat for pid %d", pid)
+	}
+	ppid, err := strconv.Atoi(f[1])
+	if err != nil {
+		return 0, fmt.Errorf("unreadable stat for pid %d: %w", pid, err)
+	}
+	return ppid, nil
 }
 
 // processArgv names a process by its command line (/proc/<pid>/cmdline,
