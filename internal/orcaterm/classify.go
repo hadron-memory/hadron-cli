@@ -449,10 +449,12 @@ func IdleProofAt(sc *Screen, family string, now time.Time) (Liveness, string) {
 	return live, reason
 }
 
-// LiftedPlaceholderDraft reports whether draft is only Claude Code's
-// placeholder, so it is not text a person typed: the cursor cell `R` under a
+// LiftedPlaceholderDraft reports whether draft is treated as Claude Code's
+// placeholder rather than text a person typed: the cursor cell `R` under a
 // lifted usage limit (cli#3406), or the whole resend phrase under a harness
-// API 529 (cli#3750). Any other draft is not lifted.
+// API 529 (cli#3750). Any other draft is not lifted. This is a reading, not a
+// proof: Orca blanks typed text in the tail, so a person who typed exactly the
+// resend phrase reads the same, a limit recorded in cli#3751 and #3754.
 func LiftedPlaceholderDraft(tail []string, draft, family string, now time.Time) bool {
 	sc := &Screen{Source: SourceScreen, Tail: tail, Draft: draft}
 	if !sc.usable() || (draft != resendCursorCell && !resendHintPhrase(draft)) {
