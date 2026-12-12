@@ -151,6 +151,11 @@ func (ExecHost) Occupied(_ context.Context, path string) (string, error) {
 	return occupied(path)
 }
 
+// OccupiedForStart is Occupied without the idle Orca shell (#3752).
+func (ExecHost) OccupiedForStart(_ context.Context, path string) (string, error) {
+	return occupiedForStart(path)
+}
+
 // ResetWorkspace is ResetWorktree at the current time.
 func (ExecHost) ResetWorkspace(ctx context.Context, path string) (ResetOutcome, error) {
 	return ResetWorktree(ctx, path, time.Now())

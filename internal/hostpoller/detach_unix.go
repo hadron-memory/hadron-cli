@@ -65,6 +65,9 @@ func occupied(path string) (string, error) {
 	return "", nil
 }
 
+// occupiedForStart is the scan worker.start uses (#3752).
+func occupiedForStart(path string) (string, error) { return occupied(path) }
+
 // processArgv names a process by its command line (/proc/<pid>/cmdline,
 // NUL-separated), falling back to comm for a process with no command line
 // (a kernel thread) or an unreadable one. The line is rendered by

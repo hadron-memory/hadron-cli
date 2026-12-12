@@ -24,6 +24,10 @@ type Host interface {
 	// or "" when none is seen. Where the host cannot tell (no /proc), it
 	// reports none, and worktree.remove leans on the recorded agents alone.
 	Occupied(ctx context.Context, path string) (string, error)
+	// OccupiedForStart is Occupied for worker.start (#3752): the same scan,
+	// except the idle shell Orca opens beside a worktree is not an occupant.
+	// worktree.remove keeps using Occupied.
+	OccupiedForStart(ctx context.Context, path string) (string, error)
 	// Alive reports whether a process id is still running.
 	Alive(pid int) bool
 	// ResetWorkspace brings an existing worktree back to a clean base at task
